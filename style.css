@@ -1,11 +1,11 @@
 :root {
   color-scheme: dark;
   font-family: Helvetica, "Helvetica Neue", Arial, sans-serif;
-  color: #f9eed7;
-  --ink: #284651;
-  --accent: #d67252;
-  --paper: #f9eed7;
-  --glass: rgba(29, 67, 71, .90);
+  color: #fff7e5;
+  --ink: #172451;
+  --accent: #ff855b;
+  --paper: #fff7e5;
+  --glass: rgba(27, 37, 82, .91);
   --edge: clamp(18px, 3.2vw, 52px);
 }
 *, *::before, *::after { box-sizing: border-box; }
@@ -23,7 +23,7 @@ button:focus-visible, .viewport:focus-visible { outline: 3px solid #ffa34a; outl
   height: 100dvh;
   overflow: hidden;
   isolation: isolate;
-  background: linear-gradient(#5e9db5, #90c8c4 58%, #e8c5b6);
+  background: linear-gradient(#1664c6, #3d9bdc 60%, #9edce6);
 }
 .viewport, .shade { position: absolute; inset: 0; }
 .viewport { outline-offset: -4px; cursor: grab; touch-action: none; user-select: none; }
@@ -31,9 +31,10 @@ button:focus-visible, .viewport:focus-visible { outline: 3px solid #ffa34a; outl
 .viewport canvas { width: 100%; height: 100%; display: block; }
 .shade { pointer-events: none; background: linear-gradient(0deg, #0a172852, transparent 19%); }
 .ride[data-mode="welcome"] .shade {
-  background: linear-gradient(90deg, #ecdfcdea 0%, #f3e8d6b0 20%, #efdcc232 41%, transparent 62%),
-    linear-gradient(0deg, #28485642, transparent 20%);
+  background: linear-gradient(90deg, #101d58d9, #18295d9c 24%, #16275720 51%, transparent 65%),
+    linear-gradient(0deg, #101b4260, transparent 20%);
 }
+.ride[data-view="toy"] .shade { background: linear-gradient(0deg, #111c5358, transparent 17%); }
 .topbar, .hud {
   position: absolute;
   inset-inline: max(var(--edge), env(safe-area-inset-left)) max(var(--edge), env(safe-area-inset-right));
@@ -43,10 +44,10 @@ button:focus-visible, .viewport:focus-visible { outline: 3px solid #ffa34a; outl
   gap: 12px;
   pointer-events: none;
 }
-.topbar { top: max(23px, env(safe-area-inset-top)); }
-.hud { bottom: max(24px, env(safe-area-inset-bottom)); }
+.topbar { top: max(23px, env(safe-area-inset-top)); z-index: 2; }
+.hud { bottom: max(24px, env(safe-area-inset-bottom)); z-index: 2; }
 .view-controls, .ride-controls { display: flex; align-items: center; gap: 8px; pointer-events: auto; }
-.park-mark, .icon-button, .route-card, .gesture-help, .station-button, .ride-message {
+.park-mark, .icon-button, .route-card, .gesture-help, .station-button, .ride-message, .view-mode-button {
   background: var(--glass);
   border: 1px solid #d7e3dc35;
   box-shadow: 0 3px 14px #06131b31;
@@ -59,23 +60,38 @@ button:focus-visible, .viewport:focus-visible { outline: 3px solid #ffa34a; outl
 .orbit-mark::after { transform: rotate(33deg); border-color: #9cc9c5; }
 .orbit-mark i { position: absolute; z-index: 1; left: 11px; top: 11px; width: 4px; height: 4px; border-radius: 50%; background: var(--paper); }
 .icon-button { width: 43px; height: 43px; display: grid; place-items: center; border-radius: 6px; padding: 0; }
-.icon-button:hover:enabled, .station-button:hover:enabled { background: #25414f; border-color: #ec9868; }
+.icon-button:hover:enabled, .station-button:hover:enabled { background: #314386; border-color: #ffb772; }
+.view-mode-button {
+  height: 43px;
+  min-width: 90px;
+  padding-inline: 14px;
+  border-radius: 6px;
+  border-color: #fce4a88a;
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.view-mode-button:hover:enabled, .view-mode-button[aria-pressed="true"], .toy-start {
+  background: #ffd375;
+  color: var(--ink);
+}
+.toy-start:hover:enabled { background: #ffe19a; }
 
 .welcome { position: absolute; z-index: 1; inset: 0; display: flex; align-items: center; pointer-events: none; }
-.welcome-content { position: relative; padding: 0 var(--edge); width: min(100%, 640px); margin-top: -1.4vh; color: #253f5a; }
+.welcome-content { position: relative; padding: 0 var(--edge); width: min(100%, 640px); margin-top: -1.4vh; color: var(--paper); }
 .kicker { margin: 0 0 clamp(15px, 2.8vh, 26px) 4px; display: flex; align-items: center; gap: 8px; font-size: 11px; font-weight: 700; letter-spacing: .17em; }
-.kicker span { display: block; width: 17px; height: 2px; background: #b94739; }
-h1 { position: relative; width: fit-content; margin: 0; font-size: clamp(58px, min(9.0vw, 16vh), 128px); font-weight: 700; line-height: .80; letter-spacing: -.095em; text-shadow: 0 2px 15px #f8e9ce4d; }
-h1 em { color: #af4938; font-style: normal; }
-.description { font-size: clamp(15px, 1.35vw, 20px); margin: clamp(22px, 3.2vh, 32px) 0 20px 4px; font-weight: 500; }
-.primary { pointer-events: auto; display: inline-flex; align-items: center; justify-content: center; gap: 25px; height: 51px; padding: 0 19px; margin-left: 4px; border-radius: 5px; color: #ffefd0; background: #28615e; box-shadow: 0 4px 0 #183f436b; font-weight: 700; font-size: 15px; transition: background .2s, transform .2s; }
-.primary:hover:enabled { background: #327972; transform: translateY(-2px); }
+.kicker span { display: block; width: 17px; height: 2px; background: #ffb264; }
+h1 { position: relative; width: fit-content; margin: 0; font-size: clamp(58px, min(9.0vw, 16vh), 128px); font-weight: 700; line-height: .80; letter-spacing: -.095em; text-shadow: 0 3px 20px #151b4da1; }
+h1 em { color: #ffd375; font-style: normal; }
+.description { font-size: clamp(15px, 1.35vw, 20px); margin: clamp(22px, 3.2vh, 32px) 0 20px 4px; font-weight: 500; text-shadow: 0 1px 7px #141834; }
+.primary { pointer-events: auto; display: inline-flex; align-items: center; justify-content: center; gap: 25px; height: 51px; padding: 0 19px; margin-left: 4px; border-radius: 5px; color: var(--ink); background: #ffd375; box-shadow: 0 4px 0 #1419456b; font-weight: 700; font-size: 15px; transition: background .2s, transform .2s; }
+.primary:hover:enabled { background: #ffe19a; transform: translateY(-2px); }
 .primary:active:enabled { transform: translateY(2px); }
 .route-card { display: flex; align-items: center; padding: 4px 14px 4px 5px; gap: 9px; border-radius: 6px; min-width: 197px; }
-.route-card canvas { display: block; width: 74px; height: 48px; border-radius: 4px; background: #233744; }
+.route-card canvas { display: block; width: 74px; height: 48px; border-radius: 4px; background: #202d62; }
 .route-copy { display: grid; gap: 2px; }
 .route-copy span:first-child { font-weight: 700; font-size: 13px; }
-.route-copy span:last-child { color: #b9cdcc; font-size: 11px; font-weight: 400; font-variant-numeric: tabular-nums; }
+.route-copy span:last-child { color: #cbd6f5; font-size: 11px; font-weight: 400; font-variant-numeric: tabular-nums; }
 .gesture-help { position: absolute; left: 50%; transform: translateX(-50%); display: flex; white-space: nowrap; align-items: center; gap: 12px; height: 34px; padding: 0 12px; border-radius: 5px; font-size: 11px; font-weight: 400; }
 .gesture-help > span:not(.help-divider) { display: flex; align-items: center; gap: 5px; }
 .help-divider { width: 1px; height: 13px; background: #aabeae52; }
@@ -111,10 +127,10 @@ h1 em { color: #af4938; font-style: normal; }
 }
 @media (max-width: 790px) {
   .gesture-help { left: auto; right: 0; transform: none; }
-  .ride:not([data-mode="welcome"]) .gesture-help { display: none; }
+  .ride:not([data-mode="welcome"]) .gesture-help, .ride[data-view="toy"] .gesture-help { display: none; }
 }
 @media (max-width: 590px) {
-  .ride[data-mode="welcome"] .shade { background: linear-gradient(0deg, #f1e1cfea 0%, #e5d3bee0 29%, #daced341 62%, transparent 76%); }
+  .ride[data-mode="welcome"][data-view="onboard"] .shade { background: linear-gradient(0deg, #142055f5, #162357c4 32%, #16235732 56%, transparent 70%); }
   .topbar { top: max(14px, env(safe-area-inset-top)); }
   .hud { bottom: max(14px, env(safe-area-inset-bottom)); gap: 5px; }
   .welcome { align-items: flex-end; }
@@ -130,6 +146,8 @@ h1 em { color: #af4938; font-style: normal; }
   .gesture-help { padding-inline: 7px; gap: 5px; font-size: 10px; }
   .gesture-help .icon { display: none; }
   .station-button { padding-inline: 10px; gap: 6px; }
+  .view-controls { gap: 5px; }
+  .view-mode-button { min-width: 76px; padding-inline: 10px; font-size: 12px; }
 }
 @media (max-width: 355px) {
   .ride[data-mode="welcome"] .route-card { display: none; }

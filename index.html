@@ -4,21 +4,24 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="theme-color" content="#215658">
-    <meta name="description" content="Take a 360° roller coaster ride above the clouds.">
+    <meta name="description" content="Ride a 360° cloud coaster or watch the miniature park from above.">
     <title>Cloud Coaster — A 360° sky ride</title>
     <link rel="icon" href="./assets/favicon.png">
-    <link rel="stylesheet" href="./style.css?v=3">
-    <script type="module" src="./src/main.js?v=3"></script>
+    <link rel="stylesheet" href="./style.css?v=4">
+    <script type="module" src="./src/main.js?v=4"></script>
   </head>
   <body>
-    <main id="ride" class="ride" data-mode="welcome" aria-label="Cloud Coaster">
+    <main id="ride" class="ride" data-mode="welcome" data-view="onboard" aria-label="Cloud Coaster">
       <div id="viewport" class="viewport" tabindex="0" aria-label="360 degree ride view" aria-describedby="keyboard-help"></div>
-      <span id="keyboard-help" class="visually-hidden">Move the mouse to glance around. Drag or use arrow keys to turn. Scroll, pinch, or use plus and minus to look ahead. Press R to reset the view and Space to pause or resume.</span>
+      <div id="toy-viewport" class="viewport" tabindex="0" aria-label="Toy park overview" aria-describedby="toy-help" hidden></div>
+      <span id="keyboard-help" class="visually-hidden">Move the mouse to glance around. Drag or use arrow keys to turn. Scroll, pinch, or use plus and minus to look ahead. Press V for Toy View, R to reset the view and Space to pause or resume.</span>
+      <span id="toy-help" class="visually-hidden">Drag or use arrow keys to orbit. Scroll, pinch, or use plus and minus to zoom. Press V to return onboard, R to reset the view and Space to pause or resume.</span>
       <div class="shade" aria-hidden="true"></div>
 
       <header class="topbar">
         <div class="park-mark"><span class="orbit-mark" aria-hidden="true"><i></i></span><span>Cloud Coaster</span></div>
         <div class="view-controls">
+          <button id="view-mode" class="view-mode-button" type="button" aria-pressed="false" aria-keyshortcuts="V" title="Switch to Toy View (V)" disabled>Toy View</button>
           <button id="reset" class="icon-button" type="button" aria-label="Reset view" title="Reset view (R)" disabled><span class="icon icon-target" aria-hidden="true"></span></button>
           <button id="fullscreen" class="icon-button" type="button" aria-label="Full screen" title="Full screen" disabled><span class="icon icon-expand" aria-hidden="true"></span></button>
         </div>
@@ -28,7 +31,7 @@
         <div class="welcome-content">
           <p class="kicker"><span aria-hidden="true"></span> 360° SKY RIDE</p>
           <h1 id="welcome-title">CLOUD<br><em>COASTER</em></h1>
-          <p class="description">Five loops through a floating animal parade.</p>
+          <p class="description">One big loop and a spiral around the giant tree.</p>
           <button id="start" class="primary" type="button" disabled><span>Loading ride…</span><span class="icon icon-arrow" aria-hidden="true"></span></button>
         </div>
       </section>
@@ -49,12 +52,13 @@
         </div>
 
         <div class="gesture-help" aria-hidden="true">
-          <span><span class="icon icon-drag"></span><span class="mouse-copy">Move or drag to look</span><span class="touch-copy">Swipe to look</span></span>
+          <span><span class="icon icon-drag"></span><span id="gesture-drag" class="mouse-copy">Move or drag to look</span><span id="gesture-swipe" class="touch-copy">Swipe to look</span></span>
           <span class="help-divider"></span>
-          <span><span class="icon icon-mouse"></span><span class="mouse-copy">Scroll to look ahead</span><span class="touch-copy">Pinch to look ahead</span></span>
+          <span><span class="icon icon-mouse"></span><span id="gesture-wheel" class="mouse-copy">Scroll to look ahead</span><span id="gesture-pinch" class="touch-copy">Pinch to look ahead</span></span>
         </div>
 
         <div class="ride-controls" id="ride-controls" hidden>
+          <button id="toy-start" class="station-button toy-start" type="button" hidden>Start the ride</button>
           <button id="pause" class="icon-button" type="button" aria-label="Pause ride" title="Pause ride (Space)"><span class="icon icon-pause" aria-hidden="true"></span></button>
           <button id="station" class="station-button" type="button"><span class="station-light" aria-hidden="true"></span><span id="station-label">Stop at station</span></button>
         </div>

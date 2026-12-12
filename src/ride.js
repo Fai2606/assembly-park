@@ -1,5 +1,5 @@
 import { MathUtils } from '../vendor/three.module.min.js';
-import { loopRun, pointAt, tangentAt, trackLength, zoneAt } from './track.js?v=3';
+import { loopRun, pointAt, tangentAt, trackLength, treeSpiral, zoneAt } from './track.js?v=4';
 
 const dwellSeconds = 3.2;
 const normalRate = 2.5;
@@ -86,8 +86,11 @@ export class Ride {
     const topSpeed = this.reducedMotion ? 14 : 32;
     const entry = MathUtils.smoothstep(this.distance, loopRun.start - 20, loopRun.start);
     const exit = 1 - MathUtils.smoothstep(this.distance, loopRun.end, loopRun.end + 21);
-    const inversionPace = 31 - MathUtils.clamp(pointAt(this.distance + 4).y - 4, 0, 57) * .19 - slope * 1.1;
-    const cruise = MathUtils.lerp(liftSpeed, inversionPace, entry * exit);
+    const inversionPace = 30 - MathUtils.clamp(pointAt(this.distance + 4).y - 5, 0, 50) * .19 - slope * 1.1;
+    const spiralBlend = MathUtils.smoothstep(this.distance, treeSpiral.start - 21, treeSpiral.start + 12)
+      * (1 - MathUtils.smoothstep(this.distance, treeSpiral.end - 13, treeSpiral.end + 14));
+    const spiralPace = MathUtils.lerp(13.3, 16, MathUtils.smoothstep(this.distance, treeSpiral.start, treeSpiral.end));
+    const cruise = MathUtils.lerp(MathUtils.lerp(liftSpeed, inversionPace, entry * exit), spiralPace, spiralBlend);
     const targetSpeed = MathUtils.clamp(MathUtils.lerp(cruise, 13.1, approach), 7.8, topSpeed);
     this.speed = MathUtils.damp(this.speed, targetSpeed, 1.5, travelTime);
     this.distance += this.speed * travelTime;
