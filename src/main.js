@@ -1,7 +1,7 @@
 import * as T from '../vendor/three.module.min.js';
-import { buildMap, frameAt, pointAt, zoneAt } from './track.js?v=2';
-import { Ride } from './ride.js?v=2';
-import { buildWorld } from './world.js?v=2';
+import { buildMap, frameAt, pointAt, zoneAt } from './track.js?v=3';
+import { Ride } from './ride.js?v=3';
+import { buildWorld } from './world.js?v=3';
 import { createLook, pitchLimit } from './look.js';
 
 const element = id => document.getElementById(id);
@@ -35,7 +35,7 @@ async function run() {
   const world = await buildWorld();
   const model = new Ride(reduce.matches);
   const drawMap = buildMap(element('map'));
-  const camera = new T.PerspectiveCamera(66, 1, .065, 960);
+  const camera = new T.PerspectiveCamera(66, 1, .065, 1040);
   const view = createLook(viewport, camera, reduce);
   const frame = {};
   const seatFrame = {};
@@ -45,6 +45,7 @@ async function run() {
   const direction = new T.Vector3();
   const sight = new T.Vector3();
   const worldUp = new T.Vector3(0, 1, 0);
+  const cameraUp = new T.Vector3();
   let previousTime = performance.now();
   let elapsed = 0;
   let hudTime = 0;
@@ -138,6 +139,7 @@ async function run() {
     pause.firstElementChild.className = parked || model.paused ? 'icon icon-play' : 'icon icon-pause';
     const status = elapsed < fullscreenNoticeUntil ? 'Full screen is unavailable in this browser.'
       : parked ? 'Stopped at Cloud Nine Station' : model.paused ? 'Ride paused'
+      : model.stationMotion?.entering ? 'Braking for the station'
       : model.stopRequested ? 'Stopping on arrival at the station' : model.phase === 'dwell' ? 'Station stop · departing shortly' : '';
     if (status !== cachedStatus) {
       rideMessage.textContent = status;
@@ -179,13 +181,14 @@ async function run() {
     introBlend = reduce.matches ? Number(model.phase === 'ready') : damp(introBlend, Number(model.phase === 'ready'), 4.9, dt);
 
     frameAt(model.distance, frame);
-    world.update(frame, reduce.matches ? 0 : elapsed);
+    world.update(frame, reduce.matches ? 0 : elapsed, reduce.matches ? 0 : dt);
     const peek = view.ahead * 6.3;
     frameAt(model.distance + peek, seatFrame);
     camera.position.copy(seatFrame.point).addScaledVector(seatFrame.up, 2.14);
     pointAt(model.distance + peek + 5.7 + view.ahead * 3.6 + model.speed * .09, sight);
     forward.subVectors(sight, seatFrame.point).normalize();
-    right.crossVectors(forward, worldUp).normalize();
+    cameraUp.copy(worldUp).lerp(seatFrame.up, seatFrame.inversion).normalize();
+    right.crossVectors(forward, cameraUp).normalize();
     up.crossVectors(right, forward).normalize();
     const introYaw = camera.aspect < .85 ? .35 : .09;
     const introPitch = camera.aspect < .85 ? -.045 : .051;

@@ -1,6 +1,7 @@
 import * as T from '../vendor/three.module.min.js';
-import { clearanceAt, frameAt, pointAt, trackLength, tunnels } from './track.js?v=2';
-import { loadScenery, makeReflections, placeModel } from './scenery.js';
+import { clearanceAt, frameAt, loopRun, trackLength, tunnels } from './track.js?v=3';
+import { loadScenery, makeReflections } from './scenery.js?v=3';
+import { buildParade } from './parade.js?v=3';
 
 const { PI, sin, cos } = Math;
 const TAU = PI * 2;
@@ -15,10 +16,10 @@ const dummy = new T.Object3D();
 const zeroRotation = new T.Quaternion();
 
 const colors = {
-  petrol: 0x38636a, iron: 0x303e48, black: 0x172a35, zinc: 0x82968c,
-  copper: 0xbb6a42, rail: 0x953c2b, rust: 0xd08b62, blue: 0x4e758a,
-  glass: 0x439c9b, cyan: 0x98d3c4, sulfur: 0xddad55, vermilion: 0xcf6943,
-  bone: 0xc7bea5, white: 0xe8dfc7,
+  petrol: 0x4e8986, iron: 0x485485, black: 0x293854, zinc: 0x8a91a1,
+  copper: 0xcb775c, rail: 0xc45849, rust: 0xe9b488, blue: 0x507ba7,
+  glass: 0x6ba69c, cyan: 0xb5dcc7, sulfur: 0xe9b44d, vermilion: 0xd76945,
+  bone: 0xe4cda7, white: 0xf7e6c5,
 };
 const material = (color, roughness = .55, options = {}) => new T.MeshStandardMaterial({ color, roughness, ...options });
 const materials = Object.fromEntries(Object.entries(colors).map(([name, color]) => [name, material(color, .56, { metalness: .2 })]));
@@ -28,7 +29,6 @@ const gloss = Object.fromEntries(['copper', 'rail', 'blue', 'glass', 'sulfur', '
 const bulbs = Object.fromEntries(['copper', 'sulfur', 'cyan', 'white', 'blue'].map(name => [
   name, material(colors[name], .42, { emissive: colors[name], emissiveIntensity: .96 }),
 ]));
-const rockMats = [0x314a54, 0x516970, 0x755c50, 0x374952].map(color => material(color, .87));
 
 function randomSource(seed) {
   return () => {
@@ -90,10 +90,10 @@ function setSky(scene) {
     side: T.BackSide,
     depthWrite: false,
     uniforms: {
-      zenith: { value: new T.Color(0x456e88) },
-      horizon: { value: new T.Color(0x9fc6c9) },
-      nadir: { value: new T.Color(0xc2b3a0) },
-      halo: { value: new T.Color(0xffdaa2) },
+      zenith: { value: new T.Color(0x4c92b4) },
+      horizon: { value: new T.Color(0x92d0d3) },
+      nadir: { value: new T.Color(0xe2b7b8) },
+      halo: { value: new T.Color(0xffddad) },
     },
     vertexShader: `
       varying vec3 direction;
@@ -114,12 +114,12 @@ function setSky(scene) {
         #include <colorspace_fragment>
       }`,
   });
-  mesh(scene, new T.SphereGeometry(690, 32, 20), sky, v(75, 16, 0)).renderOrder = -10;
-  scene.fog = new T.FogExp2(0x92b1b0, .00315);
+  mesh(scene, new T.SphereGeometry(714, 32, 20), sky, v(170, 16, 0)).renderOrder = -10;
+  scene.fog = new T.FogExp2(0xa7ccce, .0023);
   scene.environment = makeReflections();
   scene.environmentIntensity = .58;
-  scene.add(new T.HemisphereLight(0xdde9e4, 0x637781, 1.48));
-  const key = new T.DirectionalLight(0xffe4bc, 2.7);
+  scene.add(new T.HemisphereLight(0xe1f5f4, 0xb297af, 2.04));
+  const key = new T.DirectionalLight(0xffe7c1, 2.55);
   key.position.set(-90, 145, 80);
   scene.add(key);
   const rim = new T.DirectionalLight(0xaae5f7, 1.05);
@@ -135,29 +135,6 @@ function cloud(scene, textures, position, scale, random, variant = 0) {
   return puff;
 }
 
-function island(scene, batch, position, size, random, tint) {
-  const base = position.clone().add(v(0, -size * .2, 0));
-  const geometry = new T.CylinderGeometry(size, size * .33, size * .89, 10, 3);
-  const vertices = geometry.attributes.position;
-  for (let index = 0; index < vertices.count; index++) {
-    const x = vertices.getX(index);
-    const y = vertices.getY(index);
-    const z = vertices.getZ(index);
-    const taper = 1 + sin(Math.atan2(x, z) * 4 + y) * .17;
-    vertices.setXYZ(index, x * taper, y + cos(x * .28 + z * .31) * size * .12, z * taper);
-  }
-  geometry.computeVertexNormals();
-  const rock = rockMats[tint];
-  rock.flatShading = true;
-  mesh(scene, geometry, rock, base, [1, 1, .8]);
-  for (let index = 0; index < 7; index++) {
-    const angle = index * TAU / 7;
-    const lift = base.clone().add(v(cos(angle) * size * .57, -size * (.25 + random() * .3), sin(angle) * size * .52));
-    const rotation = new T.Quaternion().setFromEuler(new T.Euler(.2, angle, random() - .5));
-    batch.add(gem, rockMats[(index + tint) % rockMats.length], lift, [size * .3, size * (.29 + random() * .28), size * .22], rotation);
-  }
-}
-
 function ring(parent, radius, tube, surface, position, rotation) {
   const torus = mesh(parent, new T.TorusGeometry(radius, tube, 10, 64), surface, position);
   if (rotation) torus.rotation.set(...rotation);
@@ -165,11 +142,11 @@ function ring(parent, radius, tube, surface, position, rotation) {
 }
 
 function makeTrack(scene, batch) {
-  const frames = Array.from({ length: 620 }, (_, i) => frameAt(trackLength * i / 620));
+  const frames = Array.from({ length: 1310 }, (_, i) => frameAt(trackLength * i / 1310));
   const sampledRail = (side, below, radius, surface) => {
     const points = frames.map(({ point, right, up }) => point.clone().addScaledVector(right, side).addScaledVector(up, below));
     const path = new T.CatmullRomCurve3(points, true);
-    mesh(scene, new T.TubeGeometry(path, 720, radius, 8, true), surface, v(0, 0, 0));
+    mesh(scene, new T.TubeGeometry(path, 1320, radius, 8, true), surface, v(0, 0, 0));
   };
   sampledRail(-1.03, .04, .16, gloss.rail);
   sampledRail(1.03, .04, .16, gloss.rail);
@@ -193,6 +170,7 @@ function makeTrack(scene, batch) {
 
   for (let i = 0; i < Math.floor(trackLength / 15); i++) {
     const distance = 10 + i * 15;
+    if (distance > loopRun.start - 11 && distance < loopRun.end + 10) continue;
     if (tunnels.some(tunnel => distance > tunnel.start - 3 && distance < tunnel.end + 3)) continue;
     frameAt(distance, frame);
     const center = frame.point.clone().addScaledVector(frame.up, -.55);
@@ -211,10 +189,29 @@ function makeTrack(scene, batch) {
 function createTunnel(scene, batch, tunnel, dark) {
   const panelCount = 16;
   const slices = Math.ceil((tunnel.end - tunnel.start) / 1.55);
-  const radius = dark ? 5.3 : 5.8;
-  const tunnelMats = (dark ? [0x1a262f, 0x273b44, 0x354047, 0x152b35] : [0x3c5153, 0x253c45, 0x795745, 0x384d54])
-    .map(color => material(color, .67, { side: T.DoubleSide, emissive: color, emissiveIntensity: .065, metalness: .31 }));
+  const radius = dark ? 5.5 : 6.2;
+  const shade = document.createElement('canvas');
+  shade.width = shade.height = 256;
+  const c = shade.getContext('2d');
+  c.fillStyle = '#fff6df';
+  c.fillRect(0,0,256,256);
+  c.fillStyle = dark ? '#e5bd86' : '#db9eb7';
+  for (let row = -1; row < 9; row++) for (let column = -1; column < 9; column++) {
+    const x=column*32+(row%2)*16, y=row*32;
+    c.beginPath();
+    if (dark) {
+      c.moveTo(x,y-6);c.lineTo(x+5,y);c.lineTo(x,y+6);c.lineTo(x-5,y);
+    } else c.arc(x,y,6.5,0,TAU);
+    c.fill();
+  }
+  const map = new T.CanvasTexture(shade);
+  map.colorSpace = T.SRGBColorSpace;
+  map.wrapS = map.wrapT = T.RepeatWrapping;
+  map.anisotropy = 4;
+  const tunnelMats = (dark ? [0xb87471, 0x70698b, 0xd39a69, 0x8971a4] : [0x987dab, 0x679590, 0xdbb591, 0xbe8c9a])
+    .map(color => material(color, .73, { map, side: T.DoubleSide, emissive: color, emissiveIntensity: dark ? .18 : .14 }));
   const panelVertices = [];
+  const uv = [];
   const indices = [];
   const rings = [];
   for (let slice = 0; slice <= slices; slice++) {
@@ -230,6 +227,7 @@ function createTunnel(scene, batch, tunnel, dark) {
         .addScaledVector(frame.up, sin(angle) * radius * flare);
       row.push(vertex);
       panelVertices.push(vertex.x, vertex.y, vertex.z);
+      uv.push(facet * .35, part * (tunnel.end - tunnel.start) * .16);
     }
     rings.push(row);
     const entrance = slice === 0 || slice === slices;
@@ -238,19 +236,19 @@ function createTunnel(scene, batch, tunnel, dark) {
       frameMatrix(angle, frame);
       for (let stripe = 0; stripe < 5; stripe++) {
         const rim = ring(scene, radius * flare + stripe * .34, .22,
-          [materials.iron, gloss.copper, materials.black, gloss.glass, materials.zinc][stripe],
+          [materials.bone, gloss.copper, materials.iron, gloss.glass, materials.sulfur][stripe],
           center.clone().addScaledVector(frame.forward, stripe * (slice ? -.145 : .145)));
         rim.quaternion.copy(angle);
       }
     }
     if (slice % (dark ? 5 : 3) === 0 || entrance) {
-      const rib = dark ? materials.petrol : materials.zinc;
+      const rib = dark ? materials.copper : materials.bone;
       const glow = dark ? [bulbs.copper, bulbs.blue, bulbs.cyan][Math.floor(slice / 5) % 3] : bulbs.sulfur;
       for (let facet = 0; facet < panelCount; facet++) {
         strut(batch, row[facet], row[facet + 1], entrance ? .23 : .105, rib);
         if (facet % 2 === 0) {
           const bulb = row[facet].clone().lerp(center, .065);
-          batch.add(sphere, materials.black, bulb, [.26, .26, .26]);
+          batch.add(sphere, materials.iron, bulb, [.26, .26, .26]);
           batch.add(sphere, glow, bulb.clone().lerp(center, .03), [.145, .145, .145]);
         }
       }
@@ -267,6 +265,7 @@ function createTunnel(scene, batch, tunnel, dark) {
     geometry.addGroup(offset, indices.length - offset, (facet + 1) % tunnelMats.length);
   }
   geometry.setAttribute('position', new T.Float32BufferAttribute(panelVertices, 3));
+  geometry.setAttribute('uv', new T.Float32BufferAttribute(uv, 2));
   geometry.setIndex(indices);
   geometry.computeVertexNormals();
   mesh(scene, geometry, tunnelMats, v(0, 0, 0));
@@ -300,12 +299,12 @@ function signTexture(line, smallLine) {
   canvas.width = 768;
   canvas.height = 224;
   const context = canvas.getContext('2d');
-  context.fillStyle = '#1e323b';
+  context.fillStyle = '#324c70';
   context.beginPath();
   context.roundRect(4, 4, 760, 216, 14);
   context.fill();
   context.lineWidth = 6;
-  context.strokeStyle = '#c69b72';
+  context.strokeStyle = '#e7b878';
   context.beginPath();
   context.roundRect(15, 15, 738, 194, 9);
   context.stroke();
@@ -313,10 +312,10 @@ function signTexture(line, smallLine) {
   context.fillStyle = '#f5e8cf';
   context.font = 'bold 78px Helvetica, "Helvetica Neue", Arial, sans-serif';
   context.fillText(line, 384, 111);
-  context.fillStyle = '#e99556';
+  context.fillStyle = '#efc785';
   context.font = 'bold 28px Helvetica, "Helvetica Neue", Arial, sans-serif';
   context.fillText(smallLine, 384, 166);
-  context.fillStyle = '#738787';
+  context.fillStyle = '#d3996b';
   for (const x of [34, 734]) for (const y of [34, 190]) {
     context.beginPath();
     context.arc(x, y, 5, 0, TAU);
@@ -332,20 +331,17 @@ function deckFinish() {
   const tile = document.createElement('canvas');
   tile.width = tile.height = 256;
   const context = tile.getContext('2d');
-  context.fillStyle = '#b9c1af';
+  context.fillStyle = '#f2d8a7';
   context.fillRect(0, 0, 256, 256);
-  for (let y = -12; y <= 260; y += 26) {
-    for (let x = -12; x <= 270; x += 28) {
-      const startX = x + ((y + 12) / 26 % 2) * 14;
-      context.fillStyle = '#85988f';
-      context.beginPath();
-      context.ellipse(startX, y, 6.3, 1.7, Math.PI / 4, 0, TAU);
-      context.fill();
-      context.fillStyle = '#d7dbbd';
-      context.beginPath();
-      context.ellipse(startX - .65, y - .75, 5.5, 1.1, Math.PI / 4, 0, TAU);
-      context.fill();
-    }
+  context.fillStyle = '#7195a1';
+  for (let y=0; y<8; y++) for (let x=0; x<8; x++) {
+    if ((x+y)%2) context.fillRect(x*32,y*32,32,32);
+  }
+  context.strokeStyle = '#d6b796';
+  context.lineWidth = 1;
+  for (let line=0; line<=256; line+=32) {
+    context.beginPath();context.moveTo(line,0);context.lineTo(line,256);context.stroke();
+    context.beginPath();context.moveTo(0,line);context.lineTo(256,line);context.stroke();
   }
   const random = randomSource(81421);
   for (let i = 0; i < 8600; i++) {
@@ -355,9 +351,9 @@ function deckFinish() {
   const map = new T.CanvasTexture(tile);
   map.colorSpace = T.SRGBColorSpace;
   map.wrapS = map.wrapT = T.RepeatWrapping;
-  map.repeat.set(3, 1);
+  map.repeat.set(1, .3);
   map.anisotropy = 6;
-  return material(0x526a68, .67, { map, metalness: .37 });
+  return material(0xffffff, .81, { map, metalness: .05 });
 }
 
 function makeStation(scene, assets, random) {
@@ -367,20 +363,20 @@ function makeStation(scene, assets, random) {
   const plate = deckFinish();
   for (const side of [-1, 1]) {
     mesh(station, cube, materials.iron, v(side * 4.6, -.63, 1), [5.9, .82, 35]);
-    mesh(station, cube, materials.black, v(side * 4.72, -1.06, 1), [5.6, .22, 35]);
+    mesh(station, cube, materials.copper, v(side * 4.72, -1.06, 1), [5.6, .22, 35]);
     mesh(station, cube, materials.sulfur, v(side * 1.72, -.16, 1), [.13, .063, 34.6]);
     for (let i = 0; i < 24; i++) {
       const z = -15.4 + i * 1.43;
-      mesh(station, cube, i % 4 ? plate : materials.black, v(side * 4.61, -.19, z), [5.42, .09, 1.37]);
+      mesh(station, cube, plate, v(side * 4.61, -.19, z), [5.42, .09, 1.37]);
       if (i % 3 === 0) mesh(station, cube, materials.bone, v(side * 1.95, -.124, z), [.33, .018, .064]).rotation.y = side * -.46;
     }
     for (let z = -14; z <= 16; z += 3.75) {
-      mesh(station, cylinder, materials.zinc, v(side * 7.4, .80, z), [.091, 1.95, .091]);
+      mesh(station, cylinder, materials.bone, v(side * 7.4, .80, z), [.102, 1.95, .102]);
       mesh(station, sphere, bulbs.sulfur, v(side * 7.4, 1.78, z), [.109, .067, .109]);
       mesh(station, cube, materials.black, v(side * 7.4, -.15, z), [.38, .24, .38]);
     }
     for (const y of [.67, 1.41]) {
-      pipe(station, [v(side * 7.4, y, -14), v(side * 7.4, y, 1), v(side * 7.4, y, 16)], .054, y > 1 ? materials.bone : materials.black);
+      pipe(station, [v(side * 7.4, y, -14), v(side * 7.4, y, 1), v(side * 7.4, y, 16)], .057, y > 1 ? materials.bone : materials.glass);
     }
     cloud(scene, assets.clouds, v(side * 21, 3, 49), 11, random, 1);
   }
@@ -391,25 +387,20 @@ function makeStation(scene, assets, random) {
         const a = i * PI / 16;
         arch.push(v(4.5 * cos(a), 1.7 + 4.9 * sin(a), z + depth));
       }
-      pipe(station, arch, .145, materials.iron, 40);
+      pipe(station, arch, .159, depth<0 ? materials.iron : materials.copper, 40);
       for (let i = 0; i < arch.length; i++) {
         const point = arch[i];
-        mesh(station, cube, i % 2 ? materials.zinc : materials.black, v(point.x, point.y, z), [.22, .24, 1.07]);
+        mesh(station, cube, i % 2 ? materials.bone : materials.glass, v(point.x, point.y, z), [.22, .24, 1.07]);
         if (i % 4 === 2) mesh(station, cube, bulbs.sulfur, v(point.x * .965, point.y - .11, point.z), [.30, .12, .33]).rotation.z = (i - 8) * .16;
       }
     }
     for (const side of [-1, 1]) {
-      mesh(station, cube, materials.iron, v(side * 4.53, .76, z), [.63, 1.92, 1.3]);
-      mesh(station, cube, materials.black, v(side * 4.53, .05, z), [.99, .28, 1.58]);
+      mesh(station, cube, materials.copper, v(side * 4.53, .76, z), [.63, 1.92, 1.3]);
+      mesh(station, cube, materials.bone, v(side * 4.53, .05, z), [.99, .28, 1.58]);
     }
   }
   const sign = new T.MeshBasicMaterial({ map: signTexture('CLOUD NINE', 'RIDE STATION'), transparent: true, side: T.DoubleSide, depthWrite: false });
   mesh(station, new T.PlaneGeometry(5.6, 1.64), sign, v(0, 6.64, -12.39));
-  const models = assets.models;
-  placeModel(station, models['portable-generator'], v(5.2, .58, -5.9), 1.91, [0, -.66, 0]);
-  placeModel(station, models['portable-generator'], v(-5.4, .58, 8.4), 1.42, [0, -.17, 0]);
-  placeModel(station, models['security-camera-01'], v(4.92, 2.02, -12.6), 1.42, [.08, -.60, 0]);
-  placeModel(station, models['modular-industrial-pipes-01'], v(-5.4, .87, -9.8), 2.1, [0, .5, 0], 'modular_industrial_pipes_01_pipe04');
 }
 
 const paintedSphere = new T.SphereGeometry(1, 48, 32);
@@ -459,111 +450,38 @@ function relayGate(scene, batch, distance, radius) {
   }
 }
 
-function tower(scene, batch, bed, height, radius) {
-  const top = bed.clone().add(v(0, height, 0));
-  batch.add(cylinder, materials.iron, bed.clone().lerp(top, .51), [radius * .20, height, radius * .20]);
-  const legs = [v(-1,0,-1), v(-1,0,1), v(1,0,1), v(1,0,-1)];
-  const at = (leg, t) => bed.clone().add(v(leg.x * radius * (1 - t * .42), height * t, leg.z * radius * (1 - t * .42)));
-  for (let i = 0; i < legs.length; i++) {
-    const leg = legs[i], other = legs[(i + 1) % legs.length];
-    strut(batch, at(leg, 0), at(leg, 1), .16, materials.iron);
-    for (let section = 0; section < 5; section++) {
-      const start = section / 5, end = (section + 1) / 5;
-      strut(batch, at(leg, start), at(other, end), .09, materials.zinc);
-      strut(batch, at(other, start), at(leg, start), .11, materials.black);
-    }
-    batch.add(sphere, i % 2 ? bulbs.sulfur : bulbs.cyan, at(leg, 1), [.19, .17, .19]);
-  }
-  mesh(scene, cylinder, materials.petrol, top, [radius * 1.5, .52, radius * 1.5]);
-  mesh(scene, cylinder, materials.copper, top.clone().add(v(0, .29, 0)), [radius * 1.49, .1, radius * 1.49]);
-  for (let i = 0; i < 6; i++) {
-    const a = i * TAU / 6;
-    const tip = top.clone().addScaledVector(v(cos(a), 0, sin(a)), radius * 1.48).add(v(0, .54, 0));
-    strut(batch, tip, tip.clone().add(v(0, .68, 0)), .075, materials.black);
-    batch.add(sphere, bulbs.copper, tip.clone().add(v(0, .73, 0)), [.11, .11, .11]);
-  }
-  return top;
-}
-
-function populate(scene, batch, assets, random) {
+function populateAir(scene, batch, assets, random) {
   const floats = [];
-  const float = (object, amplitude, period, shell) => {
-    floats.push({ object, shell, y: object.position.y, angle: object.rotation.z, amplitude, period, phase: random() * TAU });
-  };
-  const { models, paint, clouds } = assets;
-  const towerSites = [
-    [[27, 0, -7], 5.1, 20.8, 0, 'security-camera-01', 16.6, [.12, -.68, -.23], 4.6],
-    [[-27, 3, -11], 3.9, 18, 2, 'old-drill-press', 16.0, [-.01, -.21, .17], 6.0],
-    [[47, 18, -53], 5.1, 22, 1, 'old-military-compressor', 14, [0, .52, -.08], 3.0],
-    [[117, -36, -151], 6, 33, 0, 'portable-generator', 19, [.13, -.50, .08], 4.0],
-    [[202, 3, -68], 4.6, 32, 1, 'old-drill-press', 18, [.06, .92, -.14], 6.3],
-    [[141, 1, -54], 4.4, 19, 3, 'security-camera-01', 18.5, [0, 1.89, .15], 4.4],
-    [[188, -27, 33], 5.2, 20, 2, 'old-military-compressor', 19, [.05, -.93, -.12], 3.3],
-    [[115, 5, 117], 6, 21, 0, 'portable-generator', 21, [0, 2.8, -.14], 5.1],
-    [[25, 9, 147], 4.5, 15, 3, 'old-military-compressor', 18, [0, 2.2, 0], 4.3],
-    [[-33, -8, 86], 4.5, 20, 1, 'security-camera-01', 15, [.12, 1.2, -.11], 3.9],
-  ];
-  const platforms = towerSites.map(([position, radius, height, tint, kind, diameter, rotate, elevation], index) => {
-    const bed = v(...position);
-    island(scene, batch, bed.clone().add(v(0, -2, 0)), radius * 1.52, random, tint);
-    cloud(scene, clouds, bed.clone().add(v(radius * -.75, -3.7, 3)), radius * 1.57, random, index);
-    const platform = tower(scene, batch, bed, height, radius);
-    const equipment = placeModel(scene, models[kind], platform.clone().add(v(0, elevation, 0)), diameter, rotate);
-    if (kind === 'security-camera-01') float(equipment, .23, 8.5);
-    for (const side of [-1, 1]) {
-      const pipePosition = platform.clone().add(v(side * radius * .84, -.9, radius * .6));
-      placeModel(scene, models['modular-industrial-pipes-01'], pipePosition, radius * 1.48, [.14, side * 1.4, .21],
-        'modular_industrial_pipes_01_pipe0' + (side === -1 ? 2 : 4));
-    }
-    return platform;
-  });
-  for (const [a, b, sag] of [[0, 2, 9], [3, 4, 16], [4, 5, 13], [7, 8, 12], [8, 9, 9]]) {
-    const start = platforms[a], finish = platforms[b];
-    pipe(scene, [start, start.clone().lerp(finish, .3).add(v(0, -sag * .79, 0)),
-      start.clone().lerp(finish, .7).add(v(0, -sag, 0)), finish], .071, materials.black, 32);
-  }
   const spheres = [
-    [31, 48, -44, 8.8, 1, -.31, true], [49, 46, -7, 6.8, 0, .45, false],
-    [-15, 44, -19, 6.8, 2, -.32, true], [12, 38, -34, 3.05, 0, .3, false],
-    [-42, 37, -48, 10, 3, .47, false], [26, 63, -87, 7.1, 2, -.68, true],
-    [63, 76, -80, 4.5, 1, .51, false], [83, 45, -121, 8.0, 0, .35, false],
-    [111, 26, -162, 9.3, 1, -.28, true], [149, 12, -106, 5.3, 3, .62, false],
-    [180, 71, -118, 12, 2, .52, true], [155, 62, -68, 5.4, 0, -.58, false],
-    [126, 73, -40, 8.0, 1, .81, true], [204, 44, -27, 8.7, 3, -.43, false],
-    [183, 35, 41, 9.3, 0, -.39, true], [143, 29, 36, 6.2, 2, .41, false],
-    [120, 43, 105, 5.2, 2, .63, false], [88, 38, 114, 7.5, 1, .43, true],
-    [47, 70, 92, 10.3, 0, -.49, true], [13, 48, 159, 9, 2, -.43, false],
-    [-15, 38, 123, 6.7, 3, .34, true], [-30, 41, 62, 6.2, 1, .31, false],
-    [-16, 22, 20, 3.9, 3, -.3, false], [19, 17, 68, 4.3, 0, .49, true],
+    [33, 61, -46, 7.8, 1, -.31, true], [49, 45, -2, 5.3, 0, .45, false],
+    [-19, 44, -23, 6.2, 2, -.32, true], [8, 41, -38, 2.25, 3, .3, false],
+    [56, 93, -121, 10, 3, .47, false], [111, 56, -153, 7.1, 2, -.68, true],
+    [150, 36, -176, 4.5, 1, .51, false], [173, 53, -82, 8.2, 0, .35, false],
+    [234, 54, -145, 8.6, 1, -.28, true], [270, 36, -70, 5.3, 3, .62, false],
+    [318, 64, -110, 7.4, 2, .52, true], [371, 80, -47, 8.8, 0, -.58, false],
+    [311, 77, 40, 8, 1, .81, true], [260, 54, 75, 7.5, 3, -.43, false],
+    [199, 56, 112, 9.3, 0, -.39, true], [98, 78, 130, 9.2, 2, .41, false],
+    [26, 45, 167, 8.1, 2, .63, false], [-39, 30, 78, 6.5, 1, .43, true],
   ];
   for (const [x, y, z, size, color, tilt, ringed] of spheres) {
-    const { unit, shell } = stripedSphere(scene, paint, v(x, y, z), size, color, tilt, ringed);
-    float(unit, .48 + random() * .72, 7 + random() * 6, shell);
+    const { unit, shell } = stripedSphere(scene, assets.paint, v(x, y, z), size, color, tilt, ringed);
+    floats.push({ object:unit, shell, y, angle:tilt, amplitude:.48+random()*.70, period:7+random()*6, phase:random()*TAU });
   }
-  relayGate(scene, batch, tunnels[0].start - 14.5, 5.2);
-  relayGate(scene, batch, tunnels[1].end + 16, 5.2);
+  relayGate(scene, batch, tunnels[0].start - 12.5, 5.5);
+  relayGate(scene, batch, tunnels[1].end + 12.5, 5.7);
   for (const [x, y, z, scale, variant] of [
-    [21, 91, -161, 27, 1], [75, 22, -154, 28, 0], [104, 40, -109, 16, 3],
-    [6, 13, -79, 17, 2], [108, 53, 84, 19, 0], [37, 30, 81, 15, 2],
-  ]) {
-    cloud(scene, clouds, v(x, y, z), scale, random, variant);
+    [35, 86, -130, 23, 1], [45, 41, -126, 16, 0], [98, 49, -188, 25, 3],
+    [12, 9, -81, 17, 2], [160, 85, -87, 34, 0], [268, 59, -189, 32, 2],
+    [338, 46, 77, 19, 2], [116, 61, 99, 15, 0], [42, 37, 86, 18, 2],
+  ]) cloud(scene, assets.clouds, v(x,y,z), scale, random, variant);
+  for (let i = 0; i < 85; i++) {
+    const position = v(-160 + random() * 690, -57 + random() * 192, -310 + random() * 617);
+    const size = 7 + random() * 24;
+    if (clearanceAt(position.x, position.y, position.z) > size * 1.6 + 12) cloud(scene, assets.clouds, position, size, random, i);
   }
-  for (let i = 0; i < 99; i++) {
-    const position = v(-175 + random() * 540, -77 + random() * 205, -290 + random() * 562);
-    const size = 7 + random() * 27;
-    if (clearanceAt(position.x, position.y, position.z) > size * 1.5 + 13) cloud(scene, clouds, position, size, random, i);
-  }
-  for (let i = 0; i < 41; i++) {
-    const position = v(-185 + random() * 510, -40 - random() * 47, -245 + random() * 519);
-    cloud(scene, clouds, position, 16 + random() * 23, random, i);
-  }
-  const surfaces = [materials.copper, materials.sulfur, materials.petrol, materials.zinc, materials.bone];
-  for (let i = 0; i < 167; i++) {
-    const position = pointAt(random() * trackLength).add(v((random() - .5) * 125, (random() - .5) * 80, (random() - .5) * 115));
-    if (clearanceAt(position.x, position.y, position.z) < 13) continue;
-    const size = .16 + random() ** 2 * .96;
-    const rotation = new T.Quaternion().setFromEuler(new T.Euler(random() * 2, random() * TAU, random() * TAU));
-    batch.add(i % 3 ? cube : gem, surfaces[i % 5], position, [size * 1.12, size * .62, size], rotation);
+  for (let i = 0; i < 28; i++) {
+    const position = v(-157 + random() * 650, -34 - random() * 47, -245 + random() * 545);
+    cloud(scene, assets.clouds, position, 18 + random() * 23, random, i);
   }
   return floats;
 }
@@ -608,14 +526,16 @@ export async function buildWorld() {
   makeTrack(scene, batch);
   makeStation(scene, assets, random);
   tunnels.forEach((tunnel, index) => createTunnel(scene, batch, tunnel, index === 1));
-  const floats = populate(scene, batch, assets, random);
+  const floats = populateAir(scene, batch, assets, random);
+  const animateParade = buildParade(scene, assets.models, random);
   batch.flush();
   const cart = makeCart(scene);
   return {
     scene,
-    update(frame, time) {
+    update(frame, time, dt) {
       cart.position.copy(frame.point);
       frameMatrix(cart.quaternion, frame);
+      animateParade(time, dt);
       for (const { object, shell, y, angle, amplitude, period, phase } of floats) {
         const motion = time * TAU / period + phase;
         object.position.y = y + sin(motion) * amplitude;
