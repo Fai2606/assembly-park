@@ -1,5 +1,5 @@
 import { MathUtils } from '../vendor/three.module.min.js';
-import { tangentAt, trackLength, zoneAt } from './track.js';
+import { tangentAt, trackLength, zoneAt } from './track.js?v=2';
 
 const dwellSeconds = 3.2;
 const normalRate = 2.5;

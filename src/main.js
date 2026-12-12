@@ -1,7 +1,7 @@
 import * as T from '../vendor/three.module.min.js';
-import { buildMap, frameAt, pointAt, zoneAt } from './track.js';
-import { Ride } from './ride.js';
-import { buildWorld } from './world.js';
+import { buildMap, frameAt, pointAt, zoneAt } from './track.js?v=2';
+import { Ride } from './ride.js?v=2';
+import { buildWorld } from './world.js?v=2';
 import { createLook, pitchLimit } from './look.js';
 
 const element = id => document.getElementById(id);

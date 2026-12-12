@@ -1,5 +1,5 @@
 import * as T from '../vendor/three.module.min.js';
-import { clearanceAt, frameAt, pointAt, trackLength, tunnels } from './track.js';
+import { clearanceAt, frameAt, pointAt, trackLength, tunnels } from './track.js?v=2';
 import { loadScenery, makeReflections, placeModel } from './scenery.js';
 
 const { PI, sin, cos } = Math;
