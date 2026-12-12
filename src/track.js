@@ -2,33 +2,50 @@ import { CatmullRomCurve3, MathUtils, Vector3 } from '../vendor/three.module.min
 
 const control = [
   [0, 16, 48], [0, 16, 24], [0, 20, -1], [3, 38, -28],
-  [17, 74, -57], [41, 88, -83], [64, 61, -106], [83, 17, -125],
-  [96, 5, -130], [109, 4, -130],
+  [13, 62, -53], [25, 73, -74], [36, 62, -83], [44, 32, -87],
+  [51, 10, -87.5], [57, 5, -87.5], [63, 4.8, -87],
 ];
 const firstLoopIndex = control.length - 1;
-const loopPoints = 32;
-const loopHeights = [53, 57, 52, 57, 51];
-const laneAdvance = 39;
-const sideAdvance = 6.6;
-for (const [loop, height] of loopHeights.entries()) {
-  for (let step = 1; step <= loopPoints; step++) {
-    const progress = step / loopPoints;
-    const theta = progress * Math.PI * 2;
-    const offset = loop + progress;
-    control.push([
-      109 + offset * laneAdvance + 24 * Math.sin(theta) - 1.65 * Math.sin(2 * theta),
-      4 + height * (1 - Math.cos(theta)) / 2,
-      -130 + offset * sideAdvance + .8 * Math.sin(theta),
-    ]);
-  }
+const loopPointCount = 40;
+for (let step = 1; step <= loopPointCount; step++) {
+  const progress = step / loopPointCount;
+  const theta = progress * Math.PI * 2;
+  control.push([
+    63 + 31 * progress + 23 * Math.sin(theta) - 1.6 * Math.sin(2 * theta),
+    4.8 + 50 * (1 - Math.cos(theta)) / 2,
+    -87 + 9 * progress + .85 * Math.sin(theta),
+  ]);
 }
 const exitLoopIndex = control.length - 1;
+
 control.push(
-  [322, 4, -94], [347, 12, -85], [368, 31, -64], [366, 61, -28],
-  [338, 69, 15], [301, 49, 45], [259, 23, 61], [222, 9, 72],
-  [192, 7, 83], [170, 22, 105], [143, 46, 132], [98, 66, 155],
-  [54, 54, 154], [17, 33, 139], [-7, 20, 119], [-13, 16, 101],
-  [-11, 16, 82], [-3, 16, 67],
+  [104, 7, -76], [109, 22, -69], [107, 44, -55],
+  [105.5, 60, -42], [109.2, 68.3, -36.5], [111.9, 69.8, -34.9],
+);
+
+const spiral = {
+  x: 105, z: -12, top: 70, bottom: 15, turns: 2.5, innerRadius: 23.5, outerRadius: 30.5,
+};
+const spiralStartIndex = control.length;
+const spiralPointCount = 84;
+for (let step = 0; step <= spiralPointCount; step++) {
+  const progress = step / spiralPointCount;
+  const angle = -1.12 + spiral.turns * Math.PI * 2 * progress;
+  const radius = MathUtils.lerp(spiral.innerRadius, spiral.outerRadius, progress);
+  control.push([
+    spiral.x + Math.cos(angle) * radius,
+    MathUtils.lerp(spiral.top, spiral.bottom, progress),
+    spiral.z + Math.sin(angle) * radius,
+  ]);
+}
+const spiralEndIndex = control.length - 1;
+
+control.push(
+  [81, 12, 11], [69, 7, 9], [57, 8, 13], [46, 16, 26],
+  [40, 28, 46], [34, 36, 66], [24, 39, 83], [6, 32, 96],
+  [-8, 24, 99], [-17, 19, 97], [-23, 16.3, 90], [-24, 16, 82],
+  [-19, 16, 76], [-10, 16, 73], [-3.3, 16, 69],
+  [0, 16, 64], [0, 16, 58],
 );
 
 export const curve = new CatmullRomCurve3(control.map(values => new Vector3(...values)), true);
@@ -43,26 +60,27 @@ export function distanceAtControl(index) {
   return MathUtils.lerp(lengths[lower], lengths[lower + 1], fraction - lower);
 }
 
-export const zones = [
-  { name: 'Cloud Nine Station', start: 0 },
-  { name: 'The Conservatory Lift', start: distanceAtControl(1.5) },
-  { name: 'The Big Drop', start: distanceAtControl(5) },
-  ...loopHeights.map((_, index) => ({
-    name: `Loop ${index + 1} of ${loopHeights.length}`,
-    start: distanceAtControl(firstLoopIndex + index * loopPoints),
-    inversion: true,
-  })),
-  { name: 'Polka-Dot Tunnel', start: distanceAtControl(exitLoopIndex + .6), end: distanceAtControl(exitLoopIndex + 3.43) },
-  { name: 'The Rooftop Parade', start: distanceAtControl(exitLoopIndex + 3.43) },
-  { name: 'Lantern Grotto', start: distanceAtControl(exitLoopIndex + 7.57), end: distanceAtControl(exitLoopIndex + 10.15) },
-  { name: 'The Floating Gardens', start: distanceAtControl(exitLoopIndex + 10.15) },
-  { name: 'Cloud Nine Station', start: distanceAtControl(control.length - 3.6) },
-];
-export const tunnels = zones.filter(zone => zone.end);
 export const loopRun = {
   start: distanceAtControl(firstLoopIndex),
   end: distanceAtControl(exitLoopIndex),
 };
+export const treeSpiral = {
+  ...spiral, start: distanceAtControl(spiralStartIndex), end: distanceAtControl(spiralEndIndex),
+};
+export const zones = [
+  { name: 'Cloud Nine Station', start: 0 },
+  { name: 'The Conservatory Lift', start: distanceAtControl(1.5) },
+  { name: 'The Big Drop', start: distanceAtControl(5) },
+  { name: 'The Vertical Loop', start: loopRun.start, inversion: true },
+  { name: 'Polka-Dot Tunnel', start: loopRun.end, end: distanceAtControl(exitLoopIndex + 3.6) },
+  { name: 'The Treetop Approach', start: distanceAtControl(exitLoopIndex + 3.6) },
+  { name: 'The Great Tree Spiral', start: treeSpiral.start, spiral: true },
+  { name: 'The Rooftop Parade', start: treeSpiral.end },
+  { name: 'Lantern Grotto', start: distanceAtControl(spiralEndIndex + 2.4), end: distanceAtControl(spiralEndIndex + 4.6) },
+  { name: 'The Parade Avenue', start: distanceAtControl(spiralEndIndex + 4.6) },
+  { name: 'Cloud Nine Station', start: distanceAtControl(control.length - 3.6) },
+];
+export const tunnels = zones.filter(zone => zone.end);
 export const pointAt = (distance, target) => curve.getPointAt(wrapDistance(distance) / trackLength, target);
 export const tangentAt = (distance, target) => curve.getTangentAt(wrapDistance(distance) / trackLength, target);
 
@@ -88,15 +106,15 @@ export function frameAt(distance, frame = {}) {
   tangentAt(distance - 6, previous);
   tangentAt(distance + 6, next);
   turn.crossVectors(previous, next);
-  const stationBank = MathUtils.smoothstep(Math.min(wrapDistance(distance), trackLength - wrapDistance(distance)), 12, 42);
-  frame.bank = MathUtils.clamp(turn.y * 1.3, -.47, .47) * stationBank * (1 - loopFrame);
+  const stationBank = MathUtils.smoothstep(Math.min(along, trackLength - along), 12, 42);
+  frame.bank = MathUtils.clamp(-turn.y * 1.3, -.47, .47) * stationBank * (1 - loopFrame);
   frame.inversion = loopFrame;
   frame.right.applyAxisAngle(frame.forward, frame.bank);
   frame.up.applyAxisAngle(frame.forward, frame.bank);
   return frame;
 }
 
-const routeSamples = Array.from({ length: 384 }, (_, index) => pointAt(trackLength * index / 384));
+const routeSamples = Array.from({ length: 768 }, (_, index) => pointAt(trackLength * index / 768));
 
 export function clearanceAt(x, y, z) {
   let minimum = Infinity;

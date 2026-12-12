@@ -1,7 +1,7 @@
 import * as T from '../vendor/three.module.min.js';
-import { clearanceAt, frameAt, loopRun, trackLength, tunnels } from './track.js?v=3';
-import { loadScenery, makeReflections } from './scenery.js?v=3';
-import { buildParade } from './parade.js?v=3';
+import { clearanceAt, frameAt, loopRun, trackLength, tunnels } from './track.js?v=4';
+import { loadScenery, paintedRamp } from './scenery.js?v=4';
+import { buildParade } from './parade.js?v=4';
 
 const { PI, sin, cos } = Math;
 const TAU = PI * 2;
@@ -16,18 +16,15 @@ const dummy = new T.Object3D();
 const zeroRotation = new T.Quaternion();
 
 const colors = {
-  petrol: 0x4e8986, iron: 0x485485, black: 0x293854, zinc: 0x8a91a1,
-  copper: 0xcb775c, rail: 0xc45849, rust: 0xe9b488, blue: 0x507ba7,
-  glass: 0x6ba69c, cyan: 0xb5dcc7, sulfur: 0xe9b44d, vermilion: 0xd76945,
-  bone: 0xe4cda7, white: 0xf7e6c5,
+  petrol: 0x148875, iron: 0x422997, black: 0x29214f, zinc: 0x6262a5,
+  copper: 0xf7753c, rail: 0xd94136, rust: 0xf68956, blue: 0x2f71ce,
+  glass: 0x169e89, cyan: 0x61d7cd, sulfur: 0xf3be34, vermilion: 0xea5244,
+  bone: 0xf6e6ae, white: 0xfff3d0,
 };
-const material = (color, roughness = .55, options = {}) => new T.MeshStandardMaterial({ color, roughness, ...options });
-const materials = Object.fromEntries(Object.entries(colors).map(([name, color]) => [name, material(color, .56, { metalness: .2 })]));
-const gloss = Object.fromEntries(['copper', 'rail', 'blue', 'glass', 'sulfur', 'petrol', 'vermilion'].map(name => [
-  name, material(colors[name], .29, { metalness: .29 }),
-]));
+const material = (color, options = {}) => new T.MeshToonMaterial({ color, gradientMap: paintedRamp, ...options });
+const materials = Object.fromEntries(Object.entries(colors).map(([name, color]) => [name, material(color)]));
 const bulbs = Object.fromEntries(['copper', 'sulfur', 'cyan', 'white', 'blue'].map(name => [
-  name, material(colors[name], .42, { emissive: colors[name], emissiveIntensity: .96 }),
+  name, material(colors[name], { emissive: colors[name], emissiveIntensity: .45 }),
 ]));
 
 function randomSource(seed) {
@@ -90,10 +87,10 @@ function setSky(scene) {
     side: T.BackSide,
     depthWrite: false,
     uniforms: {
-      zenith: { value: new T.Color(0x4c92b4) },
-      horizon: { value: new T.Color(0x92d0d3) },
-      nadir: { value: new T.Color(0xe2b7b8) },
-      halo: { value: new T.Color(0xffddad) },
+      zenith: { value: new T.Color(0x1076ce) },
+      horizon: { value: new T.Color(0x61bee9) },
+      nadir: { value: new T.Color(0x309fd8) },
+      halo: { value: new T.Color(0xffedbd) },
     },
     vertexShader: `
       varying vec3 direction;
@@ -106,23 +103,21 @@ function setSky(scene) {
       varying vec3 direction;
       void main() {
         vec3 ray = normalize(direction);
-        vec3 c = mix(horizon, zenith, smoothstep(-0.04, 0.69, ray.y));
-        c = mix(c, nadir, smoothstep(0.04, 0.89, -ray.y));
-        float sun = max(0.0, dot(ray, normalize(vec3(-0.57, 0.32, -0.7))));
-        c = mix(c, halo, pow(sun, 7.0) * 0.51 + smoothstep(0.996, 0.9986, sun) * 0.52);
+        vec3 c = mix(horizon, zenith, smoothstep(-0.05, 0.66, ray.y));
+        c = mix(c, nadir, smoothstep(0.04, 0.84, -ray.y));
+        float sun = max(0.0, dot(ray, normalize(vec3(-0.57, 0.39, -0.7))));
+        c = mix(c, halo, pow(sun, 14.0) * 0.075 + smoothstep(0.9991, 0.9994, sun) * 0.84);
         gl_FragColor = vec4(c, 1.0);
         #include <colorspace_fragment>
       }`,
   });
-  mesh(scene, new T.SphereGeometry(714, 32, 20), sky, v(170, 16, 0)).renderOrder = -10;
-  scene.fog = new T.FogExp2(0xa7ccce, .0023);
-  scene.environment = makeReflections();
-  scene.environmentIntensity = .58;
-  scene.add(new T.HemisphereLight(0xe1f5f4, 0xb297af, 2.04));
-  const key = new T.DirectionalLight(0xffe7c1, 2.55);
+  mesh(scene, new T.SphereGeometry(695, 32, 20), sky, v(60, 22, 0)).renderOrder = -10;
+  scene.fog = new T.FogExp2(0x7ec8ef, .00148);
+  scene.add(new T.HemisphereLight(0xfff4df, 0x8e95df, 1.52));
+  const key = new T.DirectionalLight(0xfff1d2, 1.85);
   key.position.set(-90, 145, 80);
   scene.add(key);
-  const rim = new T.DirectionalLight(0xaae5f7, 1.05);
+  const rim = new T.DirectionalLight(0x95caff, .59);
   rim.position.set(135, 90, -30);
   scene.add(rim);
 }
@@ -142,17 +137,18 @@ function ring(parent, radius, tube, surface, position, rotation) {
 }
 
 function makeTrack(scene, batch) {
-  const frames = Array.from({ length: 1310 }, (_, i) => frameAt(trackLength * i / 1310));
+  const railSegments = Math.ceil(trackLength * 1.3);
+  const frames = Array.from({ length: railSegments }, (_, i) => frameAt(trackLength * i / railSegments));
   const sampledRail = (side, below, radius, surface) => {
     const points = frames.map(({ point, right, up }) => point.clone().addScaledVector(right, side).addScaledVector(up, below));
     const path = new T.CatmullRomCurve3(points, true);
-    mesh(scene, new T.TubeGeometry(path, 1320, radius, 8, true), surface, v(0, 0, 0));
+    mesh(scene, new T.TubeGeometry(path, railSegments, radius, 8, true), surface, v(0, 0, 0));
   };
-  sampledRail(-1.03, .04, .16, gloss.rail);
-  sampledRail(1.03, .04, .16, gloss.rail);
-  sampledRail(-1.03, .14, .071, materials.rust);
-  sampledRail(1.03, .14, .071, materials.rust);
-  sampledRail(0, -.42, .22, materials.iron);
+  sampledRail(-1.03, .04, .158, materials.rail);
+  sampledRail(1.03, .04, .158, materials.rail);
+  sampledRail(-1.03, .151, .056, materials.rust);
+  sampledRail(1.03, .151, .056, materials.rust);
+  sampledRail(0, -.43, .28, materials.iron);
   const tieCount = Math.ceil(trackLength / 1.8);
   const frame = {};
   const rotation = new T.Quaternion();
@@ -177,8 +173,8 @@ function makeTrack(scene, batch) {
     const foot = center.clone().add(v(0, -10 - 6 * (i % 3), 0));
     const left = center.clone().addScaledVector(frame.right, -1.2);
     const right = center.clone().addScaledVector(frame.right, 1.2);
-    strut(batch, left, foot, .13, materials.zinc);
-    strut(batch, right, foot, .13, materials.zinc);
+    strut(batch, left, foot, .17, materials.iron);
+    strut(batch, right, foot, .17, materials.iron);
     if (i % 2 === 0) {
       batch.add(sphere, materials.glass, foot, [.49, .68, .49]);
       batch.add(sphere, materials.sulfur, foot.clone().add(v(0, -.8, 0)), [.22, .3, .22]);
@@ -195,7 +191,7 @@ function createTunnel(scene, batch, tunnel, dark) {
   const c = shade.getContext('2d');
   c.fillStyle = '#fff6df';
   c.fillRect(0,0,256,256);
-  c.fillStyle = dark ? '#e5bd86' : '#db9eb7';
+  c.fillStyle = dark ? '#e9a34e' : '#bc76c5';
   for (let row = -1; row < 9; row++) for (let column = -1; column < 9; column++) {
     const x=column*32+(row%2)*16, y=row*32;
     c.beginPath();
@@ -208,8 +204,8 @@ function createTunnel(scene, batch, tunnel, dark) {
   map.colorSpace = T.SRGBColorSpace;
   map.wrapS = map.wrapT = T.RepeatWrapping;
   map.anisotropy = 4;
-  const tunnelMats = (dark ? [0xb87471, 0x70698b, 0xd39a69, 0x8971a4] : [0x987dab, 0x679590, 0xdbb591, 0xbe8c9a])
-    .map(color => material(color, .73, { map, side: T.DoubleSide, emissive: color, emissiveIntensity: dark ? .18 : .14 }));
+  const tunnelMats = (dark ? [0xd74e47, 0x63349f, 0xda883a, 0x6240b3] : [0x8751cb, 0x2a91a7, 0xf5c758, 0xb94297])
+    .map(color => material(color, { map, side: T.DoubleSide, emissive: color, emissiveIntensity: .15 }));
   const panelVertices = [];
   const uv = [];
   const indices = [];
@@ -236,7 +232,7 @@ function createTunnel(scene, batch, tunnel, dark) {
       frameMatrix(angle, frame);
       for (let stripe = 0; stripe < 5; stripe++) {
         const rim = ring(scene, radius * flare + stripe * .34, .22,
-          [materials.bone, gloss.copper, materials.iron, gloss.glass, materials.sulfur][stripe],
+          [materials.bone, materials.copper, materials.iron, materials.glass, materials.sulfur][stripe],
           center.clone().addScaledVector(frame.forward, stripe * (slice ? -.145 : .145)));
         rim.quaternion.copy(angle);
       }
@@ -299,23 +295,23 @@ function signTexture(line, smallLine) {
   canvas.width = 768;
   canvas.height = 224;
   const context = canvas.getContext('2d');
-  context.fillStyle = '#324c70';
+  context.fillStyle = '#33217c';
   context.beginPath();
   context.roundRect(4, 4, 760, 216, 14);
   context.fill();
   context.lineWidth = 6;
-  context.strokeStyle = '#e7b878';
+  context.strokeStyle = '#ffd35b';
   context.beginPath();
   context.roundRect(15, 15, 738, 194, 9);
   context.stroke();
   context.textAlign = 'center';
-  context.fillStyle = '#f5e8cf';
+  context.fillStyle = '#fff1cc';
   context.font = 'bold 78px Helvetica, "Helvetica Neue", Arial, sans-serif';
   context.fillText(line, 384, 111);
-  context.fillStyle = '#efc785';
+  context.fillStyle = '#ffd35b';
   context.font = 'bold 28px Helvetica, "Helvetica Neue", Arial, sans-serif';
   context.fillText(smallLine, 384, 166);
-  context.fillStyle = '#d3996b';
+  context.fillStyle = '#f26d65';
   for (const x of [34, 734]) for (const y of [34, 190]) {
     context.beginPath();
     context.arc(x, y, 5, 0, TAU);
@@ -331,13 +327,13 @@ function deckFinish() {
   const tile = document.createElement('canvas');
   tile.width = tile.height = 256;
   const context = tile.getContext('2d');
-  context.fillStyle = '#f2d8a7';
+  context.fillStyle = '#fff1cb';
   context.fillRect(0, 0, 256, 256);
-  context.fillStyle = '#7195a1';
+  context.fillStyle = '#389d9b';
   for (let y=0; y<8; y++) for (let x=0; x<8; x++) {
     if ((x+y)%2) context.fillRect(x*32,y*32,32,32);
   }
-  context.strokeStyle = '#d6b796';
+  context.strokeStyle = '#c3b393';
   context.lineWidth = 1;
   for (let line=0; line<=256; line+=32) {
     context.beginPath();context.moveTo(line,0);context.lineTo(line,256);context.stroke();
@@ -353,7 +349,7 @@ function deckFinish() {
   map.wrapS = map.wrapT = T.RepeatWrapping;
   map.repeat.set(1, .3);
   map.anisotropy = 6;
-  return material(0xffffff, .81, { map, metalness: .05 });
+  return material(0xffffff, { map });
 }
 
 function makeStation(scene, assets, random) {
@@ -377,6 +373,16 @@ function makeStation(scene, assets, random) {
     }
     for (const y of [.67, 1.41]) {
       pipe(station, [v(side * 7.4, y, -14), v(side * 7.4, y, 1), v(side * 7.4, y, 16)], .057, y > 1 ? materials.bone : materials.glass);
+    }
+    for (const z of [-13, 12]) {
+      const x = side * 6.35;
+      for (let course = 0; course < 9; course++) {
+        const color = [materials.iron, materials.copper, materials.sulfur][course % 3];
+        const width = course === 0 ? 1.26 : course === 8 ? 1.16 : .91;
+        mesh(station, cylinder, color, v(x, .43 + course * .84, z), [width, .845, width]);
+      }
+      mesh(station, cube, materials.iron, v(x, 7.81, z), [2.45, .53, 2.45]);
+      mesh(station, sphere, bulbs.sulfur, v(x, 8.21, z), [.34, .28, .34]);
     }
     cloud(scene, assets.clouds, v(side * 21, 3, 49), 11, random, 1);
   }
@@ -404,7 +410,6 @@ function makeStation(scene, assets, random) {
 }
 
 const paintedSphere = new T.SphereGeometry(1, 48, 32);
-const medallion = new T.CylinderGeometry(1, 1, .24, 26);
 
 function stripedSphere(scene, paint, position, size, index, tilt, ringed) {
   const unit = new T.Group();
@@ -413,21 +418,8 @@ function stripedSphere(scene, paint, position, size, index, tilt, ringed) {
   unit.scale.setScalar(size);
   scene.add(unit);
   const shell = mesh(unit, paintedSphere, paint[index % paint.length], v(0, 0, 0));
-  for (const end of [-1, 1]) {
-    mesh(unit, medallion, materials.iron, v(0, end * .955, 0), [.27, .29, .27]);
-    ring(unit, .235, .032, materials.zinc, v(0, end * 1.01, 0), [PI / 2, 0, 0]);
-    mesh(unit, sphere, index % 2 ? bulbs.cyan : bulbs.sulfur, v(0, end * 1.038, 0), [.084, .035, .084]);
-  }
   if (ringed) {
-    const gimbal = new T.Group();
-    gimbal.rotation.set(.86, -.3, .3);
-    unit.add(gimbal);
-    ring(gimbal, 1.31, .052, materials.iron, v(0, 0, 0));
-    ring(gimbal, 1.405, .021, materials.zinc, v(0, 0, -.054));
-    for (let i = 0; i < 6; i++) {
-      const a = i * TAU / 6;
-      mesh(gimbal, cube, i % 2 ? materials.zinc : materials.copper, v(cos(a) * 1.31, sin(a) * 1.31, 0), [.125, .125, .13]).rotation.z = a;
-    }
+    ring(unit, 1.28, .065, index % 2 ? materials.iron : materials.glass, v(0, 0, 0), [1.04, -.27, .31]);
   }
   return { unit, shell };
 }
@@ -453,54 +445,50 @@ function relayGate(scene, batch, distance, radius) {
 function populateAir(scene, batch, assets, random) {
   const floats = [];
   const spheres = [
-    [33, 61, -46, 7.8, 1, -.31, true], [49, 45, -2, 5.3, 0, .45, false],
-    [-19, 44, -23, 6.2, 2, -.32, true], [8, 41, -38, 2.25, 3, .3, false],
-    [56, 93, -121, 10, 3, .47, false], [111, 56, -153, 7.1, 2, -.68, true],
-    [150, 36, -176, 4.5, 1, .51, false], [173, 53, -82, 8.2, 0, .35, false],
-    [234, 54, -145, 8.6, 1, -.28, true], [270, 36, -70, 5.3, 3, .62, false],
-    [318, 64, -110, 7.4, 2, .52, true], [371, 80, -47, 8.8, 0, -.58, false],
-    [311, 77, 40, 8, 1, .81, true], [260, 54, 75, 7.5, 3, -.43, false],
-    [199, 56, 112, 9.3, 0, -.39, true], [98, 78, 130, 9.2, 2, .41, false],
-    [26, 45, 167, 8.1, 2, .63, false], [-39, 30, 78, 6.5, 1, .43, true],
+    [-20, 48, -12, 5.6, 2, -.32, true], [27, 48, -7, 4.4, 1, -.31, false],
+    [45, 66, -67, 5.5, 3, .47, false], [67, 37, -97, 5, 0, .55, false],
+    [138, 56, -35, 4.1, 2, -.68, true], [145, 31, 8, 5.2, 0, .35, false],
+    [90, 40, 57, 4.6, 3, -.28, true], [18, 39, 105, 4.5, 1, .62, false],
+    [-20, 27, 60, 4.2, 0, .41, false],
   ];
   for (const [x, y, z, size, color, tilt, ringed] of spheres) {
+    if (clearanceAt(x, y, z) < size * (ringed ? 1.38 : 1) + 3.5) continue;
     const { unit, shell } = stripedSphere(scene, assets.paint, v(x, y, z), size, color, tilt, ringed);
-    floats.push({ object:unit, shell, y, angle:tilt, amplitude:.48+random()*.70, period:7+random()*6, phase:random()*TAU });
+    floats.push({ object: unit, shell, y, angle: tilt, amplitude: .48 + random() * .70, period: 7 + random() * 6, phase: random() * TAU });
   }
-  relayGate(scene, batch, tunnels[0].start - 12.5, 5.5);
-  relayGate(scene, batch, tunnels[1].end + 12.5, 5.7);
+  for (const tunnel of tunnels) relayGate(scene, batch, tunnel.start - 5.8, 5.2);
   for (const [x, y, z, scale, variant] of [
-    [35, 86, -130, 23, 1], [45, 41, -126, 16, 0], [98, 49, -188, 25, 3],
-    [12, 9, -81, 17, 2], [160, 85, -87, 34, 0], [268, 59, -189, 32, 2],
-    [338, 46, 77, 19, 2], [116, 61, 99, 15, 0], [42, 37, 86, 18, 2],
-  ]) cloud(scene, assets.clouds, v(x,y,z), scale, random, variant);
-  for (let i = 0; i < 85; i++) {
-    const position = v(-160 + random() * 690, -57 + random() * 192, -310 + random() * 617);
-    const size = 7 + random() * 24;
-    if (clearanceAt(position.x, position.y, position.z) > size * 1.6 + 12) cloud(scene, assets.clouds, position, size, random, i);
+    [-61, 56, -112, 20, 0], [33, 104, -151, 24, 1], [93, 82, -115, 14, 0],
+    [169, 74, -82, 31, 0], [188, 42, 59, 26, 3], [18, 58, 146, 18, 2],
+  ]) cloud(scene, assets.clouds, v(x, y, z), scale, random, variant);
+  for (let i = 0; i < 26; i++) {
+    const position = v(-165 + random() * 500, 25 + random() * 99, -260 + random() * 440);
+    const size = 9 + random() * 22;
+    if (clearanceAt(position.x, position.y, position.z) > size * 1.8 + 32) cloud(scene, assets.clouds, position, size, random, i);
   }
-  for (let i = 0; i < 28; i++) {
-    const position = v(-157 + random() * 650, -34 - random() * 47, -245 + random() * 545);
-    cloud(scene, assets.clouds, position, 18 + random() * 23, random, i);
+  for (let i = 0; i < 15; i++) {
+    const position = v(-110 + random() * 360, -37 - random() * 33, -142 + random() * 320);
+    cloud(scene, assets.clouds, position, 14 + random() * 16, random, i);
   }
   return floats;
 }
 
 
-function makeCart(scene) {
+function makeCart(scene, body, hood) {
   const cart = new T.Group();
   cart.scale.set(.9, .86, 1.03);
   scene.add(cart);
-  mesh(cart, paintedSphere, gloss.rail, v(0, .65, -.73), [1.07, .56, 1.88]);
-  mesh(cart, paintedSphere, gloss.petrol, v(0, .91, -1.25), [.95, .5, 1.26]);
-  pipe(cart, [v(0, 1.37, -.68), v(0, 1.423, -1.25), v(0, 1.352, -1.93), v(0, 1.13, -2.34)], .023, materials.copper);
+  mesh(cart, paintedSphere, body, v(0, .65, -.73), [1.07, .56, 1.88]);
+  mesh(cart, paintedSphere, hood, v(0, .91, -1.25), [.95, .5, 1.26]);
+  const stripes = [v(0, 1.37, -.68), v(0, 1.423, -1.25), v(0, 1.352, -1.93), v(0, 1.13, -2.34)];
+  for (const x of [-.16, .16]) pipe(cart, stripes.map(point => point.clone().add(v(x, -.014, 0))), .054, materials.bone);
   mesh(cart, sphere, materials.iron, v(0, .92, .05), [.78, .37, .9]);
   mesh(cart, sphere, materials.petrol, v(0, 1.12, .7), [.79, .71, .26]);
   mesh(cart, sphere, materials.zinc, v(0, 1.35, .68), [.62, .2, .26]);
   const lapBar = [v(-.87, .79, -.13), v(-.73, 1.22, -.41), v(0, 1.27, -.72), v(.73, 1.22, -.41), v(.87, .79, -.13)];
-  pipe(cart, lapBar, .075, gloss.sulfur);
+  pipe(cart, lapBar, .075, materials.sulfur);
   for (const side of [-1, 1]) {
-    mesh(cart, sphere, gloss.glass, v(side, .51, -.57), [.22, .25, 1.32]);
+    mesh(cart, sphere, materials.iron, v(side, .51, -.57), [.22, .25, 1.32]);
     mesh(cart, sphere, bulbs.sulfur, v(side * .67, .84, -2.04), [.19, .11, .2]);
     const panel = [v(side * .42, 1.26, -.72), v(side * .51, 1.34, -1.26), v(side * .47, 1.28, -1.82), v(side * .32, 1.20, -2.17)];
     pipe(cart, panel, .018, materials.zinc, 23);
@@ -529,12 +517,25 @@ export async function buildWorld() {
   const floats = populateAir(scene, batch, assets, random);
   const animateParade = buildParade(scene, assets.models, random);
   batch.flush();
-  const cart = makeCart(scene);
+  const park = scene.getObjectByName('Parade scenery');
+  const overviewBounds = new T.Box3().setFromObject(park ?? scene);
+  const cart = makeCart(scene, materials.sulfur, materials.blue);
+  const trailing = [
+    makeCart(scene, materials.rail, materials.iron),
+    makeCart(scene, materials.glass, materials.copper),
+  ];
+  const trailingFrame = {};
   return {
     scene,
-    update(frame, time, dt) {
+    overviewBounds,
+    update(frame, time, dt, distance = 0) {
       cart.position.copy(frame.point);
       frameMatrix(cart.quaternion, frame);
+      for (const [index, car] of trailing.entries()) {
+        frameAt(distance - (index + 1) * 3.67, trailingFrame);
+        car.position.copy(trailingFrame.point);
+        frameMatrix(car.quaternion, trailingFrame);
+      }
       animateParade(time, dt);
       for (const { object, shell, y, angle, amplitude, period, phase } of floats) {
         const motion = time * TAU / period + phase;
