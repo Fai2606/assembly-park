@@ -3,14 +3,13 @@ import { GLTFLoader } from '../vendor/GLTFLoader.js';
 
 const asset = name => new URL('../assets/' + name, import.meta.url).href;
 const modelNames = [
-  'security-camera-01', 'old-military-compressor', 'portable-generator',
-  'modular-industrial-pipes-01', 'old-drill-press',
+  'alpaca', 'fox', 'horse-white', 'stag', 'lionfish', 'zebraclownfish',
 ];
 const stripes = [
-  ['#253d48', '#ded6b0', '#af422d', '#cab487'],
-  ['#212b34', '#eb9855', '#f5cca0', '#8e3528'],
-  ['#1e4547', '#99bab2', '#e4cfab', '#385558'],
-  ['#3e3545', '#b85d42', '#d3b58f', '#67556c'],
+  ['#235869', '#e8d6ac', '#cc653c', '#a0ae71'],
+  ['#393d73', '#e6a16a', '#f1d4ab', '#a95c58'],
+  ['#244d41', '#75ac9d', '#ead1a8', '#41728b'],
+  ['#62548d', '#c87d89', '#ebe0bd', '#80799d'],
 ];
 
 function textureOf(canvas) {
@@ -88,7 +87,7 @@ export async function loadScenery() {
   const gltf = new GLTFLoader();
   const assets = await Promise.all([
     new T.TextureLoader().loadAsync(asset('cloud-atlas.png')),
-    ...modelNames.map(name => gltf.loadAsync(asset(name + '.glb')).then(result => result.scene)),
+    ...modelNames.map(name => gltf.loadAsync(asset('parade-' + name + '.glb'))),
   ]);
   const [cloudAtlas, ...loadedModels] = assets;
   const models = Object.fromEntries(modelNames.map((name, index) => [name, loadedModels[index]]));
@@ -105,24 +104,21 @@ export async function loadScenery() {
   return { clouds, models, paint };
 }
 
-export function placeModel(parent, scene, position, diameter, rotation = [0, 0, 0], partName) {
+export function placeAnimal(parent, asset, position, size, heading, animation) {
   const copy = new T.Group();
-  if (partName) {
-    scene.updateMatrixWorld(true);
-    const part = scene.getObjectByName(partName);
-    const mesh = part.clone(true);
-    part.matrixWorld.decompose(mesh.position, mesh.quaternion, mesh.scale);
-    copy.add(mesh);
-  } else {
-    copy.add(scene.clone(true));
-  }
+  const { scene, animations } = asset;
+  copy.add(scene);
   const bounds = new T.Box3().setFromObject(copy);
   const center = bounds.getCenter(new T.Vector3());
-  const size = bounds.getSize(new T.Vector3());
-  for (const child of copy.children) child.position.sub(center);
+  const extent = bounds.getSize(new T.Vector3());
+  scene.position.sub(center);
+  scene.position.y += extent.y / 2;
   copy.position.copy(position);
-  copy.scale.setScalar(diameter / Math.max(size.x, size.y, size.z));
-  copy.rotation.set(...rotation);
+  copy.scale.setScalar(size / Math.max(extent.x, extent.y, extent.z));
+  copy.rotation.y = heading;
   parent.add(copy);
-  return copy;
+  const mixer = new T.AnimationMixer(scene);
+  const clip = animations.find(candidate => candidate.name.endsWith('|' + animation));
+  if (clip) mixer.clipAction(clip).play();
+  return { object: copy, mixer };
 }

@@ -1,8 +1,12 @@
 import { MathUtils } from '../vendor/three.module.min.js';
-import { tangentAt, trackLength, zoneAt } from './track.js?v=2';
+import { loopRun, pointAt, tangentAt, trackLength, zoneAt } from './track.js?v=3';
 
 const dwellSeconds = 3.2;
 const normalRate = 2.5;
+export const dispatchDistance = 34;
+export const brakeDistance = 82;
+const dispatchSpeed = 10.5;
+const brakeStart = trackLength - brakeDistance;
 
 export class Ride {
   distance = 0;
@@ -12,6 +16,7 @@ export class Ride {
   stopRequested = false;
   lap = 0;
   dwell = 0;
+  stationMotion = null;
 
   constructor(reducedMotion) {
     this.reducedMotion = reducedMotion;
@@ -26,6 +31,7 @@ export class Ride {
     this.stopRequested = false;
     this.paused = false;
     this.speed = 0;
+    this.stationMotion = { elapsed: 0, duration: 2 * dispatchDistance / (dispatchSpeed * this.travelRate), entering: false };
   }
 
   stationAction() {
@@ -47,22 +53,47 @@ export class Ride {
       return;
     }
 
+    if (this.stationMotion) {
+      const motion = this.stationMotion;
+      motion.elapsed = Math.min(motion.duration, motion.elapsed + dt);
+      const progress = motion.elapsed / motion.duration;
+      const ease = progress ** 2 * (3 - 2 * progress);
+      const traveled = progress ** 3 * (2 - progress);
+      if (!motion.entering) {
+        this.distance = dispatchDistance * traveled;
+        this.speed = dispatchSpeed * ease;
+        if (progress >= 1) this.stationMotion = null;
+        return;
+      }
+      this.distance = brakeStart + brakeDistance * (2 * progress - traveled);
+      this.speed = motion.speed * (1 - ease);
+      if (progress >= 1) {
+        this.distance = 0;
+        this.lap++;
+        this.phase = this.stopRequested ? 'held' : 'dwell';
+        this.stopRequested = false;
+        this.dwell = dwellSeconds;
+        this.stationMotion = null;
+      }
+      return;
+    }
+
     const travelTime = dt * this.travelRate;
-    const zone = zoneAt(this.distance).name;
+    const zone = zoneAt(this.distance);
     const slope = tangentAt(this.distance + 4).y;
-    const liftSpeed = zone === 'Signal Tower Lift' ? 10.5 : 17.5 - slope * 15;
-    const topSpeed = this.reducedMotion ? 14 : 31;
-    const remaining = trackLength - this.distance;
-    const targetSpeed = Math.min(MathUtils.clamp(liftSpeed, 7.8, topSpeed), Math.max(1.8, Math.sqrt(remaining * 4.8)));
-    this.speed = MathUtils.damp(this.speed, targetSpeed, remaining < 40 ? 3.9 : 1.5, travelTime);
+    const liftSpeed = zone.name === 'The Conservatory Lift' ? dispatchSpeed : 17.5 - slope * 15;
+    const approach = MathUtils.smoothstep(this.distance, brakeStart - 52, brakeStart - 8);
+    const topSpeed = this.reducedMotion ? 14 : 32;
+    const entry = MathUtils.smoothstep(this.distance, loopRun.start - 20, loopRun.start);
+    const exit = 1 - MathUtils.smoothstep(this.distance, loopRun.end, loopRun.end + 21);
+    const inversionPace = 31 - MathUtils.clamp(pointAt(this.distance + 4).y - 4, 0, 57) * .19 - slope * 1.1;
+    const cruise = MathUtils.lerp(liftSpeed, inversionPace, entry * exit);
+    const targetSpeed = MathUtils.clamp(MathUtils.lerp(cruise, 13.1, approach), 7.8, topSpeed);
+    this.speed = MathUtils.damp(this.speed, targetSpeed, 1.5, travelTime);
     this.distance += this.speed * travelTime;
-    if (this.distance >= trackLength) {
-      this.distance = 0;
-      this.speed = 0;
-      this.lap++;
-      this.phase = this.stopRequested ? 'held' : 'dwell';
-      this.stopRequested = false;
-      this.dwell = dwellSeconds;
+    if (this.distance >= brakeStart) {
+      this.distance = brakeStart;
+      this.stationMotion = { elapsed: 0, duration: 2 * brakeDistance / (this.speed * this.travelRate), entering: true, speed: this.speed };
     }
   }
 }
