@@ -6,7 +6,7 @@ const { PI, sin, cos } = Math;
 const TAU = PI * 2;
 const Y = new T.Vector3(0, 1, 0);
 const v = (x, y, z) => new T.Vector3(x, y, z);
-const sphere = new T.SphereGeometry(1, 24, 16);
+const sphere = new T.SphereGeometry(1, 16, 12);
 const cube = new T.BoxGeometry(1, 1, 1);
 const cylinder = new T.CylinderGeometry(1, 1, 1, 12);
 const gem = new T.IcosahedronGeometry(1, 0);
@@ -59,7 +59,8 @@ function makeBatch(scene) {
   const batches = new Map();
   return {
     add(geometry, surface, position, scale, quaternion = zeroRotation) {
-      const key = geometry.id + ':' + surface.id;
+      const cell = [position.x, position.y, position.z].map(value => Math.floor(value / 110)).join(',');
+      const key = geometry.id + ':' + surface.id + ':' + cell;
       if (!batches.has(key)) batches.set(key, { geometry, surface, matrices: [] });
       dummy.position.copy(position);
       dummy.scale.set(...scale);

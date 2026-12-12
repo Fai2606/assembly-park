@@ -53,6 +53,9 @@ async function run() {
   let baseFov = 66;
   let introBlend = 1;
   let rendered = false;
+  let renderScale = 1;
+  let measuredTime = 0;
+  let measuredFrames = 0;
 
   function resize() {
     const width = viewport.clientWidth;
@@ -60,7 +63,7 @@ async function run() {
     camera.aspect = width / Math.max(1, height);
     baseFov = camera.aspect < .85 ? 78 : 65;
     const resolutionLimit = Math.sqrt(2450000 / Math.max(1, width * height));
-    renderer.setPixelRatio(Math.min(devicePixelRatio, camera.aspect < .85 ? 1.55 : 1.65, resolutionLimit));
+    renderer.setPixelRatio(renderScale * Math.min(devicePixelRatio, camera.aspect < .85 ? 1.55 : 1.65, resolutionLimit));
     renderer.setSize(width, height, false);
     camera.updateProjectionMatrix();
   }
@@ -145,9 +148,25 @@ async function run() {
   updateHud();
 
   function render(time) {
-    const dt = clamp((time - previousTime) / 1000, 0, .12);
+    const frameTime = Math.max(0, (time - previousTime) / 1000);
+    const dt = Math.min(frameTime, .12);
     previousTime = time;
     if (document.hidden) return;
+    if (rendered) {
+      measuredTime += Math.min(frameTime, .25);
+      measuredFrames++;
+      if (measuredTime >= 1.35) {
+        const fps = measuredFrames / measuredTime;
+        const nextScale = fps < 27 ? Math.max(.65, renderScale - .15)
+          : fps > 49 ? Math.min(1, renderScale + .05) : renderScale;
+        if (renderScale !== nextScale) {
+          renderScale = nextScale;
+          resize();
+        }
+        measuredTime = 0;
+        measuredFrames = 0;
+      }
+    }
     elapsed += dt;
     hudTime += dt;
     const steps = Math.max(1, Math.ceil(dt / .024));
