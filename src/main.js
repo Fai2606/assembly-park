@@ -2,6 +2,7 @@ import * as T from '../vendor/three.module.min.js';
 import { buildMap, frameAt, pointAt, zoneAt } from './track.js';
 import { Ride } from './ride.js';
 import { buildWorld } from './world.js';
+import { createLook, pitchLimit } from './look.js';
 
 const element = id => document.getElementById(id);
 const root = element('ride');
@@ -15,13 +16,11 @@ const welcome = element('welcome');
 const rideMessage = element('ride-message');
 const fallback = element('fallback');
 const reduce = matchMedia('(prefers-reduced-motion: reduce)');
-const { clamp, damp, euclideanModulo } = T.MathUtils;
-const tau = Math.PI * 2;
-const pitchLimit = Math.PI / 2 - .06;
+const { clamp, damp } = T.MathUtils;
 
 element('reload').addEventListener('click', () => location.reload());
 
-function run() {
+async function run() {
   const renderer = new T.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
   renderer.toneMapping = T.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.18;
@@ -33,11 +32,11 @@ function run() {
   });
   renderer.domElement.addEventListener('webglcontextrestored', () => { fallback.hidden = true; });
 
-  const world = buildWorld();
+  const world = await buildWorld();
   const model = new Ride(reduce.matches);
   const drawMap = buildMap(element('map'));
   const camera = new T.PerspectiveCamera(66, 1, .065, 960);
-  const view = { yaw: 0, pitch: 0, yawVelocity: 0, pitchVelocity: 0, ahead: 0, targetAhead: 0 };
+  const view = createLook(viewport, camera, reduce);
   const frame = {};
   const seatFrame = {};
   const forward = new T.Vector3();
@@ -46,10 +45,6 @@ function run() {
   const direction = new T.Vector3();
   const sight = new T.Vector3();
   const worldUp = new T.Vector3(0, 1, 0);
-  const pointers = new Map();
-  let pinchDistance = 0;
-  let lastPanTime = 0;
-  let hasLooked = false;
   let previousTime = performance.now();
   let elapsed = 0;
   let hudTime = 0;
@@ -72,89 +67,7 @@ function run() {
   new ResizeObserver(resize).observe(viewport);
   resize();
 
-  function resetView() {
-    view.yaw = 0;
-    view.pitch = 0;
-    view.yawVelocity = 0;
-    view.pitchVelocity = 0;
-    view.targetAhead = 0;
-    hasLooked = false;
-  }
-
-  function pan(yaw, pitch) {
-    if (!hasLooked) {
-      view.yaw = (camera.aspect < .85 ? .34 : .105) * introBlend;
-      view.pitch = (camera.aspect < .85 ? -.1 : .044) * introBlend;
-    }
-    hasLooked = true;
-    view.yaw = euclideanModulo(view.yaw + yaw + Math.PI, tau) - Math.PI;
-    view.pitch = clamp(view.pitch + pitch, -pitchLimit, pitchLimit);
-  }
-
-  function setAhead(amount) {
-    view.targetAhead = clamp(view.targetAhead + amount, 0, 1);
-  }
-
-  function getPinchDistance() {
-    const [first, second] = pointers.values();
-    return Math.hypot(first.x - second.x, first.y - second.y);
-  }
-
-  viewport.addEventListener('pointerdown', event => {
-    if (event.pointerType === 'mouse' && event.button !== 0) return;
-    if (pointers.size >= 2) return;
-    viewport.setPointerCapture(event.pointerId);
-    pointers.set(event.pointerId, { x: event.clientX, y: event.clientY, t: performance.now() });
-    viewport.classList.add('is-dragging');
-    view.yawVelocity = 0;
-    view.pitchVelocity = 0;
-    if (pointers.size === 2) pinchDistance = getPinchDistance();
-  });
-  viewport.addEventListener('pointermove', event => {
-    const point = pointers.get(event.pointerId);
-    if (!point) return;
-    const now = performance.now();
-    const dt = clamp((now - point.t) / 1000, 1 / 150, .06);
-    const dx = event.clientX - point.x;
-    const dy = event.clientY - point.y;
-    point.x = event.clientX;
-    point.y = event.clientY;
-    point.t = now;
-    if (pointers.size === 2) {
-      const distance = getPinchDistance();
-      if (distance > 1 && pinchDistance > 1) setAhead(Math.log(distance / pinchDistance) * 1.7);
-      pinchDistance = distance;
-      return;
-    }
-    if (dx === 0 && dy === 0) return;
-    const radians = T.MathUtils.degToRad(camera.fov) / Math.max(1, viewport.clientHeight);
-    const yaw = -dx * radians * 1.36;
-    const pitch = dy * radians * 1.18;
-    pan(yaw, pitch);
-    view.yawVelocity = T.MathUtils.lerp(view.yawVelocity, clamp(yaw / dt, -4.2, 4.2), .65);
-    view.pitchVelocity = T.MathUtils.lerp(view.pitchVelocity, clamp(pitch / dt, -3.2, 3.2), .65);
-    lastPanTime = now;
-  });
-
-  function releasePointer(event) {
-    if (!pointers.delete(event.pointerId)) return;
-    if (event.type !== 'pointerup' || performance.now() - lastPanTime > 90) {
-      view.yawVelocity = 0;
-      view.pitchVelocity = 0;
-    }
-    if (pointers.size === 0) viewport.classList.remove('is-dragging');
-    pinchDistance = 0;
-  }
-
-  for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) viewport.addEventListener(type, releasePointer);
-  viewport.addEventListener('wheel', event => {
-    if (event.ctrlKey || event.deltaY === 0) return;
-    event.preventDefault();
-    const units = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? viewport.clientHeight : 1;
-    setAhead(clamp(-event.deltaY * units / 680, -.42, .42));
-  }, { passive: false });
-
-  reset.addEventListener('click', resetView);
+  reset.addEventListener('click', view.reset);
   start.addEventListener('click', () => {
     model.depart();
     root.dataset.mode = 'ride';
@@ -194,12 +107,12 @@ function run() {
     if (event.ctrlKey || event.metaKey || event.altKey) return;
     if (event.key in panKeys) {
       event.preventDefault();
-      pan(...panKeys[event.key]);
+      view.pan(...panKeys[event.key]);
     } else if (['+', '=', '-'].includes(event.key)) {
       event.preventDefault();
-      setAhead(event.key === '-' ? -.18 : .18);
+      view.setAhead(event.key === '-' ? -.18 : .18);
     } else if (event.key.toLowerCase() === 'r') {
-      resetView();
+      view.reset();
     } else if (event.code === 'Space' && !event.repeat && model.phase !== 'ready' && !event.target.closest?.('button')) {
       event.preventDefault();
       model.togglePause();
@@ -211,7 +124,7 @@ function run() {
   function updateHud() {
     const atStation = model.phase !== 'running';
     element('location').textContent = zoneAt(model.distance).name;
-    element('speed').textContent = atStation ? 'At the platform' : model.paused ? 'Ride paused' : `${Math.round(model.speed * 3.6)} km/h`;
+    element('speed').textContent = atStation ? 'At the platform' : model.paused ? 'Ride paused' : `${Math.round(model.speed * model.travelRate * 3.6)} km/h`;
     drawMap(model.distance);
     const parked = model.phase === 'held';
     const label = parked ? 'Depart station' : model.stopRequested ? 'Cancel station stop' : model.phase === 'dwell' ? 'Stay at station' : 'Stop at station';
@@ -232,42 +145,36 @@ function run() {
   updateHud();
 
   function render(time) {
-    const dt = clamp((time - previousTime) / 1000, 0, .045);
+    const dt = clamp((time - previousTime) / 1000, 0, .12);
     previousTime = time;
     if (document.hidden) return;
     elapsed += dt;
     hudTime += dt;
-    model.update(dt);
+    const steps = Math.max(1, Math.ceil(dt / .024));
+    for (let step = 0; step < steps; step++) model.update(dt / steps);
     if (hudTime > .1) {
       updateHud();
       hudTime = 0;
     }
-    if (!pointers.size && !reduce.matches) {
-      if (Math.abs(view.yawVelocity) > .004 || Math.abs(view.pitchVelocity) > .004) {
-        pan(view.yawVelocity * dt, view.pitchVelocity * dt);
-        view.yawVelocity *= Math.exp(-10 * dt);
-        view.pitchVelocity *= Math.exp(-12 * dt);
-      }
-    }
-    view.ahead = reduce.matches ? view.targetAhead : damp(view.ahead, view.targetAhead, 7.4, dt);
+    view.update(dt);
     introBlend = reduce.matches ? Number(model.phase === 'ready') : damp(introBlend, Number(model.phase === 'ready'), 4.9, dt);
 
     frameAt(model.distance, frame);
     world.update(frame, reduce.matches ? 0 : elapsed);
-    const peek = view.ahead * 5.1;
+    const peek = view.ahead * 6.3;
     frameAt(model.distance + peek, seatFrame);
     camera.position.copy(seatFrame.point).addScaledVector(seatFrame.up, 2.14);
-    pointAt(model.distance + peek + 5.7 + view.ahead * 3.6, sight);
+    pointAt(model.distance + peek + 5.7 + view.ahead * 3.6 + model.speed * .09, sight);
     forward.subVectors(sight, seatFrame.point).normalize();
     right.crossVectors(forward, worldUp).normalize();
     up.crossVectors(right, forward).normalize();
-    const introYaw = camera.aspect < .85 ? .34 : .105;
-    const introPitch = camera.aspect < .85 ? -.10 : .044;
-    const yaw = view.yaw + (hasLooked ? 0 : introYaw * introBlend);
-    const pitch = clamp(view.pitch + (hasLooked ? 0 : introPitch * introBlend) - .028, -pitchLimit, pitchLimit);
+    const introYaw = camera.aspect < .85 ? .35 : .09;
+    const introPitch = camera.aspect < .85 ? -.045 : .051;
+    const yaw = view.yaw + introYaw * introBlend;
+    const pitch = clamp(view.pitch + introPitch * introBlend - .028, -pitchLimit, pitchLimit);
     direction.copy(forward).multiplyScalar(Math.cos(yaw) * Math.cos(pitch))
       .addScaledVector(right, Math.sin(yaw) * Math.cos(pitch)).addScaledVector(up, Math.sin(pitch));
-    camera.up.copy(up).applyAxisAngle(forward, frame.bank * (reduce.matches ? .12 : .66));
+    camera.up.copy(up).applyAxisAngle(forward, frame.bank * (reduce.matches ? .12 : .48));
     camera.lookAt(sight.copy(camera.position).add(direction));
     const fov = baseFov - view.ahead * 8;
     if (camera.fov !== fov) {
@@ -277,6 +184,7 @@ function run() {
     renderer.render(world.scene, camera);
     if (!rendered) {
       rendered = true;
+      start.firstElementChild.textContent = 'Ride now';
       start.disabled = false;
       reset.disabled = false;
       fullscreen.disabled = false;
@@ -288,11 +196,7 @@ function run() {
 }
 
 try {
-  await Promise.all([
-    document.fonts.load('900 italic 58px Barlow'),
-    document.fonts.load('700 24px Outfit'),
-  ]).catch(() => {});
-  run();
+  await run();
 } catch (error) {
   console.error('Could not start Cloud Coaster', error);
   fallback.hidden = false;
