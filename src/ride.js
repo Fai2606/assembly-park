@@ -1,7 +1,8 @@
 import { MathUtils } from '../vendor/three.module.min.js';
-import { tangentAt, trackLength, zoneAt } from './track.js';
+import { tangentAt, trackLength, zoneAt } from './track.js?v=2';
 
 const dwellSeconds = 3.2;
+const normalRate = 2.5;
 
 export class Ride {
   distance = 0;
@@ -14,6 +15,10 @@ export class Ride {
 
   constructor(reducedMotion) {
     this.reducedMotion = reducedMotion;
+  }
+
+  get travelRate() {
+    return this.reducedMotion ? 1 : normalRate;
   }
 
   depart() {
@@ -42,14 +47,15 @@ export class Ride {
       return;
     }
 
+    const travelTime = dt * this.travelRate;
     const zone = zoneAt(this.distance).name;
     const slope = tangentAt(this.distance + 4).y;
-    const liftSpeed = zone === 'Sugarspire Lift' ? 10.5 : 17.5 - slope * 15;
+    const liftSpeed = zone === 'Signal Tower Lift' ? 10.5 : 17.5 - slope * 15;
     const topSpeed = this.reducedMotion ? 14 : 31;
     const remaining = trackLength - this.distance;
     const targetSpeed = Math.min(MathUtils.clamp(liftSpeed, 7.8, topSpeed), Math.max(1.8, Math.sqrt(remaining * 4.8)));
-    this.speed = MathUtils.damp(this.speed, targetSpeed, remaining < 40 ? 3.9 : 1.5, dt);
-    this.distance += this.speed * dt;
+    this.speed = MathUtils.damp(this.speed, targetSpeed, remaining < 40 ? 3.9 : 1.5, travelTime);
+    this.distance += this.speed * travelTime;
     if (this.distance >= trackLength) {
       this.distance = 0;
       this.speed = 0;

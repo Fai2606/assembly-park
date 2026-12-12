@@ -23,10 +23,10 @@ export function distanceAtControl(index) {
 
 export const zones = [
   { name: 'Cloud Nine Station', start: 0 },
-  { name: 'Sugarspire Lift', start: distanceAtControl(1) },
+  { name: 'Signal Tower Lift', start: distanceAtControl(1) },
   { name: 'The Big Drop', start: distanceAtControl(5) },
   { name: 'Prism Tunnel', start: distanceAtControl(7.18), end: distanceAtControl(9.56) },
-  { name: 'Jelly Gardens', start: distanceAtControl(9.56) },
+  { name: 'Relay Field', start: distanceAtControl(9.56) },
   { name: 'Afterglow Tunnel', start: distanceAtControl(13.72), end: distanceAtControl(16.2) },
   { name: 'Cloudbank Curve', start: distanceAtControl(16.2) },
   { name: 'Cloud Nine Station', start: distanceAtControl(22.35) },
@@ -99,17 +99,17 @@ export function buildMap(canvas) {
     context.clearRect(0, 0, width, height);
     context.lineJoin = 'round';
     context.lineWidth = 4;
-    context.strokeStyle = '#ad8fb6';
+    context.strokeStyle = '#84a5a5';
     context.stroke(routePath);
-    context.fillStyle = '#593162';
+    context.fillStyle = '#d4dccc';
     context.fillRect(xOf(station) - 3, yOf(station) - 3, 6, 6);
     pointAt(distance, position);
     context.beginPath();
     context.arc(xOf(position), yOf(position), 5, 0, Math.PI * 2);
-    context.fillStyle = '#e72a83';
+    context.fillStyle = '#ef975d';
     context.fill();
     context.lineWidth = 2;
-    context.strokeStyle = '#fff9f1';
+    context.strokeStyle = '#281e18';
     context.stroke();
   };
 }
