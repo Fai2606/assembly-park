@@ -3,18 +3,17 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-    <meta name="theme-color" content="#b5e6f2">
+    <meta name="theme-color" content="#13252f">
     <meta name="description" content="Take a 360° roller coaster ride above the clouds.">
     <title>Cloud Coaster — A 360° sky ride</title>
     <link rel="icon" href="./assets/favicon.png">
-    <link rel="preload" href="./assets/barlow-condensed-black-italic.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="stylesheet" href="./style.css">
     <script type="module" src="./src/main.js"></script>
   </head>
   <body>
     <main id="ride" class="ride" data-mode="welcome" aria-label="Cloud Coaster">
       <div id="viewport" class="viewport" tabindex="0" aria-label="360 degree ride view" aria-describedby="keyboard-help"></div>
-      <span id="keyboard-help" class="visually-hidden">Drag or use arrow keys to look around. Scroll, pinch, or use plus and minus to look ahead. Press R to reset the view and Space to pause or resume.</span>
+      <span id="keyboard-help" class="visually-hidden">Move the mouse to glance around. Drag or use arrow keys to turn. Scroll, pinch, or use plus and minus to look ahead. Press R to reset the view and Space to pause or resume.</span>
       <div class="shade" aria-hidden="true"></div>
 
       <header class="topbar">
@@ -27,10 +26,10 @@
 
       <section id="welcome" class="welcome" aria-labelledby="welcome-title">
         <div class="welcome-content">
-          <p class="kicker"><span aria-hidden="true"></span> THE 360° SKY RIDE</p>
-          <h1 id="welcome-title">CLOUD<br><em>COASTER</em><span class="title-glint" aria-hidden="true"></span></h1>
+          <p class="kicker"><span aria-hidden="true"></span> 360° SKY RIDE</p>
+          <h1 id="welcome-title">CLOUD<br><em>COASTER</em></h1>
           <p class="description">A roller coaster through a world above the clouds.</p>
-          <button id="start" class="primary" type="button" disabled><span>Ride now</span><span class="icon icon-arrow" aria-hidden="true"></span></button>
+          <button id="start" class="primary" type="button" disabled><span>Loading ride…</span><span class="icon icon-arrow" aria-hidden="true"></span></button>
         </div>
       </section>
 
@@ -50,7 +49,7 @@
         </div>
 
         <div class="gesture-help" aria-hidden="true">
-          <span><span class="icon icon-drag"></span><span class="mouse-copy">Drag to look</span><span class="touch-copy">Swipe to look</span></span>
+          <span><span class="icon icon-drag"></span><span class="mouse-copy">Move or drag to look</span><span class="touch-copy">Swipe to look</span></span>
           <span class="help-divider"></span>
           <span><span class="icon icon-mouse"></span><span class="mouse-copy">Scroll to look ahead</span><span class="touch-copy">Pinch to look ahead</span></span>
         </div>
