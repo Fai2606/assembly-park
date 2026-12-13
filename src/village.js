@@ -1,4 +1,5 @@
 import * as T from '../vendor/three.module.min.js';
+import { mergeGeometries } from '../vendor/BufferGeometryUtils.js';
 import { mobile } from './mobile.js?v=29';
 import { mouseMill } from './clockwork.js?v=27';
 import { Figure } from './menagerie.js?v=27';
@@ -21,6 +22,10 @@ const atlas=new Map();
 const hex=c=>'#'+c.toString(16).padStart(6,'0');
 const plane=new T.PlaneGeometry(),sides=[-1,1];
 const glass=new T.MeshLambertMaterial({color:0x9cdef2,transparent:true,opacity:.17,depthWrite:false,side:T.DoubleSide});
+// Both panes are flat and coplanar, so the second face pass adds no pixels.
+glass.forceSinglePass=true;
+const displayGlass=mergeGeometries(sides.map(s=>
+  new T.PlaneGeometry(2.54,2.24).translate(s*2.53,1.83,3.507)));
 function group(parent,name,x,z,a=0){
   const g=new T.Group();
   g.name=name;g.position.set(x,lawn,z);g.rotation.y=a;parent.add(g);return g;
@@ -164,13 +169,47 @@ export function streetLevel(g,width,depth,height,k,stone=0xf7f2de,edge=0x96a7ab)
   f.finish();
   garland(frame,lights,0xffdfa0,1.14);
 }
+// Reuse the same stock for each branch of a shop. Keep counter goods and
+// rear shelves separate so their collision bounds don't span the aisle.
+const displays=new Map();
+function fitShop(g,style,roof,shade){
+  if(!displays.has(style)){
+    const rear=new Figure(g),front=new Figure(g);
+    for(let i=-2;i<=2;i++)rear.box(shade,i*1.72,1.55,-2.93,.101,3,.73);
+    for(let j=0;j<5;j++){
+      const y=.23+.63*j;
+      rear.box(roof,0,y,-2.92,7,.119,.8);
+      rear.box(cream,0,y,-2.504,6.97,.067,.05);
+      if(j<4)for(let i=0;i<8;i++)stock(rear,style,(i-3.5)*.86,y+.067,-2.84,i+j*3);
+    }
+    for(const s of sides){
+      for(let k=0;k<3;k++)stock(front,style,s*(1.75+.79*k),1.22,2.78,k);
+      if(style===6||style===3)stock(front,style,s*2.55,.98,0,3);
+      else for(let i=0;i<4;i++)stock(front,style,s*2.71,1.1,.86-i*.49,i+4);
+    }
+    displays.set(style,[rear,front].map(figure=>{
+      const display=figure.finish().children.at(-1);
+      display.userData.interior=true;
+      return display.clone();
+    }));
+  }else{
+    for(const display of displays.get(style))g.add(display.clone());
+  }
+}
 function shop(park,x,z,angle,style,levels){
   const g=group(park,'Shop',x,z,angle),m=new Figure(g);
   const [name,base,roof,shade]=styles[style];g.userData.shop=name;
   const paving=new Figure(g);
   paving.box(0xdbd7c2,0,.015,.91,7.93,.032,9.17);
-  for(let i=0;i<8;i++)for(let j=0;j<7;j++)
-    paving.box((i+j)%2?cream:0xe9c78c,i-3.5,.05,j-3,.997,.037,.997);
+  // Flat tile faces share a single front edge at the doorway.
+  paving.tri(cream,[-4,.031,3.5],[4,.031,3.5],[4,.0685,3.5]);
+  paving.tri(cream,[-4,.031,3.5],[4,.0685,3.5],[-4,.0685,3.5]);
+  for(let i=0;i<8;i++)for(let j=0;j<7;j++){
+    const tint=(i+j)%2?cream:0xe9c78c;
+    const x=i-4,z=j-3.5,y=.0685;
+    paving.tri(tint,[x,y,z],[x,y,z+1],[x+1,y,z+1]);
+    paving.tri(tint,[x,y,z],[x+1,y,z+1],[x+1,y,z]);
+  }
   paving.finish();g.children.at(-1).userData.pavement=true;
   // Separate wall leaves and transom leave a genuine walk-through doorway.
   m.box(base,0,2,-3.47,7.98,4,.22);
@@ -180,32 +219,20 @@ function shop(park,x,z,angle,style,levels){
     m.box(roof,s*2.55,.377,3.45,2.74,.75,.22);
     for(const u of [1.2,2.56,3.88])m.box(shade,s*u,1.68,3.52,.135,3.36,.178);
     m.box(cream,s*2.55,2.53,3.47,2.73,.096,.23);
-    panel(g,s*2.53,1.83,3.507,2.54,2.24,0,glass);
     m.box(roof,s*2.56,.59,2.7,2.43,1.17,.97);
     m.box(cream,s*2.56,1.18,2.7,2.5,.08,1.05);
-    for(let k=0;k<3;k++)stock(m,style,s*(1.75+.79*k),1.22,2.78,k);
   }
-  const shelves=new Figure(g);
-  for(let i=-2;i<=2;i++)shelves.box(shade,i*1.72,1.55,-2.93,.101,3,.73);
-  for(let j=0;j<5;j++){
-    const y=.23+.63*j;
-    shelves.box(roof,0,y,-2.92,7,.119,.8);
-    shelves.box(cream,0,y,-2.504,6.97,.067,.05);
-    if(j<4)for(let i=0;i<8;i++)stock(shelves,style,(i-3.5)*.86,y+.067,-2.84,i+j*3);
-  }
-  shelves.finish();
-  g.children.at(-1).userData.interior=true;
+  g.add(new T.Mesh(displayGlass,glass));
+  fitShop(g,style,roof,shade);
   for(const s of sides){
     const counter=style===6||style===3;
     if(counter){
       m.rod(ink,[s*2.58,.07,0],[s*2.58,.86,0],.12);
       m.rod(roof,[s*2.58,.86,0],[s*2.58,.98,0],.88,.88,12);
-      stock(m,style,s*2.55,.98,0,3);
       for(const k of sides)m.rod(shade,[s*2.51,.08,k*1.22],[s*2.51,.59,k*1.22],.29,.34,9);
     }else{
       m.block(shade,s*2.77,.51,.12,1.49,1.02,2.02);
       m.box(cream,s*2.77,1.04,.12,1.54,.12,2.10);
-      for(let i=0;i<4;i++)stock(m,style,s*2.71,1.1,.86-i*.49,i+4);
     }
     m.rod(shade,[s*1.83,3.87,.38],[s*1.83,3.28,.38],.033);
     m.rod(roof,[s*1.83,3.13,.38],[s*1.83,3.48,.38],.54,.095,12);
