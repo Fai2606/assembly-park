@@ -1,7 +1,7 @@
 import * as T from '../vendor/three.module.min.js';
 import { chutes,inRoom,nearSteps,slideFloor,slidePick,slideRide,slideExit,slideBack } from './playroom.js?v=31.4';
 import { catWalk } from './catwalk.js?v=31';
-import { travelFraction,followLag,followDrag } from './motion.js?v=31.5';
+import { travelFraction,followLag,followDrag } from './motion.js?v=31.6';
 import { joint, coats } from './kittens.js?v=31.4';
 import { playableCat } from './bobtail.js?v=31.4';
 import { swimRing } from './menagerie.js?v=31.4';
@@ -418,7 +418,12 @@ export function createCat(scene,terrain,car){
     let reach=full;
     // Orbit overhead on the way down. Looking up, stop the boom above
     // the lawn and let just the gaze continue into the sky.
-    const boom=clamp(tilt,-.225,1.355),span=cos(boom);
+    // Inside the clock tower, bring the eye over the cat as it looks up.
+    // Otherwise the camera can stay outside, looking at the entrance canopy.
+    const door=tilt<-.26?route.nearby():null;
+    const overhead=door?.gallery?T.MathUtils.smoothstep(3.5-door.depth(p),0,1.2)*
+      T.MathUtils.smoothstep(-tilt,.26,1.36):0;
+    const boom=clamp(tilt,-.225,1.355)*(1-overhead),span=cos(boom)*(1-overhead);
     const eye=max(eyeY+2.09+sin(boom)*3.7-cameraLean*.89,swimming?surface(p.x,p.z)+1.74:-Infinity);
     for(let d=.46;d<full+.23;d+=.23){
       const sample=min(d,full);
