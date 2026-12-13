@@ -658,7 +658,7 @@ export function buildLagoon(scene,merge) {
     }
   }
   merge(habitat);
-  const {sites,visitSites}=buildReef(root);
+  const {sites,gate}=buildReef(root);
   const {moveLife,clearWhales}=oceanLife(root);
   const diver=snorkeller(root);
   const swim=swimmer(root),monster=nessie(root,merge),raft=otters(root),bear=floatingBear(root);
@@ -710,14 +710,13 @@ export function buildLagoon(scene,merge) {
   }),224);
   root.add(bubbles);
   const bubble=new T.Object3D();
-  return {root,sites,diver,addKeel,night:water.uniforms.night,dive(blend,tint,cover){
+  return {root,sites,gate,diver,addKeel,night:water.uniforms.night,dive(blend,tint,cover){
     water.uniforms.depth.value=blend;
     water.uniforms.cover.value=cover;
     mist.value.copy(tint);
   },
     update(t,dt,visitor,sub,bird,overview) {
       sway(t);
-      visitSites(t,sub);
       swim(t,dt,visitor);monster(t,dt,visitor);
       const intruder=sub??visitor;
       raft(t,dt,intruder);bear(t,dt,intruder,bird);

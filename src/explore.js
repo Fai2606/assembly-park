@@ -287,8 +287,9 @@ export function mapPark(park,groundAt,supports,shells=[],traffic,dynamic=new Set
       if(!n.isMesh||n.userData.pavement)return;
       n.geometry.computeBoundingBox();
       bounds.copy(n.geometry.boundingBox).applyMatrix4(n.matrixWorld);
-      const mobile=moving||n.userData.tide;
-      if(mobile)bounds.expandByScalar(5);
+      const mobile=moving||n.userData.tide||n.userData.slideX;
+      if(n.userData.slideX)bounds.max.x+=n.userData.slideX;
+      else if(mobile)bounds.expandByScalar(5);
       insert(bounds,n.geometry,n.matrixWorld.clone(),true,false,false,mobile?n:null);
     });
   }
@@ -439,7 +440,7 @@ function makeBird(scene,kind){
 
 export function createExplorers(scene,terrain,canvas,boardRide,zeppelin,surface) {
   const {car,animate,choose,carCount}=makeRover(scene);
-  const tube=tidalShaft(scene);
+  const tube=tidalShaft(scene),gate=surface.gate;
   const cat=createCat(scene,terrain,car);
   const aviary=[0,1,2,3].map(i=>makeBird(scene,i));
   const perches=animalPerches(scene),trails=wingTrails(scene);
@@ -768,9 +769,11 @@ export function createExplorers(scene,terrain,canvas,boardRide,zeppelin,surface)
     const g=gesture;
     if(Math.hypot(e.clientX-g.x,e.clientY-g.y)>(g.touch?7:4))g.moved=true;
     letGo();
-    if(!g.pan&&!g.moved&&atSphere()&&viewCamera){
+    if(!g.pan&&!g.moved&&viewCamera){
       const b=canvas.getBoundingClientRect();
-      if(observatory.hit(viewCamera,2*(e.clientX-b.left)/b.width-1,1-2*(e.clientY-b.top)/b.height)){
+      const x=2*(e.clientX-b.left)/b.width-1,y=1-2*(e.clientY-b.top)/b.height;
+      if(mode==='drive'&&diving&&!passage&&gate.tap(viewCamera,x,y,car.position))return;
+      if(atSphere()&&observatory.hit(viewCamera,x,y)){
         observatory.activate();
         return;
       }
@@ -1014,7 +1017,7 @@ export function createExplorers(scene,terrain,canvas,boardRide,zeppelin,surface)
       swim(dt,turn,rise,pedal);
       const distance=Math.hypot(p.x-hatch.x,p.z-hatch.z);
       if(distance>5)releaseHatch=false;
-      if(!releaseHatch&&distance<2.92&&p.y<hatch.y+11.8&&heave<3.5){
+      if(gate.open&&!releaseHatch&&distance<2.92&&p.y<hatch.y+11.8&&heave<3.5){
         embark(true);return;
       }
     }
@@ -1514,10 +1517,8 @@ export function createExplorers(scene,terrain,canvas,boardRide,zeppelin,surface)
     if(mode!=='drive')return;
     release();reset('drive');pathTime=0;
     const p=car.position;
-    if(place==='passage'){
-      diving=true;sub=1;
-      p.set(hatch.x+1,hatch.y+11.3,hatch.z-12.5);yaw=PI+.08;carTilt=-.58;
-    }else if(place==='base'){
+    if(place==='base'){
+      gate.previewHall();
       atBase=true;p.set(hall.x+23,hall.y,hall.z);yaw=-PI/2;
     }else if(place==='giant'){
       p.set(13,beachHeight(13,144)+.085,144);
@@ -1565,9 +1566,9 @@ export function createExplorers(scene,terrain,canvas,boardRide,zeppelin,surface)
         p.set(centre.x+sin(a)*11,centre.y-2.55,centre.z+cos(a)*11);
         if(!blocked(p.x,p.y+1,p.z,2,true))break;
       }
-    }else if(place==='stone'){
+    }else if(place==='stone'||place==='passage'){
       diving=true;sub=1;
-      p.set(127,lake.floor+6.3,83);yaw=0;
+      p.set(127,lake.floor+6.3,83);yaw=0;carTilt=-.28;
     }else if(place==='shops'){
       p.set(66,beachHeight(66,108),108);yaw=PI/2;
     }else if(place==='road'){
@@ -1593,7 +1594,7 @@ export function createExplorers(scene,terrain,canvas,boardRide,zeppelin,surface)
     }else if(place==='wreck'||place==='ruins'||place==='king'){
       diving=true;sub=1;
       if(place==='wreck'){p.set(62,lake.floor+9.5,-4);yaw=PI/4;}
-      else if(place==='king'){p.set(23,lake.floor+11,6);yaw=0;}
+      else if(place==='king'){p.set(hatch.x,hatch.y+10,hatch.z+20);yaw=0;carTilt=.095;}
       else {p.set(33,lake.floor+14,35);yaw=-.194;}
     }
     carShadow.visible=!diving;
@@ -1664,6 +1665,13 @@ export function createExplorers(scene,terrain,canvas,boardRide,zeppelin,surface)
       viewCamera=camera;
       refreshHover();
       const driving=mode==='drive';
+      if(driving&&diving&&gate.pressing){
+        speed=heave=steer=0;
+        if(gesture||dashTime||backTime)release();
+        chase(camera,dt,true);
+        gate.reveal(camera);
+        return;
+      }
       const lateral=axis('ArrowRight','ArrowLeft');
       if(mode==='cat'){
         const kite=cat.gliding&&gesture?.moved&&!gesture.pan;

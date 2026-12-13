@@ -796,7 +796,7 @@ export async function buildWorld(boardRide) {
   lagoon.addKeel();
   const zeppelin=airship(park);
   terrain.observatory=observatory(scene);
-  const surface={lights,distance:0,wheel:0,time:0};
+  const surface={lights,gate:lagoon.gate,distance:0,wheel:0,time:0};
   const explore = createExplorers(scene,terrain,document.getElementById('roam'),boardRide,zeppelin,surface);
   terrain.diver=lagoon.diver;
   terrain.addReef(lagoon.sites);
@@ -929,7 +929,9 @@ export async function buildWorld(boardRide) {
       else if(mode==='wheel') wheelSeat.getWorldPosition(visitor);
       animateParade(time,dt,visitor,distance,passenger,step,car,mode==='cat'?explore.cat.position:null,mode);
       show(time);
-      lagoon.update(time,dt,visitor,mode==='drive'&&explore.diving ? explore.carPosition : null,mode==='fly',mode==='toy');
+      const sub=mode==='drive'&&explore.diving?car:null;
+      lagoon.gate.update(step,sub);
+      lagoon.update(time,dt,visitor,sub,mode==='fly',mode==='toy');
       explore.syncPerch();
       for (const { object, shell, y, angle, amplitude, period, phase } of floats) {
         const motion = time * TAU / period + phase;
