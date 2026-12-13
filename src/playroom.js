@@ -1,6 +1,6 @@
 import * as T from '../vendor/three.module.min.js';
-import { Figure } from './menagerie.js?v=31';
-import { slideSteps } from './access.js?v=31';
+import { Figure } from './menagerie.js?v=31.4';
+import { slideSteps,slideX } from './access.js?v=31.4';
 import { lawn } from './land.js?v=31';
 import { garland } from './nightlights.js?v=27';
 
@@ -30,20 +30,20 @@ function chute(closed,x){
 }
 export const chutes=[chute(false,-11),chute(true,10.8)];
 export function inRoom(p){
-  return p.y>=deck-.3&&p.x>222.9&&p.x<233&&abs(p.z-37)<16;
+  return p.y>=deck-.3&&p.x>slideX-3.1&&p.x<slideX+7&&abs(p.z-37)<16;
 }
 export function nearSteps(p){
-  return p.x>=slideSteps.x-5&&p.x<=222.9&&abs(p.z-37)<(p.x<slideSteps.x?4:2.56);
+  return p.x>=slideSteps.x-5&&p.x<=slideX-3.1&&abs(p.z-37)<(p.x<slideSteps.x?4:2.56);
 }
 export function slideFloor(x,z,y){
-  return x>=222.94&&x<233&&abs(z-37)<16&&y>deck-1.05?deck:null;
+  return x>=slideX-3.06&&x<slideX+7&&abs(z-37)<16&&y>deck-1.05?deck:null;
 }
 export function slidePick(camera,x,y,p){
   const ray=new T.Raycaster();
   ray.setFromCamera({x,y},camera);
   const {origin,direction}=ray.ray;
   if(abs(direction.x)<.001)return null;
-  const d=(222.88-origin.x)/direction.x;
+  const d=(slideX-3.12-origin.x)/direction.x;
   if(d<0||d>36)return null;
   const hit=ray.ray.at(d,new T.Vector3());
   if(hit.y<deck-.42||hit.y>deck+3.7)return null;
@@ -59,8 +59,47 @@ function along(s,d,h){
   const up=v.clone().cross(right);
   a.addScaledVector(v,d-t*s.length).addScaledVector(up,h-s.radius);
   if(d>s.length)a.y=lerp(a.y,h,smoothstep(d-s.length,0,2.35));
-  return new T.Vector3(226-a.z,lawn+a.y,37+a.x);
+  return new T.Vector3(slideX-a.z,lawn+a.y,37+a.x);
 }
+// Catch a cat dropping into the open run-out or jumping through the
+// mouth of the tube. The outside of the roof and the sides stay solid.
+export function slideExit(p){
+  if(p.x<slideX-17.1||p.x>slideX-12||p.y>lawn+2)return null;
+  for(const s of chutes){
+    const depth=p.x-(slideX-s.curve.points.at(-1).z);
+    if(depth<-.39||depth>4.45||abs(p.z-s.lane)>s.radius-.29)continue;
+    const bottom=along(s,s.length-Math.max(0,depth),0);
+    const h=p.y-bottom.y;
+    if(h>=-.17&&h<(s.closed?1.32:.89))return s;
+  }
+  return null;
+}
+
+// Use just the last few metres. Keep the camera on the visitor's side
+// so the turn back out of the mouth never flips the view through the shell.
+export function slideBack(s,root,camera){
+  const entry=root.position.clone(),start=camera.position.clone(),heading=root.rotation.y;
+  const depth=Math.max(.42,entry.x-(slideX-s.curve.points.at(-1).z));
+  const duration=.64+depth*.104;
+  const angle=-PI/2-heading,turn=Math.atan2(sin(angle),cos(angle));
+  let time=0;
+  return (dt,model)=>{
+    time+=dt;
+    const align=smoothstep(time,0,.23),t=smoothstep(time,.09,duration);
+    const d=s.length+lerp(-depth,2.35,t);
+    root.position.lerpVectors(entry,along(s,d,.025),align);
+    root.rotation.y=heading+turn*align;
+    const tuck=align*(1-smoothstep(t,.68,1));
+    model.body.rotation.x=tuck*.08;
+    model.body.position.y=lerp(model.height,.47,tuck);
+    model.head.rotation.x=-.14*tuck;
+    model.tail.rotation.x=-.69*tuck;
+    for(const {hip} of model.legs)hip.rotation.x=-.84*tuck;
+    camera.position.copy(start).sub(entry).add(root.position);
+    return time>=duration;
+  };
+}
+
 export function slideRide(s,root,camera){
   const entry=root.position.clone(),start=camera.position.clone();
   const view=camera.getWorldDirection(new T.Vector3());
@@ -183,9 +222,9 @@ export function playroom(g,f,animations){
   }
   const update=ballPool(g,8.49,3.39,6,-2.48);
   animations.push((time,dt,v)=>{
-    const d=Math.hypot(v.x-223,v.z-37);
+    const d=Math.hypot(v.x-(slideX-3),v.z-37);
     doors.forEach((panel,i)=>panel.position.x=(i?1:-1)*(1.23+2.37*(1-smoothstep(d,3,7))));
-    const x=v.z-37,z=226-v.x;
+    const x=v.z-37,z=slideX-v.x;
     const inside=abs(v.y-deck)<1.88&&abs(x)<9.2&&abs(z+2.48)<4;
     update(dt,x,z,inside);
   });

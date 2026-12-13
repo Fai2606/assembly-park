@@ -1,9 +1,9 @@
 import * as T from '../vendor/three.module.min.js';
-import { Figure } from './menagerie.js?v=31';
-import { sunMural } from './sun-mural.js?v=27';
-import { ballPool } from './playroom.js?v=31';
-import { flightDeck } from './base.js?v=31';
-import { grotto } from './grotto.js?v=31';
+import { Figure } from './menagerie.js?v=31.4';
+import { sunMural } from './sun-mural.js?v=31.4';
+import { ballPool } from './playroom.js?v=31.4';
+import { flightDeck } from './base.js?v=31.4';
+import { grotto } from './grotto.js?v=31.4';
 import { lawn, groundAt, pool } from './land.js?v=31';
 import { lake } from './track.js?v=13';
 
@@ -296,7 +296,6 @@ function cyclops(g,seat,dynamic) {
   oval(pupil,gold,0,0,.802,1.031,1.085,.41);
   oval(pupil,ink,0,0,1.075,.561,.751,.239);
   oval(pupil,0xffffff,-.292,.38,1.255,.17,.178,.093);
-  oval(head,shade,0,-1.24,2.431,.49,.268,.32);
   oval(head,ink,0,-1.99,2.35,1.01,.315,.24);
   for(const s of sides)oval(head,ivory,.52*s,-1.91,2.54,.172,.218,.097);
   keeper.traverse(o=>o.userData.airborne=true);

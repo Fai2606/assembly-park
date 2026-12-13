@@ -1,6 +1,6 @@
 import * as T from '../vendor/three.module.min.js';
-import { circusAnimal } from './control-room.js?v=31';
-import { Figure } from './menagerie.js?v=31';
+import { circusAnimal } from './control-room.js?v=31.4';
+import { Figure } from './menagerie.js?v=31.4';
 import { garland } from './nightlights.js?v=27';
 
 const {PI,cos,sin}=Math;
@@ -15,13 +15,25 @@ export function airship(parent){
   const rings=[[-24,.65],[-22,2.74],[-19,4.34],[-16,5.72],[-15.4,5.93],
     [-14.1,6.36],[-13.6,6.51],[-9,7.58],[-3,8.16],[5,8.3],[11,7.97],
     [15,7.26],[18.7,5.82],[21.3,3.55],[22.5,1.64],[22.8,.03]];
+  // Like the tree trunk, share the normal around and along the loft.
+  // Keep paint boundaries sharp without splitting the lighting at a stripe.
+  const normals=rings.map(([z,r],j)=>{
+    const [a,u]=rings[Math.max(0,j-1)],[b,v]=rings[Math.min(rings.length-1,j+1)];
+    const slope=j===0?(v-r)/(b-z):j===rings.length-1?(r-u)/(z-a):
+      ((v-r)/(b-z)+(r-u)/(z-a))*.5;
+    return Array.from({length:20},(_,i)=>
+      new T.Vector3(sin(i*PI/10),cos(i*PI/10),-slope).normalize());
+  });
+  const hull=[];
   const at=([z,r],i)=>[sin(i*PI/10)*r,cos(i*PI/10)*r,z];
   for(let j=1;j<rings.length;j++)for(let i=0;i<20;i++){
     const p=at(rings[j-1],i),q=at(rings[j-1],i+1),r=at(rings[j],i+1),s=at(rings[j],i);
     const k=Math.min(i,19-i);
     const c=j===4||j===6?gold:j===5||j<=2?red:j>=14?green:
       k===4?0xffde52:k===5?red:k>5?green:k===0?0xffe1a1:cream;
-    f.tri(c,p,q,r);f.tri(c,p,r,s);
+    f.tri(c,p,r,q);f.tri(c,p,s,r);
+    const lo=normals[j-1],hi=normals[j],n=(i+1)%20;
+    hull.push(lo[i],hi[n],lo[n],lo[i],hi[i],hi[n]);
   }
   f.rod(gold,[0,0,22.21],[0,0,23.53],1.8,.44,14);
   // Tailplanes with swept edges, painted tips and a small rudder.
@@ -85,7 +97,8 @@ export function airship(parent){
     for(const tip of [-1,1])blade.block(gold,0,tip*2.59,0,.49,.44,.32);
     blade.rod(gold,[0,0,-.57],[0,0,.35],.37,.47);blade.finish();
   }
-  f.finish();
+  const skin=f.finish().children.at(-1).geometry.attributes.normal;
+  hull.forEach((n,i)=>skin.setXYZ(i,n.x,n.y,n.z));
   garland(ship,[[0,0,23.52],[0,10.8,-23.4],[-10.8,0,-23.4],[10.8,0,-23.4]],
     [0xffd780,0xff6245,0x56ffd2,0xff6245],4.1);
   // In ship space, a section through the envelope is a piecewise linear

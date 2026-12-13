@@ -12,10 +12,10 @@ const guides={
   toy:[['leftDrag','Orbit & tilt'],['rightDrag','Pan'],['scroll','Zoom']]
 };
 const touchGuides={
-  cat:'Drag up — Walk\nDrag sideways — Turn\nTap — Walk there',
-  drive:'Drag — Drive & Steer\nPull down — Turn around',
+  cat:'Drag in any direction — Walk\nTap — Walk there',
+  drive:'Drag in any direction — Drive',
   sub:'Drag — Dive & Steer\nUp / down — Rise / dive',
-  fly:'Drag — Fly',landed:'Drag — Walk\nTap — Walk there',
+  fly:'Drag — Fly\nPull farther up / down — Climb / dive',landed:'Drag — Walk\nTap — Walk there',
   glide:'Drag sideways — Steer\nDrag the eye — Look around',
   wheel:'Drag — Look around\nPinch — Zoom',onboard:'Drag — Look around\nPinch — Zoom',
   toy:'Drag — Orbit & tilt\nPinch — Zoom'
@@ -51,13 +51,13 @@ function mouseIcon(key){
   return svg;
 }
 
-// Clip along the pointer ray at the first saturated control axis.
+// Keep the indicator on the pointer ray, stopping at full reach.
 export function dragGuide(pad){
   const pull=pad.querySelector('.pull'),tip=pad.querySelector('.tip');
-  let elapsed=0,x=0,z=0;
   function stretch(dx,dy,rangeX,rangeY){
     if(pad.hidden)return;
-    const d=Math.hypot(dx,dy)/Math.max(1,Math.abs(dx)/rangeX,Math.abs(dy)/rangeY);
+    const d=rangeY===undefined?Math.min(rangeX,Math.hypot(dx,dy)):
+      Math.hypot(dx,dy)/Math.max(1,Math.abs(dx)/rangeX,Math.abs(dy)/rangeY);
     const r=23-10*Math.min(1,d/42);
     pad.style.transform='rotate('+Math.atan2(dy,dx)+'rad)';
     pull.setAttribute('d',`M0 -23 C${d*.45} -23 ${d*.7} -${r} ${d} -${r}
@@ -66,21 +66,12 @@ export function dragGuide(pad){
     tip.style.opacity=Math.min(1,Math.max(0,(d-8)/10));
   }
   return {
-    start(g,p){
-      elapsed=0;x=p.x;z=p.z;
+    start(g){
       pad.style.left=g.x+'px';pad.style.top=g.y+'px';
-      pad.style.opacity=1;pad.hidden=false;
+      pad.hidden=false;
       stretch(0,0,1,1);
     },
     stretch,
-    advance(dt,p){
-      if(pad.hidden||elapsed>=5)return;
-      // Only travel counts towards the first two seconds. Turning in
-      // place or pushing into a wall shouldn't dismiss the guide.
-      if(elapsed>=2||Math.hypot(p.x-x,p.z-z)>.04*dt)elapsed+=dt;
-      x=p.x;z=p.z;
-      if(elapsed>2)pad.style.opacity=Math.max(.1,1-.3*(elapsed-2));
-    },
     end(){pad.hidden=true;}
   };
 }

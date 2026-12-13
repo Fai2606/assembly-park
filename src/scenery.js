@@ -2,10 +2,11 @@ import * as T from '../vendor/three.module.min.js';
 
 // Sun-faded enamel. Share the tramway blues and warm cream across the set.
 const stripes = [
-  ['#557998', '#f4e6c9', '#d67558', '#e9b563'],
+  ['#e94d61', '#fff4db'],
   ['#ffffff', '#121419'],
-  ['#458e88', '#edf0cd', '#97b262', '#5a8eab'],
+  ['#458e88', '#edf0cd'],
   ['#d9233e', '#fffbed', '#133b72', '#ffdb57'],
+  ['#fffefa', '#15171d'],
 ];
 
 function textureOf(canvas) {
@@ -55,7 +56,7 @@ function stripePaint(palette, index) {
     }
     return textureOf(canvas);
   }
-  if(index===2){
+  if(index===0||index===2){
     const unit=width/16;
     for(let j=0;j<8;j++)for(let i=0;i<16;i++){
       context.fillStyle=palette[(i+j)%2];
@@ -63,12 +64,26 @@ function stripePaint(palette, index) {
     }
     return textureOf(canvas);
   }
-  const bands = index % 2 ? [0, .18, .29, .42, .58, .71, .82, 1]
-    : [0, .13, .27, .31, .48, .52, .69, .73, .87, 1];
-  for (let i = 0; i < bands.length - 1; i++) {
-    const y = bands[i] * height;
-    context.fillStyle = palette[i % palette.length];
-    context.fillRect(0, y, width, (bands[i + 1] - bands[i]) * height + 1);
+  // Curved, branching zebra stripes. Repeat across the longitude seam
+  // and taper to white at each pole.
+  context.fillStyle=palette[0];context.fillRect(0,0,width,height);
+  context.fillStyle=palette[1];
+  for(let i=-1;i<=10;i++){
+    const phase=(i+10)%10*2.3;
+    const centre=t=>i*width/10+19*Math.sin(7*t)+7*Math.cos(13*t+phase);
+    const stripe=(a,b,fork)=>{
+      context.beginPath();
+      for(const side of [1,-1])for(let j=0;j<=40;j++){
+        const u=side>0?j/40:1-j/40,t=a+(b-a)*u;
+        const x=centre(t)+(fork?25*Math.sin(1.7*u):0);
+        const w=(fork?6:12+2.5*Math.cos(12*t+phase))*Math.pow(Math.sin(Math.PI*u),.53);
+        context.lineTo(x+side*w,t*height);
+      }
+      context.fill();
+    };
+    stripe(.014+.054*Math.cos(phase)**2,.986-.068*Math.sin(phase)**2,false);
+    const start=.19+.34*(.5+.5*Math.cos(phase));
+    stripe(start,start+.34,true);
   }
   return textureOf(canvas);
 }

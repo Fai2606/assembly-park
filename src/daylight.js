@@ -16,13 +16,15 @@ function parkClock(){
   const day=document.getElementById('sun'),moon=document.getElementById('moon');
   const group=day.parentElement;
   let offset=openingHour,start=performance.now(),lastMinute=-1,activeDay;
-  let idleTimer,press,swiped=false;
+  let idleTimer,press,handled=false;
   function hour(){
+    if(press?.dragging)return offset;
     return (offset+24*((performance.now()-start)%cycleMs)/cycleMs)%24;
   }
   function resume(value){
     offset=(value+24)%24;
     start=performance.now();
+    group.style.setProperty('--phase',Math.abs(offset-12)/12);
   }
   function expand(open){
     clearTimeout(idleTimer);
@@ -32,36 +34,52 @@ function parkClock(){
     if(open)idleTimer=setTimeout(()=>expand(false),5000);
   }
   expand(false);
-  // Discard a swipe even if the browser generates a click at its end.
-  group.addEventListener('pointerdown',event=>{
-    if(!event.isPrimary||event.button!==0)return;
-    press={id:event.pointerId,x:event.clientX,y:event.clientY};
-    swiped=false;
-    if(group.classList.contains('adjusting'))expand(true);
-  });
-  group.addEventListener('pointermove',event=>{
-    if(press?.id===event.pointerId&&Math.hypot(event.clientX-press.x,event.clientY-press.y)>8)swiped=true;
-  });
-  for(const type of ['pointerup','pointercancel']){
-    window.addEventListener(type,event=>{if(press?.id===event.pointerId)press=null;});
-  }
-  group.addEventListener('click',event=>{
-    if(swiped&&event.detail)return;
-    const open=group.classList.contains('adjusting');
-    expand(true);
-    if(!open)return;
-    if(!event.detail){
-      resume(event.target.closest('button')===day?12:0);
-      return;
-    }
-    // Use the visible bar so a quick second tap also works during opening.
-    const box=group.getBoundingClientRect();
-    const vertical=box.height>box.width;
+  function select(event,dragging){
+    const box=group.getBoundingClientRect(),vertical=box.height>box.width;
     const pos=vertical?event.clientY-box.top:event.clientX-box.left;
     const length=vertical?box.height:box.width;
     const size=vertical?box.width:box.height;
-    const phase=pos<=size?0:pos>=length-size?1:(pos-size/2)/(length-size);
-    resume(12+(hour()<12?-12:12)*phase);
+    // Snap taps on either icon. A drag can reach every minute in between.
+    let phase=T.MathUtils.clamp((pos-size/2)/(length-size),0,1);
+    if(!dragging){
+      if(pos<=size)phase=0;
+      else if(pos>=length-size)phase=1;
+    }
+    resume(12+press.direction*12*phase);
+  }
+  group.addEventListener('pointerdown',event=>{
+    if(press||!event.isPrimary||event.button!==0)return;
+    handled=false;
+    const open=group.classList.contains('adjusting');
+    press={id:event.pointerId,x:event.clientX,y:event.clientY,open,direction:hour()<12?-1:1};
+    clearTimeout(idleTimer);
+    group.setPointerCapture(event.pointerId);
+  });
+  group.addEventListener('pointermove',event=>{
+    if(press?.id!==event.pointerId)return;
+    if(Math.hypot(event.clientX-press.x,event.clientY-press.y)>5)press.moved=true;
+    if(press.open&&press.moved){
+      press.dragging=true;
+      select(event,true);
+    }
+  });
+  function end(event){
+    if(!press||(event.pointerId!=null&&press.id!==event.pointerId))return;
+    const commit=event.type==='pointerup';
+    if(commit&&press.open)select(event,press.dragging);
+    else if(press.dragging)resume(offset);
+    expand(press.open||(commit&&!press.moved));
+    press=null;
+    handled=true;
+  }
+  for(const type of ['pointerup','pointercancel','lostpointercapture'])group.addEventListener(type,end);
+  window.addEventListener('blur',end);
+  group.addEventListener('click',event=>{
+    // The pointer already committed on release. Keep keyboard and AT clicks.
+    if(event.detail&&handled)return;
+    const open=group.classList.contains('adjusting');
+    expand(true);
+    if(open)resume(event.target.closest('button')===day?12:0);
   });
   group.addEventListener('keydown',event=>{
     if(event.key==='Escape'){expand(false);return;}
@@ -117,34 +135,46 @@ export function parkTime(scene,lights,fog,night,illumination){
     [key.color,0xfffbf3,0xffd4bc,0xfff4df,0xffedd9],
     [rim.color,0xf6eee0,0xfba6bb,0xa9d6ff,0x70b8d4],
     [fog,0xdceafd,0xffcbd2,0x91b2cf,0x142934],
-  ].map(([out,...shades])=>[out,...shades.map(c=>new T.Color(c).convertLinearToSRGB())]);
-  let last=-1;
+  ].map(([out,...shades])=>{
+    const stops=shades.map(c=>new T.Color(c).convertLinearToSRGB());
+    // Keep the sunset sky. Limit the rose wash on surfaces to 80%.
+    if(out===key.color||out===rim.color||out===fill.color||out===fill.groundColor)
+      stops[1].lerp(stops[0],.2);
+    return [out,...stops];
+  });
+  // Follow the selected time immediately on the dial. Ease the lighting
+  // channels separately, including lamps and water, even on a second tap.
+  let lastTick,rose,blue,dark,nightfall,light;
+  const shade=new T.Vector3();
   return ()=>{
     const hr=clock();
-    updateRooster(hr);
+    updateRooster((hr%1)*cycleMs/24000);
     for(const hand of hands){
       // At 180x speed a second hand would spin three times per second.
       if(hand.name==='Second hand')hand.visible=false;
       hand.rotation.z=-tau*(hr%periods[hand.name])/periods[hand.name];
     }
-    if(Math.abs(hr-last)<1/3600)return hr;
-    last=hr;
+    const now=performance.now();
+    const mix=lastTick==null?1:1-Math.exp(-Math.min(60,now-lastTick)*.008);
+    lastTick=now;
+    const blend=(old,value)=>old==null?value:lerp(old,value,mix);
     const distance=Math.abs(hr-12);
-    const rose=smoothstep(distance,4.31,5.76);
-    const blue=smoothstep(distance,5.83,7.32);
+    rose=blend(rose,smoothstep(distance,4.31,5.76));
+    blue=blend(blue,smoothstep(distance,5.83,7.32));
     sky.twilight.value=rose*(1-blue);
-    const nightfall=smoothstep(distance,6.47,8.15);
-    const dark=smoothstep(distance,5.61,7.89);
+    nightfall=blend(nightfall,smoothstep(distance,6.47,8.15));
+    dark=blend(dark,smoothstep(distance,5.61,7.89));
     sky.night.value=night.value=dark;
     const a=(hr-6)*PI/12;
-    sky.lightDir.value.set(-cos(a),Math.max(.036,Math.abs(sin(a))*.84),-.66).normalize();
+    shade.set(-cos(a),Math.max(.036,Math.abs(sin(a))*.84),-.66).normalize();
+    sky.lightDir.value.lerp(shade,mix).normalize();
     for(const [out,day,warm,cool,moon] of palette)
       out.copy(day).lerp(warm,rose).lerp(cool,blue).lerp(moon,nightfall).convertSRGBToLinear();
     fill.intensity=lerp(2.31,1.65,dark);
     key.intensity=lerp(1.82-.33*sky.twilight.value,1.08,dark);
     rim.intensity=lerp(.42,.57,dark);
     // Park lights follow opening hours, independently of the twilight palette.
-    const light=hr>=12?smoothstep(hr,19,19.2):1-smoothstep(hr,6,6.5);
+    light=blend(light,hr>=12?smoothstep(hr,19,19.2):1-smoothstep(hr,6,6.5));
     illumination.value=light;
     for(const bulbs of strings){
       bulbs.visible=light>.02;

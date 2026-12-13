@@ -1,8 +1,8 @@
 import * as T from '../vendor/three.module.min.js';
-import { steamer } from './liner.js?v=31';
-import { kitten,coats } from './kittens.js?v=31';
-import { Figure } from './menagerie.js?v=31';
-import { colossi } from './places.js?v=31';
+import { steamer } from './liner.js?v=31.4';
+import { kitten,coats } from './kittens.js?v=31.4';
+import { Figure,elephant } from './menagerie.js?v=31.4';
+import { colossi } from './places.js?v=31.4';
 import { lake } from './track.js?v=13';
 const {cos,sin,PI,atan2,hypot}=Math, tau=2*PI;
 const sand=0xffdb8c,cream=0xfff5cd,ink=0x24263a,gold=0xffbb28,aqua=0x20caba,blue=0x1a678f;
@@ -402,8 +402,6 @@ function wakeWatchers(sites){
   });
 }
 function greetVisitor(site,raise){
-  const seal=ring(site,3.26,.214,4.398,6,0xffdc79);
-  seal.material.opacity=.84;
   const waves=[0,1,2].map(i=>{
     const wave=ring(site,1,.047,5.38,6,i===1?0xffe8a7:0x95fff8);
     wave.visible=false;return wave;
@@ -411,7 +409,6 @@ function greetVisitor(site,raise){
   return arrival(site,[0,9,6],7.6,6,u=>{
     const lift=T.MathUtils.smootherstep(u,0,1.31)*(1-T.MathUtils.smootherstep(u,3.57,4.88));
     raise(lift);
-    seal.scale.setScalar(1-.35*lift);
     waves.forEach((wave,i)=>{
       const t=(u-1.02-i*.62)/3.34;
       wave.visible=t>0&&t<1;
@@ -614,6 +611,109 @@ function diver(g,k){
     for(const {hip,sign,front} of legs)
       hip.rotation.x=front>0?-.57+.52*sin(4*t+sign*1.52):1.15+.29*sin(4*t+sign*1.52);
   };
+}
+
+// Leave a clear circle of sand south of the underwater rail. The four
+// independent legs share the same geometry and take turns bearing weight.
+export const sandWalk={x:68,z:79,r:16.5};
+export function snorkeller(root){
+  const {x,z,r}=sandWalk,scale=8.16;
+  const animal=node(root,'Snorkelling elephant',x+r,lake.floor,z);
+  animal.scale.setScalar(scale);
+  groundShade(animal,0,.05,.83,1.4);
+  const body=node(animal,'Walking elephant'),head=node(body,'Mask and snorkel');
+  const grey=0x93a3ba,shade=0x6e819d,m=new Figure(body),legs=[];
+  const boot=new Figure(animal);
+  boot.form(grey,0,0,0,[[0,.343,.36],[.105,.379,.42],[.436,.305,.327],[.81,.392,.446],[1.067,.44,.474]],.42);
+  for(const i of [-1,0,1])boot.block(0xd5d7cf,.095*i,.052,.196-.024*Math.abs(i),.071,.081,.04,.32);
+  const mesh=boot.finish().children.at(-1);
+  elephant(m,{
+    goggles:true,watch:()=>new Figure(head),
+    leg(s,end){
+      const h=legs.length?mesh.clone():mesh;
+      if(legs.length)animal.add(h);
+      legs.push({h,x:s*.364,z:end*.871,phase:(s>0?.5:0)+(end>0?.25:0)});
+    }
+  },grey,shade);
+  m.finish();
+  const gear=new Figure(head),glass=new Figure(head);
+  const red=0xf55238;
+  // Oval glass with a shallow double gasket, following the cheeks.
+  for(const s of sides){
+    const pt=(u,v,d)=>[s*(.286+u*.929+d*.37),1.461+v,1.517-u*.37+d*.929];
+    const ring=(i,r,d)=>pt(r*cos(i*PI/8),r*.844*sin(i*PI/8),d);
+    for(let i=0;i<16;i++){
+      const a=ring(i,.202,.07),b=ring(i+1,.202,.07);
+      cloth(gear,blue,ring(i,.244,-.101),ring(i+1,.244,-.101),ring(i+1,.25,.07),ring(i,.25,.07));
+      cloth(gear,gold,ring(i,.25,.07),ring(i+1,.25,.07),b,a);
+      cloth(gear,ink,a,b,ring(i+1,.202,-.073),ring(i,.202,-.073));
+      glass.tri(0xffffff,a,b,pt(0,0,.07));
+    }
+    gear.rod(ink,pt(.006,-.009,-.108),pt(.006,-.009,-.037),.059,.061,12);
+    gear.rod(cream,pt(.025,.012,-.04),pt(.025,.012,-.031),.015,.015,7);
+    gear.rod(cream,ring(4,.172,.073),ring(6,.17,.073),.009);
+    gear.rod(blue,pt(.211,.016,-.027),[s*.47,1.53,1.021],.048,.063);
+  }
+  gear.block(gold,0,1.551,1.623,.176,.063,.06);
+  const tip=[.736,2.505,1.098];
+  const tube=[[.115,1.13,1.42],[.403,1.09,1.476],[.557,1.18,1.46],
+    [.598,1.355,1.41],[.668,1.939,1.211],[.71,2.282,1.13],tip];
+  for(let i=1;i<tube.length;i++){
+    const c=i===6?red:i===5?cream:gold;
+    gear.rod(c,tube[i-1],tube[i],.069,.069,10);
+    if(i<4)gear.rod(c,tube[i],[tube[i][0],tube[i][1]+.035,tube[i][2]],.074,.069,10);
+  }
+  gear.rod(ink,tip,[.736,2.511,1.098],.049,.049,10);
+  gear.finish();
+  glass.finish().children.at(-1).material=new T.MeshPhongMaterial({color:0x76eaff,transparent:true,
+    side:T.DoubleSide,opacity:.3,depthWrite:false,shininess:65});
+  const vent=new T.Vector3(),origin=new T.Vector3();
+  let travel=0;
+  function walk(t,dt,p){
+    // Pause if a submarine parks just ahead of the trunk.
+    const dx=p.x-animal.position.x,dz=p.z-animal.position.z;
+    const along=dz*cos(travel)-dx*sin(travel),across=dx*cos(travel)+dz*sin(travel);
+    if(p.y>lake.floor+17||along<0||along>18||Math.abs(across)>7)travel+=dt*.141;
+    animal.position.set(x+r*cos(travel),lake.floor,z+r*sin(travel));
+    animal.rotation.y=-travel;
+    animal.visible=animal.position.distanceToSquared(p)<112*112;
+    if(!animal.visible)return;
+    const step=travel*17/tau;
+    for(const leg of legs){
+      const u=(step+leg.phase)%1,up=Math.max(0,-sin(u*tau));
+      // Stand on the same spot on the sand for half a stride. Sweep
+      // forward and lift the sole during the other half.
+      const a=(.25-u+T.MathUtils.smoothstep(u,.5,1))*tau/17;
+      const arm=r/scale+leg.x;
+      leg.h.position.set(arm*cos(a)-leg.z*sin(a)-r/scale,.154*up,leg.z*cos(a)+arm*sin(a));
+      leg.h.rotation.y=-a;
+    }
+    body.rotation.z=.019*sin(step*tau);
+    body.position.y=.022*sin(step*2*tau);
+    head.rotation.x=.026*sin(step*tau+.5);
+    body.userData.animateTrunk(t*.74,dt,origin,0);
+    head.localToWorld(vent.fromArray(tip));
+  }
+  walk(0,0,animal.position);
+  // A few moving volumes keep the sub and chase camera out of the
+  // elephant without adding animated triangles to the scenery index.
+  const bounds=[[0,1.21,-.52,.641],[0,1.19,.244,.699],[0,1.446,1.094,.536],
+    [0,.86,1.544,.249],[.628,1.86,1.248,.135]];
+  function contact(x,y,z,radius,out){
+    if(y>lake.floor+22||y<lake.floor+3)return false;
+    const dx=x-animal.position.x,dz=z-animal.position.z;
+    if(dx*dx+dz*dz>21*21)return false;
+    const c=cos(travel),s=sin(travel);
+    for(const [u,v,w,b] of bounds){
+      const a=dx-scale*(c*u-s*w),h=y-lake.floor-v*scale,d=dz-scale*(s*u+c*w);
+      if(a*a+h*h+d*d<(radius+b*scale)**2){
+        if(out)out.set(a,h,d).normalize();
+        return true;
+      }
+    }
+    return false;
+  }
+  return {animal,vent,walk,contact};
 }
 
 // Streamlined swimmers with a white throat, a dark chin strap and

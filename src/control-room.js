@@ -1,6 +1,6 @@
 import * as T from '../vendor/three.module.min.js';
 import { toCreasedNormals } from '../vendor/BufferGeometryUtils.js';
-import { Figure, bearRig } from './menagerie.js?v=31';
+import { Figure, bearRig } from './menagerie.js?v=31.4';
 import { garland } from './nightlights.js?v=27';
 
 const {PI,sin,cos}=Math;
@@ -37,6 +37,7 @@ function trunk(f,skin,points){
   }
   for(let j=1;j<prev.length-1;j++)f.tri(skin,prev[0],prev[j+1],prev[j]);
 }
+const coats={Elephant:0x939fac,Lion:0xe1a341,Monkey:0x704934};
 export function circusAnimal(station,kind,second,passenger=false){
   const rig=node(station);
   rig.name=kind+(passenger?' passenger':' operator');
@@ -52,7 +53,7 @@ export function circusAnimal(station,kind,second,passenger=false){
     };
   }
   const elephant=kind==='Elephant',lion=kind==='Lion';
-  const skin=elephant?0x939fac:lion?0xe1a341:0x704934;
+  const skin=coats[kind];
   const cloth=passenger?skin:elephant?red:lion?blue:sea;
   const body=new Figure(rig),arms=[];
   body.form(cloth,0,0,0,[[.29,.83,.76],[.66,1,.94],[1.37,1.13,.96],
@@ -80,6 +81,17 @@ export function circusAnimal(station,kind,second,passenger=false){
   band(body,passenger?red:ivory,2.056,.49,.107,.52,16);
   body.finish();
   const neck=node(rig,0,2.43,.123),h=new Figure(neck);
+  circusHead(h,kind,passenger,cloth);
+  h.finish();
+  return t=>{
+    neck.rotation.set((elephant?.014:.119)+.097*sin(t*1.54),.32*cos(.98*t),.039*sin(t*2));
+    arms.forEach((arm,i)=>arm.rotation.x=-.203+.139*sin(4.1*t+i*2.53));
+  };
+}
+
+// The station crew, airship passengers and traffic share the same faces.
+export function circusHead(h,kind,passenger=true,cloth){
+  const elephant=kind==='Elephant',lion=kind==='Lion',skin=coats[kind];
   const face=elephant?.59:lion?.48:.421;
   h.block(skin,0,0,0,face*2,face*1.85,face*1.7,.78);
   if(lion){
@@ -119,11 +131,7 @@ export function circusAnimal(station,kind,second,passenger=false){
     band(h,cloth,brim+.052,.261,.176,.312,16);
     band(h,gold,brim+.073,.275,.042,.289,16);
   }
-  h.finish();
-  return t=>{
-    neck.rotation.set((elephant?.014:.119)+.097*sin(t*1.54),.32*cos(.98*t),.039*sin(t*2));
-    arms.forEach((arm,i)=>arm.rotation.x=-.203+.139*sin(4.1*t+i*2.53));
-  };
+  return skin;
 }
 
 export function controlRoom(tower){

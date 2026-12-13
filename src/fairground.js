@@ -1,12 +1,12 @@
 import * as T from '../vendor/three.module.min.js';
 import { mobile } from './mobile.js?v=31';
-import { Figure } from './menagerie.js?v=31';
-import { armillary } from './observatory.js?v=31';
-import { catHead,coats } from './kittens.js?v=31';
+import { Figure } from './menagerie.js?v=31.4';
+import { armillary } from './observatory.js?v=31.4';
+import { catHead,coats } from './kittens.js?v=31.4';
 import { garland } from './nightlights.js?v=27';
 import { lawn } from './land.js?v=31';
-import { chutes,playroom,slideExtension } from './playroom.js?v=31';
-import { slideSteps,treeHouse } from './access.js?v=31';
+import { chutes,playroom,slideExtension } from './playroom.js?v=31.4';
+import { slideSteps,slideX,treeHouse } from './access.js?v=31.4';
 
 const {sin,cos,PI}=Math;
 const white=0xfff9e9,blue=0x1665b9,navy=0x163c6b,pink=0xf78fa1,rose=0xb85064,
@@ -97,6 +97,12 @@ function flume(g,f,{curve,closed,radius,hub,depth}){
   let last;
   for(let i=0;i<=steps;i++){
     const t=i/steps,centre=curve.getPointAt(t),v=curve.getTangentAt(t);
+    // Keep the throat level over the tiled floor. The spline otherwise
+    // lifts and dips across the threshold, cutting wedges out of the lip.
+    if(centre.z<3.6){
+      centre.y=y+.026;
+      v.set(0,0,1);
+    }
     const right=new T.Vector3(v.z,0,-v.x).normalize();
     const up=v.clone().cross(right);
     const point=(j,r)=>centre.clone().addScaledVector(right,r*cos(PI*(j/half-1)))
@@ -113,6 +119,22 @@ function flume(g,f,{curve,closed,radius,hub,depth}){
         if(i===steps||closed&&pane(i)!==pane(i+1)&&j>left&&j<=rightEdge)
           f.rod(white,ring[j-1],p,.047,.047,6);
       }
+    }
+    if(!i){
+      // Fill the corners of the rectangular opening to the exact polygon
+      // of the tube, leaving the open flume clear above its two lips.
+      const wall=p=>[p[0],p[1],2.61];
+      const corner=p=>[p[0],y-radius,2.61];
+      for(let j=0;j<half;j++){
+        const a=ring[j],b=ring[j+1];
+        quad(f,closed?blue:rose,wall(a),wall(b),corner(b),corner(a));
+      }
+      for(const s of sides)
+        quad(f,closed?blue:rose,[x+s*radius,y-radius,2.61],[x+s*1.46,y-radius,2.61],
+          [x+s*1.46,y+.026,2.61],[x+s*radius,y+.026,2.61]);
+      const outer=p=>[x+(p[0]-x)*1.047,Math.max(y-radius,p[1]+(p[1]-y)*.047),p[2]];
+      for(let j=0;j<segments;j++)
+        quad(f,white,ring[j],ring[j+1],outer(ring[j+1]),outer(ring[j]));
     }
     // Continuous rolled lips use the same samples as the flume.
     const rim=edges.map(j=>[point(j-.16,radius),point(j,radius+.074),point(j+.16,radius)]);
@@ -131,7 +153,9 @@ function flume(g,f,{curve,closed,radius,hub,depth}){
     const geo=new T.BufferGeometry();
     geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));
     geo.setIndex(index);geo.computeVertexNormals();
-    g.add(new T.Mesh(geo,new T.MeshPhongMaterial({side:T.DoubleSide,shininess:50,...settings})));
+    const panel=new T.Mesh(geo,new T.MeshPhongMaterial({side:T.DoubleSide,shininess:50,...settings}));
+    if(settings.transparent)panel.userData.solidGlass=true;
+    g.add(panel);
   }
   section(shell,{color:closed?0x1263c2:0xb7cbd8,specular:closed?0x799dce:0xffffff});
   if(closed)section(glass,{color:0x91dbff,transparent:true,opacity:.25,depthWrite:false});
@@ -141,7 +165,7 @@ function slidePark(g,animations){
   const upper=new T.Group();
   upper.position.y=slideExtension;g.add(upper);
   const f=new Figure(upper),trim=new Figure(upper),stairs=new Figure(g);
-  const foot=226-slideSteps.x,landing=foot-slideSteps.landings[0].end;
+  const foot=slideX-slideSteps.x,landing=foot-slideSteps.landings[0].end;
   const height=slideSteps.height-lawn;
   playroom(upper,f,animations);
   for(const s of sides){
@@ -208,15 +232,28 @@ function slidePark(g,animations){
     const x=i-7,h=4.65+Math.sqrt(10.07**2-(Math.abs(x)+.25)**2)-9.83;
     trim.box(pink,x,9.83+h/2,1.36,1,h,3.47);
   }
-  trim.box(blue,0,9.69,-2,32.46,.36,10.34);
+  f.box(blue,0,9.69,-2,32.46,.36,10.34);
   for(const [r,c,z] of [[10.1,pink,3.15],[9.45,white,3.19],[9.23,red,3.22],[8.94,0xffb6bd,3.25],[6.12,pink,3.28],[4.87,white,3.31],[4.51,navy,3.32]])
     if(r>=5.3)arch(trim,c,0,4.65,z,5.22,r,1.07);
   for(const s of sides)trim.box(navy,s*2.52,7.58,3.28,.189,3.3,.27);
   trim.box(navy,0,9.17,3.28,5.24,.16,.27);
+  // One continuous stepped shell. Each riser and nosing has its own
+  // height interval, with no coplanar box faces between adjacent treads.
+  let base=0;
   for(const {start,end,y} of slideSteps.steps){
-    const h=y-lawn,z=foot-(start+end)/2;
-    stairs.box(blue,0,h/2,z,5,h,end-start);
-    stairs.box(white,0,h-.048,z,5,.102,end-start);
+    const h=y-lawn,a=foot-start,b=foot-end,lip=.094;
+    const band=(lo,hi,c)=>{
+      if(hi<=lo)return;
+      quad(stairs,c,[-2.5,lo,a],[2.5,lo,a],[2.5,hi,a],[-2.5,hi,a]);
+    };
+    band(base,h-lip,blue);
+    band(Math.max(base,h-lip),h,white);
+    quad(stairs,white,[-2.5,h,a],[2.5,h,a],[2.5,h,b],[-2.5,h,b]);
+    for(const x of [-2.5,2.5]){
+      quad(stairs,blue,[x,0,a],[x,h-lip,a],[x,h-lip,b],[x,0,b]);
+      quad(stairs,white,[x,h-lip,a],[x,h,a],[x,h,b],[x,h-lip,b]);
+    }
+    base=h;
   }
   stairs.finish().children.at(-1).userData.stairDeck=true;
   marquee(upper,trim);
@@ -660,7 +697,7 @@ function treetopCircus(park,animations){
 
 export function buildFairground(park,animations){
   treetopCircus(park,animations);
-  slidePark(building(park,'Slide Park',226,37,-PI/2),animations);
+  slidePark(building(park,'Slide Park',slideX,37,-PI/2),animations);
   const yaw=.66*PI;
   const layout=[
     [-91,76,yaw,7.92,6.8,0,0,'circus'],

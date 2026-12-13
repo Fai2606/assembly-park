@@ -1,8 +1,8 @@
 import * as T from '../vendor/three.module.min.js';
 import { mergeGeometries } from '../vendor/BufferGeometryUtils.js';
 import { mobile } from './mobile.js?v=31';
-import { mouseMill } from './clockwork.js?v=31';
-import { Figure } from './menagerie.js?v=31';
+import { mouseMill } from './clockwork.js?v=31.4';
+import { Figure } from './menagerie.js?v=31.4';
 import { garland } from './nightlights.js?v=27';
 import { lawn } from './land.js?v=31';
 
@@ -254,18 +254,14 @@ function shop(park,x,z,angle,style,levels){
     c.textAlign='center';c.font='bold 88px Helvetica,Arial';c.fillText(name,512,97);
     for(const i of [24,785]){c.fillRect(i,58,211,5);c.fillRect(i,71,211,5);}
   }));
-  // A continuous folded sheet, with one lip shared by the slope and valance.
-  // Neighbouring stripes share edges without internal overlapping faces.
-  const fold=x=>[[x,3.18,3.60],[x,2.79,4.71],[x,2.54,4.71],
-    [x,2.54,4.63],[x,2.71,4.63],[x,3.10,3.60]];
+  // The shop material is double-sided. One fold, no caps or inner shell.
+  const fold=x=>[[x,3.18,3.60],[x,2.79,4.71],[x,2.54,4.71]];
   let left=fold(-3.85);
   for(let j=1;j<=17;j++){
-    const right=fold(-3.85+j*7.7/17);
-    m.join(j%2?roof:cream,left,right);
-    if(j===1||j===17){
-      const [a,b,c,d,e,h]=j===1?left:right;
-      m.tri(roof,a,b,e);m.tri(roof,a,e,h);
-      m.tri(roof,b,c,d);m.tri(roof,b,d,e);
+    const right=fold(-3.85+j*7.7/17),color=j%2?roof:cream;
+    for(let k=0;k<2;k++){
+      m.tri(color,left[k],right[k],right[k+1]);
+      m.tri(color,left[k],right[k+1],left[k+1]);
     }
     left=right;
   }
@@ -429,20 +425,25 @@ function skyline(g,m,k,base,edge,w,d){
     garland(g,[[-5.3,top+12.1,0],[5.3,top+12.1,0]],0xff9c58,2);
     return hangBell(g,top);
   }else if(k===7){
-    const section=11.16;
-    for(let i=0;i<6;i++){
-      const y=3.78+i*section,r=5.55-i*.326;
-      windows(y,r,section,5,20,2,r-.326);
-      drum(i%2?edge:sill,y,r+.15,.43,r+.17);
-      drum(champagne,y+.45,r+.076,.155);
-      for(let j=0;j<3;j++){
-        const a=i*.39+j*2*Math.PI/3,b=a+.39;
-        m.rod(sill,[r*Math.sin(a),y,r*Math.cos(a)],[(r-.326)*Math.sin(b),y+section,(r-.326)*Math.cos(b)],.115);
-      }
+    // One pale flue, with two opposing runs of narrow inset windows.
+    // Keep the roof at the existing height of the night searchlights.
+    const foot=3.78,top=72.36,baseR=5.27,capR=3.43;
+    const radius=y=>baseR-(baseR-capR)*(y-foot)/(top-foot);
+    drum(0xd5dbdb,foot,baseR,top-foot,capR);
+    drum(0xe9eae3,foot,baseR+.13,.65);
+    drum(0xe9eae3,top-.52,capR+.26,.61);
+    drum(0x586674,top+.09,capR-.28,.04);
+    for(const s of sides)for(let j=0;j<6;j++){
+      const y=11+j*10.4;
+      const pane=(w,h,lift,c)=>{
+        const p=(u,v)=>[u*w,y+v*h,s*(radius(y+v*h)+lift)];
+        m.tri(c,p(-1,-1),p(1,-1),p(1,1));
+        m.tri(c,p(-1,-1),p(1,1),p(-1,1));
+      };
+      pane(.59,1.36,.03,0xf5f3e9);
+      pane(.451,1.21,.061,0x415772);
+      pane(.36,1.1,.085,0x6990a5);
     }
-    const h=3.78+section*6;
-    drum(sill,h-.12,3.8,.55);drum(metal,h+.4,2.9,1.22,2.86);
-    aerial(h+1.6,2.32);
   }else{
     let y=storeys(g,m,3.77,w,d,k===2?9:6,base,edge,7,k===2?1:0);
     for(let i=1;i<=2;i++){
@@ -457,7 +458,7 @@ function skyline(g,m,k,base,edge,w,d){
 function tower(park,x,z,k,n){
   const g=group(park,'Assembly tower',x,z),m=new Figure(g);
   const colors=[[0xdadbd6,0xb3bec7],[0x98bde0,0x5885b1],[0xebb5b6,0xb97f86],[0xebe5d8,0xbac0c5],[0x8da5b4,0x59748f]];
-  const [base,edge]=colors[k%colors.length];
+  const [base,edge]=k===7?[0xd5dbdb,0xb5bfc2]:colors[k%colors.length];
   const w=[11.6,10.6,11.94,10.9][k%4],d=k%2?10.93:9.9;
   streetLevel(g,w-.42,d-.5,3.36,k,base,edge);
   m.box(edge,0,3.57,0,w+.46,.42,d+.52);

@@ -1,15 +1,13 @@
 import * as T from '../vendor/three.module.min.js';
-import {Figure} from './menagerie.js?v=31';
+import {Figure} from './menagerie.js?v=31.4';
 import {lawn} from './land.js?v=31';
 
 const {PI,sin,cos,abs}=Math;
 const lagoon=0x359fa8,navy=0x153968,red=0xd9344a,cream=0xfff7df,gold=0xffd657;
 
 function partyHat(trunk){
-  const hat=child(trunk,-.12,7.43,.13),f=new Figure(hat);
+  const hat=child(trunk,-.12,7.08,.13),f=new Figure(hat);
   hat.rotation.z=.13;
-  f.rod(navy,[0,0,0],[0,.136,0],1.116,1.102,48);
-  f.rod(gold,[0,.136,0],[0,.203,0],1.107,1.082,48);
   f.rod(red,[0,.203,0],[0,2.43,0],1.05,.025,48);
   // Drape each spot over the cone so it stays round seen in profile.
   for(const [row,count] of [12,9,6,4].entries()){

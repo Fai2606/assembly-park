@@ -1,11 +1,11 @@
 import * as T from '../vendor/three.module.min.js';
 import { mobile } from './mobile.js?v=31';
-import { nearLiner } from './liner.js?v=31';
+import { nearLiner } from './liner.js?v=31.4';
 import { lake, clearanceAt } from './track.js?v=13';
 import { coast, shorePoint, ribbon, margin, segments, strata } from './land.js?v=31';
-import { buildReef, oceanLife, escape } from './reef.js?v=31';
-import { otters } from './otters.js?v=31';
-import { Figure,bearRig,polarCoat,swimRing } from './menagerie.js?v=31';
+import { buildReef, oceanLife, escape, sandWalk, snorkeller } from './reef.js?v=31.4';
+import { otters } from './otters.js?v=31.4';
+import { Figure,bearRig,polarCoat,swimRing } from './menagerie.js?v=31.4';
 
 const {sin,cos,PI,atan2}=Math, tau=PI*2;
 const vec=(...p)=>new T.Vector3(...p);
@@ -567,7 +567,8 @@ export function buildLagoon(scene,merge) {
   // Concentrate the reef in outcrops, leaving lanes of uninterrupted sand.
   const beds=[],patches=[];
   function clear(px,pz){
-    return !nearLiner(px,pz,5)&&margin(px,pz,false)<-14&&Math.hypot(px-89,pz+31)>38&&
+    const path=Math.abs(Math.hypot(px-sandWalk.x,pz-sandWalk.z)-sandWalk.r);
+    return path>10&&!nearLiner(px,pz,5)&&margin(px,pz,false)<-14&&Math.hypot(px-89,pz+31)>38&&
       !(Math.abs(px-23)<26&&pz>-36&&pz<25)&&Math.hypot(px-127,pz-72)>31;
   }
   for(const [a,b] of [[56,26],[85,29],[-18,55],[70,-62],[174,-50],[129,10],
@@ -617,7 +618,7 @@ export function buildLagoon(scene,merge) {
       starfish(habitat,cx+13*cos(a),cz+12*sin(a),a,1.12+.35*sin(k+n),
         [0xfb7d3e,0xec5e77,0xf4af37][k%3]);
     }
-    if(k%5===0)for(let j=-1;j<=1;j++){
+    if(k%5===0&&clear(cx+4,cz+5))for(let j=-1;j<=1;j++){
       const growth=new T.LatheGeometry([[.41,0],[.75,1],[.69,2.5],[.97,3.64],[.73,3.72],[.51,3.54],[.16,1.56]].map(([r,y])=>new T.Vector2(r,y)),9);
       const sponge=shape(habitat,growth,ice[k%3],[cx+4+j*1.41,floor,cz+5+.63*j],[1,1.31+sin(k+j)*.51,1]);
       sponge.rotation.z=-j*.14;
@@ -626,6 +627,7 @@ export function buildLagoon(scene,merge) {
   merge(habitat);
   const {sites,visitSites}=buildReef(root);
   const {moveLife,clearWhales}=oceanLife(root);
+  const diver=snorkeller(root);
   const swim=swimmer(root),monster=nessie(root,merge),raft=otters(root),bear=floatingBear(root);
   const drifters=[
     manta(root,88,-42,-8,1.79,0),
@@ -675,7 +677,7 @@ export function buildLagoon(scene,merge) {
   }),224);
   root.add(bubbles);
   const bubble=new T.Object3D();
-  return {root,sites,night:water.uniforms.night,dive(blend,tint,cover){
+  return {root,sites,diver,night:water.uniforms.night,dive(blend,tint,cover){
     water.uniforms.depth.value=blend;
     water.uniforms.cover.value=cover;
     mist.value.copy(tint);
@@ -687,6 +689,7 @@ export function buildLagoon(scene,merge) {
       const intruder=sub??visitor;
       raft(t,dt,intruder);bear(t,dt,intruder,bird);
       moveLife(t,dt,intruder);
+      diver.walk(t,dt,intruder);
       for(const drift of drifters)drift(t,dt,intruder,clearWhales);
       // Keep nearby schools in a dense prefix of each instance buffer.
       if(mobile)for(const batch of batches)batch.count=0;
@@ -712,7 +715,13 @@ export function buildLagoon(scene,merge) {
         const k=i%8;
         const a=t*.911+i;
         bubble.position.set(32+cos(k*2.4)*39+.69*cos(a),floor+((i*7.139+t*2.68)%(h-.48)),26+sin(k*2.4)*29+.82*sin(a));
-        if(i>95){
+        if(i<8&&diver.animal.visible){
+          const age=(t*.64+i/8)%1;
+          bubble.position.copy(diver.vent);
+          bubble.position.x+=age*sin(a)*.66;
+          bubble.position.y+=age*5;
+          bubble.position.z+=age*cos(a)*.71;
+        }else if(i>95){
           const b=i*2.39996;
           bubble.position.set(76+31*sin(b)+sin(a),floor+((i*11.473+t*2.79)%(h-1)),11+28*cos(b)+cos(a));
         }

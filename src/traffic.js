@@ -1,6 +1,6 @@
-import { bearCoats,cabin,caterpillars,comet,driver,isetta } from './garage.js?v=31';
+import { bearCoats,cabin,caterpillars,comet,driver,isetta,seat } from './garage.js?v=31.4';
 import * as T from '../vendor/three.module.min.js';
-import { Figure,balancingElephant,balancingBear,polarCoat } from './menagerie.js?v=31';
+import { Figure,balancingElephant,balancingBear,polarCoat } from './menagerie.js?v=31.4';
 import { roadPoint, lawn, segments, da, landHeight } from './land.js?v=31';
 
 const {sin,cos,PI}=Math;
@@ -51,7 +51,10 @@ function streetCar(k) {
   m.block(tyre,0,.27,0,.96,.22,1.86,.28);
   m.form(paint,0,0,0,[[.243,.963,2.09],[.37,1.101,2.23],[.588,1.108,2.226],[.687,1.04,2.048]],.179);
   cabin(m,[[.687,1.036,d,z],[h-.051,.918,d-.24,z+.076]],.127,ice,ice,bus?3:k%3?2:1);
-  car.userData.seat={size:h-.762,z:bus?-.334:k%3?-.084:.059};
+  const size=h-.762,driverZ=bus?-.334:k%3?-.084:.059;
+  car.userData.seat={size,z:driverZ};
+  seat(m,.696,driverZ,Math.max(.434,size*1.12),size*.65);
+  if(k%3)seat(m,.696,bus?.386:.447,.783,size*.54);
   m.block(k%3?ice:paint,0,h,z+.052,.996,.112,d-.116,.26);
   for(const s of sides) {
     m.box(ice,s*.551,.576,0,.022,.058,1.81);
@@ -105,26 +108,39 @@ function circusBall(car,chassis,style){
   return car;
 }
 
-function paradeFloat(fleet,kind){
+function paradeFloat(fleet,kind,whiteHorse){
   const car=group(fleet),chassis=group(car);
   chassis.rotation.y=PI;
   if(performers[kind])return circusBall(car,chassis,performers[kind]);
   car.name=['Wooden horse','Bluefin tuna','Tea express'][kind];
-  const m=new Figure(chassis),brass=0xefaf48,red=0xbc4938,green=0x227873,
-    dark=0x51353a,oak=0xb36738,wood=0xde934d;
+  const tea=kind===2,body=tea?group(chassis,0,-.68,0):chassis;
+  if(tea)body.scale.setScalar(1.16);
+  const m=new Figure(body),brass=0xefaf48,red=0xbc4938,green=0x227873,
+    dark=kind===0?0x282c39:0x51353a,wood=0xde934d;
   const paint=[red,green,0x395477][kind],axles=[];
   const deck=kind===0?4.33:3.94;
-  m.block(dark,0,.606,0,1.66,.339,deck-.36);
-  m.block(paint,0,.859,0,1.84,.289,deck,.23);
-  m.block(brass,0,1.016,0,1.88,.091,deck+.027);
+  const radius=tea?.41:.507;
+  if(!tea){
+    m.block(dark,0,.606,0,1.66,.339,deck-.36);
+    m.block(paint,0,.859,0,1.84,.289,deck,.23);
+    m.block(brass,0,1.016,0,1.88,.091,deck+.027);
+  }
   for(const s of sides){
-    m.rod(ice,[s*.647,.834,deck/2-.061],[s*.647,.834,deck/2+.025],.092);
-    m.block(red,s*.658,.84,-deck/2,.192,.113,.07);
-    const axle=group(chassis,0,.501,s*(deck/2-.68));
+    if(!tea){
+      m.rod(ice,[s*.647,.834,deck/2-.061],[s*.647,.834,deck/2+.025],.092);
+      m.block(red,s*.658,.84,-deck/2,.192,.113,.07);
+    }
+    const axle=group(chassis,0,radius-.006,s*(tea?.716:deck/2-.68));
     axles.push(axle);
     const w=new Figure(axle);
     for(const u of sides){
-      const disk=(t,a,b,r)=>w.rod(t,[u*a,0,0],[u*b,0,0],r,r,18);
+      const disk=(t,a,b,r)=>w.rod(t,[u*a,0,0],[u*b,0,0],r,r,tea?12:18);
+      if(tea){
+        disk(dark,.56,.969,.109);
+        disk(tyre,.928,1.136,radius);
+        disk(brass,1.136,1.178,.247);
+        continue;
+      }
       disk(tyre,.882,1.079,.507);disk(brass,1.074,1.105,.421);
       disk(dark,1.1,1.12,.357);
       for(let i=0;i<8;i++){
@@ -137,15 +153,17 @@ function paradeFloat(fleet,kind){
   }
   let action=()=>{};
   if(kind===0){
-    // Planks on the barrel, a laminated mane, studded bridle and felt saddle.
-    m.outline(oak,[[-1.822,2.18,3.14,.8],[-1.57,1.98,3.36,1.226,wood],
-      [-1.041,1.86,3.44,1.38],[-.48,1.84,3.37,1.389,wood],[.054,1.838,3.36,1.357],
-      [.652,1.831,3.44,1.359,wood],[1.209,1.91,3.491,1.282],[1.497,2.23,3.42,.903,wood]]);
+    // One horse per coastal lane. Keep their brass tack and red bridles.
+    const oak=whiteHorse?0xe5e6df:0x454956,coat=whiteHorse?0xfffcf2:0x575e6a;
+    const mane=whiteHorse?0x8996a4:dark;
+    m.outline(oak,[[-1.822,2.18,3.14,.8],[-1.57,1.98,3.36,1.226,coat],
+      [-1.041,1.86,3.44,1.38],[-.48,1.84,3.37,1.389,coat],[.054,1.838,3.36,1.357],
+      [.652,1.831,3.44,1.359,coat],[1.209,1.91,3.491,1.282],[1.497,2.23,3.42,.903,coat]]);
     m.form(oak,0,0,1.023,[[2.54,1.253,1.394],[3.51,1.032,1.201],[4.379,.711,.792,.23]]);
-    m.outline(wood,[[.844,4,4.52,.55],[1.197,3.805,4.702,.86],[1.65,3.897,4.555,.768],
+    m.outline(coat,[[.844,4,4.52,.55],[1.197,3.805,4.702,.86],[1.65,3.897,4.555,.768],
       [2.261,3.659,4.161,.556],[2.379,3.61,4.102,.588,red],[2.615,3.63,4.011,.534,oak]]);
-    m.outline(dark,[[.014,3.36,3.478,.297],[.496,3.266,4.086,.312],[.819,3.939,4.726,.313],[1.247,4.463,4.79,.307]]);
-    m.outline(dark,[[-2.424,1.735,2.129,.32],[-2.217,1.936,2.806,.49],[-1.96,2.64,3.11,.393],[-1.51,2.791,3.232,.352]]);
+    m.outline(mane,[[.014,3.36,3.478,.297],[.496,3.266,4.086,.312],[.819,3.939,4.726,.313],[1.247,4.463,4.79,.307]]);
+    m.outline(mane,[[-2.424,1.735,2.129,.32],[-2.217,1.936,2.806,.49],[-1.96,2.64,3.11,.393],[-1.51,2.791,3.232,.352]]);
     m.block(green,0,3.409,-.308,1.439,.179,1.334);
     m.block(dark,0,3.542,-.31,1.18,.206,1.004);
     for(const s of sides){
@@ -153,7 +171,7 @@ function paradeFloat(fleet,kind){
         m.form(oak,s*.387,0,end*1.279,[[1.045,.448,.555],[1.28,.454,.533,0,0,dark],
           [1.32,.378,.485,0,0,brass],[2.012,.469,.596,-end*.087],[2.65,.514,.701,-end*.087]]);
       }
-      m.form(wood,s*.238,4.527,1.202,[[0,.235,.377],[.53,.079,.089,.09,.07*s]]);
+      m.form(coat,s*.238,4.527,1.202,[[0,.235,.377],[.53,.079,.089,.09,.07*s]]);
       m.rod(dark,[.35*s,4.32,1.547],[.422*s,4.32,1.547],.073,.073,9);
       m.rod(dark,[s*.23,3.887,2.509],[s*.273,3.887,2.509],.048);
       m.rod(red,[s*.409,4.592,1.327],[s*.419,3.911,1.358],.061);
@@ -211,7 +229,7 @@ function paradeFloat(fleet,kind){
     const steam=[];
     for(let i=0;i<3;i++){
       const puff=new T.Mesh(new T.IcosahedronGeometry(.21,0),new T.MeshLambertMaterial({color:ice}));
-      chassis.add(puff);steam.push(puff);
+      body.add(puff);steam.push(puff);
     }
     action=t=>steam.forEach((p,i)=>{
       const u=(t*.22+i/3)%1;
@@ -221,7 +239,7 @@ function paradeFloat(fleet,kind){
   }
   m.finish();
   car.userData.roll=d=>{
-    for(const a of axles)a.rotation.x=d/.507;
+    for(const a of axles)a.rotation.x=d/radius;
     action(d);
   };
   return car;
@@ -229,9 +247,8 @@ function paradeFloat(fleet,kind){
 
 // Both the promenade and short neighbourhood circuits are parameterised
 // by distance. New positions are also the collision centres for this tick.
-// Copies of each glazing profile are drawn together, as are the bears.
-// Only the fur batch takes instance colours. Use the same transforms as
-// the moving car, including a spin or jump after a collision.
+// One batch per window profile and per seated animal. All use the same
+// car transforms, including a spin or jump after a collision.
 function fleetInteriors(scene,fleet,vehicles){
   const batch=(mesh,count,name)=>{
     const copies=new T.InstancedMesh(mesh.geometry,mesh.material,count);
@@ -240,9 +257,9 @@ function fleetInteriors(scene,fleet,vehicles){
     fleet.add(copies);
     return copies;
   };
-  const [fur,uniform]=driver().children;
-  const coats=batch(fur,vehicles.length,'Drivers'),details=batch(uniform,vehicles.length,'Driver details');
-  const windows=new Map(),seat=new T.Object3D(),matrix=new T.Matrix4();
+  const kinds=['Bear','Monkey','Elephant','Lion'];
+  const drivers=kinds.map(kind=>batch(driver(kind).children[0],Math.ceil(vehicles.length/kinds.length),kind+' drivers'));
+  const windows=new Map(),pose=new T.Object3D(),matrix=new T.Matrix4();
   vehicles.forEach((car,i)=>{
     const pane=car.getObjectByName('Cabin glass');
     if(!windows.has(car.name)){
@@ -251,33 +268,30 @@ function fleetInteriors(scene,fleet,vehicles){
     }
     car.remove(pane);
     const {size,z}=car.userData.seat;
-    seat.position.set(0,.704,z);seat.scale.set(Math.max(.395,size),size,size);
-    seat.updateMatrix();
-    car.userData.seat={local:seat.matrix.clone(),color:new T.Color(bearCoats[i%bearCoats.length])};
+    pose.position.set(0,.709,z);pose.scale.set(Math.max(.395,size),size,size);
+    pose.updateMatrix();
+    car.userData.seat={local:pose.matrix.clone(),driver:drivers[i%drivers.length]};
   });
+  const batches=[...windows.values(),...drivers];
   const before=scene.onBeforeRender,frustum=new T.Frustum(),bounds=new T.Sphere();
   scene.onBeforeRender=function(renderer,world,camera){
     before.call(this,renderer,world,camera);
     if(!fleet.visible)return;
     frustum.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
     const px=renderer.domElement.height*.5*camera.projectionMatrix.elements[5];
-    let count=0;
-    for(const panes of windows.values())panes.count=0;
+    for(const copies of batches)copies.count=0;
     for(const car of vehicles){
       bounds.center.copy(car.position);bounds.radius=2.6;
       if(!frustum.intersectsSphere(bounds))continue;
       const pane=windows.get(car.name);
       pane.setMatrixAt(pane.count++,car.matrix);
-      const {local,color}=car.userData.seat;
+      const {local,driver}=car.userData.seat;
       const dist=camera.isOrthographicCamera?1:car.position.distanceTo(camera.position);
-      if(px*local.elements[5]<2*dist)continue;
+      if(px*local.elements[5]*car.scale.y<4*dist)continue;
       matrix.multiplyMatrices(car.matrix,local);
-      coats.setMatrixAt(count,matrix);details.setMatrixAt(count,matrix);
-      coats.setColorAt(count++,color);
+      driver.setMatrixAt(driver.count++,matrix);
     }
-    coats.count=details.count=count;
-    if(count)coats.instanceColor.needsUpdate=true;
-    for(const copies of [coats,details,...windows.values()])if(copies.count)copies.instanceMatrix.needsUpdate=true;
+    for(const copies of batches)if(copies.count)copies.instanceMatrix.needsUpdate=true;
   };
 }
 
@@ -302,11 +316,11 @@ export function buildTraffic(scene,blocks) {
     const line=[];
     for(let j=0;j<count;j++){
       const kind=floats[j];
-      const object=kind==null?roadCar(cars.length,size):paradeFloat(fleet,kind);
+      const object=kind==null?roadCar(cars.length,size):paradeFloat(fleet,kind,seed<35);
       const performer=performers[kind];
-      const length=kind==null?size*1.075:performer?(performer.act===balancingBear?1.33:2.68):[2.62,2.49,2.34][kind];
-      const width=kind==null?size*.53:performer?1.33:1.14;
-      const height=kind==null?size*(object.name==='Shuttle'?1.38:1.11):performer?5.8:[5.06,3.53,3.2][kind];
+      const length=kind==null?size*1.075:performer?(performer.act===balancingBear?1.33:2.68):[2.62,2.49,2.74][kind];
+      const width=kind==null?size*.53:performer?1.33:kind===2?1.25:1.14;
+      const height=kind==null?size*(object.name==='Shuttle'?1.38:1.11):performer?5.8:[5.06,3.53,3.03][kind];
       const distance=lap*((seed*.618034+j/count)%1);
       const unit={object,curve,lap,distance,pace,speed:pace,length,width,height,dx:0,dz:0};
       setPose(unit,distance);cars.push(unit);line.push(unit);
@@ -480,6 +494,7 @@ export function makeRover(scene){
     [.585,.287,1.06,1.796],[1.236,.37,.91,1.541],[1.382,.525,.801,1.035]],.306);
   m.form(gold,0,.921,.082,[[0,1.626,2.17],[.083,1.54,2.057],[.127,1.476,1.935]],.284);
   cabin(m,[[1.048,1.463,1.91,.091],[1.36,1.368,1.604,.091],[1.558,1.131,1.349,.109]],.284,gold,ice);
+  seat(m,1.057,-.147,.585,.328);
   m.form(ice,0,1.558,.117,[[0,1.251,1.511],[.099,1.154,1.43],[.179,.781,1.134]],.283);
   for(const s of sides) {
     for(const k of sides) {
@@ -501,25 +516,12 @@ export function makeRover(scene){
   for(let i=-3;i<=3;i++)m.box(tyre,i*.079,.691,-1.429,.046,.163,.062);
   m.block(tyre,0,.653,1.393,.654,.22,.058,.316);
   for(let i=-2;i<=2;i++)m.box(chrome,i*.088,.654,1.426,.029,.116,.024);
-  // Bolted pressure window, sloped to match the aft cabin.
-  const hatch=group(bodies[0],0,1.316,.958);
-  hatch.rotation.x=-.485;
-  const port=new Figure(hatch);
-  for(const [r,z,c] of [[.315,.053,blue],[.276,.08,gold],[.219,.092,tyre],[.186,.098,glass]]){
-    port.rod(c,[0,0,-.016],[0,0,z],r,r,22);
-  }
-  for(let j=0;j<8;j++){
-    const x=.251*sin(PI*j*.25),y=.251*cos(PI*j*.25);
-    port.rod(ice,[x,y,.076],[x,y,.101],.017,.017,6);
-  }
-  port.rod(0x8ddada,[-.122,.013,.099],[-.047,.115,.099],.017);
-  port.finish();
   m.finish();
   comet(bodies[1]);isetta(bodies[2]);
-  const tracks=caterpillars(bodies[1]),pilot=driver();
+  const tracks=caterpillars(bodies[1]),pilot=driver('Bear',true);
   car.add(pilot);
   pilot.children[0].material=pilot.children[0].material.clone();
-  const seats=[[.493,1.069,-.147],[.503,1.193,-.086],[.508,1.229,-.146]];
+  const seats=[[.493,1.069,-.147],[.503,1.193,-.086],[.567,1.171,-.146]];
   const exhaust=group(bodies[1]);
   exhaust.name='Rocket exhaust';
   const fire=new T.ConeGeometry(1,1,11).rotateX(PI/2).translate(0,0,.5);

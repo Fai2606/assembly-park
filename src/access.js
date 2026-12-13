@@ -1,5 +1,5 @@
 import * as T from '../vendor/three.module.min.js';
-import { Figure } from './menagerie.js?v=31';
+import { Figure } from './menagerie.js?v=31.4';
 import { garland } from './nightlights.js?v=27';
 import { treeSpiral } from './track.js?v=13';
 import { lawn } from './land.js?v=31';
@@ -42,7 +42,10 @@ function makeFlight(x,z,angle,height,flights,count,run,gap,top,width) {
 export const stairs=makeFlight(4.65,88.92,0,15.655,3,18,.387,2.15,.69,4.14);
 export const wheelGate=makeFlight(-8-21.35*sin(-.09),131-21.35*cos(-.09),PI-.09,.24,1,16,.49,0,5.89,5.36);
 
-export const slideSteps=makeFlight(204,37,-PI/2,lawn+14,1,40,.4,0,3,5);
+// Move the entire attraction back from the avenue and keep the deck
+// aligned with the doorway. The two run-outs also end on the grass.
+export const slideX=229;
+export const slideSteps=makeFlight(slideX-19,37,-PI/2,lawn+14,1,40,.35,0,2,5);
 
 export function accessFloor(x,z,y,exact=false) {
   for(const a of [stairs,wheelGate,slideSteps]){

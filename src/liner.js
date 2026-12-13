@@ -1,6 +1,6 @@
 import * as T from '../vendor/three.module.min.js';
 import { lake } from './track.js?v=13';
-import { Figure } from './menagerie.js?v=31';
+import { Figure } from './menagerie.js?v=31.4';
 
 export const liner={x:-13,z:-90};
 export const nearLiner=(x,z,extra=0)=>
