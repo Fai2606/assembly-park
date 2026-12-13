@@ -5,7 +5,7 @@ const guides={
   cat:[walk,look,dash,back,pick,['right','Jump']],
   drive:[['leftDrag','Drive & Steer'],look,dash,back,['right','Drifting']],
   sub:[['leftDrag','Dive & Steer'],look,dash,back],
-  fly:[['leftDrag','Fly'],look,['up','Rotation dash'],['down','Auto land'],['left','Flap']],
+  fly:[['leftDrag','Fly & Steer'],look,['up','Rotation dash'],['down','Auto land'],['left','Flap']],
   landed:[walk,look,back,pick,['right','Fly']],
   glide:[['leftDrag','Steer'],look],
   wheel:rides,onboard:rides,
@@ -15,7 +15,7 @@ const touchGuides={
   cat:'Drag in any direction — Walk\nTap — Walk there',
   drive:'Drag in any direction — Drive',
   sub:'Drag — Dive & Steer\nUp / down — Rise / dive',
-  fly:'Drag — Fly\nPull farther up / down — Climb / dive',landed:'Drag — Walk\nTap — Walk there',
+  fly:'Drag — Fly & Steer\nUp / down — Climb / dive',landed:'Drag — Walk\nTap — Walk there',
   glide:'Drag sideways — Steer\nDrag the eye — Look around',
   wheel:'Drag — Look around\nPinch — Zoom',onboard:'Drag — Look around\nPinch — Zoom',
   toy:'Drag — Orbit & tilt\nPinch — Zoom'

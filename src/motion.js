@@ -18,3 +18,20 @@ export function followLag(lag,distance,dt){
   const decay=Math.exp(-dt*34);
   return lag*decay+distance*(1-decay)/(dt*34);
 }
+
+// A steady pull invites the camera behind the player. Measure changes
+// against a fixed sample so even a slow circle keeps the view steady.
+export function followDrag(pad,gap,dt){
+  if(!pad.force||pad.freeLook)return 0;
+  if(pad.steadyHeading==null||Math.abs(pad.heading-pad.steadyHeading)>.085){
+    pad.steadyHeading=pad.heading;
+    pad.held=0;
+  }
+  pad.held+=dt;
+  // Leave room to walk or drive straight towards the camera.
+  if(pad.held<=.28||Math.abs(gap)>Math.PI*5/6)return 0;
+  const t=Math.min(1,(pad.held-.28)/.36);
+  const elapsed=dt*t*t*(3-2*t);
+  const step=Math.min(1.72*elapsed,Math.abs(gap)*(1-Math.exp(-2.35*elapsed)));
+  return Math.sign(gap)*step;
+}
