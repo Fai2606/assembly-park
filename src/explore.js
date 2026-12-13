@@ -1089,7 +1089,8 @@ export function createExplorers(scene,terrain,canvas,boardRide,zeppelin,surface)
       carOrbit=damp(carOrbit,0,4.5,dt);
       carTilt=damp(carTilt,0,5.5,dt);
     }
-    steer=steerAxis(steer,turn,dt,!diving);
+    // Ground steering follows the input immediately in both gears.
+    steer=diving?steerAxis(steer,turn,dt):turn*.9;
     if(diving){
       swim(dt,turn,rise,pedal);
       const distance=Math.hypot(p.x-hatch.x,p.z-hatch.z);
