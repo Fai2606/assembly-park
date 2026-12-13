@@ -1,7 +1,7 @@
 import * as T from '../vendor/three.module.min.js';
 import { chutes,inRoom,nearSteps,slideFloor,slidePick,slideRide,slideExit,slideBack } from './playroom.js?v=31.4';
 import { catWalk } from './catwalk.js?v=31';
-import { travelFraction,followLag,followDrag } from './motion.js?v=32.3';
+import { travelFraction,followLag,followDrag } from './motion.js?v=32.4';
 import { joint, coats } from './kittens.js?v=31.4';
 import { playableCat } from './bobtail.js?v=31.4';
 import { swimRing } from './menagerie.js?v=31.4';
