@@ -74,7 +74,7 @@ export function createLook(viewport, camera, reduced, toy=false, onTap=null) {
 
   const angular = (x, y, gesture) => new Vector2(
     -Math.atan2(x - gesture.x, gesture.focal),
-    Math.atan2(y - gesture.y, gesture.focal),
+    (toy?1:-1)*Math.atan2(y - gesture.y, gesture.focal),
   );
 
   function beginDrag(point) {

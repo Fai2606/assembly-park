@@ -3,10 +3,10 @@ import { mobile } from './mobile.js?v=31';
 import { wordmarkContrast } from './wordmark.js?v=27';
 import { frameAt, jump, pointAt, trackLength } from './track.js?v=13';
 import { Ride } from './ride.js?v=31';
-import { buildWorld } from './world.js?v=31.3';
-import { createLook, createLookStick, pitchLimit } from './look.js?v=31.3';
+import { buildWorld } from './world.js?v=31.4';
+import { createLook, createLookStick, pitchLimit } from './look.js?v=31.4';
 import { createDiorama } from './diorama.js?v=31';
-import { hintPanel } from './hints.js?v=31.2';
+import { hintPanel } from './hints.js?v=31.4';
 
 document.addEventListener('contextmenu',event=>event.preventDefault());
 const element = id => document.getElementById(id);
@@ -113,7 +113,11 @@ async function run() {
 
   const views=element('views'),options=element('view-list');
   function menu(open){
-    if(open)lookStick.stop();
+    if(open){
+      lookStick.stop();
+      // Keep the outgoing bar's length fixed until the next opening.
+      pause.hidden=station.hidden=mode!=='onboard';
+    }
     options.inert=!open;
     options.setAttribute('aria-hidden', String(!open));
     views.setAttribute('aria-expanded',String(open));
@@ -192,7 +196,7 @@ async function run() {
   });
   reduce.addEventListener('change', () => { model.reducedMotion = reduce.matches; });
 
-  const door=element('door'),surface=element('surface');
+  const door=element('door');
   const cat=world.explore.cat;
   if(entry==='cat')cat.change(params.get('coat'));
   const actions=element('touch-actions');
@@ -252,7 +256,6 @@ async function run() {
     cat.visit(mode);
     switchView('cat');
   }
-  surface.addEventListener('click',()=>{world.explore.visit('surface');focusView();});
   const showHints=hintPanel(element('hints'));
   function label(button,text){
     if(button.title===text)return;
@@ -299,9 +302,6 @@ async function run() {
         'M3 6h4c5 0 4 12 12 12h2M4 10v10m0-5h5M12 4a2 2 0 1 0 4 0 2 2 0 1 0-4 0m2 4 3 5h4':
         'M10 4h9v16h-9M2 12h12M9 7l5 5-5 5');
     }
-    surface.hidden=!diving;
-    if(diving)surface.firstElementChild.style.transform='rotate('+world.explore.lakeBearing+'rad)';
-    pause.hidden=station.hidden=mode!=='onboard';
     if(mode!=='onboard')return;
     const parked=model.phase==='held';
     label(station,parked?'Depart station':model.stopRequested?'Cancel stop':model.phase==='dwell'?'Stay at station':'Stop at station');
@@ -422,7 +422,7 @@ async function run() {
       hudTime = 0;
     }
     if(!rendered&&destination){
-      if(mode==='drive'&&['giant','parade','manatees','penguins','divers','stone','shops','ruins','king','kelp','whales','wreck','ship'].includes(destination))world.explore.visit(destination);
+      if(mode==='drive'&&['giant','parade','manatees','penguins','divers','elephant','stone','shops','ruins','king','kelp','whales','wreck','ship'].includes(destination))world.explore.visit(destination);
       if(mode==='fly')world.explore.visit(destination);
       if(mode==='cat'&&['steps','gate','bear','tree','hollow','treetop','slides','pool','shops','clock','sphinx','court','lagoon','pyramid','base','lift','lobby','circus','rabbit','seal','fish','juggler','moon'].includes(destination))cat.visit(destination);
       updateHud();

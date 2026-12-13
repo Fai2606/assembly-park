@@ -1,5 +1,5 @@
 import * as T from '../vendor/three.module.min.js';
-import { Figure } from './menagerie.js?v=31';
+import { Figure } from './menagerie.js?v=31.4';
 
 const {lerp}=T.MathUtils;
 const {sin,cos,PI}=Math;

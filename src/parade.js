@@ -1,25 +1,25 @@
-import { carousel } from './carousel.js?v=31';
+import { carousel } from './carousel.js?v=31.4';
 import { mobile, packSurface } from './mobile.js?v=31';
-import { clockGallery,roosterClock } from './clockwork.js?v=31';
-import { buildFairground } from './fairground.js?v=31';
-import { buildEntrances } from './access.js?v=31';
+import { clockGallery,roosterClock } from './clockwork.js?v=31.4';
+import { buildFairground } from './fairground.js?v=31.4';
+import { buildEntrances } from './access.js?v=31.4';
 import { garland } from './nightlights.js?v=27';
-import { wildlife } from './wildlife.js?v=31';
+import { wildlife } from './wildlife.js?v=31.4';
 import * as T from '../vendor/three.module.min.js';
 import { mergeGeometries } from '../vendor/BufferGeometryUtils.js';
-import { waterfront } from './esplanade.js?v=31';
+import { waterfront } from './esplanade.js?v=31.4';
 import { da,roadPoint } from './land.js?v=31';
 import { lawn,makeGround,groundAt,margin,shorePoint } from './land.js?v=31';
-import { mapPark } from './explore.js?v=31.3';
-import { buildTraffic } from './traffic.js?v=31';
-import { town,facade,streetLevel } from './village.js?v=31';
-import { avenues,nearRoad } from './avenues.js?v=31';
-import { desert } from './places.js?v=31';
-import { plantGarden, orchard, orchardSpheres, winterGarden, dandelions } from './botany.js?v=31';
-import { Figure, makeCast } from './menagerie.js?v=31';
+import { mapPark } from './explore.js?v=31.4';
+import { buildTraffic } from './traffic.js?v=31.4';
+import { town,facade,streetLevel } from './village.js?v=31.4';
+import { avenues,nearRoad } from './avenues.js?v=31.4';
+import { desert } from './places.js?v=31.4';
+import { plantGarden, orchard, orchardSpheres, winterGarden, dandelions } from './botany.js?v=31.4';
+import { Figure, makeCast } from './menagerie.js?v=31.4';
 import { clearanceAt, treeSpiral } from './track.js?v=13';
-import { streetWalker } from './walker.js?v=31';
-import { hollow } from './kite.js?v=31';
+import { streetWalker } from './walker.js?v=31.4';
+import { hollow } from './kite.js?v=31.4';
 
 const { sin, cos, PI } = Math;
 const TAU = PI * 2;
@@ -674,14 +674,23 @@ function smallArch(park,pos,width,height,thick,azimuth,shaft,stripe) {
 }
 
 // Each building is authored in local coordinates. The street front points to +Z.
-function pipeOrgan(parent, points, radius, finish, cuff) {
-  const path = new T.CatmullRomCurve3(points.map(p => vec(...p)));
-  const segments=mobile ? 4*(points.length-1) : 88;
-  put(parent, new T.TubeGeometry(path, segments, radius, mobile?16:24, false), finish, [0, 0, 0]);
-  for (const at of [.095, .27, .62, .88]) {
-    const join = put(parent, column, cuff, [...path.getPointAt(at)], [radius * 1.08, .48, radius * 1.08]);
-    join.quaternion.setFromUnitVectors(vec(0, 1, 0), path.getTangentAt(at));
+// Round each right angle with a tangent quarter circle. Straight sockets
+// enter the wall squarely, with the whole rim inside the corner columns.
+function pipeOrgan(parent,points,radius,finish,bend){
+  const path=new T.CurvePath(),p=points.map(q=>vec(...q));
+  let start=p[0];
+  for(let i=1;i<p.length-1;i++){
+    const a=p[i].clone().sub(p[i-1]).normalize(),b=p[i+1].clone().sub(p[i]).normalize();
+    const from=p[i].clone().addScaledVector(a,-bend),to=p[i].clone().addScaledVector(b,bend);
+    const handle=bend*.552285;
+    path.add(new T.LineCurve3(start,from));
+    path.add(new T.CubicBezierCurve3(from,from.clone().addScaledVector(a,handle),
+      to.clone().addScaledVector(b,-handle),to));
+    start=to;
   }
+  path.add(new T.LineCurve3(start,p.at(-1)));
+  const segments=(points.length-2)*(mobile?10:18);
+  put(parent,new T.TubeGeometry(path,segments,radius,mobile?16:24,false),finish,[0,0,0]);
 }
 
 function promenade(parent, position, turn, scale, decor) {
@@ -739,11 +748,9 @@ function promenade(parent, position, turn, scale, decor) {
     put(hall,box,shade,[x,41.28,1],[2.8,1.6,3.6]);
     for(let j=-1;j<2;j++)put(hall,box,stone,[x,42.12,1+j*.8],[2.45,.16,.46]);
   }
-  pipeOrgan(hall, [[-13, 32, 5], [-13, 32, 10], [-12, 32, 13], [-9, 32, 14], [-5, 32, 14],
-    [-3, 30, 14], [-3, 24, 14], [-2, 22, 14], [2, 22, 14], [5, 22, 13], [6, 22, 10], [6, 22, 5.4]],
-    1.58, decor.vioStripe, ivory);
-  pipeOrgan(hall, [[13, 10, 5], [13, 10, 10], [12, 10, 12], [9, 10, 12.5], [5, 10, 12.5],
-    [3, 8, 12.5], [3, 3, 12.5], [3, 0, 12.5]], 1.28, turquoise, maize);
+  pipeOrgan(hall,[[-11.96,32,4.8],[-11.96,32,11.24],[-3,32,11.24],
+    [-3,22,11.24],[6,22,11.24],[6,22,4.8]],1.58,decor.vioStripe,3.96);
+  pipeOrgan(hall,[[12,10,4.8],[12,10,10.64],[3,10,10.64],[3,0,10.64]],1.28,turquoise,3.7);
   // A second facade faces the tree and the other rides.
   put(hall, box, facade(0xc9cac3,0x9da69e,12,12,0), [0, 20.8, -5.56], [24, 32.8, .18]);
   for (const side of [-1, 1]) {
@@ -763,8 +770,10 @@ function clockHouse(parent, position, heading, animations, dynamic) {
   house.userData.shop='Clock tower';
   house.userData.gallery=clockGallery(house,dynamic,animations);
   const slate=paint(0x62756e);
-  put(house, box, facade(0xd9d6c9,0xb5b5a9,8,9,1), [0, 18.75, 0], [19, 22.5, 12]);
+  // Leave a real vertical shaft behind the two original window walls.
+  const windows=facade(0xd9d6c9,0xb5b5a9,8,9,1);
   for (const side of [-1, 1]) {
+    put(house,box,windows,[0,18.75,side*5.89],[19,22.5,.22]);
     put(house, box, slate, [side * 9, 16, 0], [2.4, 32, 13]);
     put(house, box, ivory, [side * 9, 32, 0], [3.2, 1, 14]);
   }
@@ -1376,13 +1385,13 @@ export function buildParade(scene, supports, shells, night) {
     // Give the long tail a strip of lawn away from the tunnel and the avenue.
     if(name==='saurian')p=[122,lawn,161.8];
     else if(k===304||k===467||nearRoad(p[0],p[2],size*1.62)){
-      const clearings={170:[-17,158],175:[-26,155],467:[181,-80],193:[-78,101],
+      const clearings={170:[-16,151.4],175:[-26,151.8],467:[181,-80],193:[-78,101],
         187:[-44,116],304:[-58,-67],353:[-5,-150],359:[10,-151],365:[23,-153]};
       const q=clearings[k];
       if(q)p=[q[0],groundAt(q[0],q[1]),q[1]];
     }
     if(groundAt(p[0],p[2])===null)continue;
-    const body=animal(park,name,p,size,name==='saurian'?-1.34:PI*.5-k*da+1.12*sin(k), 'watch');
+    const body=animal(park,name,p,size,name==='saurian'?-1.34:k===170?-1.49:PI*.5-k*da+1.12*sin(k), 'watch');
     if(name==='saurian'){giant=body;dynamic.add(giant);}
     // Reserve the full animal, including the tip of the tail, before adding its shadow.
     else exhibitBounds.push(new T.Box3().setFromObject(body,true));
@@ -1493,7 +1502,7 @@ export function buildParade(scene, supports, shells, night) {
     dynamic.add(g);
     flexible.push({g,age:2,inside:false,tilt:g.rotation.z,yaw:g.rotation.y});
   }
-  const terrain=mapPark(park,groundAt,supports,shells,traffic);
+  const terrain=mapPark(park,groundAt,supports,shells,traffic,dynamic);
   terrain.launchers=launchers;
   terrain.bell=bell;
   terrain.generatorDeck=mill.deck;

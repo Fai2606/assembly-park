@@ -1,5 +1,6 @@
 import * as T from '../vendor/three.module.min.js';
-import { Figure } from './menagerie.js?v=31';
+import { circusHead } from './control-room.js?v=31.4';
+import { Figure } from './menagerie.js?v=31.4';
 
 // Body shells share the same axles, propellers and dive planes.
 const steel=0x879aa6,bright=0xe8eeeb,tin=0xbdc8cc,ruby=0xc4553f,
@@ -7,7 +8,7 @@ const steel=0x879aa6,bright=0xe8eeeb,tin=0xbdc8cc,ruby=0xc4553f,
 
 // Glass and framing share edges at every change in slope. Rows specify
 // height, width, depth and fore/aft centre along the cabin.
-const glazing=new T.MeshPhongMaterial({color:0x99dcfb,transparent:true,opacity:.19,
+const glazing=new T.MeshPhongMaterial({color:0x59b6ef,transparent:true,opacity:.255,
   specular:0xd8f5ff,shininess:55,depthWrite:false});
 export function cabin(frame,rows,cut,post,centre,panes=2){
   const glass=new Figure(frame.parent);
@@ -17,15 +18,22 @@ export function cabin(frame,rows,cut,post,centre,panes=2){
     const trim=Math.min(.042,x*.069),ring=[],ink=[];
     const add=(u,v,color)=>{ring.push([u,y,z+v]);ink.push(color);};
     for(const sign of [-1,1]){
+      // Both ends of each side need their own bevel. Omitting the far
+      // corner would stretch one pane diagonally across the windscreen.
+      const bevel=Math.min(trim*.78,(x-l)*.4),rise=bevel*b/x;
       add(sign*(l-trim),-sign*b,null);
       add(sign*l,-sign*b,post);
-      add(sign*(l+trim*.67),-sign*(b-trim*b/x*.67),post);
+      add(sign*(l+bevel),-sign*(b-rise),post);
       add(sign*x,-sign*k,null);
       for(let j=1;j<panes;j++){
         const a=k*(2*j/panes-1);
         add(sign*x,sign*(a-trim),null);
         add(sign*x,sign*(a+trim),centre);
       }
+      add(sign*x,sign*k,null);
+      add(sign*(l+bevel),sign*(b-rise),null);
+      add(sign*l,sign*b,post);
+      add(sign*(l-trim),sign*b,post);
     }
     if(lower)for(let i=0;i<ring.length;i++){
       const j=(i+1)%ring.length,m=ink[j]===null?glass:frame;
@@ -34,6 +42,12 @@ export function cabin(frame,rows,cut,post,centre,panes=2){
     }
     lower=ring;
   }
+  // A dark sill inside the glass separates the upholstery from the bonnet.
+  const [floor,w,d,z]=rows[0];
+  const x=w/2-.012,b=d/2-.012,l=x*(1-cut),k=b*(1-cut);
+  const sill=[[-l,b],[-x,k],[-x,-k],[-l,-b],[l,-b],[x,-k],[x,k],[l,b]]
+    .map(([u,v])=>[u,floor+.009,z+v]);
+  for(let i=1;i<7;i++)frame.tri(0x30445a,sill[0],sill[i+1],sill[i]);
   glass.finish();
   const pane=frame.parent.children.at(-1);
   pane.name='Cabin glass';pane.material=glazing;
@@ -42,31 +56,71 @@ export function cabin(frame,rows,cut,post,centre,panes=2){
 
 export const bearCoats=[0xab6943,0xf2e5ce,0x58382e,0xe3a357,0x836766];
 
-// One seated bear, facing -Z. Fur is a separate, white mesh so each copy
-// can be tinted without changing the eyes, muzzle, uniform or steering wheel.
-export function driver(){
-  const rig=new T.Group(),head=new Figure(rig),detail=new Figure(rig);
-  const fur=0xffffff,ink=0x251c23,cream=0xffd6a0;
-  rig.name='Bear driver';
-  head.form(fur,0,0,0,[[.216,.47,.4],[.342,.76,.576],[.61,.799,.659],
-    [.795,.63,.505],[.866,.398,.319]],.52);
-  detail.rod(cream,[0,.422,-.246],[0,.417,-.428],.202,.16,10);
-  detail.rod(ink,[0,.492,-.421],[0,.501,-.481],.087,.061,8);
-  detail.form(red,0,0,.076,[[-.276,.66,.44],[.077,.75,.486],[.285,.422,.369]],.44);
-  detail.rod(white,[0,.157,.052],[0,.222,.052],.31,.29,10);
+// Fixed upholstery, built into the body so it never turns with the pilot.
+export function seat(f,y,z,w,h){
+  // Open undersides are hidden by the sill. Build the contrast stitching
+  // into the backrest instead of layering extra boxes onto each seat.
+  const layer=(a,b,c,t)=>[[-a,b],[a,b],[a,c],[-a,c]].map(([x,d])=>[x*w,y+t*h,z+d*w]);
+  const cap=(c,p)=>{f.tri(c,p[0],p[1],p[2]);f.tri(c,p[0],p[2],p[3]);};
+  const cushion=layer(.5,-.37,.33,.17);
+  f.join(0x41647a,layer(.5,-.37,.33,0),cushion);
+  cap(0x6196a2,cushion);
+  const back=layer(.48,.32,.47,.81),rim=layer(.415,.34,.48,.94);
+  f.join(0x213956,layer(.5,.26,.44,0),back);
+  f.join(0x72b5bc,back,rim);
+  cap(warm,rim);
+}
+
+function bearFace(head,detail,fur){
+  // A long, tapered muzzle, low ears and a heavy nape like the park bear.
+  // The chin clears the wheel even in the shallowest coupe.
+  const ink=0x251c23;
+  head.outline(fur,[[-.464,.391,.594,.294],[-.287,.305,.745,.484],
+    [-.091,.219,.822,.603],[.156,.128,.762,.565],[.279,.106,.543,.426]],.4);
+  detail.outline(0xc29160,[[-.609,.425,.56,.202],[-.489,.367,.584,.312],[-.277,.335,.634,.397]],.36);
+  detail.outline(ink,[[-.644,.483,.556,.151],[-.596,.443,.579,.208],[-.549,.456,.562,.203]],.43);
   for(const s of [-1,1]){
-    head.rod(fur,[s*.316,.751,.039],[s*.335,.778,-.099],.165,.14,10);
-    detail.rod(0xe0a181,[s*.335,.778,-.098],[s*.339,.782,-.115],.089,.083,8);
-    detail.rod(ink,[s*.183,.579,-.291],[s*.193,.578,-.333],.051,.048,8);
-    detail.rod(white,[s*.188,.59,-.333],[s*.188,.59,-.344],.016,.015,5);
-    detail.rod(red,[s*.279,.02,.065],[s*.352,.065,-.519],.151,.107,8);
-    head.rod(fur,[s*.352,.065,-.482],[s*.338,.116,-.67],.107,.104,8);
-    detail.rod(slate,[0,.08,-.625],[s*.345,.142,-.61],.031,.033,6);
+    head.rod(fur,[s*.187,.723,.022],[s*.235,.815,-.009],.091,.083,8);
+    detail.rod(ink,[s*.182,.597,-.317],[s*.207,.593,-.366],.03,.027,8);
   }
-  const wheel=a=>[.347*Math.cos(a),.08+.256*Math.sin(a),-.625-.173*Math.sin(a)];
-  for(let i=0;i<12;i++)detail.rod(ink,wheel(i*Math.PI/6),wheel((i+1)*Math.PI/6),.042,.042,5);
-  detail.rod(slate,[0,.08,-.636],[0,.01,-.91],.076,.048,8);
-  head.smooth=true;head.finish();
+}
+
+// Street traffic uses a single mesh per species. Only the player's bear
+// keeps its coat separate, so it can be recoloured when changing cars.
+export function driver(kind='Bear',player=false){
+  const rig=new T.Group(),detail=new Figure(rig),head=player?new Figure(rig):detail;
+  rig.name=kind+' driver';
+  let fur=player?0xffffff:bearCoats[1];
+  if(kind==='Bear')bearFace(head,detail,fur);
+  else{
+    // Turn the existing passenger head from +Z to -Z, scaled under the roof.
+    fur=circusHead(head,kind);
+    const [size,y,z]=kind==='Monkey'?[.69,.55,-.024]:kind==='Elephant'?[.49,.574,.024]:[.431,.506,-.068];
+    for(let i=0;i<head.xyz.length;i+=3){
+      head.xyz[i]*=-size;
+      head.xyz[i+1]=y+size*head.xyz[i+1];
+      head.xyz[i+2]=z-size*head.xyz[i+2];
+    }
+  }
+  const shirt=kind==='Lion'?0x1866a7:kind==='Monkey'?0x108986:red;
+  detail.form(shirt,0,0,.076,[[-.18,.66,.44],[.077,.75,.486],[.285,.422,.369]],.44);
+  if(kind==='Bear')head.form(fur,0,0,.084,[[.14,.47,.332],[.36,.605,.438],[.58,.49,.368]],.45);
+  else detail.rod(white,[0,.157,.052],[0,.222,.052],.31,.29,9);
+  for(const s of [-1,1]){
+    detail.rod(shirt,[s*.279,.02,.065],[s*.352,.065,-.519],.151,.107,7);
+    head.rod(fur,[s*.352,.065,-.482],[s*.338,.116,-.67],.107,.104,7);
+    detail.rod(slate,[0,.08,-.625],[s*.345,.142,-.61],.031,.033,5);
+  }
+  // One continuous four-sided rim replaces twelve capped cylinders.
+  const rim=(x,y,z)=>Array.from({length:12},(_,i)=>{
+    const a=i*Math.PI/6;
+    return [x*Math.cos(a),.08+y*Math.sin(a),-.625-.173*Math.sin(a)+z];
+  });
+  const rings=[rim(.385,.294,0),rim(.347,.256,.041),rim(.309,.218,0),rim(.347,.256,-.041)];
+  rings.forEach((r,i)=>detail.join(0x251c23,r,rings[(i+1)%4]));
+  detail.rod(slate,[0,.08,-.636],[0,-.16,-.91],.076,.048,6);
+  if(player){head.smooth=true;head.finish();}
+  detail.smooth=!player;
   detail.finish();
   return rig;
 }
@@ -128,6 +182,7 @@ export function comet(parent) {
     [1.187,.309,1.087,1.344],[1.347,.379,1.003,1.174,red]],.49);
   cabin(m,[[1.06,1.296,1.771,.006],[1.371,1.162,1.402,.006],[1.588,.856,1.072,.006],
     [1.721,.448,.695,.006]],.46,white,white);
+  seat(m,1.193,-.086,.565,.326);
   m.form(white,0,1.721,.006,[[0,.448,.695],[.028,.362,.587]],.46);
   for(const s of [-1,1]){
     const x=.726*s;
@@ -144,54 +199,104 @@ export function comet(parent) {
   m.finish();
 }
 
-// Silver bubble car. The whole nose is one door with a sloping windscreen.
-// +Z is aft. Both bumpers wrap back to meet the curved body.
+// The Isetta's wide single front door, wraparound glass and tapering tail
+// follow one continuous set of sections. +Z is aft.
 export function isetta(parent){
-  const f=new Figure(parent),silver=0xb9c3cb,sky=0xd4dce2,pearl=0xeaf1f1,trim=0x3c5b70;
-  f.form(silver,0,0,0,[
-    [.288,1.06,2.16,-.046],[.421,1.349,2.608,-.021],[.75,1.546,2.676,-.024],
-    [.974,1.629,2.55,-.031],[1.146,1.549,2.343,-.028],[1.2,1.48,2.263,-.038]
-  ],.398);
-  f.form(pearl,0,1.159,0,[[0,1.58,2.347,-.04],[.06,1.557,2.34,-.04]],.392);
-  cabin(f,[[1.219,1.556,2.325,-.039],[1.593,1.459,1.877,-.018],[1.731,1.285,1.6,-.043]],
-    .396,pearl,pearl);
-  f.form(sky,0,1.731,-.044,[[0,1.385,1.742],[.082,1.29,1.578],[.139,.988,1.242]],.446);
-  f.block(trim,0,1.871,-.03,.953,.039,.976,.27);
-  f.form(sky,0,0,0,[[.474,1.113,.206,-1.307],[.763,1.238,.277,-1.26],
-    [1.025,1.138,.241,-1.206],[1.211,1.011,.191,-1.129]],.37);
-  f.box(slate,0,.666,-1.416,.573,.164,.029);
-  f.box(bright,0,.671,-1.435,.397,.071,.019);
-  f.rod(bright,[-.145,1.048,-1.326],[.145,1.048,-1.326],.019);
-  for(const s of [-1,1]){
-    // A rolled front wing follows the tyre, leaving the wheel face exposed.
-    f.form(silver,s*.726,0,-.768,[[.749,.479,.835],[.818,.473,.749],[.925,.334,.543],[.969,.18,.276]],.49);
-    for(let i=0;i<10;i++){
-      const arch=a=>[s*.918,.379+.433*Math.sin(a),-.751+.452*Math.cos(a)];
-      const a=i*Math.PI/10,b=(i+1)*Math.PI/10;
-      f.rod(silver,arch(a),arch(b),.061,.061,8);
-      const u=arch(a),v=arch(b),inside=p=>[s*.625,p[1],p[2]];
-      f.tri(silver,u,v,inside(v));f.tri(silver,u,inside(v),inside(u));
+  const f=new Figure(parent),glass=new Figure(parent),silver=0xbac6ce,pearl=0xeaf1f1,trim=0x344652;
+  f.smooth=glass.smooth=true;
+  // Insert narrow strips at each pillar, sharing both edges with the panes.
+  const half=[0,1,2,3,3.75,4.12,5,6,7,8,8.18,9,10,11,11.91,12.53,13,14,15,16];
+  const angles=half.concat(half.slice(1,-1).reverse().map(i=>32-i));
+  const curve=v=>Math.sign(v)*Math.abs(v)**.75;
+  const ring=([y,w,front,back])=>angles.map(i=>{
+    const a=i*Math.PI/16,t=-curve(Math.cos(a));
+    return [w*curve(Math.sin(a))*(1-.17*Math.max(0,t)**2),y,(back-front+(back+front)*t)/2];
+  });
+  const cap=(row,c,top=true)=>{
+    for(let i=0;i<row.length;i++){
+      const a=row[i],b=row[(i+1)%row.length];
+      f.tri(c,[0,a[1],0],top?b:a,top?a:b);
     }
-    f.rod(steel,[s*.714,1.059,-.646],[s*.909,1.068,-.946],.097,.153,12);
-    f.rod(bright,[s*.911,1.068,-.928],[s*.911,1.068,-.997],.164,.147,14);
-    f.rod(warm,[s*.911,1.068,-.999],[s*.911,1.068,-1.045],.127,.089,14);
-    f.rod(steel,[s*.746,1.207,-.595],[s*.913,1.422,-.659],.02);
-    f.rod(pearl,[s*.913,1.422,-.662],[s*.913,1.422,-.603],.074,.066,10);
-    for(const k of [-1,1]){
-      f.rod(bright,[0,.428,k*1.397-.048],[s*.645,.428,k*1.397-.048],.051);
-      f.rod(bright,[s*.645,.428,k*1.397-.048],[s*.815,.43,k*1.141-.044],.051);
-      f.rod(steel,[s*.404,.424,k*1.383-.048],[s*.404,.424,k*1.16-.048],.04);
+  };
+  const hull=[[.31,.555,1.196,1.027],[.406,.676,1.328,1.178],
+    [.627,.782,1.398,1.285],[.853,.813,1.381,1.292],[1.036,.798,1.314,1.24],
+    [1.138,.779,1.259,1.186],[1.168,.78,1.243,1.168]].map(ring);
+  cap(hull[0],trim,false);
+  for(let i=1;i<hull.length;i++)f.join(i===6?pearl:silver,hull[i-1],hull[i]);
+  let last=hull.at(-1);
+  cap(last,slate);
+  for(const profile of [[1.34,.765,1.148,1.061],[1.534,.725,1.004,.907],
+    [1.683,.671,.864,.751],[1.743,.636,.793,.672]]){
+    const row=ring(profile);
+    for(let i=0;i<row.length;i++){
+      const j=(i+1)%row.length;
+      const mid=(angles[i]+(angles[j]||32))/2,side=Math.min(mid,32-mid);
+      const post=(side>3.75&&side<4.12)||(side>8&&side<8.18)||(side>11.91&&side<12.53);
+      const mesh=post?f:glass,c=post?pearl:0xffffff;
+      mesh.tri(c,last[i],row[i],row[j]);
+      mesh.tri(c,last[i],row[j],last[j]);
     }
-    f.rod(bright,[s*.489,1.18,-1.234],[s*.604,.751,-1.342],.018);
-    f.rod(bright,[s*.604,.751,-1.342],[s*.549,.449,-1.373],.018);
-    f.block(pearl,s*.625,.736,1.187,.196,.251,.163,.45);
-    f.block(ruby,s*.625,.747,1.262,.134,.168,.068,.38);
-    f.rod(bright,[s*.481,1.232,-1.226],[s*.012,1.268,-1.198],.016);
-    f.rod(slate,[s*.028,1.229,-1.229],[s*.297,1.29,-1.19],.012);
-    for(let j=0;j<3;j++)f.box(trim,.226*s,.904+.058*j,1.261-j*.022,.31,.023,.033);
+    last=row;
   }
-  f.block(slate,0,.62,1.321,.515,.196,.023);
-  f.box(white,0,.624,1.34,.32,.062,.024);
+  for(const profile of [[1.782,.652,.815,.693],[1.848,.593,.734,.622],
+    [1.885,.493,.575,.474],[1.904,.478,.555,.45]]){
+    const row=ring(profile);
+    f.join(profile[0]>1.89?trim:silver,last,row);last=row;
+  }
+  cap(last,trim);
+  glass.finish();
+  const pane=parent.children.at(-1);
+  pane.name='Cabin glass';pane.material=glazing;
+  seat(f,1.171,-.146,.684,.374);
+
+  // Rolled mudguards wrap the front tyres. The narrow rear axle tucks
+  // under the body, leaving a distinctive pear-shaped plan view.
+  for(const s of [-1,1]){
+    const arch=(x,r)=>Array.from({length:15},(_,i)=>{
+      const a=i*Math.PI/14;
+      return [x*s,.376+r*Math.sin(a),-.751+s*r*Math.cos(a)];
+    });
+    let prev=arch(.993,.399);
+    for(const [width,radius] of [[1,.44],[.951,.485],[.85,.527],[.53,.531]]){
+      const band=arch(width,radius);
+      for(let j=0;j<14;j++){
+        f.tri(silver,prev[j],band[j],band[j+1]);
+        f.tri(silver,prev[j],band[j+1],prev[j+1]);
+      }
+      prev=band;
+    }
+    const lamp=(z,u,r,d,c)=>f.rod(c,[.825*s,1.055,z],[.825*s,1.055,u],r,d,14);
+    f.rod(silver,[s*.658,1.028,-.68],[s*.82,1.055,-.746],.109,.12,10);
+    lamp(-.636,-.811,.042,.159,silver);lamp(-.811,-.951,.159,.17,silver);
+    lamp(-.951,-1.009,.18,.162,bright);lamp(-1.009,-1.044,.139,.091,warm);
+    // Trace the shut line from the base of the windscreen to the bumper.
+    const seam=hull.map(row=>row[s>0?4:row.length-4]);
+    for(let i=2;i<seam.length;i++)f.rod(steel,seam[i-1],seam[i],.012,.012,5);
+    for(const k of [-1,1]){
+      const edge=hull[1],at=j=>{
+        const [x,,z]=edge[(j+edge.length)%edge.length];
+        return [x*1.09,.435,z*1.078];
+      };
+      for(let i=0;i<5;i++){
+        const j=(k>0?19:0)+s*i;
+        f.rod(bright,at(j),at(j+s),.04,.04,7);
+      }
+      f.rod(steel,[s*.4,.434,k*1.092],[s*.4,.434,k*(k>0?1.211:1.361)],.037);
+    }
+    f.rod(bright,[s*.526,.716,1.029],[s*.556,.716,1.115],.112,.107,12);
+    f.rod(ruby,[s*.556,.716,1.115],[s*.56,.716,1.155],.086,.063,12);
+    for(let j=0;j<4;j++)f.rod(trim,[s*.072,.833+.057*j,1.296-j*.012],
+      [s*.351,.833+.057*j,1.251-j*.012],.016,.016,6);
+  }
+  f.rod(bright,[-.425,1.036,-1.251],[-.213,1.036,-1.317],.027);
+  f.rod(steel,[.445,1.174,-1.147],[-.174,1.247,-1.228],.015);
+  f.rod(trim,[-.315,1.225,-1.211],[.116,1.278,-1.211],.014);
+  f.rod(bright,[0,.967,-1.337],[0,.967,-1.369],.068,.068,14);
+  f.rod(0x276298,[0,.967,-1.369],[0,.967,-1.374],.048,.048,12);
+  for(const [k,z] of [[-1,-1.393],[1,1.284]]){
+    f.block(slate,0,.637,z,.47,.166,.039,.17);
+    f.box(white,0,.637,z+.024*k,.311,.061,.018);
+  }
   f.finish();
   parent.children.at(-1).material=new T.MeshPhongMaterial({vertexColors:true,side:T.DoubleSide,
     specular:0x56616a,shininess:32});

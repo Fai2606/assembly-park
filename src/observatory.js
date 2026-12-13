@@ -1,6 +1,6 @@
 import * as T from '../vendor/three.module.min.js';
-import { Figure } from './menagerie.js?v=31';
-import { treeHouse } from './access.js?v=31';
+import { Figure } from './menagerie.js?v=31.4';
+import { treeHouse } from './access.js?v=31.4';
 
 const {PI,cos,sin}=Math,tau=2*PI;
 const brass=0xffc74a,light=0xffeb9d,deep=0x123060,enamel=0x1d8193;

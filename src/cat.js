@@ -1,14 +1,14 @@
 import * as T from '../vendor/three.module.min.js';
-import { chutes,inRoom,nearSteps,slideFloor,slidePick,slideRide } from './playroom.js?v=31';
+import { chutes,inRoom,nearSteps,slideFloor,slidePick,slideRide,slideExit,slideBack } from './playroom.js?v=31.4';
 import { catWalk } from './catwalk.js?v=31';
 import { travelFraction,followLag } from './motion.js?v=27';
-import { joint, coats } from './kittens.js?v=31';
-import { playableCat } from './bobtail.js?v=31';
-import { swimRing } from './menagerie.js?v=31';
-import { kiteRide } from './kite.js?v=31';
+import { joint, coats } from './kittens.js?v=31.4';
+import { playableCat } from './bobtail.js?v=31.4';
+import { swimRing } from './menagerie.js?v=31.4';
+import { kiteRide } from './kite.js?v=31.4';
 import { lake } from './track.js?v=13';
 import { pool,poolRadius,lawn,roadSide,beachHeight,outsideDeck } from './land.js?v=31';
-import { stairs,wheelGate,treeHouse,slideSteps,accessFloor,boarding } from './access.js?v=31';
+import { stairs,wheelGate,treeHouse,slideSteps,slideX,accessFloor,boarding } from './access.js?v=31.4';
 
 const {sin,cos,PI,abs,max,min}=Math;
 const {damp,clamp,lerp}=T.MathUtils;
@@ -100,16 +100,12 @@ export function createCat(scene,terrain,car){
   }
   const route=catWalk(scene,p,terrain.shops,(x,z)=>max(floor(x,z),flotation(x,z)));
   let bearing=0,tilt=0,joystick=null,aim=null;
-  let coast=0,lastDash=-Infinity,looking=false,towardCamera=false,bodyLag=0;
+  let coast=0,lastDash=-Infinity,looking=false,dragBearing=false,bodyLag=0;
   const angle=(from,to)=>Math.atan2(sin(to-from),cos(to-from));
-  function faceView(front=false){
-    if(!looking&&towardCamera===front)return;
-    const direction=bearing+(front?PI:0);
-    bodyLag=angle(0,angle(yaw,direction)+bodyLag);
-    if(front!==towardCamera)speed=turn=0;
-    yaw=direction;towardCamera=front;
-    looking=false;
-    coast=0;
+  function faceView(){
+    if(!looking)return;
+    bodyLag=angle(0,angle(yaw,bearing)+bodyLag);
+    yaw=bearing;looking=dragBearing=false;coast=0;
   }
   function cancel(){
     route.stop();aim=null;joystick=null;turn=back=coast=0;dash=null;
@@ -132,17 +128,17 @@ export function createCat(scene,terrain,car){
     }
     cat.root.visible=false;cat=bag.pop();cat.root.visible=true;
   }
-  let sliding=null;
+  let sliding=null,returning=false;
   function goToPool(){
     cancel();speed=0;
     const points=[];
     if(p.x<=slideSteps.x)points.push([slideSteps.x-.15,37]);
-    points.push([Math.max(slideSteps.x,p.x),37],[228.65,37]);
+    points.push([Math.max(slideSteps.x,p.x),37],[slideX+2.65,37]);
     route.follow(points);
   }
   function goToSlide(s){
     cancel();speed=0;
-    route.follow([[228.46,p.z],[228.46,s.lane],[224.11,s.lane]]);
+    route.follow([[slideX+2.46,p.z],[slideX+2.46,s.lane],[slideX-1.89,s.lane]]);
   }
   function visit(which){
     riding=null;liftOccupied=false;kite.reset();
@@ -151,7 +147,7 @@ export function createCat(scene,terrain,car){
     sliding=null;root.rotation.x=0;
     const a=which==='steps'?stairs:which==='gate'?wheelGate:which==='slides'?slideSteps:null;
     yaw=a?-a.angle:terrain.spawn.a;
-    const [x,z]=a?a.point(0,-3.22):[terrain.spawn.x+sin(yaw)*6.72,terrain.spawn.z-cos(yaw)*6.72];
+    const [x,z]=a?a.point(0,a===slideSteps?-1.36:-3.22):[terrain.spawn.x+sin(yaw)*6.72,terrain.spawn.z-cos(yaw)*6.72];
     const stop={tree:[treeHouse.lowerX,treeHouse.lowerZ],bear:[72,31],shops:[87.16,103.25],sphinx:[pool.x,pool.z+34],lagoon:[pool.x,pool.z+7.73],pyramid:[-9,-76],base:[-9,-97.9]}[which];
     const tent=terrain.shops.find(d=>d.tent&&d.tent.stop===which);
     const clock=which==='clock'&&terrain.shops.find(d=>d.gallery);
@@ -164,7 +160,7 @@ export function createCat(scene,terrain,car){
     else if(which==='lobby'){p.set(135,lawn,131);yaw=-PI/2;}
     else if(which==='hollow'){p.set(treeHouse.lowerX,lawn,treeHouse.lowerZ-12.36);yaw=0;}
     else if(which==='court'){p.set(pool.x,lawn,pool.z-26);yaw=PI;}
-    else if(which==='pool'){p.set(228.65,slideSteps.height,37);yaw=PI/2;}
+    else if(which==='pool'){p.set(slideX+2.65,slideSteps.height,37);yaw=PI/2;}
     else if(clock){
       const d=clock.gallery.front+4.85;
       yaw=-clock.angle;
@@ -175,7 +171,7 @@ export function createCat(scene,terrain,car){
       p.set(tent.x+d*sin(tent.angle),tent.y+.137,tent.z+d*cos(tent.angle));
     }else if(stop){yaw=0;p.set(stop[0],beachHeight(...stop),stop[1]);}
     else p.set(x,beachHeight(x,z),z);
-    cancel();towardCamera=looking=false;bodyLag=0;bearing=yaw;tilt=0;lastDash=-Infinity;
+    cancel();looking=dragBearing=false;bodyLag=0;bearing=yaw;tilt=0;lastDash=-Infinity;
     ledge=null;swimming=air=false;
     speed=turn=rise=buffer=squash=lean=lag=0;eyeY=p.y;arm=4.2;
     safe.copy(p);
@@ -251,8 +247,8 @@ export function createCat(scene,terrain,car){
       run=-min(back,pace*.83*dt);back+=run;speed=0;
     }else if(joystick)speed=damp(speed,joystick.force*pace,16,dt);
     else if(!target&&aim===null)speed=damp(speed,pedal*pace,air?3.6:swimming?6.5:pedal?13:25,dt);
-    turn=damp(turn,joystick ? joystick.steer*.58 : pivot||pedal&&!run?steer:0,17,dt);
-    yaw+=dt*turn*(swimming?1.96:2.86)*(pivot||joystick?1:clamp(speed/2,0,1));
+    turn=damp(turn,joystick?clamp(bodyLag*4,-1,1):pivot||pedal&&!run?steer:0,17,dt);
+    if(!joystick)yaw+=dt*turn*(swimming?1.96:2.86)*(pivot?1:clamp(speed/2,0,1));
     const length=target?min(target.distance,speed*dt):run+speed*dt;
     const dx=sin(yaw)*length,dz=-cos(yaw)*length;
     const x=p.x,z=p.z;
@@ -299,11 +295,11 @@ export function createCat(scene,terrain,car){
     squash=damp(squash,0,10,dt);
     return stride;
   }
-  function update(dt,camera,pedal,steer,pivot,front=false){
+  function update(dt,camera,pedal,steer,pivot){
     clock+=dt;
     if(kite.active){
-      if(kite.update(dt,camera,cat,joystick?.steer??steer)){
-        towardCamera=false;yaw=kite.yaw;bearing=yaw+kite.orbit;looking=abs(kite.orbit)>.001;
+      if(kite.update(dt,camera,cat,steer)){
+        yaw=kite.yaw;bearing=yaw+kite.orbit;looking=abs(kite.orbit)>.001;
         tilt=lean=bodyLag=lag=0;arm=4.2;
         ledge=terrain.rooftop(p.x,p.y,p.z,null,true);
         const landing=max(ledge??-Infinity,floor(p.x,p.z),flotation(p.x,p.z));
@@ -314,19 +310,24 @@ export function createCat(scene,terrain,car){
       }
       return;
     }
-    if(!sliding&&inRoom(p)&&!air&&p.x<224.69){
-      const chute=chutes.find(s=>abs(p.z-s.lane)<.78);
+    if(!sliding&&!riding){
+      const exit=slideExit(p);
+      const chute=exit||(inRoom(p)&&!air&&p.x<slideX-1.31&&chutes.find(s=>abs(p.z-s.lane)<.78));
       if(chute){
         cancel();buffer=rise=speed=0;
-        sliding=slideRide(chute,root,camera);
+        returning=!!exit;
+        sliding=(returning?slideBack:slideRide)(chute,root,camera);
+        air=swimming=dragBearing=false;
+        tube.visible=false;
         ledge=null;mark.visible=false;
       }
     }
     if(sliding){
       if(sliding(dt,cat)){
         sliding=null;
-        towardCamera=looking=false;yaw=bearing=PI-root.rotation.y;
-        tilt=lean=lag=0;arm=4.2;
+        yaw=PI-root.rotation.y;looking=returning;
+        if(!returning){bearing=yaw;tilt=0;}
+        lean=lag=bodyLag=coast=0;arm=4.2;
         p.y=floor(p.x,p.z);eyeY=p.y;safe.copy(p);
         cancel();speed=rise=buffer=0;
         for(const {hip} of cat.legs)hip.rotation.x=0;
@@ -334,7 +335,7 @@ export function createCat(scene,terrain,car){
       return;
     }
     if((pedal||pivot)&&(route.active||aim!==null||joystick))cancel();
-    if(pedal||pivot||riding||route.active||aim!==null)faceView(front&&!riding);
+    if(pedal||pivot||riding||route.active||aim!==null)faceView();
     if(coast){
       const rest=damp(coast,0,10.6,dt);
       bearing+=coast-rest;
@@ -354,7 +355,7 @@ export function createCat(scene,terrain,car){
     // When descending past a shelf lip the floor may be clear under
     // the centre of the cat but still overlap its flank. Release the
     // smallest possible distance, or retrace to the last clear footing.
-    if(!riding&&!swimming&&!clear(p.x,p.z,true)){
+    if(!riding&&!swimming&&!slideExit(p)&&!clear(p.x,p.z,true)){
       let released=false;
       for(let i=1;i<=8&&!released;i++)for(let j=0;j<12;j++){
         const a=Math.atan2(safe.x-p.x,safe.z-p.z)+j*PI/6;
@@ -404,12 +405,12 @@ export function createCat(scene,terrain,car){
     mark.rotation.x=-PI/2;mark.position.y=floor(p.x,p.z)-p.y+.027;
     mark.scale.set(.29*cat.girth,.50*cat.length,1);mark.material.opacity=.21/(1+max(0,-mark.position.y));
     // No attraction tracking. Only player steering changes the camera bearing.
-    if(!looking)bearing+=angle(bearing,yaw-(towardCamera?PI:0))*(1-Math.exp(-(joystick?8:14)*dt));
+    if(!looking&&!joystick)bearing+=angle(bearing,yaw)*(1-Math.exp(-14*dt));
     // The eye can tilt freely. Walking brings the path back into view and
     // keeps the chase camera level even when the cat climbs a steep bank.
-    const walking=!looking&&(pedal||pivot||route.active||dash||back||joystick?.steer||joystick?.force);
+    const walking=joystick?joystick.force&&!joystick.freeLook:!looking&&(pedal||pivot||route.active||dash||back);
     if(walking)tilt=damp(tilt,joystick?.force ? .055 : 0,8,dt);
-    const cameraLean=(walking?clamp(lean,-.28,.28):lean)*(towardCamera?-1:1);
+    const cameraLean=(walking?clamp(lean,-.28,.28):lean)*cos(bearing-yaw);
     dx=sin(bearing);dz=-cos(bearing);
     eyeY=damp(eyeY,p.y,air?7:16,dt);
     // Include the extra follow distance in the wall probe.
@@ -483,7 +484,7 @@ export function createCat(scene,terrain,car){
     pan(dx,dy){
       if(kite.active)return kite.pan(dx,dy);
       if(!joystick){cancel();speed=0;}
-      looking=true;
+      looking=true;dragBearing=false;
       bearing+=dx;
       tilt=clamp(tilt-dy,-1.72,1.45);
     },
@@ -494,24 +495,32 @@ export function createCat(scene,terrain,car){
     },
     get kiteSteering(){return kite.flying;},
     reverseView(){faceView();cancel();speed=0;aim=yaw+PI;tilt=0;},
-    pad(steer,force,freeLook=false){
-      if(kite.active){joystick={steer,force:0};return;}
-      route.stop();back=coast=0;aim=null;
-      if((steer||force)&&!freeLook)faceView();
-      joystick={steer,force};
+    get bearing(){return bearing;},
+    pad(input){
+      if(riding||sliding||kite.active)return;
+      route.stop();coast=0;aim=null;
+      joystick=input;
+      if(!input.force)return;
+      // Move along the ray immediately, easing only the visible body.
+      bodyLag=angle(0,bodyLag+angle(yaw,input.heading));
+      yaw=input.heading;
+      looking=true;dragBearing=!input.freeLook;
     },
-    releasePad(){if(joystick){joystick=null;speed=turn=0;}},
+    releasePad(){
+      if(joystick?.touch)speed=turn=0;
+      joystick=null;
+    },
     halt(){cancel();speed=0;},
     active(on){cancel();root.visible=on;if(on&&!cat.root.visible)change();speed=turn=buffer=lag=0;},
     scroll(delta){
       if(riding||sliding||kite.active)return;
-      faceView();
+      if(!joystick&&!dragBearing)faceView();
       if(delta<0){
         // A short ground sprint, including the usual wall and animal checks.
         const repeated=clock-lastDash<.17;
         lastDash=clock;
         if(repeated||air)return;
-        cancel();speed=buffer=0;
+        const held=joystick;cancel();joystick=held;speed=buffer=0;
         dash={time:0,progress:0,length:swimming?3.25:5.74,duration:swimming?.51:.47};
       }else{
         const distance=back+delta*.014;

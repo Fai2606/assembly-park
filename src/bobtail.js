@@ -1,6 +1,6 @@
 import * as T from '../vendor/three.module.min.js';
-import { Figure } from './menagerie.js?v=31';
-import { joint,coats,catTail } from './kittens.js?v=31';
+import { Figure } from './menagerie.js?v=31.4';
+import { joint,coats,catTail } from './kittens.js?v=31.4';
 
 const white=0xfff9ec, sable=0x81674e, brown=0x584335, dark=0x392c26;
 const {PI,sin,cos}=Math;
@@ -82,7 +82,6 @@ function mask(ctx,patch){
   patch('#473326','M0 0 H7 Q3 26 8 42 L3 68 L11 83 L18 49 L20 22 L17 0 H31 L26 29 Q21 49 23 61 L30 94 L17 68 L12 93 L0 78Z');
   patch('#473326','M47 0 H58 Q53 52 70 96 Q48 82 47 0 M80 0 H99 L103 71Z');
   patch('#493629','M145 0 H168 Q148 40 167 103 Q138 77 145 0 M193 0 H215 L206 123 Q185 56 193 0 M241 0 H256 V145 Q236 76 241 0');
-  patch('#dbbb88','M10 125 Q29 85 77 107 Q38 105 10 125 M14 132 Q31 163 81 141 Q33 182 14 132');
   patch('#402d22','M48 122 Q89 120 147 93 Q114 130 48 134 M53 150 Q114 150 161 129 Q128 161 86 161Z');
   patch('#60402a','M49 174 Q121 202 159 159 Q139 216 49 174');
   patch('#fff9ec','M0 181 L18 171 Q30 187 48 192 L89 208 Q123 212 165 189 L218 256 H0Z');
@@ -164,8 +163,9 @@ function playerHead(body,index,length,depth,scale){
       gaze.tri(0x34271e,point(0,0,.005),lid(a,.047,.005),lid(b,.047,.005));
       gaze.tri(iris,point(0,0,.007),lid(a,.041,.007),lid(b,.041,.007));
     }
-    gaze.rod(0x211e1a,point(-.004,.004,.007),point(-.004,.004,.01),.03,.03,16);
-    gaze.rod(white,point(-.004-s*.01,.018,.01),point(-.004-s*.01,.018,.011),.006,.006);
+    const pupil=own?-.006:-.004;
+    gaze.rod(0x211e1a,point(pupil,.004,.007),point(pupil,.004,.01),.03,.03,16);
+    gaze.rod(white,point(pupil-s*.01,.018,.01),point(pupil-s*.01,.018,.011),.006,.006);
     face.plumage(muzzle,[[.144,-.096,.06,.052,s*.049],[.212,-.1,.059,.046,s*.044],
       [.244,-.1,.036,.034,s*.035],[.249,-.1,.012,.017,s*.03]],false,10);
     face.tri(nose,[s*.039,-.051,.251],[s*.051,-.01,.187],[0,-.051,.251]);
@@ -177,6 +177,7 @@ function playerHead(body,index,length,depth,scale){
   face.tri(nose,[-.051,-.01,.187],[.051,-.01,.187],[0,-.051,.251]);
   face.tri(dark,[-.039,-.051,.251],[.039,-.051,.251],[0,-.093,.253]);
   face.tri(0xd48d7d,[-.029,-.054,.254],[.029,-.054,.254],[0,-.081,.255]);
+  if(own)face.rod(white,[-.014,-.06,.254],[-.014,-.06,.256],.0046,.0046,8);
   face.rod(dark,[0,-.088,.253],[0,-.116,.248],.003,.002);
   face.finish();gaze.finish();
   return {head,eyes};
@@ -195,7 +196,10 @@ export function playableCat(parent,index){
     [-.235,-.003,.226,.231,159],[.024,0,.209,.212,260],[.188,.022,.206,.224,330],
     [.323,.058,.211,.25,390],[.431,.097,.188,.264,445],[.509,.13,.133,.216,483],
     [.548,.152,.081,.151,512]
-  ].map(([z,y,w,h,u])=>[z*length,y*depth,w*girth,h*depth,u]),markings(index,false));
+  ].map(([z,y,w,h,u])=>{
+    const haunch=own?T.MathUtils.smoothstep(-z,.025,.36):0;
+    return [z*length,y*depth,w*girth*(1+.11*haunch),h*depth*(1+.06*haunch),u];
+  }),markings(index,false));
   const {head,eyes}=playerHead(body,index,length,depth,scale),legs=[];
   for(const front of [-1,1])for(const side of [-1,1]){
     const hip=joint(body,.121*side*girth,-.031,.333*front*length),paw=new Figure(hip);

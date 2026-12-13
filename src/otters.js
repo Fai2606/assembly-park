@@ -1,5 +1,5 @@
 import * as T from '../vendor/three.module.min.js';
-import { Figure } from './menagerie.js?v=31';
+import { Figure } from './menagerie.js?v=31.4';
 import { lake } from './track.js?v=13';
 
 const {sin,cos}=Math;
@@ -66,7 +66,10 @@ function otter(root,[x,z,rx,rz,speed,size,coat],i){
     animal.position.set(px+ox,lake.level+.034*sin(beat)+.038*sin(a*4),pz+oz);
     animal.rotation.y=Math.atan2(-rx*sin(a),rz*cos(a));
     body.rotation.set(-.033*cos(beat),.083*sin(beat*.51),.088*sin(beat*.72));
-    head.rotation.set((back?-.65:-.05)+.105*sin(beat*.76),.36*cos(beat*.43),0);
+    // While rafting, the crown rests towards the water, the chin
+    // points towards the chest and the gaze follows the scallop.
+    if(back)head.rotation.set(-1.94+.092*sin(beat*.76),.19*cos(beat*.43),Math.PI);
+    else head.rotation.set(-.05+.105*sin(beat*.76),.36*cos(beat*.43),0);
     hands.rotation.x=.21*sin(beat);
     tail.rotation.set(.17*sin(beat+.92),.46*cos(beat-.66),0);
     for(const {s,hind,arm} of limbs){

@@ -1,5 +1,5 @@
 import * as T from '../vendor/three.module.min.js';
-import { Figure } from './menagerie.js?v=31';
+import { Figure } from './menagerie.js?v=31.4';
 import { pool } from './land.js?v=31';
 
 const {sin,cos,PI}=Math;
@@ -276,6 +276,59 @@ function stoneGate(room){
   };
 }
 
+// Water leaves the lip horizontally and accelerates into the lagoon.
+// Use one mesh for the stream, streaks, spray and expanding ripples.
+function fountain(room){
+  const f=new Figure(room),foam=0xdbfff2;
+  const water=[0x99f1eb,0x6cddd9,0x48c4cf,0x32b2c3,0x48c4cf,0x84e3de];
+  const fall=(t,a,r=1)=>{
+    const slope=.12+4.8*t,depth=(.065+.065*t)*sin(a)*r/Math.hypot(1.96,slope);
+    return [(.226-.114*t)*cos(a)*r,2.57-.12*t-2.4*t*t+depth*1.96,-7.46+1.96*t+depth*slope];
+  };
+  for(let i=0;i<12;i++)for(let j=0;j<6;j++){
+    const a=j*PI/3,b=a+PI/3;
+    const p=fall(i/12,a),q=fall(i/12,b),r=fall((i+1)/12,b),s=fall((i+1)/12,a);
+    f.tri(water[j],p,q,r);f.tri(water[j],p,r,s);
+  }
+  const first=f.xyz.length/3;
+  const dummy=[0,0,0];
+  for(let i=0;i<8*2+2*16*2+8*4;i++)f.tri(i<16?0xbcfff6:foam,dummy,dummy,dummy);
+  build(f,glow);
+  const stream=room.children.at(-1);
+  stream.name='Fountain';
+  const geo=stream.geometry,pos=geo.attributes.position;
+  geo.boundingSphere=new T.Sphere(new T.Vector3(0,1.4,-6.3),2.26);
+  pos.setUsage(T.DynamicDrawUsage);
+  return time=>{
+    let cursor=first;
+    const tri=(a,b,c)=>{
+      pos.setXYZ(cursor++,...a);pos.setXYZ(cursor++,...b);pos.setXYZ(cursor++,...c);
+    };
+    for(let i=0;i<8;i++){
+      const a=(i%4+.5)*PI/3,t=(time*1.27+i*.38197)%1;
+      const p=fall(t,a-.095,1.03),q=fall(t,a+.095,1.03);
+      tri(p,q,fall(Math.min(1,t+.062),a,1.04));
+      tri(q,p,fall(Math.max(0,t-.07),a,1.04));
+    }
+    for(let i=0;i<2;i++){
+      const t=(time*1.16+i*.5)%1,r=.15+.69*t,w=.047*(1-t);
+      const edge=(a,d)=>[d*cos(a),.079,-5.505+d*sin(a)];
+      for(let j=0;j<16;j++){
+        const a=j*PI/8,b=a+PI/8;
+        const p=edge(a,r),q=edge(a,r+w),u=edge(b,r+w),v=edge(b,r);
+        tri(p,q,u);tri(p,u,v);
+      }
+    }
+    for(let i=0;i<8;i++){
+      const t=(time*2.45+i*.382)%1,a=i*PI/4,r=.033+.039*(1-t);
+      const x=(.123+.275*t)*sin(a),z=-5.5+(.123+.275*t)*cos(a),y=.052+(.81+.32*sin(i*4))*t*(1-t);
+      const top=[x,y+r*1.6,z],p=[x-r,y-r,z-r],q=[x+r,y-r,z-r],v=[x,y-r,z+r];
+      tri(top,p,q);tri(top,q,v);tri(top,v,p);tri(p,q,v);
+    }
+    pos.needsUpdate=true;
+  };
+}
+
 export function grotto(g,dynamic,animations){
   const room=node(g);room.name='Hidden lagoon';
   dynamic.add(room);
@@ -302,7 +355,7 @@ export function grotto(g,dynamic,animations){
   // Blue faience, lotus capitals and the carved stone mask.
   f.box(lapis,0,3,-8.47,11.4,6,.37);
   mouthOfTruth(room);
-  const gate=stoneGate(room);
+  const gate=stoneGate(room),flow=fountain(room);
   for(const s of [-1,1]){
     f.box(lapis,5.69*s,3,0,.51,6,16.74);
     for(const z of [-7.4,-3.63,0,3.63,7.4]){
@@ -330,6 +383,7 @@ export function grotto(g,dynamic,animations){
   animations.push((time,dt,visitor)=>{
     room.visible=Math.abs(visitor.x-pool.x)<25&&Math.abs(visitor.z-pool.z)<40;
     if(!room.visible)return;
+    flow(time);
     gate(dt,visitor.x-pool.x,visitor.z-pool.z);
     for(const swim of dancers)swim(time,visitor);
   });

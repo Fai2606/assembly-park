@@ -1,5 +1,5 @@
 import * as T from '../vendor/three.module.min.js';
-import { Figure } from './menagerie.js?v=31';
+import { Figure } from './menagerie.js?v=31.4';
 import { garland } from './nightlights.js?v=27';
 import { treeSpiral } from './track.js?v=13';
 import { lawn,outsideDeck } from './land.js?v=31';
@@ -14,6 +14,7 @@ function star(f,c,x,y,z,r){
   for(let i=0;i<10;i++)f.tri(c,[x,y,z],at(i),at(i+1));
 }
 const axisZ=-2.08,upperY=29.4,exitTilt=Math.atan2(22,43.5);
+const trunkRadius=y=>8.2-.063*y;
 function springToy(room,y,upper,dynamic){
   const tube=new T.Group();
   tube.name=upper?'Sky catcher':'Star launcher';
@@ -52,8 +53,20 @@ function springToy(room,y,upper,dynamic){
     axle(1.18,.26,.15,gold);
     if(upper){
       for(const h of [-2.4,2.4]){
-        stage.rod(blue,[side*1.08,y,axisZ],[side*4,y+h,-5],.149,.25,12);
-        stage.rod(gold,[side*1.08,y,axisZ],[side*3.94,y+h*.77,-4.77],.063,.078,8);
+        // End both braces in the same mounting point inside the tapered trunk.
+        const reach=(trunkRadius(y+h)-.31)/Math.hypot(4,5);
+        const mount=[side*4*reach,y+h,-5*reach];
+        stage.rod(blue,[side*1.08,y,axisZ],mount,.149,.25,12);
+        // Seat the bracket flush against one of the 32 inner wall facets.
+        const a=3.5*PI/16;
+        const edge=(u,v)=>{
+          const r=trunkRadius(y+h+v)*cos(PI/32);
+          return [side*(r*sin(a)+u*cos(a)),y+h+v,-r*cos(a)+u*sin(a)];
+        };
+        stage.join(blue,[edge(-.32,-.32),edge(-.32,.32),edge(.32,.32),edge(.32,-.32)],
+          [[-.22,-.22],[-.22,.22],[.22,.22],[.22,-.22]].map(([u,v])=>
+            [mount[0]+side*u*cos(a),mount[1]+v,mount[2]+u*sin(a)]));
+        stage.rod(gold,[side*1.08,y+.69*Math.sign(h),axisZ],mount,.063,.078,8);
       }
     }
   }
@@ -76,7 +89,7 @@ export function hollow(tree,trunk,dynamic){
   cap.sort((a,b)=>angle(a)-angle(b));
   if(angle(cap[0])>2*PI-angle(cap[11]))cap.unshift(cap.pop());
   const f=new Figure(room),bark=0x984a3a;
-  const radius=y=>8.2-.063*y;
+  const radius=trunkRadius;
   const rim=(i,y)=>[radius(y)*sin(i*PI/16),y,radius(y)*cos(i*PI/16)];
   const front=(t,y,b=0)=>[t*rim(1,y)[0],y,rim(1,y)[2]+b];
   const sill=36,lintel=46,bulbs=[];
