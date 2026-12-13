@@ -1,9 +1,8 @@
 import * as T from '../vendor/three.module.min.js';
 import { mobile } from './mobile.js?v=31';
-import { nearLiner } from './liner.js?v=31.4';
 import { lake, clearanceAt } from './track.js?v=13';
 import { coast, shorePoint, ribbon, margin, segments, strata } from './land.js?v=31';
-import { buildReef, oceanLife, escape, sandWalk, snorkeller } from './reef.js?v=32';
+import { buildReef, oceanLife, escape, sandWalk, snorkeller } from './reef.js?v=32.1';
 import { hatch } from './passage.js?v=32';
 import { otters } from './otters.js?v=31.4';
 import { Figure,bearRig,polarCoat,swimRing } from './menagerie.js?v=31.4';
@@ -602,7 +601,7 @@ export function buildLagoon(scene,merge) {
   const beds=[],patches=[];
   function clear(px,pz){
     const path=Math.abs(Math.hypot(px-sandWalk.x,pz-sandWalk.z)-sandWalk.r);
-    return path>10&&!nearLiner(px,pz,5)&&margin(px,pz,false)<-14&&Math.hypot(px-89,pz+31)>38&&
+    return path>10&&margin(px,pz,false)<-14&&Math.hypot(px-89,pz+31)>38&&
       !(Math.abs(px-23)<26&&pz>-36&&pz<25)&&Math.hypot(px-127,pz-72)>31;
   }
   for(const [a,b] of [[56,26],[85,29],[-18,55],[70,-62],[174,-50],[129,10],
@@ -659,7 +658,7 @@ export function buildLagoon(scene,merge) {
     }
   }
   merge(habitat);
-  const {sites,visitSites}=buildReef(root);
+  const {sites,gate}=buildReef(root);
   const {moveLife,clearWhales}=oceanLife(root);
   const diver=snorkeller(root);
   const swim=swimmer(root),monster=nessie(root,merge),raft=otters(root),bear=floatingBear(root);
@@ -696,7 +695,7 @@ export function buildLagoon(scene,merge) {
       return [61+169*r*cos(a),-19-i*19%33,177*r*sin(a),a+1.4];
     })
   ].entries()){
-    if((nearLiner(cx,cz,11)&&cy<-20)||clearanceAt(cx,cy,cz)<10 || (Math.hypot(cx-89,cz+31)<42 && cy<-31)
+    if(clearanceAt(cx,cy,cz)<10 || (Math.hypot(cx-89,cz+31)<42 && cy<-31)
         || (Math.abs(cx-23)<25 && Math.abs(cz+11)<20 && cy<-30))continue;
     const batch=batches[k%4];
     for(let i=0;i<10;i++){
@@ -711,14 +710,13 @@ export function buildLagoon(scene,merge) {
   }),224);
   root.add(bubbles);
   const bubble=new T.Object3D();
-  return {root,sites,diver,addKeel,night:water.uniforms.night,dive(blend,tint,cover){
+  return {root,sites,gate,diver,addKeel,night:water.uniforms.night,dive(blend,tint,cover){
     water.uniforms.depth.value=blend;
     water.uniforms.cover.value=cover;
     mist.value.copy(tint);
   },
     update(t,dt,visitor,sub,bird,overview) {
       sway(t);
-      visitSites(t,sub);
       swim(t,dt,visitor);monster(t,dt,visitor);
       const intruder=sub??visitor;
       raft(t,dt,intruder);bear(t,dt,intruder,bird);

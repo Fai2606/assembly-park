@@ -1,6 +1,7 @@
 import * as T from '../vendor/three.module.min.js';
 import { Figure } from './menagerie.js?v=31.4';
 import { circusAnimal } from './control-room.js?v=31.4';
+import { displayFeed } from './feeds.js?v=32.1';
 import { mobile } from './mobile.js?v=31';
 import { hall, stations } from './passage.js?v=32';
 
@@ -29,9 +30,7 @@ function legend(parent,text,x,y,z,w,h){
   panel(parent,x,y,z,w,h,new T.MeshBasicMaterial({map}));
 }
 
-// Each screen really looks out over the running park. A separate scene
-// prevents feedback and keeps these passes out of normal gameplay.
-function television(parent,id,x,y,z,yaw,w,from,to){
+function television(parent,channel,surface,id,x,y,z,yaw,w){
   const g=group(parent,x,y,z,yaw),f=new Figure(g),l=new Figure(g);
   const h=w*9/16;
   f.block(orange,0,0,-.55,w+2.72,h+2.67,2.85,.105);
@@ -41,12 +40,9 @@ function television(parent,id,x,y,z,yaw,w,from,to){
   l.box(mint,w*.415,-h/2-1,.89,1.11,.18,.11);
   legend(g,id,-w*.255,h/2+1.04,.917,4.4,.53);
   finish(f,l);
-  const size=mobile?192:320;
-  const target=new T.WebGLRenderTarget(size,size*9/16);
-  const camera=new T.PerspectiveCamera(48,16/9,.4,1000);
-  camera.position.set(...from);camera.lookAt(...to);
+  const {map,update}=displayFeed(channel,surface);
   const phosphor=new T.ShaderMaterial({
-    uniforms:{feed:{value:target.texture}},
+    uniforms:{feed:{value:map}},
     vertexShader:`varying vec2 v;
       void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
     fragmentShader:`varying vec2 v;uniform sampler2D feed;
@@ -55,8 +51,8 @@ function television(parent,id,x,y,z,yaw,w,from,to){
         float edge=length(max(abs(p)-vec2(.87,.8),0.)/vec2(.13,.2));
         if(edge>1.)discard;
         vec3 c=texture2D(feed,v+.015*p*(1.-p*p)).rgb;
-        c=mix(c,dot(c,vec3(.29,.59,.12))*vec3(.38,1.,.93),.36);
-        c=(c+vec3(.003,.038,.066))*(1.-.18*dot(p,p));
+        c=mix(c,dot(c,vec3(.29,.59,.12))*vec3(.38,1.,.93),.22);
+        c=(.91*c+vec3(.002,.012,.022))*(1.-.18*dot(p,p));
         c*=.95+.05*cos(v.y*586.);
         if(abs(p.x)>.81&&abs(p.y)>.72&&
           ((abs(abs(p.x)-.9)<.008&&abs(p.y)<.86)||(abs(abs(p.y)-.85)<.012&&abs(p.x)<.9)))c=vec3(.8,1.,.94);
@@ -67,7 +63,7 @@ function television(parent,id,x,y,z,yaw,w,from,to){
   });
   const screen=panel(g,0,0,1.35,w,h,phosphor);
   screen.updateWorldMatrix(true,false);
-  return {target,camera,screen};
+  return {screen,update};
 }
 
 function gallery(room){
@@ -195,44 +191,88 @@ function consoleBank(charts){
   return desk;
 }
 
-function tapeBank(room,x,z,yaw,charts){
-  const rack=group(room,x,0,z,yaw);
-  const f=new Figure(rack),l=new Figure(rack),reels=[];
+function tapeBank(charts){
+  const rack=new T.Group();
+  const f=new Figure(rack),l=new Figure(rack);
   f.block(ivory,0,6,0,5.68,11.51,1.64,.12);
   f.box(ink,0,7.66,.83,5.1,6.7,.14);
   f.box(orange,0,3.94,.84,5.28,.6,.13);
   panel(rack,0,5.57,.93,4.51,1.125,charts);
   for(const s of sides){
-    const reel=group(rack,1.21*s,8.68,.965);
-    const wheel=new Figure(reel);
-    wheel.rod(steel,[0,0,0],[0,0,.21],1.1,1.1,20);
-    wheel.rod(black,[0,0,.19],[0,0,.25],.79,.79,20);
-    for(let j=0;j<3;j++)wheel.rod(ivory,[0,0,.28],[.85*sin(j*tau/3),.85*cos(j*tau/3),.28],.106);
-    wheel.rod(orange,[0,0,.29],[0,0,.41],.223);
-    wheel.finish();reels.push(reel);
     for(let j=0;j<9;j++)f.box(blue,1.28*s,1.14+.247*j,.87,1.93,.132,.14);
   }
   for(let j=-4;j<=4;j++)l.box(j%2?mint:gold,.49*j,6.79,.99,.31,.22,.088);
   finish(f,l);
-  return t=>reels.forEach((w,i)=>w.rotation.z=t*(i?1.05:1.63));
+  return rack;
 }
 
-export function operations(scene,park){
+// Stamp the static parts at every station. Only the reel transforms
+// change while the machines run, so all twenty can share one draw.
+function repeat(room,model,placements){
+  const matrix=new T.Matrix4();
+  for(const part of model.children){
+    const batch=new T.InstancedMesh(part.geometry,part.material,placements.length);
+    part.updateMatrix();
+    placements.forEach((pose,i)=>batch.setMatrixAt(i,matrix.multiplyMatrices(pose,part.matrix)));
+    room.add(batch);
+  }
+}
+function tapeWall(room,charts){
+  const racks=[],reels=[];
+  for(const s of sides)for(let j=-2;j<=2;j++){
+    const pose=new T.Matrix4().makeRotationY(-s*PI/2).setPosition(s*25.62,0,j*6.08);
+    racks.push(pose);
+    for(const side of sides)reels.push(pose.clone().multiply(new T.Matrix4().makeTranslation(1.21*side,8.68,.965)));
+  }
+  repeat(room,tapeBank(charts),racks);
+  const wheel=new Figure(new T.Group());
+  wheel.rod(steel,[0,0,0],[0,0,.21],1.1,1.1,20);
+  wheel.rod(black,[0,0,.19],[0,0,.25],.79,.79,20);
+  for(let j=0;j<3;j++)wheel.rod(ivory,[0,0,.28],[.85*sin(j*tau/3),.85*cos(j*tau/3),.28],.106);
+  wheel.rod(orange,[0,0,.29],[0,0,.41],.223);
+  const part=wheel.finish().children[0],matrix=new T.Matrix4();
+  const batch=new T.InstancedMesh(part.geometry,part.material,reels.length);
+  batch.instanceMatrix.setUsage(T.DynamicDrawUsage);
+  room.add(batch);
+  function rotate(t){
+    reels.forEach((pose,i)=>batch.setMatrixAt(i,matrix.makeRotationZ(t*(i%2?1.05:1.63)).premultiply(pose)));
+    batch.instanceMatrix.needsUpdate=true;
+  }
+  rotate(0);
+  return rotate;
+}
+
+// Each yield gives the driver a frame between build jobs. The warm-up
+// passes upload small groups of buffers while the room is out of sight.
+export function* operations(scene,surface,warm){
   const room=group(scene,hall.x,hall.y,hall.z,PI/2);
   room.name='Assembly Park · sublevel operations';
+  room.visible=false;
   gallery(room);
-  const feeds=[
-    television(room,'01  MIDWAY',0,9, -23.12,0,19,[86,108,96],[75,12,-12]),
-    television(room,'02  SUNWHEEL',-17.83,9,-19.7,.67,11,[-1,60,215],[-8,42,130]),
-    television(room,'03  CANOPY',17.83,9,-19.7,-.67,11,[195,63,49],[137,40,-12])
+  yield;
+  const feeds=[];
+  const tvs=[
+    ['01  MIDWAY',0,9,-23.12,0,19],
+    ['02  SUNWHEEL',-17.83,9,-19.7,.67,11],
+    ['03  CANOPY',17.83,9,-19.7,-.67,11]
   ];
-  const charts=instruments(),desk=consoleBank(charts.material),jobs=[];
-  for(const s of sides)for(let j=-2;j<=2;j++){
-    jobs.push(tapeBank(room,s*25.62,j*6.08,-s*PI/2,charts.material));
+  for(const [i,args] of tvs.entries()){
+    feeds.push(television(room,i,surface,...args));
+    yield;
   }
-  for(const [i,[x,z,angle,kind]] of stations.entries()){
-    const post=group(room,x,0,z,PI-angle+(i<3?PI:0));
-    post.add(desk.clone());
+  warm(room);
+  yield;
+  const charts=instruments(),jobs=[tapeWall(room,charts.material)];
+  charts.update(0);
+  yield;
+  const posts=stations.map(([x,z,angle],i)=>group(room,x,0,z,PI-angle+(i<3?PI:0)));
+  for(const post of posts)post.updateMatrix();
+  repeat(room,consoleBank(charts.material),posts.map(post=>post.matrix));
+  yield;
+  warm(room);
+  yield;
+  for(const [i,post] of posts.entries()){
+    const kind=stations[i][3];
     const actor=group(post,0,0,-.97);actor.scale.setScalar(1.56);
     const work=circusAnimal(actor,kind,i%2);
     const handles=sides.map(s=>{
@@ -246,10 +286,12 @@ export function operations(scene,park){
       work(beat);
       for(let k=0;k<2;k++)handles[k].rotation.x=-.3-.27*sin(beat*4.1+k*2.53);
     });
+    yield;
   }
+  warm(room);
   const frustum=new T.Frustum(),matrix=new T.Matrix4();
   let next=0,index=0;
-  return {update(renderer,time,visible,view){
+  return {update(time,visible,view){
     room.visible=visible;
     if(!visible)return;
     for(const job of jobs)job(time);
@@ -258,19 +300,11 @@ export function operations(scene,park){
     if(time<next)return;
     view.updateMatrixWorld();
     frustum.setFromProjectionMatrix(matrix.multiplyMatrices(view.projectionMatrix,view.matrixWorldInverse));
-    next=time+(mobile?.21:.102);
+    next=time+(mobile?.074:.045);
     for(let i=0;i<feeds.length;i++){
       const feed=feeds[index++%feeds.length];
       if(!frustum.intersectsObject(feed.screen))continue;
-      const previous=renderer.getRenderTarget(),density=park.fog.density;
-      try{
-        park.fog.density*=.56;
-        renderer.setRenderTarget(feed.target);
-        renderer.render(park,feed.camera);
-      }finally{
-        park.fog.density=density;
-        renderer.setRenderTarget(previous);
-      }
+      feed.update();
       break;
     }
   }};

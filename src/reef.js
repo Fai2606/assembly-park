@@ -1,8 +1,7 @@
 import * as T from '../vendor/three.module.min.js';
-import { steamer } from './liner.js?v=31.4';
 import { kitten,coats } from './kittens.js?v=31.4';
 import { Figure,elephant } from './menagerie.js?v=31.4';
-import { colossi } from './places.js?v=31.4';
+import { colossi } from './places.js?v=32.1';
 import { lake } from './track.js?v=13';
 import { hatch } from './passage.js?v=32';
 const {cos,sin,PI,atan2,hypot}=Math, tau=2*PI;
@@ -192,14 +191,16 @@ function guardian(site,x,z,turn){
   m.form(c,0,0,2.72,[[7.9,1.6,2.88],[11.87,.824,1.66]],.29);
   m.finish();groundShade(g,0,0,5,4);
 }
+const throneTravel=9.35;
 // Carved limestone, darker recesses and a weathered bronze diadem.
 function seaKing(site){
-  const g=node(site,'King of the tides',0,4.32,3.54);
-  const m=new Figure(g),upper=new Figure(g),lower=new Figure(g),staff=new Figure(g);
+  const g=node(site,'King of the tides',0,4.35,0);
+  g.scale.setScalar(1.025);
+  const m=new Figure(g);
   const jade=0x93b5a5,pale=0xc6cfb6,rock=0x375e64,hair=0x547b74;
   const beard=0x719087,shadow=0x304949,bronze=0xba9749,rim=0xe5c97e;
-  m.block(rock,0,.41,0,8.35,.86,5.65);
-  m.block(pale,0,.98,0,7.88,.36,5.41);
+  m.block(rock,0,.41,0,9.2,.86,8.7,.24);
+  m.block(pale,0,.98,0,8.86,.36,8.43,.24);
   m.block(hair,0,2.19,-.5,5.8,2.21,3.66);
   for(let j=-6;j<=6;j++){
     const a=j*.189;
@@ -221,28 +222,40 @@ function seaKing(site){
     }
     m.block(jade,s*1.02,6.87,1.12,2.057,1.233,.714,.48);
     m.rod(pale,[s*.14,7.26,1.39],[s*1.7,7.37,1.02],.097,.178);
-    const arm=s<0?upper:m,hand=s<0?lower:m;
-    arm.rod(jade,[s*1.97,6.93,0],[s*2.81,5.11,.447],.842,.591,9);
+    m.rod(jade,[s*1.97,6.93,0],[s*2.81,5.11,.447],.842,.591,9);
     const y=s<0?6.21:4.85;
-    hand.rod(jade,[s*2.81,5.11,.447],[s*2.83,y,2.018],.632,.404,9);
-    hand.rod(bronze,[s*2.823,y-.18*s,1.61],[s*2.829,y-.055*s,1.89],.508,.488,10);
-    hand.block(jade,s*2.83,y,2.19,.821,.907,.798,.42);
-    for(let j=-1;j<=1;j++)hand.block(pale,s*2.824,y+.214*j,2.537,.686,.198,.247,.32);
-    m.rod(hair,[s*.826,9.44,0],[s*1.407,7.56,-.24],.646,.59,9);
+    m.rod(jade,[s*2.81,5.11,.447],[s*2.83,y,2.018],.632,.404,9);
+    m.rod(bronze,[s*2.823,y-.18*s,1.61],[s*2.829,y-.055*s,1.89],.508,.488,10);
+    m.block(jade,s*2.83,y,2.19,.821,.907,.798,.42);
+    for(let j=-1;j<=1;j++)m.block(pale,s*2.824,y+.214*j,2.537,.686,.198,.247,.32);
   }
-  // An absent-minded stare and a small round mouth carved into the beard.
-  m.form(pale,0,0,.51,[[7.73,1.28,1.46],[8.38,2.13,1.88],[8.98,2.22,2.03],[9.93,2.06,1.96]],.32);
+  const startHead=m.xyz.length;
+  // The core stops behind the eye sockets. Each half of the face folds
+  // inward below the brow and back out along the cheekbone.
+  m.form(pale,0,0,.235,[[7.73,1.28,1.46],[8.38,2.13,1.73],[8.98,2.22,1.81],[9.93,2.06,1.72]],.32);
   m.form(beard,0,0,1.02,[[6.8,.52,.65,.45],[7.18,1.55,1.08,.32],
     [7.96,2.34,1.29,.11],[8.52,2.09,1.13,.02]],.46);
   for(const s of sides){
-    const x=s*.53,y=9.01+s*.044;
-    m.rod(jade,[x,y,1.43],[x,y,1.55],.29,.255,16);
-    m.rod(shadow,[x-.05,y+.014,1.54],[x-.05,y+.014,1.59],.112,.107,12);
-    m.rod(hair,[s*.075,8.35,1.69],[s*.79,8.26+s*.076,1.64],.19,.103,9);
+    let last;
+    for(const [y,p,q,u,v,c] of [
+      [8.31,1.69,1.59,1.49,1.04,pale],
+      [8.78,1.78,1.49,1.54,1.06,pale],
+      [8.96,1.76,1.29,1.35,1.08,beard],
+      [9.12,1.69,1.25,1.29,1.09,hair],
+      [9.26,1.62,1.62,1.58,1.1,beard],
+      [9.76,1.51,1.52,1.44,1.03,pale]
+    ]){
+      const row=[[0,y,p],[s*.208,y,q],[s*.771,y+.077,u],[s*1.05,y,v]];
+      if(last)for(let i=0;i<3;i++)cloth(m,i===1?c:pale,last[i],last[i+1],row[i+1],row[i]);
+      last=row;
+    }
+    m.rod(hair,[s*.826,9.44,0],[s*1.407,7.56,-.24],.646,.59,9);
     m.rod(hair,[s*1.028,9.65,.43],[s*1.34,8.02,.22],.439,.58,10);
+    m.rod(hair,[s*.09,8.36,1.75],[s*.86,8.03,1.54],.186,.107,8);
+    m.rod(beard,[s*.67,7.97,1.64],[s*.29,7.07,1.8],.158,.084,6);
   }
-  m.block(pale,0,8.69,1.685,.48,.59,.62,.54);
-  m.rod(shadow,[.06,7.98,1.71],[.06,7.98,1.82],.161,.138,12);
+  m.form(pale,0,0,1.61,[[8.42,.46,.44],[8.57,.52,.77],[9.36,.263,.19,-.065]],.38);
+  m.rod(shadow,[-.325,8.025,1.788],[.325,8.025,1.788],.036);
   m.rod(bronze,[0,9.694,.377],[0,10.012,.377],1.465,1.507,16);
   m.rod(rim,[0,9.686,.377],[0,9.766,.377],1.489,1.49,16);
   for(let j=-5;j<=5;j++){
@@ -252,54 +265,46 @@ function seaKing(site){
   }
   m.rod(rim,[0,9.924,1.76],[0,9.924,1.978],.329,.286,6);
   m.rod(0x239e91,[0,9.924,1.974],[0,9.924,2.1],.221,.167,6);
-  // Flared prongs with spear-shaped finials.
-  const x=-2.81,z=2.347;
-  staff.rod(bronze,[x,1.07,z],[x,11.61,z],.116,.11,10);
-  for(const y of [1.46,5.49,6.901,8.22,8.52])staff.rod(rim,[x,y,z],[x,y+.147,z],.195,.192,9);
-  for(const j of [-1,0,1]){
-    const u=x+j*.84,y=j?10.32:11.13;
-    if(j){
-      staff.rod(bronze,[x,8.446,z],[u,9.203,z],.156,.133);
-      staff.rod(bronze,[u,9.17,z],[u,y,z],.133,.103);
-    }
-    staff.rod(rim,[u,y-.17,z],[u,y+.193,z],.101,.281,6);
-    staff.rod(rim,[u,y+.19,z],[u+j*.07,y+1.111,z],.281,.012,6);
+  // Keep the base of the beard seated against the chest.
+  for(let i=startHead;i<m.xyz.length;i+=3){
+    m.xyz[i]*=.81;
+    m.xyz[i+1]=7.37+(m.xyz[i+1]-7.37)*.84;
+    m.xyz[i+2]=.51+(m.xyz[i+2]-.51)*.9;
   }
-  const pivot=(figure,x,y,z)=>{
-    const mesh=figure.finish().children.at(-1);
-    mesh.geometry.translate(-x,-y,-z);mesh.position.set(x,y,z);
-    mesh.userData.tide=true;
-    return mesh;
-  };
-  const arm=pivot(upper,-1.97,6.93,0),hand=pivot(lower,-2.81,5.11,.447);
-  const trident=pivot(staff,x,6.21,z);
-  m.finish();
-  return lift=>{
-    const a=-.61*lift,dx=.84*(1-cos(a))+1.82*sin(a),dy=1.82*(1-cos(a))-.84*sin(a);
-    arm.rotation.z=a;
-    hand.position.set(-2.81+dx,5.11+dy,.447);
-    trident.position.set(x+dx,6.21+dy,z);
-    trident.rotation.z=.51*lift;
-    if(lift||arm.userData.raised)g.updateWorldMatrix(true,true);
-    arm.userData.raised=lift>0;
-  };
+  // Allow the raised staff room below the lintel and between the columns.
+  const x=-2.81,z=2.347;
+  m.rod(bronze,[x,1.07,z],[x,10.76,z],.116,.11,10);
+  for(const y of [1.46,5.49,6.901,8.22,8.52])m.rod(rim,[x,y,z],[x,y+.147,z],.195,.192,9);
+  for(const j of [-1,0,1]){
+    const u=x+j*.84,y=j?9.94:10.54;
+    if(j){
+      m.rod(bronze,[x,8.446,z],[u,9.203,z],.156,.133);
+      m.rod(bronze,[u,9.17,z],[u,y,z],.133,.103);
+    }
+    m.rod(rim,[u,y-.17,z],[u,y+.193,z],.101,.281,6);
+    m.rod(rim,[u,y+.19,z],[u+j*.07,y+1.111,z],.281,.012,6);
+  }
+  // One rigid mesh. Its collision bounds include the entire slide.
+  const body=m.finish().children.at(-1);
+  body.userData.slideX=throneTravel*site.scale.x;
+  return g;
 }
 function sanctum(parent) {
-  const site=node(parent,'Temple of the Sun',hatch.x,lake.floor,-11);
-  site.scale.setScalar(1.14);
+  const site=node(parent,'Temple of the Sun',hatch.x,hatch.y,hatch.z);
+  site.scale.setScalar(1.26);
   const stone=0xb8cca7,deep=0x64958f;
   const f=new Figure(site);
-  const cz=(hatch.z-site.position.z)/site.scale.z,r=hatch.r/site.scale.x;
+  const r=hatch.r/site.scale.x;
   // Open all six steps down the centre. Close the four corners of the
-  // square well with stone voussoirs, leaving a round mouth behind the king.
+  // square well with stone voussoirs, leaving a round mouth under the plinth.
   for(let j=0;j<6;j++){
     const w=18.5-j*.85,d=11.5-j*.855,c=j%2?stone:deep,y=.38+j*.713;
     for(const s of sides){
       f.box(c,s*(w+r)/2,y,0,w-r,.77,2*d);
-      f.box(c,0,y,(cz+s*(d+r))/2,2*r,.77,d-r-s*cz);
+      f.box(c,0,y,s*(d+r)/2,2*r,.77,d-r);
     }
   }
-  const throat=node(site,'Tidal shaft',0,0,cz);
+  const throat=node(site,'Tidal shaft');
   const well=new Figure(throat),lamps=new Figure(throat);
   const at=(a,r,y)=>[r*cos(a),y,r*sin(a)],lip=4.33;
   for(let i=0;i<48;i++){
@@ -307,17 +312,17 @@ function sanctum(parent) {
     const corner=t=>at(t,r/Math.max(Math.abs(cos(t)),Math.abs(sin(t))),lip);
     cloth(well,stone,corner(a),corner(b),at(b,r,lip),at(a,r,lip));
     const strip=(m,c,rad,h,next,k)=>cloth(m,c,at(a,rad,h),at(b,rad,h),at(b,next,k),at(a,next,k));
-    strip(well,i%4?0x20475a:0x356b71,r,lip,r,-17);
+    strip(well,i%4?0x20475a:0x356b71,r,lip,r,3.3);
     strip(well,i%3?deep:gold,r+.36,lip+.018,r-.03,lip+.018);
     strip(well,0x96743a,r-.03,lip+.018,r-.03,lip-.23);
-    for(const y of [4.01,2,-3.2,-8.2,-13.2])strip(lamps,i%3?0x40e0cf:0xe4ffcf,r-.04,y,r-.04,y-.11);
-    well.tri(0x0a233a,[0,-17,0],at(a,r,-17),at(b,r,-17));
+    strip(lamps,i%3?0x40e0cf:0xe4ffcf,r-.04,4.01,r-.04,3.90);
   }
   well.finish();lamps.finish().children.at(-1).material=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide});
   throat.children.forEach(o=>o.userData.pavement=true);
   for(const s of sides)for(let j=-3;j<=3;j++){
-    if(j===0)continue;
-    const x=j*4.28+(s>0?Math.sign(j)*.89:0),z=s*5.43;
+    // Keep the centre span clear across the full travel of the throne.
+    if(j===0||(s>0&&Math.abs(j)===1))continue;
+    const x=s>0?Math.sign(j)*(Math.abs(j)===2?9.86:13.19):j*4.28,z=s*6.23;
     const h=j===-2&&s>0?8.6:16.2;
     f.block(deep,x,4.72,z,3.1,.89,3.1);
     f.rod(stone,[x,4.9,z],[x,h,z],1.18,.938,12);
@@ -356,29 +361,41 @@ function sanctum(parent) {
     }
   }
   f.finish();treasure(site,-7,17,.02,1.32);
-  return greetVisitor(site,seaKing(site));
+  return seaKing(site);
 }
-// A visit triggers one short performance. Leave the approach before
-// starting another, including when the sub stays parked on the marker.
-function arrival(site,offset,radius,length,perform){
-  const target=site.localToWorld(new T.Vector3(...offset));
-  let ready=true,start=-Infinity;
-  return (t,sub)=>{
-    const gap=sub?target.distanceTo(sub):Infinity;
-    if(gap>radius+4)ready=true;
-    if(ready&&gap<radius&&t-start>=length){ready=false;start=t;}
-    if(start===-Infinity)return;
-    const elapsed=Math.min(t-start,length);
-    perform(elapsed);
-    if(elapsed>=length)start=-Infinity;
-  };
-}
-function ring(parent,r,w,y,z,c){
-  const material=new T.MeshBasicMaterial({color:c,transparent:true,depthWrite:false,side:T.DoubleSide});
-  const mesh=new T.Mesh(new T.RingGeometry(r-w,r,80),material);
-  mesh.rotation.x=-PI/2;mesh.position.set(0,y,z);mesh.userData.pavement=true;
-  parent.add(mesh);
-  return mesh;
+
+// The red cap sinks into a striped drum. Everything stays below the
+// submarine's minimum keel height, even before the switch is pressed.
+function circusButton(court){
+  const drum=new Figure(court),cap=new Figure(court);
+  const red=0xeb2439,navy=0x143475;
+  const at=(a,r,y)=>[sin(a)*r,y,-cos(a)*r];
+  const n=48;
+  for(let i=0;i<n;i++){
+    const a=i*tau/n,b=(i+1)*tau/n;
+    const band=(m,c,r,y,R,h)=>cloth(m,c,at(a,r,y),at(b,r,y),at(b,R,h),at(a,R,h));
+    band(drum,navy,7.18,0,7.18,.56);
+    band(drum,gold,7.18,.56,6.89,.88);
+    band(drum,i%4<2?red:cream,6.89,.88,6.42,2.83);
+    band(drum,navy,6.42,2.83,6.56,3.47);
+    band(drum,gold,6.56,3.47,6.36,3.78);
+    band(drum,navy,6.36,3.78,5.07,3.94);
+    band(drum,gold,5.07,3.94,4.84,3.94);
+    band(drum,ink,4.84,3.94,4.69,3.54);
+    if(i%2===0)drum.rod(cream,at(a,5.72,3.85),at(a,5.72,4.09),.22,.154,8);
+    band(cap,0xb61932,4.71,3.49,4.71,5.25);
+    band(cap,red,4.71,5.25,4.48,5.66);
+    band(cap,0xff5451,4.48,5.66,4.13,5.88);
+    cap.tri(red,at(a,4.13,5.88),at(b,4.13,5.88),[0,5.88,0]);
+  }
+  // Gilt star with a folded centre, readable from either approach.
+  const tip=i=>at(i*tau/10,i%2?1.45:3.42,5.905);
+  for(let i=0;i<10;i++)cap.tri(i%2?gold:0xffec93,tip(i),tip(i+1),[0,6.04,0]);
+  drum.finish().children.at(-1).userData.pavement=true;
+  const button=cap.finish().children.at(-1);
+  button.name='Star switch';
+  button.userData.pavement=true;
+  return button;
 }
 function wakeWatchers(sites){
   const court=colossi(sites),sentinels=court.children.slice();
@@ -387,7 +404,7 @@ function wakeWatchers(sites){
   for(const [i,guardian] of sentinels.entries()){
     const a=(i+.5)*tau/sentinels.length;
     const point=(r,v)=>[r*sin(a+v),.114,r*cos(a+v)];
-    marks.tri(stone,point(4.8,0),point(8,-.175),point(8,.175));
+    marks.tri(stone,point(7,0),point(8,-.175),point(8,.175));
     marks.tri(gold,point(11,0),point(8,-.175),point(8,.175));
     const mask=new Figure(guardian);
     for(const s of sides)mask.block(light,s*1.24,13.83,2.603,1.19,.182,.041);
@@ -396,21 +413,19 @@ function wakeWatchers(sites){
     lamp.visible=false;lamp.userData.pavement=true;eyes.push(lamp);
   }
   marks.finish().children.at(-1).userData.pavement=true;
-  const band=ring(court,8,.23,.145,0,0x88fff3);
-  band.material.opacity=.71;
+  const button=circusButton(court);
   const bubbles=new T.InstancedMesh(new T.SphereGeometry(1,12,8),
     new T.MeshPhongMaterial({color:0xa0f4ff,specular:0xffffff,shininess:28,
       transparent:true,opacity:.53,depthWrite:false}),108);
   bubbles.name='Watchers bubble curtain';bubbles.visible=false;
   bubbles.frustumCulled=false;bubbles.userData.pavement=true;court.add(bubbles);
   const pose=new T.Object3D();
-  return arrival(court,[0,9,0],9.6,9,u=>{
+  function wake(u){
     const fade=1-T.MathUtils.smoothstep(u,7,9);
     eyes.forEach((lamp,j)=>{
       const intensity=T.MathUtils.smoothstep(u,.202*j,.202*j+.38)*fade;
       lamp.visible=intensity>0;lamp.material.opacity=intensity;
     });
-    band.scale.setScalar(1+.65*T.MathUtils.smoothstep(u,0,1.87)*fade);
     bubbles.visible=u>.35&&u<9;
     if(!bubbles.visible)return;
     let count=0;
@@ -424,34 +439,65 @@ function wakeWatchers(sites){
       pose.updateMatrix();bubbles.setMatrixAt(count++,pose.matrix);
     }
     bubbles.count=count;bubbles.instanceMatrix.needsUpdate=true;
-  });
+  }
+  return {button,wake};
 }
-function greetVisitor(site,raise){
-  const waves=[0,1,2].map(i=>{
-    const wave=ring(site,1,.047,5.38,10,i===1?0xffe8a7:0x95fff8);
-    wave.visible=false;return wave;
-  });
-  return arrival(site,[0,9,10],7.6,6,u=>{
-    const lift=T.MathUtils.smootherstep(u,0,1.31)*(1-T.MathUtils.smootherstep(u,3.57,4.88));
-    raise(lift);
-    waves.forEach((wave,i)=>{
-      const t=(u-1.02-i*.62)/3.34;
-      wave.visible=t>0&&t<1;
-      if(!wave.visible)return;
-      wave.scale.setScalar(1+23*t);
-      wave.position.y=5.38+t*5.2;
-      wave.material.opacity=.84*sin(PI*t)**.54;
-    });
-  });
+
+function templeGate(king,{button,wake}){
+  const centre=button.getWorldPosition(new T.Vector3());
+  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+  const slideStart=.92,slideEnd=3.28;
+  let age=null;
+  function place(t){
+    button.position.y=-1.73*T.MathUtils.smootherstep(t,0,.36);
+    king.position.x=throneTravel*T.MathUtils.smootherstep(t,slideStart,slideEnd);
+    king.updateWorldMatrix(true,true);
+  }
+  return {
+    get open(){return age!==null&&age>=slideEnd;},
+    get pressing(){return age!==null&&age<4.05;},
+    // The direct hall preview starts on the far side of the lock.
+    previewHall(){age=9;place(age);wake(age);},
+    tap(camera,x,y,sub){
+      if(age!==null||centre.distanceToSquared(sub)>24*24)return false;
+      const ray=new T.Raycaster();
+      ray.setFromCamera({x,y},camera);
+      if(!ray.intersectObject(button,false).length)return false;
+      age=0;
+      return true;
+    },
+    update(dt,sub){
+      if(age===null){
+        if(!sub||sub.y>centre.y+7.65||Math.hypot(sub.x-centre.x,sub.z-centre.z)>4.36)return;
+        age=0;
+      }
+      if(age>=9)return;
+      if(age<slideEnd)place(age+dt);
+      age=Math.min(9,age+dt);
+      wake(age);
+    },
+    // The court is far from the temple. Show the seal opening, then
+    // return control at the exact spot where the driver pressed the cap.
+    reveal(camera){
+      if(age<.51)return;
+      const progress=T.MathUtils.clamp((age-slideStart)/(slideEnd-slideStart),0,1);
+      const shake=reduced.matches?0:sin(PI*progress);
+      const portrait=camera.aspect<.9;
+      const pan=T.MathUtils.smoothstep(progress,0,1);
+      const distance=portrait?Math.max(22,10.8/camera.aspect):17.75;
+      camera.position.set(hatch.x+4.6,hatch.y+19.55,hatch.z+distance);
+      camera.lookAt(hatch.x+3.45+pan*1.95,hatch.y+12.6-pan*2.18,hatch.z);
+      // Apply the rumble after aiming so the centre of the shot moves too.
+      camera.translateX(shake*.127*sin(74*age));
+      camera.translateY(shake*.096*sin(49*age));
+      camera.rotateZ(shake*.007*sin(61*age));
+    }
+  };
 }
 export function buildReef(root){
   const sites=node(root,'Expedition sites');
   crashSite(sites);
-  const temple=sanctum(sites),watchers=wakeWatchers(sites);
-  const ship=steamer(sites);
-  groundShade(ship,0,0,39,14);
-  treasure(ship,12,12,-.32,1.15);
-  return {sites,visitSites(t,sub){temple(t,sub);watchers(t,sub);}};
+  return {sites,gate:templeGate(sanctum(sites),wakeWatchers(sites))};
 }
 
 // Flukes and paired fins pivot independently of a swimmer's world heading.
@@ -662,7 +708,6 @@ export function snorkeller(root){
   },grey,shade);
   m.finish();
   const gear=new Figure(head),glass=new Figure(head);
-  const red=0xf55238;
   // Oval glass with a shallow double gasket, following the cheeks.
   for(const s of sides){
     const pt=(u,v,d)=>[s*(.286+u*.929+d*.37),1.461+v,1.517-u*.37+d*.929];
@@ -684,7 +729,7 @@ export function snorkeller(root){
   const tube=[[.115,1.13,1.42],[.403,1.09,1.476],[.557,1.18,1.46],
     [.598,1.355,1.41],[.668,1.939,1.211],[.71,2.282,1.13],tip];
   for(let i=1;i<tube.length;i++){
-    const c=i===6?red:i===5?cream:gold;
+    const c=i===6?blue:i===5?cream:gold;
     gear.rod(c,tube[i-1],tube[i],.069,.069,10);
     if(i<4)gear.rod(c,tube[i],[tube[i][0],tube[i][1]+.035,tube[i][2]],.074,.069,10);
   }

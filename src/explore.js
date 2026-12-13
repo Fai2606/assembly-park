@@ -4,9 +4,8 @@ import { dragGuide } from './hints.js?v=31.5';
 import { createCat } from './cat.js?v=31.7';
 import { travelFraction,followLag,followDrag } from './motion.js?v=31.7';
 import { hatch, sample, hall, obstructs, waterline, dock, dry, coil, landing, end } from './passage.js?v=32';
-import { underground } from './abyss.js?v=32';
-import { makeRover } from './traffic.js?v=31.4';
-import { liner } from './liner.js?v=31.4';
+import { underground, tidalShaft } from './abyss.js?v=32.1';
+import { makeRover } from './traffic.js?v=32.1';
 import { Figure } from './menagerie.js?v=31.4';
 import { animalPerches,wingTrails } from './flight.js?v=25';
 import { treeHouse } from './access.js?v=31.4';
@@ -288,8 +287,9 @@ export function mapPark(park,groundAt,supports,shells=[],traffic,dynamic=new Set
       if(!n.isMesh||n.userData.pavement)return;
       n.geometry.computeBoundingBox();
       bounds.copy(n.geometry.boundingBox).applyMatrix4(n.matrixWorld);
-      const mobile=moving||n.userData.tide;
-      if(mobile)bounds.expandByScalar(5);
+      const mobile=moving||n.userData.tide||n.userData.slideX;
+      if(n.userData.slideX)bounds.max.x+=n.userData.slideX;
+      else if(mobile)bounds.expandByScalar(5);
       insert(bounds,n.geometry,n.matrixWorld.clone(),true,false,false,mobile?n:null);
     });
   }
@@ -438,8 +438,9 @@ function makeBird(scene,kind){
   return {bird,joints,swivel};
 }
 
-export function createExplorers(scene,terrain,canvas,boardRide,zeppelin) {
+export function createExplorers(scene,terrain,canvas,boardRide,zeppelin,surface) {
   const {car,animate,choose,carCount}=makeRover(scene);
+  const tube=tidalShaft(scene),gate=surface.gate;
   const cat=createCat(scene,terrain,car);
   const aviary=[0,1,2,3].map(i=>makeBird(scene,i));
   const perches=animalPerches(scene),trails=wingTrails(scene);
@@ -504,6 +505,7 @@ export function createExplorers(scene,terrain,canvas,boardRide,zeppelin) {
     if(which==='cat')cat.visit('lake');
     if(which==='drive') {
       passage=null;atBase=releaseHatch=false;
+      carShadow.material.opacity=.22;
       if(car.parent!==scene)scene.add(car,carShadow);
       diving=launchDive=false;sub=heave=slope=0;
       animate(0,0,0,0);carShadow.visible=true;
@@ -767,9 +769,11 @@ export function createExplorers(scene,terrain,canvas,boardRide,zeppelin) {
     const g=gesture;
     if(Math.hypot(e.clientX-g.x,e.clientY-g.y)>(g.touch?7:4))g.moved=true;
     letGo();
-    if(!g.pan&&!g.moved&&atSphere()&&viewCamera){
+    if(!g.pan&&!g.moved&&viewCamera){
       const b=canvas.getBoundingClientRect();
-      if(observatory.hit(viewCamera,2*(e.clientX-b.left)/b.width-1,1-2*(e.clientY-b.top)/b.height)){
+      const x=2*(e.clientX-b.left)/b.width-1,y=1-2*(e.clientY-b.top)/b.height;
+      if(mode==='drive'&&diving&&!passage&&gate.tap(viewCamera,x,y,car.position))return;
+      if(atSphere()&&observatory.hit(viewCamera,x,y)){
         observatory.activate();
         return;
       }
@@ -938,7 +942,8 @@ export function createExplorers(scene,terrain,canvas,boardRide,zeppelin) {
     const wet=route.s<dry+(sign>0?0:-1);
     const aligned=T.MathUtils.smootherstep(route.age,0,sign>0?1.06:.48);
     steer=steerAxis(steer,wet?0:turn,dt,true);
-    const current=sign>0?12.4:lerp(3.2,12.4,T.MathUtils.smoothstep(route.s,5,15));
+    const crossing=T.MathUtils.smoothstep(route.s,dock-2,dock+11)*(1-T.MathUtils.smoothstep(route.s,dry-6,dry));
+    const current=(sign>0?12.4:lerp(3.2,12.4,T.MathUtils.smoothstep(route.s,5,15)))-2.6*crossing;
     speed=damp(speed,wet?current:pedal*16,wet?4:6,dt);
     route.s=clamp(route.s+sign*speed*dt*(sign>0?aligned:1),0,end);
     const s=route.s;
@@ -956,13 +961,18 @@ export function createExplorers(scene,terrain,canvas,boardRide,zeppelin) {
       p.z-=5*Math.max(0,1-s/4.1)**1.45;
     }
     // Only the slipway crosses the pool. The lower levels are dry.
-    sub=s<dock?1:s>=dry?0:1-T.MathUtils.smoothstep(q.y,waterline-1.65,waterline+1.1);
+    sub=s<dock?1:s>=dry?0:1-T.MathUtils.smootherstep(q.y,waterline-3.8,waterline+2.2);
     diving=sub>.42;
-    car.rotation.set(slope,-yaw,-steer*.038,'YXZ');
-    carShadow.visible=sub<.05;
+    // The chassis follows the tangent. Turn the front wheels and load
+    // the outside suspension gradually at both ends of the helix.
+    route.turn=sign*T.MathUtils.smoothstep(s,coil-3,coil+5)*(1-T.MathUtils.smoothstep(s,landing-5,landing+3));
+    const roll=route.turn*T.MathUtils.smoothstep(Math.abs(speed),0,16);
+    car.rotation.set(slope,-yaw,.045*roll-steer*.038,'YXZ');
+    carShadow.material.opacity=.22*(1-T.MathUtils.smoothstep(sub,0,.35));
+    carShadow.visible=carShadow.material.opacity>0;
     carShadow.position.copy(p).y+=.055;
     carShadow.rotation.set(slope-PI/2,-yaw,0,'YXZ');
-    animate(dt,sub,steer,speed);
+    animate(dt,sub,clamp(steer+.27*route.turn,-1,1),speed);
     if(!gesture?.pan&&!gesture?.freeLook&&pedal){
       carTilt=damp(carTilt,0,4,dt);carOrbit=damp(carOrbit,0,4,dt);
     }
@@ -973,7 +983,8 @@ export function createExplorers(scene,terrain,canvas,boardRide,zeppelin) {
         car.rotation.set(0,0,0);scene.add(car,carShadow);
       }
       if(sign<0&&atBase)speed=-Math.abs(speed);
-      pathTime=carTurn=carOrbit=carTilt=lift=lag=0;
+      if(!atBase)carOrbit=carTilt=0;
+      pathTime=carTurn=lift=lag=0;
       if(gesture){gesture.base=yaw;gesture.heading=yaw;}
       horizontal=vertical=0;
     }
@@ -1006,7 +1017,7 @@ export function createExplorers(scene,terrain,canvas,boardRide,zeppelin) {
       swim(dt,turn,rise,pedal);
       const distance=Math.hypot(p.x-hatch.x,p.z-hatch.z);
       if(distance>5)releaseHatch=false;
-      if(!releaseHatch&&distance<2.92&&p.y<hatch.y+11.8&&heave<3.5){
+      if(gate.open&&!releaseHatch&&distance<2.92&&p.y<hatch.y+11.8&&heave<3.5){
         embark(true);return;
       }
     }
@@ -1415,20 +1426,35 @@ export function createExplorers(scene,terrain,canvas,boardRide,zeppelin) {
     // Pull in before the camera swings over the stone rim on ascent.
     const lip=direction<0?1-T.MathUtils.smoothstep(s,2.2,4.4):0;
     const boom=lerp(5.55,6.52,f)-lip*1.07;
-    const angle=yaw+carOrbit*f,tilt=clamp(carTilt,-.91,.32)*f;
-    const elev=slope+tilt;
+    // Trail the turn by about ten degrees. A short stretch of track
+    // behind the axle also softens the pitch change at the waterline.
+    const angle=yaw+carOrbit*f-.18*(passage.turn||0),tilt=clamp(carTilt,-.91,.28)*f;
+    const incline=direction*sample(s-direction*3.6).pitch;
+    const elev=slope+tilt+.48*(incline-slope)*T.MathUtils.smoothstep(s,10,17);
     const up=vector(-sin(angle)*sin(elev),cos(elev),cos(angle)*sin(elev));
     ray.set(sin(angle)*cos(elev),sin(elev),-cos(angle)*cos(elev));
     goal.copy(car.position).addScaledVector(up,1.08);
     camera.position.copy(goal).addScaledVector(ray,-boom).addScaledVector(up,lerp(.92,2.07,f));
     // A side glance should stop inside the two narrow doorways.
-    if(s>dock&&s<dry){
-      camera.position.z=hatch.z+clamp(camera.position.z-hatch.z,-4.75,4.75);
-    }else if(s>landing+15){
-      camera.position.z=hall.z+clamp(camera.position.z-hall.z,-4.75,4.75);
+    if(s>dock-3&&s<dry){
+      const z=camera.position.z-hatch.z;
+      camera.position.z=hatch.z+lerp(clamp(z,-4.75,4.75),z,T.MathUtils.smoothstep(s,dry-7,dry));
+    }else if(s>landing){
+      const z=camera.position.z-hall.z;
+      camera.position.z=hall.z+lerp(z,clamp(z,-4.75,4.75),T.MathUtils.smoothstep(s,landing,landing+12));
     }
     camera.up.copy(up);
     camera.lookAt(goal.addScaledVector(ray,1.55).addScaledVector(up,.36));
+    if(s>landing+10){
+      // Meet the free-driving spring with identical framing, also on portrait phones.
+      const k=T.MathUtils.smootherstep(s,landing+10,end);
+      const a=clamp(-.245+carTilt,-1.625,1.395),pitch=clamp(a,-1.5,-.038);
+      const length=camera.aspect<.9?7.65:6.68;
+      cam.set(-sin(angle)*cos(pitch)*length,1.1-sin(pitch)*length,cos(angle)*cos(pitch)*length).add(car.position);
+      camera.position.lerp(cam,k);
+      exitView.setFromEuler(exitAngles.set(a+.115,-angle,0,'YXZ'));
+      camera.quaternion.slerp(exitView,k);
+    }
     if(direction<0&&s<1.75){
       const exit=1-T.MathUtils.smoothstep(s,0,1.75);
       const distance=camera.aspect<.9?8.63:7.66;
@@ -1443,6 +1469,7 @@ export function createExplorers(scene,terrain,canvas,boardRide,zeppelin) {
   }
 
   const exitAim=new T.Quaternion().setFromAxisAngle(new T.Vector3(1,0,0),-.025);
+  const exitView=new T.Quaternion(),exitAngles=new T.Euler();
   // Explicit travel shortcuts never steer the free camera or hold a heading.
   function visit(place) {
     if(mode==='fly'&&(place==='treetop'||place==='observatory')){
@@ -1490,10 +1517,8 @@ export function createExplorers(scene,terrain,canvas,boardRide,zeppelin) {
     if(mode!=='drive')return;
     release();reset('drive');pathTime=0;
     const p=car.position;
-    if(place==='passage'){
-      diving=true;sub=1;
-      p.set(hatch.x+1,hatch.y+11.3,hatch.z-12.5);yaw=PI+.08;carTilt=-.58;
-    }else if(place==='base'){
+    if(place==='base'){
+      gate.previewHall();
       atBase=true;p.set(hall.x+23,hall.y,hall.z);yaw=-PI/2;
     }else if(place==='giant'){
       p.set(13,beachHeight(13,144)+.085,144);
@@ -1541,9 +1566,9 @@ export function createExplorers(scene,terrain,canvas,boardRide,zeppelin) {
         p.set(centre.x+sin(a)*11,centre.y-2.55,centre.z+cos(a)*11);
         if(!blocked(p.x,p.y+1,p.z,2,true))break;
       }
-    }else if(place==='stone'){
+    }else if(place==='stone'||place==='passage'){
       diving=true;sub=1;
-      p.set(127,lake.floor+6.3,83);yaw=0;
+      p.set(127,lake.floor+6.3,83);yaw=0;carTilt=-.28;
     }else if(place==='shops'){
       p.set(66,beachHeight(66,108),108);yaw=PI/2;
     }else if(place==='road'){
@@ -1566,13 +1591,10 @@ export function createExplorers(scene,terrain,canvas,boardRide,zeppelin) {
       p.z+=29;
       p.y-=5.5;
       yaw=0;
-    }else if(place==='ship'){
-      diving=true;sub=1;
-      p.set(liner.x,lake.floor+8.7,liner.z+43);yaw=0;
     }else if(place==='wreck'||place==='ruins'||place==='king'){
       diving=true;sub=1;
       if(place==='wreck'){p.set(62,lake.floor+9.5,-4);yaw=PI/4;}
-      else if(place==='king'){p.set(23,lake.floor+11,6);yaw=0;}
+      else if(place==='king'){p.set(hatch.x,hatch.y+10,hatch.z+20);yaw=0;carTilt=.095;}
       else {p.set(33,lake.floor+14,35);yaw=-.194;}
     }
     carShadow.visible=!diving;
@@ -1616,12 +1638,16 @@ export function createExplorers(scene,terrain,canvas,boardRide,zeppelin) {
       return false;
     },
     get inPassage(){return !!passage;},
+    get belowGround(){return atBase||!!passage&&passage.s>(passage.direction>0?17:33);},
     renderBelow(renderer,camera,time){
-      if(!atBase&&(!passage||car.position.y>hatch.y-6)){
+      if(atBase||passage){
+        below??=underground(tube,surface);
+        below.prepare(renderer,time,atBase?end:passage.s);
+      }
+      if(!this.belowGround){
         if(car.parent!==scene)scene.add(car,carShadow);
         return false;
       }
-      below??=underground(scene);
       below.render(renderer,camera,time,car,carShadow,atBase?end:passage.s);
       return true;
     },
@@ -1639,6 +1665,13 @@ export function createExplorers(scene,terrain,canvas,boardRide,zeppelin) {
       viewCamera=camera;
       refreshHover();
       const driving=mode==='drive';
+      if(driving&&diving&&gate.pressing){
+        speed=heave=steer=0;
+        if(gesture||dashTime||backTime)release();
+        chase(camera,dt,true);
+        gate.reveal(camera);
+        return;
+      }
       const lateral=axis('ArrowRight','ArrowLeft');
       if(mode==='cat'){
         const kite=cat.gliding&&gesture?.moved&&!gesture.pan;
