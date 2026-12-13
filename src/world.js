@@ -10,11 +10,11 @@ import { parkTime,windowLight } from './daylight.js?v=31.4';
 import { makeSplash } from './splash.js?v=13';
 import * as T from '../vendor/three.module.min.js';
 import { clearanceAt, frameAt, jump, lake, loopRun, trackLength, tunnels } from './track.js?v=13';
-import { createExplorers } from './explore.js?v=31.7';
+import { createExplorers } from './explore.js?v=32';
 import { seatCats } from './kittens.js?v=31.4';
-import { buildLagoon } from './lagoon.js?v=31.4';
+import { buildLagoon } from './lagoon.js?v=32';
 import { loadScenery, paintedRamp } from './scenery.js?v=31.7';
-import { buildParade, mergeStaticScenery } from './parade.js?v=31.8';
+import { buildParade, mergeStaticScenery } from './parade.js?v=32';
 
 const { PI, sin, cos } = Math;
 const TAU = PI * 2;
@@ -792,6 +792,8 @@ export async function buildWorld(boardRide) {
   const overviewBounds = new T.Box3().setFromObject(park ?? scene);
   scene.attach(terrace);
   overviewBounds.union(new T.Box3().setFromObject(lagoon.root));
+  // The buried point must not pull the opening orbit below the island.
+  lagoon.addKeel();
   const zeppelin=airship(park);
   terrain.observatory=observatory(scene);
   const explore = createExplorers(scene,terrain,document.getElementById('roam'),boardRide,zeppelin);
