@@ -172,6 +172,10 @@ function crownGear(parent) {
   return time=>{gear.rotation.y=time*.154;upper.rotation.y=-time*.242;};
 }
 
+// The first train sits well above the 7.5-unit gallery. The 4.2 pitch
+// spacing lets a 36-tooth wheel mesh with a 20-tooth wheel in either axis.
+const trainLevels=[11.9,16.1,20.3,24.5];
+const sideZ=-2.42,shaftZ=[1.9,4.3],shaftX=6.12;
 function towerShaft(parent){
   const f=new Figure(parent),lights=new Figure(parent);
   const teal=0x15505a,iron=0x24394b,gilt=0xd58c38,bronze=0x895433;
@@ -185,21 +189,21 @@ function towerShaft(parent){
       for(const y of [8.1,15.9,24.9,28.38]){
         f.box(iron,0,y,z,15.22,.46,.56);
         f.box(gilt,0,y-.21,z,15.22,.085,.62);
-        f.rod(teal,[7.2*s,y-2.7,z],[4.35*s,y,z],.18,.16,6);
+        if(y>9)f.rod(teal,[7.2*s,y-2.7,z],[4.35*s,y,z],.18,.16,6);
         lights.box(0xffcd73,3.1*s,y-.28,z,5.55,.06,.15);
       }
     }
-    for(const z of [.25,2.65]){
-      const x=s*6.23;
-      f.rod(bronze,[x,7.28,z],[x,28.8,z],.216,.216,10);
+    for(const z of shaftZ){
+      const x=s*shaftX;
+      f.rod(bronze,[x,8.1,z],[x,28.8,z],.216,.216,10);
       for(const y of [8.1,12.35,15.9,21.35,24.9,28.38]){
         f.rod(gilt,[x,y-.34,z],[x,y+.34,z],.346,.346,10);
         f.rod(0xffd878,[x,y-.1,z],[x,y+.1,z],.391,.391,10);
       }
     }
-    for(const x of [2.9,5.5]){
+    for(const x of [2.9,4.62]){
       const z=4.87;
-      f.rod(gilt,[x*s,7.41,z],[x*s,28.8,z],.081,.081,7);
+      f.rod(gilt,[x*s,8.1,z],[x*s,28.8,z],.081,.081,7);
       const y=(s*x>0?12:20)+x*.45;
       f.rod(gilt,[x*s,y-1.72,z],[x*s,y+1.72,z],.37,.37,12);
       for(const u of [-1,1])f.rod(bronze,[s*x,y+u*1.39,z],[s*x,y+u*1.61,z],.43,.43,12);
@@ -210,14 +214,21 @@ function towerShaft(parent){
       for(let j=0;j<=8;j++)f.box(gilt,s*5.23,y+.47,1.22*j-4.88,.068,1,.069);
       f.box(gilt,s*5.23,y+.98,0,.092,.085,9.88);
     }
-    for(const y of [9.65,13.85,18.05,22.25,26.45]){
-      f.rod(bronze,[s*7.72,y,-1.9],[s*6.59,y,-1.9],.24,.24,10);
-      f.rod(gilt,[s*7.24,y,-1.9],[s*7.08,y,-1.9],.49,.49,10);
+    for(const y of trainLevels){
+      f.rod(bronze,[s*7.72,y,sideZ],[s*6.93,y,sideZ],.24,.24,10);
+      f.rod(gilt,[s*7.57,y,sideZ],[s*7.43,y,sideZ],.49,.49,10);
     }
     for(const x of [4.2,0])if(x||s>0){
       f.box(bronze,x*s,18.3,-5.42,.42,21.77,.3);
-      for(const y of [9.2,13.4,17.6,21.8,26])f.rod(gilt,[x*s,y,-5.43],[x*s,y,-4.23],.152);
+      for(const y of trainLevels)f.rod(gilt,[x*s,y,-5.43],[x*s,y,-4.23],.152);
     }
+  }
+  // The nearer trains sit on two crossbars. The first central axle
+  // extends through the small wheel to carry the long pendulum.
+  for(const y of [trainLevels[0],trainLevels[2]]){
+    f.box(iron,0,y,-3.83,12.6,.28,.21);
+    for(let i=-2;i<=2;i++)f.rod(gilt,[i*2.4,y,-3.88],
+      [i*2.4,y,!i&&y===trainLevels[0]?-2.48:-3.36],.137,.137,10);
   }
   // A backlit chapter ring at the top of the shaft.
   const point=(i,r,h)=>[r*sin(i*PI/30),h,.68+r*cos(i*PI/30)];
@@ -244,40 +255,26 @@ function movement(casework){
     if(!sizes.has(n))sizes.set(n,[]);
     sizes.get(n).push({x,y,z,color,flat,speed:sign*rate/n,phase:sign<0?PI/n:0});
   }
-  // Three planes of gears. Each meshed pair advances the same number
-  // of teeth per second in opposite directions.
-  for(const s of [-1,1]){
-    for(const y of [2,5.5]){
-      wheel(12,s*1.2,y,-5.21,1,brass);
-      wheel(20,s*3.6,y,-5.21,-1,bronze);
-      wheel(12,s*6,y,-5.21,1,light);
-    }
-    wheel(20,4.2*s,3.8,-4.27,-1,brass);
-    wheel(12,6.6*s,3.8,-4.27,1,light);
-    for(const y of [1.4,6.2])wheel(12,4.2*s,y,-4.27,1,bronze);
-    wheel(20,2.4*s,3.8,-3.3,-1,light,11/3);
-    wheel(12,4.8*s,3.8,-3.3,1,bronze,11/3);
-    wheel(12,6.6*s,3.8,-3.3,-1,brass,11/3);
-    // Two shaft assemblies run horizontally along the side walls.
-    for(const y of [1.25,3.8,6.35]){
-      wheel(20,s*6.23,y,.25,1,brass,15,true);
-      wheel(12,s*6.23,y,2.65,-1,light,15,true);
-    }
-  }
-  wheel(36,0,3.8,-4.27,1,light);
-  wheel(12,0,3.8,-3.3,1,brass,11/3);
-  // Continue the lower train up the rear and side walls. Append these
-  // instances last so only the street-level set draws before entry.
-  const baseCounts=new Map([...sizes].map(([n,parts])=>[n,parts.length]));
   const shaft=group(casework),spin=towerShaft(shaft);
-  for(let i=0;i<5;i++){
-    const y=9.2+i*4.2,large=i%2===0;
+  for(const [i,y] of trainLevels.entries()){
+    const large=i%2===0;
     wheel(large?36:20,0,y,-4.27,large?-1:1,large?light:bronze);
     for(const s of [-1,1]){
       wheel(large?20:36,4.2*s,y,-4.27,large?1:-1,brass);
-      wheel(large?36:20,6.91*s,9.65+i*4.2,-1.9,large?-1:1,light,15);
+      wheel(large?36:20,7.13*s,y,sideZ,large?-1:1,light,15);
       sizes.get(large?36:20).at(-1).side=s;
     }
+    if(large){
+      wheel(12,0,y,-3.35,-1,brass,11/3);
+      for(const s of [-1,1]){
+        wheel(20,2.4*s,y,-3.35,1,light,11/3);
+        wheel(12,4.8*s,y,-3.35,-1,bronze,11/3);
+      }
+    }
+  }
+  for(const s of [-1,1])for(const y of [10.1,18.5,26.9]){
+    wheel(20,s*shaftX,y,shaftZ[0],1,brass,15,true);
+    wheel(12,s*shaftX,y,shaftZ[1],-1,light,15,true);
   }
   // The last rotor lies flat, silhouetted against the light well.
   wheel(36,0,27.83,.68,-1,bronze,9,true);
@@ -287,24 +284,26 @@ function movement(casework){
     mesh.name=n+'-tooth wheels';
     mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
     parts.forEach(({color},i)=>mesh.setColorAt(i,new T.Color(color)));
-    casework.add(mesh);
-    batches.push({mesh,parts,lower:baseCounts.get(n)});
+    shaft.add(mesh);
+    batches.push({mesh,parts});
     mesh.frustumCulled=false;
   }
-  const pivot=group(casework,0,9.2,-2.57),bob=new Figure(pivot);
-  bob.box(0xffc85c,0,-3.66,0,.145,7.36,.11);
-  bob.rod(0xb36d33,[0,-7.43,-.12],[0,-7.43,.04],.72,.72,24);
-  bob.rod(gold,[0,-7.43,.04],[0,-7.43,.15],.72,.62,24);
-  bob.rod(0xffe9a4,[0,-7.43,.15],[0,-7.43,.21],.49,.3,24);
-  bob.finish();
+  const pivot=group(casework,0,trainLevels[0],-2.57),bob=new Figure(pivot);
+  const drop=trainLevels[0]-2.16;
+  pivot.name='Gallery pendulum';
+  bob.box(0xffc85c,0,-drop/2,0,.16,drop,.11);
+  bob.rod(0xb36d33,[0,-drop,-.12],[0,-drop,.04],.86,.86,32);
+  bob.rod(gold,[0,-drop,.04],[0,-drop,.15],.86,.75,32);
+  bob.rod(0xffe9a4,[0,-drop,.15],[0,-drop,.21],.61,.38,32);
+  bob.finish().children[0].material=metal;
   const pose=new T.Object3D();
   return (time,inside=false)=>{
+    pivot.rotation.z=.236*sin(PI*time);
     shaft.visible=inside;
-    if(inside)spin(time);
-    pivot.rotation.z=.29*sin(PI*time);
-    for(const {mesh,parts,lower} of batches){
-      mesh.count=inside?parts.length:lower;
-      for(let i=0;i<mesh.count;i++){
+    if(!inside)return;
+    spin(time);
+    for(const {mesh,parts} of batches){
+      for(let i=0;i<parts.length;i++){
         const {x,y,z,speed,flat,phase,side}=parts[i];
         pose.position.set(x,y,z);
         pose.rotation.set(flat?PI/2:0,side?-side*PI/2:0,phase+speed*time);
@@ -318,9 +317,11 @@ function movement(casework){
 
 export function clockGallery(house,dynamic,animations){
   const front=6.15,width=2.32,aisle=4.43,rail=-1.87;
-  const teal=0x164654,night=0x112739,oak=0x6f422e,brass=0xe5ae53;
+  const teal=0x164654,night=0x112739,brass=0xe5ae53;
   const frame=new Figure(house);
-  frame.box(night,0,3.78,-5.87,15.64,7.56,.25);
+  // A recessed backing behind the pendulum masks the first train at
+  // eye level. Leave the centre of the shaft open all the way to the dial.
+  frame.box(night,0,4.38,-4.46,15.64,8.76,2.94);
   frame.box(teal,0,7.4,5.48,15.64,.2,1.06);
   frame.box(teal,0,6.48,front,15.66,2.04,.48);
   frame.box(cream,0,7.48,front,20.65,.33,1.36);
@@ -336,7 +337,7 @@ export function clockGallery(house,dynamic,animations){
     frame.box(teal,s*5, .58,front,4.83,.91,.49);
     frame.box(brass,s*5,1.08,front,4.83,.1,.6);
     for(const x of [4.2,5.8])frame.box(teal,s*x,3.27,front,.11,4.31,.2);
-    // Low barriers hold the visitor clear of both the flywheels and pendulum.
+    // Low barriers keep the visitor clear of the pendulum.
     frame.box(teal,s*aisle,.32,1.72,.27,.35,7.46);
     frame.box(brass,s*aisle,1.16,1.72,.14,.12,7.46);
     for(let j=0;j<7;j++)frame.box(brass,s*aisle,.79,rail+1.2*j,.112,.7,.112);
@@ -356,27 +357,9 @@ export function clockGallery(house,dynamic,animations){
   for(const s of [-1,1])for(const x of [3.76,3.93])floor.box(brass,s*x,.196,2.18,.055,.006,7.96);
   floor.finish().children.at(-1).userData.pavement=true;
 
-  const machine=group(house),rods=new Figure(machine);
+  const machine=group(house);
   machine.name='Clock movement';
   machine.userData.interior=true;
-  for(let j=-4;j<=4;j++){
-    rods.box(oak,1.78*j,3.77,-5.63,.52,7.1,.18);
-    rods.box(brass,1.78*j,3.77,-5.51,.084,7.1,.1);
-  }
-  for(const y of [.48,3.8,7.08])rods.box(0xb97a47,0,y,-5.49,15.5,.18,.22);
-  for(const s of [-1,1]){
-    for(const z of [.25,2.65]){
-      rods.rod(oak,[s*6.23,.2,z],[s*6.23,7.31,z],.216,.216,10);
-      for(const y of [.6,2.55,5.02,7])rods.rod(brass,[s*6.23,y-.15,z],[s*6.23,y+.15,z],.37,.37,10);
-    }
-    for(const x of [2.4,4.8,6.6])rods.rod(oak,[s*x,3.8,-3.12],[s*x,3.8,-3.85],.12);
-    rods.box(0x9a6330,s*4.44,3.8,-3.82,5.7,.26,.21);
-    rods.box(brass,s*7.24,3.8,-3.82,.2,7.32,.28);
-    rods.box(oak,s*4.2,3.8,-4.73,.33,7.28,.27);
-  }
-  rods.rod(brass,[0,9.2,-4.24],[0,9.2,-2.52],.175,.175,10);
-  rods.rod(brass,[0,3.8,-5.76],[0,3.8,-3.29],.17,.17,10);
-  rods.finish();
   const run=movement(machine);
   run(0);
   machine.traverse(n=>n.userData.airborne=true);
@@ -428,7 +411,8 @@ export function clockGallery(house,dynamic,animations){
     const p=cat??visitor;
     if(!machine.visible&&!opening)return;
     house.worldToLocal(local.copy(p));
-    if(machine.visible)run(time,Math.abs(local.x)<11&&Math.abs(local.z)<16&&local.y<8);
+    const inside=Math.abs(local.x)<7.8&&local.z<front&&local.z>rail-1&&local.y<8;
+    if(machine.visible)run(time,inside);
     const near=machine.visible&&local.y<5.6&&local.y>-.4&&Math.abs(local.x)<aisle&&Math.abs(local.z-front)<4.55;
     opening=dt?T.MathUtils.clamp(opening+dt*(near?2.8:-1.8),0,1):Number(near);
     const x=width*.5+T.MathUtils.smoothstep(opening,0,1)*(width+.05);
