@@ -8,8 +8,8 @@
     <title>Assembly Park</title>
     <link rel="preload" href="./assets/eyescream-display-upright.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="icon" href="./assets/favicon.png">
-    <link rel="stylesheet" href="./style.css?v=25">
-    <script type="module" src="./src/main.js?v=25" onerror="document.getElementById('fallback').hidden=false"></script>
+    <link rel="stylesheet" href="./style.css?v=26">
+    <script type="module" src="./src/main.js?v=26" onerror="document.getElementById('fallback').hidden=false"></script>
   </head>
   <body>
     <main id="ride" class="ride" data-mode="welcome" data-view="toy" aria-label="Assembly Park">
@@ -85,10 +85,12 @@
       <div id="touch-actions" hidden>
         <button id="summon" type="button" aria-label="Summon rainbow" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m12 4 1.9 6.1L20 12l-6.1 1.9L12 20l-1.9-6.1L4 12l6.1-1.9Z"/></svg></button>
         <button id="around" type="button" aria-label="Drag to look around" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12Q12-3 22 12Q12 27 2 12Z"/><circle cx="12" cy="12" r="3.4"/></svg></button>
-        <button id="turn-back" type="button" aria-label="Turn around" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 20v-9a6.5 6.5 0 0 0-13 0v6m-4-4 4 4 4-4"/></svg></button>
-        <button id="barrel-roll" type="button" aria-label="Roll and speed up" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 0-9 9 6 6 0 1 0-6-6m11-6 4 4 2-5"/></svg></button>
-        <button id="lift-off" type="button" aria-label="Take off" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20V4m-6 6 6-6 6 6M3 13l5 4m13-4-5 4"/></svg></button>
-        <button id="flap" type="button" aria-label="Flap" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 18C7 18 3 14 2 5q7 1 10 7 3-6 10-7c-1 9-5 13-10 13Zm-8-7 4 1m12-1-4 1"/></svg></button>
+        <button id="dash" type="button" aria-label="Dash" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 6 6 6-6 6m8-12 6 6-6 6"/></svg></button>
+        <button id="back" type="button" aria-label="Back" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v15m-7-7 7 7 7-7"/></svg></button>
+        <button id="drift" type="button" aria-label="Drifting" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4l8-2 2 7-8 2ZM10 14C6 15 3 18 7 22m8-9c-5 4 4 5 1 9"/></svg></button>
+        <button id="barrel-roll" type="button" aria-label="Rotation dash" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 0-9 9 6 6 0 1 0-6-6m11-6 4 4 2-5"/></svg></button>
+        <button id="lift-off" type="button" aria-label="Fly" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20V4m-6 6 6-6 6 6M3 13l5 4m13-4-5 4"/></svg></button>
+        <button id="auto-land" type="button" aria-label="Auto land" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v13m-6-6 6 6 6-6M4 21h16"/></svg></button>
         <button id="leap" type="button" aria-label="Jump" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h7M3 16Q6 4 20 6m-4-4 4 4-4 5"/></svg></button>
       </div>
       <div id="thumbpad" hidden aria-hidden="true"><i></i></div>

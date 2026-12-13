@@ -103,7 +103,11 @@ button:focus-visible, .viewport:focus-visible { outline: 3px solid #ffe268; outl
   fill:none;width:24px;height:24px;stroke:currentColor;stroke-width:1.85;
   stroke-linecap:round;stroke-linejoin:round;pointer-events:none;
 }
-@media(max-width:389px){#touch-actions {flex-direction:column}}
+@media(max-width:690px){
+  #touch-actions{flex-direction:column-reverse;gap:6px}
+  #touch-actions button{width:41px;height:41px}
+}
+@media(max-height:430px){#touch-actions{flex-direction:row}}
 #thumbpad {
   position:fixed;z-index:5;pointer-events:none;width:102px;height:102px;
   margin:-51px;border:1.5px solid #ffffffa6;border-radius:50%;
@@ -206,6 +210,12 @@ button:focus-visible, .viewport:focus-visible { outline: 3px solid #ffe268; outl
 }
 @media(max-width:940px) {
   #view-list {right:0;top:calc(100% + 8px)}
+}
+.hint-row {display:flex;align-items:center;gap:.58em;line-height:1.93;white-space:nowrap}
+.hint-row svg {
+  width:2.23em;height:1.58em;fill:none;stroke:currentColor;stroke-width:1.75;
+  stroke-linecap:round;stroke-linejoin:round;flex:none;
+  filter:drop-shadow(0 1px 2px #091922bd);
 }
 #hints {
   position:absolute;left:max(var(--edge),env(safe-area-inset-left));
