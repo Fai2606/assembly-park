@@ -1,4 +1,5 @@
 import { mergeGeometries } from '../vendor/BufferGeometryUtils.js';
+import { mobileRails } from './rail-mesh.js?v=30';
 import { mobile, prepareMobile } from './mobile.js?v=29';
 import { lakeFireworks } from './fireworks.js?v=19';
 import { airship } from './airship.js?v=27';
@@ -13,7 +14,7 @@ import { createExplorers } from './explore.js?v=29';
 import { seatCats } from './kittens.js?v=27';
 import { buildLagoon } from './lagoon.js?v=29';
 import { loadScenery, paintedRamp } from './scenery.js?v=25';
-import { buildParade, mergeStaticScenery } from './parade.js?v=29';
+import { buildParade, mergeStaticScenery } from './parade.js?v=30';
 
 const { PI, sin, cos } = Math;
 const TAU = PI * 2;
@@ -331,19 +332,23 @@ function makeTrack(scene, batch) {
     });
     garland(scene,string,sign>0?[0xffdc54,0xff5971,0xffefac]:[0x2aded9,0x56baff,0xb3fff1],3.01,2.2);
   }
-  const sampledRail = (side, below, radius, surface) => {
-    const points = frames.map(({ point, right, up }) => point.clone().addScaledVector(right, side).addScaledVector(up, below));
-    const path = new T.CatmullRomCurve3(points, false);
-    path.arcLengthDivisions = railSegments * 2;
-    mesh(scene, new T.TubeGeometry(path, mobile ? Math.ceil(railLength * .85) : railSegments, radius, mobile ? 6 : 8, false), surface, v(0, 0, 0));
-  };
-  sampledRail(-1.03, .04, .158, materials.rail);
-  sampledRail(1.03, .04, .158, materials.rail);
   const tracer=material(colors.rust,{emissive:0xff9847,emissiveIntensity:0});
   tracer.userData.afterDark=.76;
-  sampledRail(-1.03, .151, .056, tracer);
-  sampledRail(1.03, .151, .056, tracer);
-  sampledRail(0, -.43, .28, materials.iron);
+  if(mobile){
+    mobileRails(scene,frames,materials.rail,tracer,materials.iron);
+  }else{
+    const sampledRail = (side, below, radius, surface) => {
+      const points = frames.map(({ point, right, up }) => point.clone().addScaledVector(right, side).addScaledVector(up, below));
+      const path = new T.CatmullRomCurve3(points, false);
+      path.arcLengthDivisions = railSegments * 2;
+      mesh(scene, new T.TubeGeometry(path, railSegments, radius, 8, false), surface, v(0, 0, 0));
+    };
+    sampledRail(-1.03, .04, .158, materials.rail);
+    sampledRail(1.03, .04, .158, materials.rail);
+    sampledRail(-1.03, .151, .056, tracer);
+    sampledRail(1.03, .151, .056, tracer);
+    sampledRail(0, -.43, .28, materials.iron);
+  }
   const tieCount = Math.ceil(trackLength / 2.10);
   const frame = {};
   const rotation = new T.Quaternion();

@@ -3,7 +3,7 @@ import { mobile } from './mobile.js?v=29';
 import { wordmarkContrast } from './wordmark.js?v=27';
 import { frameAt, jump, pointAt, trackLength } from './track.js?v=13';
 import { Ride } from './ride.js?v=24';
-import { buildWorld } from './world.js?v=29';
+import { buildWorld } from './world.js?v=30';
 import { createLook, pitchLimit } from './look.js?v=26';
 import { createDiorama } from './diorama.js?v=23';
 import { hintPanel } from './hints.js?v=27';
@@ -322,7 +322,7 @@ async function run() {
   }
   const destination=params.get('stop');
   if(entry==='drive'||entry==='fly')world.explore.cycle(entry);
-  switchView(rear?'onboard':['cat','drive','fly'].includes(entry)?entry:'toy');
+  switchView(['onboard','cat','drive','fly'].includes(entry)?entry:'toy');
   if(rear){
     view.pan(Math.PI,-.075);
     view.update(2);
