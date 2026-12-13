@@ -10,11 +10,11 @@ import { parkTime,windowLight } from './daylight.js?v=31.4';
 import { makeSplash } from './splash.js?v=13';
 import * as T from '../vendor/three.module.min.js';
 import { clearanceAt, frameAt, jump, lake, loopRun, trackLength, tunnels } from './track.js?v=13';
-import { createExplorers } from './explore.js?v=31.6';
+import { createExplorers } from './explore.js?v=31.7';
 import { seatCats } from './kittens.js?v=31.4';
 import { buildLagoon } from './lagoon.js?v=31.4';
-import { loadScenery, paintedRamp } from './scenery.js?v=31.4';
-import { buildParade, mergeStaticScenery } from './parade.js?v=31.6';
+import { loadScenery, paintedRamp } from './scenery.js?v=31.7';
+import { buildParade, mergeStaticScenery } from './parade.js?v=31.7';
 
 const { PI, sin, cos } = Math;
 const TAU = PI * 2;
@@ -665,7 +665,7 @@ function paintedBall(scene, paint, position, size, index, tilt) {
   const unit = new T.Group();
   unit.position.copy(position);
   unit.rotation.set(tilt * .65, index * .54, tilt);
-  unit.name=['Coral checker ball','Spotted ball','Checker ball','Striped planet','Zebra ball'][index];
+  unit.name=['Coral checker ball','Spotted ball','Checker ball','Striped planet','Black and white banded ball'][index];
   unit.scale.setScalar(size*.86);
   scene.add(unit);
   const shell = mesh(unit, paintedSphere, paint[index % paint.length], v(0, 0, 0));
@@ -679,7 +679,7 @@ function populateAir(scene, assets, random) {
     [48, 71, -101, 6.2, 3, .47], [81, 37, -117, 5.2, 0, .55],
     [169, 62, -42, 4.1, 3, -.68],
     [118, 54, 64, 4.6, 2, -.28],
-    [-34, 36, 77, 4.2, 4, .41],
+    [-34, 36, 77, 4.2, 4, 0],
   ];
   for (const [x, y, z, size, color, tilt] of spheres) {
     if (clearanceAt(x, y, z) < size + 3.5) continue;
@@ -923,7 +923,8 @@ export async function buildWorld(boardRide) {
       for (const { object, shell, y, angle, amplitude, period, phase } of floats) {
         const motion = time * TAU / period + phase;
         object.position.y = y + sin(motion) * amplitude;
-        object.rotation.z = angle + cos(motion) * .045;
+        // The horizontal bands stay level while their ball bobs.
+        if (angle) object.rotation.z = angle + cos(motion) * .045;
         if (shell) shell.rotation.y = time * .09;
       }
     },
