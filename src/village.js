@@ -1,7 +1,7 @@
 import * as T from '../vendor/three.module.min.js';
 import { mergeGeometries } from '../vendor/BufferGeometryUtils.js';
 import { mobile } from './mobile.js?v=31';
-import { mouseMill } from './clockwork.js?v=31.6';
+import { mouseMill } from './clockwork.js?v=31.8';
 import { Figure } from './menagerie.js?v=31.4';
 import { garland } from './nightlights.js?v=27';
 import { lawn } from './land.js?v=31';

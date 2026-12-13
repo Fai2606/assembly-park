@@ -1,6 +1,6 @@
 import { carousel } from './carousel.js?v=31.4';
 import { mobile, packSurface } from './mobile.js?v=31';
-import { clockGallery,roosterClock } from './clockwork.js?v=31.6';
+import { clockGallery,roosterClock } from './clockwork.js?v=31.8';
 import { buildFairground } from './fairground.js?v=31.4';
 import { buildEntrances } from './access.js?v=31.4';
 import { garland } from './nightlights.js?v=27';
@@ -12,7 +12,7 @@ import { da,roadPoint } from './land.js?v=31';
 import { lawn,makeGround,groundAt,margin,shorePoint } from './land.js?v=31';
 import { mapPark } from './explore.js?v=31.7';
 import { buildTraffic } from './traffic.js?v=31.4';
-import { town,facade,streetLevel } from './village.js?v=31.6';
+import { town,facade,streetLevel } from './village.js?v=31.8';
 import { avenues,nearRoad } from './avenues.js?v=31.4';
 import { desert } from './places.js?v=31.4';
 import { plantGarden, orchard, orchardSpheres, winterGarden, dandelions } from './botany.js?v=31.4';

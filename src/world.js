@@ -14,7 +14,7 @@ import { createExplorers } from './explore.js?v=31.7';
 import { seatCats } from './kittens.js?v=31.4';
 import { buildLagoon } from './lagoon.js?v=31.4';
 import { loadScenery, paintedRamp } from './scenery.js?v=31.7';
-import { buildParade, mergeStaticScenery } from './parade.js?v=31.7';
+import { buildParade, mergeStaticScenery } from './parade.js?v=31.8';
 
 const { PI, sin, cos } = Math;
 const TAU = PI * 2;

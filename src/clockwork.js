@@ -423,26 +423,48 @@ export function clockGallery(house,dynamic,animations){
 }
 
 export function roosterClock(house,dynamic){
-  const g=group(house,0,48.72,3.5),frame=new Figure(g);
+  const g=group(house,0,48.72),frame=new Figure(g);
   g.name='Rooster clock';
-  frame.box(ink,0,-.34,-.34,5.48,1.12,7.98);
-  frame.box(gold,0,.23,-.325,5.79,.19,8.3);
-  frame.box(ink,0,2.28,-3.7,4.66,4.12,.23);
-  frame.box(ink,0,4.29,-1.73,4.39,.123,4.11);
+  // The two clock faces share a continuous roof and landing. A thin
+  // centre wall separates the two birds when they retreat inside.
+  frame.box(ink,0,-.34,0,5.48,1.12,14.3);
+  frame.box(gold,0,.23,0,5.79,.19,14.65);
+  frame.box(ink,0,2.28,0,4.55,4.12,.1);
+  frame.box(ink,0,4.29,0,4.39,.123,7.65);
   for(const s of [-1,1]){
-    frame.box(sea,s*2.137,2.238,-1.83,.346,4.15,3.935);
-    frame.box(cream,s*2.122,2.242,.182,.367,4.144,.24);
-    frame.rod(red,[0,5.09,-1.71],[s*2.97,4.09,-1.71],.13,.14);
+    frame.box(sea,s*2.137,2.238,0,.346,4.15,7.28);
     const v=(x,z)=>[s*x,5.31-x*.358,z];
-    frame.tri(red,v(0,.68),v(2.9,.68),v(2.9,-4.24));
-    frame.tri(red,v(0,-4.24),v(0,.68),v(2.9,-4.24));
-    frame.rod(gold,v(0,.68),v(2.9,.68),.116);
+    frame.tri(red,v(0,4.18),v(2.9,4.18),v(2.9,-4.18));
+    frame.tri(red,v(0,-4.18),v(0,4.18),v(2.9,-4.18));
+    for(const face of [-1,1]){
+      frame.box(cream,s*2.122,2.242,face*3.682,.367,4.144,.24);
+      frame.rod(gold,v(0,face*4.18),v(2.9,face*4.18),.116);
+    }
+    const z=s*3.84;
+    frame.tri(ink,[-2.64,4.28,z],[2.64,4.28,z],[0,5.29,z]);
+    frame.rod(gold,[0,4.69,z],[0,4.69,z+s*.13],.21);
   }
-  frame.tri(ink,[-2.64,4.28,.34],[2.64,4.28,.34],[0,5.29,.34]);
-  frame.rod(gold,[0,4.69,.34],[0,4.69,.47],.21);
   frame.finish();
-  const show=group(g),doors=[];
-  dynamic.add(show);
+  // Animate one local rig. Each moving part draws both its front and
+  // rear copy in a single call, rotated to face out of its own doorway.
+  const show=new T.Group(),doors=[];
+  show.position.z=3.5;
+  const stage=group(g),birds=group(stage);
+  dynamic.add(stage);
+  const reverse=new T.Matrix4().makeRotationY(PI),back=new T.Matrix4();
+  function pair(parent,figure){
+    const joint=figure.finish(),{geometry,material}=joint.children[0];
+    const mesh=new T.InstancedMesh(geometry,material,2);
+    mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
+    mesh.boundingSphere=new T.Sphere(new T.Vector3(0,2,0),8);
+    mesh.userData.airborne=true;
+    parent.add(mesh);
+    return ()=>{
+      mesh.setMatrixAt(0,joint.matrixWorld);
+      mesh.setMatrixAt(1,back.multiplyMatrices(reverse,joint.matrixWorld));
+      mesh.instanceMatrix.needsUpdate=true;
+    };
+  }
   for(const s of [-1,1]){
     const hinge=group(show,1.96*s,.35,.19),panel=new Figure(hinge);
     panel.box(ink,-s*.977,1.954,0,1.951,3.89,.13);
@@ -451,7 +473,7 @@ export function roosterClock(house,dynamic){
       const y=.978+k*1.917;
       panel.tri(gold,[-s*.976,y+.79,.119],[-s*.976+.576*q,y,.119],[-s*.976,y-.79,.119]);
     }
-    panel.finish();doors.push({hinge,s});
+    doors.push({hinge,s,update:pair(stage,panel)});
   }
   const chick=group(show,0,.341,0),torso=group(chick),body=new Figure(torso);
   oval(body,cream,0,1.33,0,.758,.81,1.073);
@@ -466,27 +488,38 @@ export function roosterClock(house,dynamic){
     oval(body,red,0,3.028-.108*i*i,.648+.233*i,.13,.279,.194);
     body.rod(i===0?ink:sea,[0,1.31,-.528],[i*.436,2.246-.26*i*i,-1.35],.212,.128);
   }
-  body.rod(gold,[0,2.419,1.039],[0,2.36,1.531],.19,.018,6);body.finish();
+  body.rod(gold,[0,2.419,1.039],[0,2.36,1.531],.19,.018,6);
+  const updateBody=pair(birds,body);
   const feet=[-1,1].map(s=>{
     const joint=group(chick,s*.286,0,0),leg=new Figure(joint);
     leg.rod(gold,[0,.049,0],[0,.862,0],.083);
     for(let i=-1;i<=1;i++)leg.rod(gold,[0,.063,-.078],[i*.135,.063,.272],.064,.034);
-    leg.finish();return joint;
+    return {joint,update:pair(birds,leg)};
   });
-  show.traverse(o=>o.userData.airborne=true);
   // Use the minute hand's phase for the whole sequence, including when
   // the player changes the time. Remain behind closed doors after 15s.
+  let lastOpen;
   return seconds=>{
     const ease=(a,b)=>T.MathUtils.smootherstep(seconds,a,b);
     const open=ease(0,1.45)*(1-ease(13.55,15));
-    for(const {hinge,s} of doors)hinge.rotation.y=s*open*1.83;
-    chick.visible=open>.015;
-    if(!chick.visible)return;
+    if(open!==lastOpen){
+      for(const {hinge,s,update} of doors){
+        hinge.rotation.y=s*open*1.83;
+        hinge.updateWorldMatrix(true,false);
+        update();
+      }
+      lastOpen=open;
+    }
+    birds.visible=open>.015;
+    if(!birds.visible)return;
     const walk=ease(1.3,4.6)*(1-ease(10.25,13.6)),phase=walk*PI*10;
     chick.position.z=-1.87+4.06*walk;
     chick.rotation.y=PI*ease(8.55,10.25);
     torso.rotation.x=.061*sin(phase)+.18*sin(seconds*5.3)*ease(4.6,5.3)*(1-ease(7.9,8.55));
     torso.position.y=.085*Math.abs(sin(phase));
-    feet.forEach((leg,j)=>leg.position.set(sin(j*PI-PI/2)*.286,.159*Math.max(0,sin(phase+PI*j)),.228*sin(phase+j*PI)));
+    feet.forEach(({joint},j)=>joint.position.set(sin(j*PI-PI/2)*.286,.159*Math.max(0,sin(phase+PI*j)),.228*sin(phase+j*PI)));
+    chick.updateWorldMatrix(true,true);
+    updateBody();
+    for(const foot of feet)foot.update();
   };
 }
