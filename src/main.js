@@ -1,10 +1,11 @@
 import * as T from '../vendor/three.module.min.js';
+import { wordmarkContrast } from './wordmark.js?v=27';
 import { frameAt, jump, pointAt, trackLength } from './track.js?v=13';
 import { Ride } from './ride.js?v=24';
-import { buildWorld } from './world.js?v=26';
+import { buildWorld } from './world.js?v=27';
 import { createLook, pitchLimit } from './look.js?v=26';
 import { createDiorama } from './diorama.js?v=23';
-import { hintPanel } from './hints.js?v=26';
+import { hintPanel } from './hints.js?v=27';
 
 document.addEventListener('contextmenu',event=>event.preventDefault());
 const element = id => document.getElementById(id);
@@ -31,6 +32,7 @@ async function run() {
   const bubbles = entry === 'toy' && params.get('stop') === 'bubbles';
   const pyramid = entry === 'toy' && params.get('stop') === 'pyramid';
   const leopard = entry === 'toy' && params.get('stop') === 'leopard';
+  const rooster = entry === 'toy' && params.get('stop') === 'clock';
   const rear = entry === 'onboard' && params.get('stop') === 'rear';
   let fontReady=false;
   document.fonts.load('400 80px "Eyescream Display"').catch(()=>{})
@@ -178,7 +180,7 @@ async function run() {
   const actions=element('touch-actions'),around=element('around');
   const touchModes={
     glide:['around'],drive:['around','dash','drift'],sub:['around','dash','back'],
-    cat:['around','dash','back','leap'],landed:['around','back','lift-off'],fly:['around','barrel-roll','auto-land']
+    cat:['around','dash','back','leap'],landed:['around','back','lift-off'],fly:['around','flap','barrel-roll','auto-land']
   };
   function touchControls(state){
     const shown=touch.matches&&touchModes[state];
@@ -197,7 +199,7 @@ async function run() {
     if(id==='dash'||id==='barrel-roll')world.explore.scroll(-100);
     if(id==='back'||id==='auto-land')world.explore.scroll(100);
     if(id==='drift')world.explore.drift();
-    if(id==='lift-off')world.explore.flap();
+    if(id==='lift-off'||id==='flap')world.explore.flap();
     updateHud();
   });
   let eyeX,eyeY;
@@ -283,7 +285,7 @@ async function run() {
       label(door,action);
       door.querySelector('path').setAttribute('d',
         action==='Launch'?'M12 2l8 6-8 11L4 8ZM4 8h16M12 2v17q1 3 5 3':
-        action==='Treetop circus'||action==='Ride up'?'M4 12l8-7 8 7M4 20l8-7 8 7':
+        action==='Treetop circus'?'M4 12l8-7 8 7M4 20l8-7 8 7':
         action==='Ride down'?'M4 4l8 7 8-7M4 12l8 7 8-7':
         action==='Resume coaster'?'M7 4v16l12-8Z':action==='Slide'?
         'M3 6h4c5 0 4 12 12 12h2M4 10v10m0-5h5M12 4a2 2 0 1 0 4 0 2 2 0 1 0-4 0m2 4 3 5h4':
@@ -305,13 +307,14 @@ async function run() {
   if(rear){
     view.pan(Math.PI,-.075);
     view.update(2);
-  }else if(pyramid||leopard){
+  }else if(pyramid||leopard||rooster){
     const portrait=innerWidth<innerHeight*.82;
-    toyLook.pan((leopard?-1.94:-.5)-(portrait?1.93:3.45),(.26-(portrait?.84:.55))/.51);
+    const yaw=rooster?.52:leopard?-1.94:-.5;
+    toyLook.pan(yaw-(portrait?1.93:3.45),((rooster?.22:.26)-(portrait?.84:.55))/.51);
     toyLook.setAhead(2);
     toyLook.update(2);
     toyView=createDiorama(renderer,toyBounds);
-    toyView.centerOn(toyLook,leopard?new T.Vector3(21,37,8):new T.Vector3(-9,20,-104));
+    toyView.centerOn(toyLook,rooster?new T.Vector3(40,39,-103):leopard?new T.Vector3(21,37,8):new T.Vector3(-9,20,-104));
   }else if(bubbles){
     // Frame the southern lawn with room above the mouth for the rising bubbles.
     const aspect=innerWidth/innerHeight,portrait=aspect<.82;
@@ -333,7 +336,9 @@ async function run() {
     preloader.remove();
     for (const button of [views,...modes]) button.disabled = false;
   }
+  const updateLogo=wordmarkContrast(renderer,document.querySelector('.park-logo'));
   function present() {
+    if(!opening.isConnected)updateLogo(elapsed);
     // Present a full WebGL frame behind the curtain first. A slow shader
     // compile or webfont download must never consume the opening shot.
     if (!rendered) {
@@ -408,7 +413,7 @@ async function run() {
       hudTime = 0;
     }
     if(!rendered&&destination){
-      if(mode==='drive'&&['giant','parade','manatees','penguins','divers','stone','shops','ruins','king','kelp','whales','wreck'].includes(destination))world.explore.visit(destination);
+      if(mode==='drive'&&['giant','parade','manatees','penguins','divers','stone','shops','ruins','king','kelp','whales','wreck','ship'].includes(destination))world.explore.visit(destination);
       if(mode==='fly')world.explore.visit(destination);
       if(mode==='cat'&&['steps','gate','bear','tree','hollow','treetop','slides','pool','shops','sphinx','court','lagoon','pyramid','base','lift','lobby','circus','rabbit','seal','fish','juggler','moon'].includes(destination))cat.visit(destination);
       updateHud();

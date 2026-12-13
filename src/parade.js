@@ -1,23 +1,24 @@
-import { carousel } from './carousel.js?v=25';
-import { buildFairground } from './fairground.js?v=25';
-import { buildEntrances } from './access.js?v=25';
-import { garland } from './nightlights.js?v=13';
-import { wildlife } from './wildlife.js?v=25';
+import { carousel } from './carousel.js?v=27';
+import { noonClock } from './clockwork.js?v=27';
+import { buildFairground } from './fairground.js?v=27';
+import { buildEntrances } from './access.js?v=27';
+import { garland } from './nightlights.js?v=27';
+import { wildlife } from './wildlife.js?v=27';
 import * as T from '../vendor/three.module.min.js';
 import { mergeGeometries } from '../vendor/BufferGeometryUtils.js';
-import { waterfront } from './esplanade.js?v=25';
+import { waterfront } from './esplanade.js?v=27';
 import { da,roadPoint } from './land.js?v=25';
 import { lawn,makeGround,groundAt,margin,shorePoint } from './land.js?v=25';
-import { mapPark } from './explore.js?v=26';
-import { buildTraffic } from './traffic.js?v=25';
-import { town,facade,streetLevel } from './village.js?v=25';
-import { avenues,nearRoad } from './avenues.js?v=25';
-import { desert } from './places.js?v=25';
-import { plantGarden, orchard, winterGarden, dandelions } from './botany.js?v=25';
-import { Figure, makeCast } from './menagerie.js?v=25';
+import { mapPark } from './explore.js?v=27';
+import { buildTraffic } from './traffic.js?v=27';
+import { town,facade,streetLevel } from './village.js?v=27';
+import { avenues,nearRoad } from './avenues.js?v=27';
+import { desert } from './places.js?v=27';
+import { plantGarden, orchard, winterGarden, dandelions } from './botany.js?v=27';
+import { Figure, makeCast } from './menagerie.js?v=27';
 import { clearanceAt, treeSpiral } from './track.js?v=13';
-import { streetWalker } from './walker.js?v=25';
-import { hollow } from './kite.js?v=25';
+import { streetWalker } from './walker.js?v=27';
+import { hollow } from './kite.js?v=27';
 
 const { sin, cos, PI } = Math;
 const TAU = PI * 2;
@@ -421,7 +422,6 @@ const sculptedCrown = new T.SphereGeometry(1, 14, 10);
 const crownColors = [paint(0x195e43), paint(0x2b7744), paint(0x55803f), paint(0x779644)];
 const bark = paint(0x984a3a);
 const barkHighlight = paint(0xbc6943);
-const barkShade = paint(0x773958);
 
 function spiralTree(park, animal, dynamic) {
   const { x, z } = treeSpiral;
@@ -429,13 +429,6 @@ function spiralTree(park, animal, dynamic) {
   tree.name = 'Canopy tree';
   const trunk = [[0,0,0],[1.7,15,-.7],[.8,30,1.1],[-1.5,49,.6],[-.2,67,-.8],[2.1,83,-.5],[3.9,99,2.0]];
   const launchers=hollow(tree,taperedStroke(tree,trunk,bark,[8.2,6.95,5.8,5.3,4.8,3.15,2.00]),dynamic);
-  for (let i=0; i<7; i++) {
-    // The two front roots part above the cat's take-off arch.
-    const a = i*TAU/7+(i===1?-.39:i===2?.38:0);
-    const point = (r,y,twist=0) => [r*cos(a+twist),y,r*sin(a+twist)];
-    taperedStroke(tree, [point(7.2,21),point(7.4,12),point(8.8,4,.17),point(14.2,.35,.24)],
-      i%3 ? barkShade : barkHighlight, [2.05,1.91,1.18,.22]);
-  }
 
   // Especially the lower forks stay inside the radius of the running rails.
   for (let i=0; i<7; i++) {
@@ -595,22 +588,40 @@ function pedestal(park,pos,[w,d],rotation,primary,trim) {
   return g;
 }
 
-const shaftGeometry = new T.LatheGeometry([
-  [1.28,0],[1.28,.065],[1.08,.08],[1.01,.12],[.83,.14],
-  [.695,.72],[.86,.77],[1.01,.79],[1.07,.85],[1.2,.87],[1.23,.98],
-].map(([r,y])=>new T.Vector2(r,y)),28);
-
+// The gold and enamel share every seam, including the chevrons. The top
+// socket rises past the spring line so it also covers the angled tube ends.
 function columnShaft(park,pos,rise,radius,surface,trim) {
-  const g=groupAt(park,pos);
-  put(g,shaftGeometry,surface,[0,0,0],[radius,rise,radius]);
-  for(const fraction of [.064,.122,.785,.883,.973]) {
-    const outer=fraction===.064?1.26:fraction===.122?1.04:fraction<.8?1.0:1.22;
-    put(g,column,trim,[0,rise*fraction,0],[radius*outer,rise*.031,radius*outer]);
+  const g=groupAt(park,pos),f=new Figure(g);
+  const base=surface.color.getHex(),gold=trim.color.getHex();
+  let prev;
+  function course(r,h,color,zig=0){
+    const next=Array.from({length:24},(_,j)=>{
+      const a=j*TAU/24;
+      return [r*radius*cos(a),rise*h+zig*(j%2?1:-1),r*radius*sin(a)];
+    });
+    if(prev)f.join(color,prev,next);
+    prev=next;
   }
+  const wave=radius*.175;
+  course(1.28,0,base);
+  course(1.28,.047,base);
+  course(1.28,.076,gold);
+  course(1.06,.087,base);
+  course(1.03,.109,base,wave);
+  course(1.03,.142,gold,wave);
+  course(.83,.156,base);
+  course(.695,.72,base);
+  course(.96,.768,base,wave);
+  course(1.03,.803,gold,wave);
+  course(1.07,.849,base);
+  course(1.22,.872,base,wave);
+  course(1.22,.908,gold,wave);
+  course(1.23,.978,base);
+  course(1.23,1.007,gold);
+  for(let i=1;i<prev.length-1;i++)f.tri(gold,prev[0],prev[i+1],prev[i]);
+  f.finish();
   return g;
 }
-
-
 
 const slateGlass=paint(0x526b71);
 function lookout(park){
@@ -744,6 +755,7 @@ function promenade(parent, position, turn, scale, decor) {
 function clockHouse(parent, position, heading, decor, dynamic) {
   const house = groupAt(parent, position, 1, heading);
   house.name = 'Clock arcade';
+  house.userData.strikeTwelve=noonClock(house,dynamic);
   streetLevel(house,20.42,13.04,3.26,1);
   const slate=paint(0x62756e);
   put(house, box, facade(0xd9d6c9,0xb5b5a9,11,9,1), [0, 15, 0], [19, 30, 12]);
@@ -753,6 +765,18 @@ function clockHouse(parent, position, heading, decor, dynamic) {
   }
   put(house, box, ivory, [0, 30, 0], [20, 1.7, 14]);
   put(house, box, slate, [0, 36.25, 0], [14, 12, 11]);
+  // Recessed pairs above the gallery, with a smaller bay beside the clock.
+  const bay=new T.PlaneGeometry();
+  for(const side of [-1,1]){
+    for(const [x,y,z,n] of [[10.2,7.1,0,2],[10.2,14.9,-2.3,1],
+      [10.2,20.35,-2.3,1],[10.2,25.8,1.45,2],[7,37.45,0,2]]){
+      const w=1.58*n;
+      put(house,box,ink,[side*(x+.047),y,z],[.13,2.38,w+.18]);
+      put(house,bay,facade(0xdedaca,0x96a7a6,1,n,2),
+        [side*(x+.121),y,z],[w,2.23,1]).rotation.y=side*PI/2;
+      put(house,box,ivory,[side*(x+.156),y-1.17,z],[.36,.15,w+.45]);
+    }
+  }
   // A single rounded railway clock block, with matching faces front and back.
   put(house,column,slate,[0,41.95,0],[7,10.99,7]).rotation.x=PI/2;
   for (const side of [-1,1]){
@@ -1234,7 +1258,7 @@ export function buildParade(scene, supports, shells, night) {
   clockHouse(park, [40, -4.7, -107], .16, decor, dynamic);
   exhibit('zebra', [45.73, .5, -65], 8.9, 2.14, 10.1, 20, guava);
   promenade(park, [109, -4.8, -62], PI, .78, { ...decor, vioStripe: seaStripe, redStripe: vioStripe });
-  const farm = exhibit('dairy', [70, -.7, -109], 10.82, -1.19, 20.75, 25.2, fern);
+  const farm = exhibit('dairy', [70, -.7, -106.5], 10.82, -1.19, 20.75, 25.2, fern);
   for (const [x,z,size] of [[-8.02,-7,2.14],[-8,-1,2.51],[-8,5.3,2.28]]) {
     shadow(farm,x,z,size,size*2.5);
     animal(farm,'sheep',[x,0,z],size,.16);
@@ -1292,7 +1316,10 @@ export function buildParade(scene, supports, shells, night) {
   for(const [x,z,size] of [[-36,-64,3.14],[-25,-61,2.35],[-14,-66,2.73]]){
     animal(park,'camel',[x,lawn,z],size,-Math.PI/2,'meadow');
   }
-  const bell=town(park);
+  const {bell,mill}=town(park);
+  dynamic.add(mill.rotor);
+  dynamic.add(mill.runners);
+  animations.push(mill.run);
   dynamic.add(bell.pivot);
   for (const [i, [x, y, z]] of [[-3, 29.5, 10], [17, 42, -27], [127, 30.5, -23], [148, 64, -25], [28, 36, 52]].entries()) {
     const { insect, wings } = butterfly(park, [x, y, z], 1.2 + i * .18, .62 * i);
@@ -1326,6 +1353,7 @@ export function buildParade(scene, supports, shells, night) {
     [467,-29,'komodo',3.56],
     [170,-27,'camel',4.48],[175,-29,'camel',2.67]
   ];
+  const exhibitBounds=[];
   let giant;
   for(const [k,u,name,size] of exhibits){
     let p=roadPoint(k*da,u);
@@ -1340,6 +1368,8 @@ export function buildParade(scene, supports, shells, night) {
     if(groundAt(p[0],p[2])===null)continue;
     const body=animal(park,name,p,size,name==='saurian'?-1.34:PI*.5-k*da+1.12*sin(k), 'watch');
     if(name==='saurian'){giant=body;dynamic.add(giant);}
+    // Reserve the full animal, including the tip of the tail, before adding its shadow.
+    else exhibitBounds.push(new T.Box3().setFromObject(body,true));
     shadow(body,0,0,1.18,name==='crocodile'||name==='komodo'?3.65:2.03);
   }
   // Broad leafy borders unify the platforms. Reserve empty space for each building, animal and rail.
@@ -1397,7 +1427,7 @@ export function buildParade(scene, supports, shells, night) {
     }
   }
   plantGarden(park,reserved,planted,supports);
-  const tower=waterfront(park);
+  const tower=waterfront(park,exhibitBounds);
   const pedestrian=streetWalker(park,shadow);
   dynamic.add(pedestrian.g);
   dynamic.add(tower.rotor);
@@ -1448,6 +1478,7 @@ export function buildParade(scene, supports, shells, night) {
   const terrain=mapPark(park,groundAt,supports,shells,traffic);
   terrain.launchers=launchers;
   terrain.bell=bell;
+  terrain.generatorDeck=mill.deck;
   terrain.controlDeck=tower.deck;
   terrain.pedestrian=pedestrian;
   fauna.bind(terrain);

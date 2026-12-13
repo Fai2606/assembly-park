@@ -1,7 +1,8 @@
 import * as T from '../vendor/three.module.min.js';
-import { kitten,coats } from './kittens.js?v=25';
-import { Figure } from './menagerie.js?v=25';
-import { colossi } from './places.js?v=25';
+import { steamer } from './liner.js?v=27';
+import { kitten,coats } from './kittens.js?v=27';
+import { Figure } from './menagerie.js?v=27';
+import { colossi } from './places.js?v=27';
 import { lake } from './track.js?v=13';
 const {cos,sin,PI,atan2,hypot}=Math, tau=2*PI;
 const sand=0xffdb8c,cream=0xfff5cd,ink=0x24263a,gold=0xffbb28,aqua=0x20caba,blue=0x1a678f;
@@ -193,7 +194,7 @@ function guardian(site,x,z,turn){
 // Carved limestone, darker recesses and a weathered bronze diadem.
 function seaKing(site){
   const g=node(site,'King of the tides',0,4.32,-.95);
-  const m=new Figure(g);
+  const m=new Figure(g),upper=new Figure(g),lower=new Figure(g),staff=new Figure(g);
   const jade=0x93b5a5,pale=0xc6cfb6,rock=0x375e64,hair=0x547b74;
   const beard=0x719087,shadow=0x304949,bronze=0xba9749,rim=0xe5c97e;
   m.block(rock,0,.41,0,8.35,.86,5.65);
@@ -219,12 +220,13 @@ function seaKing(site){
     }
     m.block(jade,s*1.02,6.87,1.12,2.057,1.233,.714,.48);
     m.rod(pale,[s*.14,7.26,1.39],[s*1.7,7.37,1.02],.097,.178);
-    m.rod(jade,[s*1.97,6.93,0],[s*2.81,5.11,.447],.842,.591,9);
+    const arm=s<0?upper:m,hand=s<0?lower:m;
+    arm.rod(jade,[s*1.97,6.93,0],[s*2.81,5.11,.447],.842,.591,9);
     const y=s<0?6.21:4.85;
-    m.rod(jade,[s*2.81,5.11,.447],[s*2.83,y,2.018],.632,.404,9);
-    m.rod(bronze,[s*2.823,y-.18*s,1.61],[s*2.829,y-.055*s,1.89],.508,.488,10);
-    m.block(jade,s*2.83,y,2.19,.821,.907,.798,.42);
-    for(let j=-1;j<=1;j++)m.block(pale,s*2.824,y+.214*j,2.537,.686,.198,.247,.32);
+    hand.rod(jade,[s*2.81,5.11,.447],[s*2.83,y,2.018],.632,.404,9);
+    hand.rod(bronze,[s*2.823,y-.18*s,1.61],[s*2.829,y-.055*s,1.89],.508,.488,10);
+    hand.block(jade,s*2.83,y,2.19,.821,.907,.798,.42);
+    for(let j=-1;j<=1;j++)hand.block(pale,s*2.824,y+.214*j,2.537,.686,.198,.247,.32);
     m.rod(hair,[s*.826,9.44,0],[s*1.407,7.56,-.24],.646,.59,9);
   }
   // An absent-minded stare and a small round mouth carved into the beard.
@@ -251,18 +253,35 @@ function seaKing(site){
   m.rod(0x239e91,[0,9.924,1.974],[0,9.924,2.1],.221,.167,6);
   // Flared prongs with spear-shaped finials.
   const x=-2.81,z=2.347;
-  m.rod(bronze,[x,1.07,z],[x,11.61,z],.116,.11,10);
-  for(const y of [1.46,5.49,6.901,8.22,8.52])m.rod(rim,[x,y,z],[x,y+.147,z],.195,.192,9);
+  staff.rod(bronze,[x,1.07,z],[x,11.61,z],.116,.11,10);
+  for(const y of [1.46,5.49,6.901,8.22,8.52])staff.rod(rim,[x,y,z],[x,y+.147,z],.195,.192,9);
   for(const j of [-1,0,1]){
     const u=x+j*.84,y=j?10.32:11.13;
     if(j){
-      m.rod(bronze,[x,8.446,z],[u,9.203,z],.156,.133);
-      m.rod(bronze,[u,9.17,z],[u,y,z],.133,.103);
+      staff.rod(bronze,[x,8.446,z],[u,9.203,z],.156,.133);
+      staff.rod(bronze,[u,9.17,z],[u,y,z],.133,.103);
     }
-    m.rod(rim,[u,y-.17,z],[u,y+.193,z],.101,.281,6);
-    m.rod(rim,[u,y+.19,z],[u+j*.07,y+1.111,z],.281,.012,6);
+    staff.rod(rim,[u,y-.17,z],[u,y+.193,z],.101,.281,6);
+    staff.rod(rim,[u,y+.19,z],[u+j*.07,y+1.111,z],.281,.012,6);
   }
+  const pivot=(figure,x,y,z)=>{
+    const mesh=figure.finish().children.at(-1);
+    mesh.geometry.translate(-x,-y,-z);mesh.position.set(x,y,z);
+    mesh.userData.tide=true;
+    return mesh;
+  };
+  const arm=pivot(upper,-1.97,6.93,0),hand=pivot(lower,-2.81,5.11,.447);
+  const trident=pivot(staff,x,6.21,z);
   m.finish();
+  return lift=>{
+    const a=-.61*lift,dx=.84*(1-cos(a))+1.82*sin(a),dy=1.82*(1-cos(a))-.84*sin(a);
+    arm.rotation.z=a;
+    hand.position.set(-2.81+dx,5.11+dy,.447);
+    trident.position.set(x+dx,6.21+dy,z);
+    trident.rotation.z=.51*lift;
+    if(lift||arm.userData.raised)g.updateWorldMatrix(true,true);
+    arm.userData.raised=lift>0;
+  };
 }
 function sanctum(parent) {
   const site=node(parent,'Temple of the Sun',23,lake.floor,-11);
@@ -311,12 +330,106 @@ function sanctum(parent) {
       f.rod(deep,[x,5.98+(k%2)*4,z],[x,7.16+(k%2)*4,z],1.93,1.93,9);
     }
   }
-  f.finish();seaKing(site);treasure(site,-7,17,.02,1.32);
+  f.finish();treasure(site,-7,17,.02,1.32);
+  return greetVisitor(site,seaKing(site));
+}
+// A visit triggers one short performance. Leave the approach before
+// starting another, including when the sub stays parked on the marker.
+function arrival(site,offset,radius,length,perform){
+  const target=site.localToWorld(new T.Vector3(...offset));
+  let ready=true,start=-Infinity;
+  return (t,sub)=>{
+    const gap=sub?target.distanceTo(sub):Infinity;
+    if(gap>radius+4)ready=true;
+    if(ready&&gap<radius&&t-start>=length){ready=false;start=t;}
+    if(start===-Infinity)return;
+    const elapsed=Math.min(t-start,length);
+    perform(elapsed);
+    if(elapsed>=length)start=-Infinity;
+  };
+}
+function ring(parent,r,w,y,z,c){
+  const material=new T.MeshBasicMaterial({color:c,transparent:true,depthWrite:false,side:T.DoubleSide});
+  const mesh=new T.Mesh(new T.RingGeometry(r-w,r,80),material);
+  mesh.rotation.x=-PI/2;mesh.position.set(0,y,z);mesh.userData.pavement=true;
+  parent.add(mesh);
+  return mesh;
+}
+function wakeWatchers(sites){
+  const court=colossi(sites),sentinels=court.children.slice();
+  const marks=new Figure(court),eyes=[];
+  const stone=0x277580,light=0xffe29c;
+  for(const [i,guardian] of sentinels.entries()){
+    const a=(i+.5)*tau/sentinels.length;
+    const point=(r,v)=>[r*sin(a+v),.114,r*cos(a+v)];
+    marks.tri(stone,point(4.8,0),point(8,-.175),point(8,.175));
+    marks.tri(gold,point(11,0),point(8,-.175),point(8,.175));
+    const mask=new Figure(guardian);
+    for(const s of sides)mask.block(light,s*1.24,13.83,2.603,1.19,.182,.041);
+    const lamp=mask.finish().children.at(-1);
+    lamp.material=new T.MeshBasicMaterial({color:light,transparent:true,depthWrite:false});
+    lamp.visible=false;lamp.userData.pavement=true;eyes.push(lamp);
+  }
+  marks.finish().children.at(-1).userData.pavement=true;
+  const band=ring(court,8,.23,.145,0,0x88fff3);
+  band.material.opacity=.71;
+  const bubbles=new T.InstancedMesh(new T.SphereGeometry(1,12,8),
+    new T.MeshPhongMaterial({color:0xa0f4ff,specular:0xffffff,shininess:28,
+      transparent:true,opacity:.53,depthWrite:false}),108);
+  bubbles.name='Watchers bubble curtain';bubbles.visible=false;
+  bubbles.frustumCulled=false;bubbles.userData.pavement=true;court.add(bubbles);
+  const pose=new T.Object3D();
+  return arrival(court,[0,9,0],9.6,9,u=>{
+    const fade=1-T.MathUtils.smoothstep(u,7,9);
+    eyes.forEach((lamp,j)=>{
+      const intensity=T.MathUtils.smoothstep(u,.202*j,.202*j+.38)*fade;
+      lamp.visible=intensity>0;lamp.material.opacity=intensity;
+    });
+    band.scale.setScalar(1+.65*T.MathUtils.smoothstep(u,0,1.87)*fade);
+    bubbles.visible=u>.35&&u<9;
+    if(!bubbles.visible)return;
+    let count=0;
+    for(let j=0;j<108;j++){
+      const t=u-.35-(j%9)*.202-Math.floor(j/9)*.226;
+      if(t<0)continue;
+      const a=(j+.5)*tau/9+.32*sin(j*17)+.19*t;
+      const r=12.35-.72*t+1.23*cos(j*4+t);
+      pose.position.set(r*sin(a),t*(4.53+sin(j*8)),r*cos(a));
+      pose.scale.setScalar((.35+.217*cos(j*4.1))*T.MathUtils.smoothstep(t,0,.27)*fade);
+      pose.updateMatrix();bubbles.setMatrixAt(count++,pose.matrix);
+    }
+    bubbles.count=count;bubbles.instanceMatrix.needsUpdate=true;
+  });
+}
+function greetVisitor(site,raise){
+  const seal=ring(site,3.26,.214,4.398,6,0xffdc79);
+  seal.material.opacity=.84;
+  const waves=[0,1,2].map(i=>{
+    const wave=ring(site,1,.047,5.38,6,i===1?0xffe8a7:0x95fff8);
+    wave.visible=false;return wave;
+  });
+  return arrival(site,[0,9,6],7.6,6,u=>{
+    const lift=T.MathUtils.smootherstep(u,0,1.31)*(1-T.MathUtils.smootherstep(u,3.57,4.88));
+    raise(lift);
+    seal.scale.setScalar(1-.35*lift);
+    waves.forEach((wave,i)=>{
+      const t=(u-1.02-i*.62)/3.34;
+      wave.visible=t>0&&t<1;
+      if(!wave.visible)return;
+      wave.scale.setScalar(1+23*t);
+      wave.position.y=5.38+t*5.2;
+      wave.material.opacity=.84*sin(PI*t)**.54;
+    });
+  });
 }
 export function buildReef(root){
   const sites=node(root,'Expedition sites');
-  crashSite(sites);sanctum(sites);colossi(sites);
-  return sites;
+  crashSite(sites);
+  const temple=sanctum(sites),watchers=wakeWatchers(sites);
+  const ship=steamer(sites);
+  groundShade(ship,0,0,39,14);
+  treasure(ship,12,12,-.32,1.15);
+  return {sites,visitSites(t,sub){temple(t,sub);watchers(t,sub);}};
 }
 
 // Flukes and paired fins pivot independently of a swimmer's world heading.

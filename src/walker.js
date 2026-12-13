@@ -1,28 +1,30 @@
 import * as T from '../vendor/three.module.min.js';
-import {Figure} from './menagerie.js?v=25';
+import {Figure} from './menagerie.js?v=27';
 import {lawn} from './land.js?v=25';
 
 const {PI,sin,cos,abs}=Math;
 const lagoon=0x359fa8,navy=0x153968,red=0xd9344a,cream=0xfff7df,gold=0xffd657;
 
-function ringmasterHat(trunk){
-  const hat=child(trunk,-.25,7.55,.13),f=new Figure(hat);
-  hat.rotation.z=.18;
-  const band=(c,y,r,h,top=r)=>f.rod(c,[0,y,0],[0,y+h,0],r,top,32);
-  band(navy,-.04,1.25,.138,1.26);
-  band(gold,.098,1.26,.04);
-  band(navy,.138,.83,.33,.86);
-  band(gold,.468,.88,.054);
-  // Candy-striped crown with a slight flare and a rolled top edge.
-  const rim=(i,y,r)=>[r*sin(i*PI/16),y,r*cos(i*PI/16)];
-  for(let j=0;j<32;j++){
-    const col=(j>>1)%2?cream:red;
-    const a=rim(j,.522,.855),b=rim(j+1,.522,.855),c=rim(j+1,1.48,1),d=rim(j,1.48,1);
-    f.tri(col,a,b,c);f.tri(col,a,c,d);
+function partyHat(trunk){
+  const hat=child(trunk,-.12,7.43,.13),f=new Figure(hat);
+  hat.rotation.z=.13;
+  f.rod(navy,[0,0,0],[0,.136,0],1.116,1.102,48);
+  f.rod(gold,[0,.136,0],[0,.203,0],1.107,1.082,48);
+  f.rod(red,[0,.203,0],[0,2.43,0],1.05,.025,48);
+  // Drape each spot over the cone so it stays round seen in profile.
+  for(const [row,count] of [12,9,6,4].entries()){
+    const h=.46+row*.472,r=1.05-(h-.203)*1.025/2.227;
+    for(let i=0;i<count;i++){
+      const at=(u,v)=>{
+        const a=(i+.5*row)*2*PI/count+u/r,d=r+.009-v*1.025/2.227;
+        return [d*sin(a),h+v,d*cos(a)];
+      };
+      const dot=k=>at(.123*cos(k*PI/8),.112*sin(k*PI/8));
+      for(let k=0;k<16;k++)f.tri(cream,at(0,0),dot(k),dot(k+1));
+    }
   }
-  band(navy,1.48,1.03,.083);
-  band(gold,1.563,1,.032);
-  f.rod(gold,[0,.303,.82],[0,.303,.9],.146,.146,16);
+  f.plumage(gold,[[2.235,0,.087,.087],[2.31,0,.196,.196],[2.452,0,.236,.236],
+    [2.599,0,.185,.185],[2.681,0,.048,.048]],true,14);
   f.finish();
 }
 function child(g,x,y,z){
@@ -44,19 +46,20 @@ export function streetWalker(park,shadow){
     [5.26,.09,1.55,1.12,0],[6.09,.13,1.74,1.21,0],[6.88,.15,1.57,1.09,0],
     [7.41,.18,1.05,.81,0],[7.79,.13,.44,.36,0],[7.87,.1,.04,.05,0]],true,24);
   body.finish();
-  ringmasterHat(trunk);
-  const face=child(trunk,0,6.56,1.25),eye=new Figure(face);
+  partyHat(trunk);
+  const face=child(trunk,0,6.56,1.317),eye=new Figure(face);
+  face.rotation.x=-.126;
   for(let i=0;i<22;i++){
     const p=(j,s)=>{
       const u=j/11-1;
-      return [.924*u,s*.39*(1-u*u),.318-.262*u*u];
+      return [.693*u,s*.301*(1-u*u),-.102*u*u];
     };
     eye.tri(cream,p(i,1),p(i,-1),p(i+1,-1));
     eye.tri(cream,p(i,1),p(i+1,-1),p(i+1,1));
-    for(const s of [-1,1])eye.rod(navy,p(i,s),p(i+1,s),.054,.054,6);
+    for(const s of [-1,1])eye.rod(navy,p(i,s),p(i+1,s),.033,.033,6);
   }
-  eye.rod(gold,[0,0,.282],[0,0,.34],.365,.348,24);
-  eye.rod(navy,[0,0,.341],[0,0,.369],.168,.159,16);
+  eye.rod(gold,[0,0,-.019],[0,0,.014],.274,.264,24);
+  eye.rod(navy,[0,0,.014],[0,0,.026],.134,.129,16);
   eye.finish();
   for(const s of [-1,1]){
     const arm=child(trunk,1.43*s,6.29,0),a=new Figure(arm);
@@ -107,7 +110,7 @@ export function streetWalker(park,shadow){
   walk(0,0);
   return {g,walk,contact(x,y,z,r,out){
     const p=g.position;
-    if(abs(x-p.x)>5+r||abs(z-p.z)>5+r||y+r<p.y||y-r>p.y+9.45)return false;
+    if(abs(x-p.x)>5+r||abs(z-p.z)>5+r||y+r<p.y||y-r>p.y+10.22)return false;
     const dx=cos(g.rotation.y),dz=-sin(g.rotation.y);
     const u=T.MathUtils.clamp((x-p.x)*dx+(z-p.z)*dz,-1,1);
     for(const offset of y+r<1.45+p.y?[u]:[u,-3.18,3.18]){

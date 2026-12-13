@@ -1,13 +1,14 @@
 import * as T from '../vendor/three.module.min.js';
-import { Figure } from './menagerie.js?v=25';
-import { garland } from './nightlights.js?v=13';
+import { mouseMill } from './clockwork.js?v=27';
+import { Figure } from './menagerie.js?v=27';
+import { garland } from './nightlights.js?v=27';
 import { lawn } from './land.js?v=25';
 
 const cream=0xfff6db, ink=0x294457, brass=0xf3ad40, leaf=0x308261;
 // Pastel ceramic panels, with a different awning at each shop.
 const styles=[
   ['BAKERY',0xf5b4bc,0x3269aa,0x254875],
-  ['TOYS',0xfbe175,0xe0596b,0x9a3442],
+  ['TOYS',0x9cddc8,0x2160aa,0x123f73],
   ['FLOWERS',0xf9c9ca,0x34755a,0x285447],
   ['GELATO',0xb1cfe7,0xec7a91,0x9d374b],
   ['POST',0xf1d670,0xda3c48,0x982735],
@@ -326,7 +327,7 @@ function skyline(g,m,k,base,edge,w,d){
     drum(metal,y,r*.39,1.59,r*.79);
     drum(sill,y+1.56,r*.79,.91,r);
     drum(champagne,y+2.45,r,.28);
-    windows(y+2.7,r*.932,2.47,1,22,2);
+    if(k!==9)windows(y+2.7,r*.932,2.47,1,22,2);
     drum(sill,y+5.14,r, .53,r*.96);
     drum(edge,y+5.64,r*.96,.98,r*.49);
     drum(glass,y+6.61,r*.51,.51,r*.32);
@@ -350,6 +351,7 @@ function skyline(g,m,k,base,edge,w,d){
     gallery(h,6.42);
     drum(sill,h+7,1.7,1,.75);
     aerial(h+7.9,4.83);
+    if(k===9)return mouseMill(g,h+2.76,5.98);
   }else if(k===3){
     // Triangular legs support a pair of pearl-like viewing rooms.
     for(let j=0;j<3;j++){
@@ -423,9 +425,9 @@ function tower(park,x,z,k,n){
   streetLevel(g,w-.42,d-.5,3.36,k,base,edge);
   m.box(edge,0,3.57,0,w+.46,.42,d+.52);
   if([1,2,3,5,6,7,9].includes(k)){
-    const bell=skyline(g,m,k,base,edge,w,d);
+    const fixture=skyline(g,m,k,base,edge,w,d);
     m.finish();
-    return bell;
+    return fixture;
   }
   const floors=n+Math.ceil(n*.31);
   const y=storeys(g,m,3.77,w,d,floors,base,edge,k%2?7:6,k%3);
@@ -504,7 +506,7 @@ function rotunda(park,x,z,small){
 
 export function town(park){
   rotunda(park,103,78,false);
-  rotunda(park,61,-150,true);
+  rotunda(park,68,-126,true);
   // Street frontage uses one scale throughout. Height comes from floors.
   const rows=[
     [55,98,0,5],[55,118,Math.PI,3],[102,98,0,1],[101,118,Math.PI,4],
@@ -519,10 +521,11 @@ export function town(park){
   }
   const towers=[[57,131,4],[72,131,6],[109,131,7],[124,131,10],[160,119,6],
     [99,-126,7],[114,-126,11],[129,-126,6],[-56,84,4],[184,68,5]];
-  let bell;
+  let bell,mill;
   towers.forEach(([x,z,n],k)=>{
-    const chime=tower(park,x,z,k,n);
-    if(chime)bell=chime;
+    const fixture=tower(park,x,z,k,n);
+    if(fixture?.pivot)bell=fixture;
+    if(fixture?.runners)mill=fixture;
   });
-  return bell;
+  return {bell,mill};
 }

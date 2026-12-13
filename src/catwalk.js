@@ -102,7 +102,7 @@ export function catWalk(scene,p,shops,floor){
     while(queue.length){
       const dx=queue[0].x-p.x,dz=queue[0].z-p.z;
       const distance=hypot(dx,dz);
-      if(distance>.064)return {heading:atan2(dx,-dz),distance};
+      if(distance>(queue.length===1 ? .012 : .064))return {heading:atan2(dx,-dz),distance};
       queue.shift();
     }
     if(marker.visible)stop();

@@ -1,18 +1,18 @@
 import { mergeGeometries } from '../vendor/BufferGeometryUtils.js';
 import { lakeFireworks } from './fireworks.js?v=19';
-import { airship } from './airship.js?v=25';
-import { observatory } from './observatory.js?v=25';
+import { airship } from './airship.js?v=27';
+import { observatory } from './observatory.js?v=27';
 import { pool } from './land.js?v=25';
-import { garland,lightShow } from './nightlights.js?v=13';
-import { parkTime,windowLight } from './daylight.js?v=25';
+import { garland,lightShow } from './nightlights.js?v=27';
+import { parkTime,windowLight } from './daylight.js?v=27';
 import { makeSplash } from './splash.js?v=13';
 import * as T from '../vendor/three.module.min.js';
 import { clearanceAt, frameAt, jump, lake, loopRun, trackLength, tunnels } from './track.js?v=13';
-import { createExplorers } from './explore.js?v=26';
-import { seatCats } from './kittens.js?v=25';
-import { buildLagoon } from './lagoon.js?v=25';
+import { createExplorers } from './explore.js?v=27';
+import { seatCats } from './kittens.js?v=27';
+import { buildLagoon } from './lagoon.js?v=27';
 import { loadScenery, paintedRamp } from './scenery.js?v=25';
-import { buildParade, mergeStaticScenery } from './parade.js?v=26';
+import { buildParade, mergeStaticScenery } from './parade.js?v=27';
 
 const { PI, sin, cos } = Math;
 const TAU = PI * 2;
@@ -671,8 +671,8 @@ function populateAir(scene, assets, random) {
   const spheres = [
     [-39, 58, 19, 5.5, 2, -.32], [43, 72, -21, 4.2, 1, -.31],
     [48, 71, -101, 6.2, 3, .47], [81, 37, -117, 5.2, 0, .55],
-    [169, 62, -42, 4.1, 2, -.68],
-    [118, 54, 64, 4.6, 3, -.28],
+    [169, 62, -42, 4.1, 3, -.68],
+    [118, 54, 64, 4.6, 2, -.28],
     [-34, 36, 77, 4.2, 0, .41],
   ];
   for (const [x, y, z, size, color, tilt] of spheres) {
@@ -908,7 +908,7 @@ export async function buildWorld(boardRide) {
       else if(mode==='wheel') wheelSeat.getWorldPosition(visitor);
       animateParade(time,dt,visitor,distance,passenger,step,car,mode==='cat'?explore.cat.position:null,mode);
       show(time);
-      lagoon.update(time,dt,visitor,explore.diving ? explore.carPosition : null,mode==='fly');
+      lagoon.update(time,dt,visitor,mode==='drive'&&explore.diving ? explore.carPosition : null,mode==='fly');
       explore.syncPerch();
       for (const { object, shell, y, angle, amplitude, period, phase } of floats) {
         const motion = time * TAU / period + phase;

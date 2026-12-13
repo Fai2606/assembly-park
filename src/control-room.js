@@ -1,6 +1,7 @@
 import * as T from '../vendor/three.module.min.js';
-import { Figure, bearRig } from './menagerie.js?v=25';
-import { garland } from './nightlights.js?v=13';
+import { toCreasedNormals } from '../vendor/BufferGeometryUtils.js';
+import { Figure, bearRig } from './menagerie.js?v=27';
+import { garland } from './nightlights.js?v=27';
 
 const {PI,sin,cos}=Math;
 const red=0xd9223e,gold=0xffd045,navy=0x142e53,blue=0x1265ae,ivory=0xfff8e8,
@@ -18,6 +19,23 @@ function arc(f,tone,points,width,end=width){
     const w=i=>width+(end-width)*i/(points.length-1);
     f.rod(tone,points[k-1],points[k],w(k-1),w(k),8);
   }
+}
+// A continuous taper keeps the elephant's trunk from breaking into cylinders.
+function trunk(f,skin,points){
+  const curve=new T.CatmullRomCurve3(points.map(p=>new T.Vector3(...p)));
+  const steps=14,frames=curve.computeFrenetFrames(steps,false);
+  let prev;
+  for(let i=0;i<=steps;i++){
+    const u=i/steps,c=curve.getPointAt(u),radius=.198-.109*u;
+    const ring=Array.from({length:10},(_,j)=>{
+      const a=j*PI/5;
+      return c.clone().addScaledVector(frames.normals[i],radius*cos(a))
+        .addScaledVector(frames.binormals[i],-radius*sin(a)).toArray();
+    });
+    if(prev)f.join(skin,prev,ring);
+    prev=ring;
+  }
+  for(let j=1;j<prev.length-1;j++)f.tri(skin,prev[0],prev[j+1],prev[j]);
 }
 export function circusAnimal(station,kind,second,passenger=false){
   const rig=node(station);
@@ -77,8 +95,10 @@ export function circusAnimal(station,kind,second,passenger=false){
       h.form(skin,.64*s,0,-.06,[[-.56,.27,.13],[-.15,.83,.37],[.331,.89,.4],[.532,.41,.23]],.6);
       arc(h,ivory,[[s*.251,-.221,.38],[s*.29,-.484,.76],[s*.33,-.44,1.01]],.089,.012);
     }
-    arc(h,skin,[[0,.066,.39],[0,-.21,.633],[0,-.63,.71],[0,-.78,.92],
-      [.18,-.73,1.142],[.31,-.52,1.25]],.198,.089);
+    const points=[[0,.066,.39],[0,-.21,.633],[0,-.63,.71],[0,-.78,.92],
+      [.18,-.73,1.142],[.31,-.52,1.25]];
+    if(passenger)arc(h,skin,points,.198,.089);
+    else trunk(h,skin,points);
   }else{
     for(const s of sides){
       h.rod(skin,[s*.47,.02,-.13],[s*.47,.02,.09],.205,.192,12);
@@ -171,7 +191,12 @@ export function controlRoom(tower){
       panels.rod(j%2?0x8dffec:0xffeb73,at(0,.516),at(0,.621),.066,.066,9);
     }
     desk.finish();
-    workers.push(circusAnimal(station,['Bear','Lion','Monkey','Elephant'][i%4],i>=4));
+    const operator=node(station);
+    workers.push(circusAnimal(operator,['Bear','Lion','Monkey','Elephant'][i%4],i>=4));
+    // Smooth the crew only, keeping crisp seams on the caps and consoles.
+    operator.traverse(o=>{
+      if(o.isMesh)o.geometry=toCreasedNormals(o.geometry,PI/3);
+    });
   }
   panels.finish();crew.children.at(-1).material=display;
   // Only the glazing participates in collisions. All moving props are inside it.

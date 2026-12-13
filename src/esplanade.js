@@ -1,8 +1,8 @@
-import { gates,nearRoad } from './avenues.js?v=25';
-import { garland } from './nightlights.js?v=13';
+import { gates,nearRoad } from './avenues.js?v=27';
+import { garland } from './nightlights.js?v=27';
 import * as T from '../vendor/three.module.min.js';
-import { Figure } from './menagerie.js?v=25';
-import { controlRoom } from './control-room.js?v=25';
+import { Figure } from './menagerie.js?v=27';
+import { controlRoom } from './control-room.js?v=27';
 import { da,segments,roadPoint,hillRoof,bridge,tunnel,lawn,groundAt } from './land.js?v=25';
 
 const {sin,cos,PI}=Math;
@@ -189,7 +189,7 @@ export function skyline(park,x,z,kind,size,angle=0){
   f.finish();
   return building;
 }
-export function waterfront(park) {
+export function waterfront(park,exhibitBounds) {
   causeway(park);
   // The lookout at the bridge is a landmark for approaching drivers.
   const [x,,z]=at(411,-23,0);
@@ -202,12 +202,14 @@ export function waterfront(park) {
       // Leave the strip between the two roads clear for the giant's stride.
       if(j===108&&x>101)continue;
       if(nearRoad(x,z,2)||groundAt(x,z)===null||Math.abs(d)<7||Math.abs(k-bridge)<20)continue;
+      const layers=n%2?5:6,w=n%2?2.32:1.68;
+      const root=new T.Vector3(x,y,z);
+      if(exhibitBounds.some(box=>box.distanceToPoint(root)<w*1.1))continue;
       const g=group(park,'Coast pine',x,y,z);
       const f=new Figure(g);
       const h=4.8+cos(n*3.7+j)*1.6;
       f.rod(0x795343,[0,-.67,0],[0,h*1.36,0],.36,.086);
       if(j===340)g.position.y=lawn+hillRoof(k*da)*(1-T.MathUtils.smoothstep(Math.abs(d),3,17))-.52;
-      const layers=n%2?5:6,w=n%2?2.32:1.68;
       const shades=n%3?[0x175846,0x247659,0x329267,0x68aa56]:[0x184c4c,0x216961,0x358878,0x6aae7a];
       for(let b=0;b<layers;b++){
         const r=w*(1-.66*b/layers),y=h*.48+b*(h*.26+.17);

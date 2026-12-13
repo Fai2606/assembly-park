@@ -1,7 +1,7 @@
 import * as T from '../vendor/three.module.min.js';
-import { Figure } from './menagerie.js?v=25';
+import { Figure } from './menagerie.js?v=27';
 import { lawn } from './land.js?v=25';
-import { garland } from './nightlights.js?v=13';
+import { garland } from './nightlights.js?v=27';
 
 const {sin,cos,abs,PI}=Math;
 const {clamp,lerp,smoothstep}=T.MathUtils;
@@ -142,18 +142,33 @@ export function playroom(g,f,animations){
     detail.block([aqua,blue,rose,gold][j%4],s*15.51,7.57,j-5.94,.28,3.1,.94,.29);
   detail.finish().children.at(-1).userData.pavement=true;
   garland(g,bulbs,0xfff4ce,.87,2.1);
-  // The blue doors part as the cat arrives at either side of the landing.
+  // A single sheet of glass in each sliding frame. Diagonal streaks
+  // are painted into the tint to keep the view into the pit unobstructed.
+  const tint=document.createElement('canvas');
+  tint.width=tint.height=256;
+  const ctx=tint.getContext('2d');
+  const sky=ctx.createLinearGradient(0,0,0,256);
+  sky.addColorStop(0,'#8dd8ff70');sky.addColorStop(1,'#4cabe634');
+  ctx.fillStyle=sky;ctx.fillRect(0,0,256,256);
+  ctx.transform(1,0,-.76,1,0,0);
+  ctx.fillStyle='#ebfcff49';ctx.fillRect(188,0,18,256);ctx.fillRect(215,0,5,256);
+  const map=new T.CanvasTexture(tint);map.colorSpace=T.SRGBColorSpace;
+  const glass=new T.MeshBasicMaterial({map,transparent:true,depthWrite:false,side:T.DoubleSide});
+  glass.forceSinglePass=true;
+  const pane=new T.PlaneGeometry(2.2,2.98);
   const doors=[];
   for(const s of [-1,1]){
     const panel=new T.Group();g.add(panel);
     const m=new Figure(panel);
-    m.box(blue,0,7.63,3.385,2.46,3.26,.13);
-    for(const z of [3.30,3.47]){
-      m.block(0x80cbe8,0,7.93,z,2.14,2.19,.052);
-      m.box(navy,0,7.37,z,2.13,.082,.074);
-      m.box(gold,-s*.93,7.43,z,.086,.68,.13);
+    const glazing=new T.Mesh(pane,glass);
+    glazing.position.set(0,7.63,3.385);panel.add(glazing);
+    for(const edge of [-1,1]){
+      m.box(blue,1.16*edge,7.63,3.385,.14,2.96,.13);
+      m.box(blue,0,7.63+edge*1.555,3.385,2.46,.15,.13);
+      m.box(gold,-s*.93,7.43,3.385+edge*.085,.086,.68,.13);
     }
-    m.finish().children[0].userData.airborne=true;
+    m.box(navy,0,7.37,3.385,2.18,.082,.092);
+    m.finish().children.at(-1).userData.airborne=true;
     panel.userData.movingDoor=true;doors.push(panel);
   }
   const update=ballPool(g,8.49,3.39,6,-2.48);
