@@ -1,6 +1,6 @@
 import * as T from '../vendor/three.module.min.js';
 import {coast,margin,lawn,beachHeight,landHeight,tunnelHeight,outsideDeck,roadPoint,roadSide,da} from './land.js?v=31';
-import { dragGuide } from './hints.js?v=31';
+import { dragGuide } from './hints.js?v=31.2';
 import { createCat } from './cat.js?v=31';
 import { travelFraction,followLag } from './motion.js?v=27';
 import { makeRover } from './traffic.js?v=31';
@@ -637,6 +637,13 @@ export function createExplorers(scene,terrain,canvas,boardRide,zeppelin) {
     scroll(delta);
   },{passive:false});
   const catDragSpeed=1.1;
+  // Hold the heading through sideways corrections. Mirror steering when
+  // the nose faces the camera so a rightward drag still goes screen-right.
+  function groundSteer(dx,dy,threshold=7){
+    if(dy>threshold)gesture.toward=true;
+    else if(dy<-threshold)gesture.toward=false;
+    return gesture.toward?-dx:dx;
+  }
   function dragPad(dx,dy){
     const distance=Math.hypot(dx,dy),radius=mode==='cat'?32:44;
     if(mode==='cat'&&!cat.gliding)guide.stretch(dx,dy,82,radius);
@@ -651,9 +658,10 @@ export function createExplorers(scene,terrain,canvas,boardRide,zeppelin) {
       cat.pad(steer,pace*(dy>0?-.72:catDragSpeed));
     }
     else {
-      horizontal=clamp(ux*force*1.41,-1,1);
+      const turn=clamp(ux*force*1.41,-1,1);
+      horizontal=diving?turn:groundSteer(turn,dy,Math.max(7,distance*.24));
       vertical=diving?uy*force:0;
-      throttle=force*(diving?1:uy<-.24?-1:1);
+      throttle=force;
     }
   }
   canvas.addEventListener('pointerdown',event=>{
@@ -674,6 +682,7 @@ export function createExplorers(scene,terrain,canvas,boardRide,zeppelin) {
     if(mode==='cat')cat.halt();
     if(mode==='drive'){
       backTime=0;
+      if(touch&&!diving)gesture.toward=carFront;
       if(pan)horizontal=vertical=0;
     }
     if(!pan)guide.start(gesture,mode==='cat'?cat.position:mode==='drive'?car.position:bird.position);
@@ -739,14 +748,11 @@ export function createExplorers(scene,terrain,canvas,boardRide,zeppelin) {
       vertical=clamp(-dy/span,-1,1);
       throttle=1;
     }else{
-      // The press is neutral anywhere on screen. Leave a small dead band
-      // between directions so a sideways correction can't flip the model.
+      // The press is neutral anywhere on screen.
       const reach=clamp(canvas.clientHeight*.115,84,120);
       const lock=clamp(canvas.clientWidth*.23,146,360);
       guide.stretch(dx,dy,lock,reach);
-      if(dy>7)g.toward=true;
-      else if(dy<-7)g.toward=false;
-      horizontal=clamp(dx/lock,-1,1)*(g.toward?-1:1);
+      horizontal=groundSteer(clamp(dx/lock,-1,1),dy);
       vertical=clamp((Math.abs(dy)-7)/(reach-7),0,1);
       if(mode==='drive'&&g.moved)throttle=Math.max(vertical,Math.abs(horizontal));
     }
@@ -891,8 +897,10 @@ export function createExplorers(scene,terrain,canvas,boardRide,zeppelin) {
     driftTime=Math.max(0,driftTime-dt);
     if(backTime>0){rise=0;backTime=Math.max(0,backTime-dt);}
     if(pedal>0&&!gesture?.pan){
+      // A dash can outlast the drag that aimed it.
+      const toward=gesture?!!gesture.toward:boost>0&&carFront&&!carOrbit;
       // Don't launch down the old heading if a wall prevents the turn.
-      if(!faceDriveView(!!gesture?.toward)&&!kick){speed=0;pedal=0;}
+      if(!faceDriveView(toward)&&!kick){speed=0;pedal=0;}
       carTilt=damp(carTilt,0,5.5,dt);
     }
     // Keep the neutral zone for lane corrections. Add leverage through
