@@ -8,8 +8,8 @@
     <title>Assembly Park</title>
     <link rel="preload" href="./assets/eyescream-display-upright.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="icon" href="./assets/favicon.png">
-    <link rel="stylesheet" href="./style.css?v=31.3">
-    <script type="module" src="./src/main.js?v=31.3" onerror="document.getElementById('fallback').hidden=false"></script>
+    <link rel="stylesheet" href="./style.css?v=31.4">
+    <script type="module" src="./src/main.js?v=31.4" onerror="document.getElementById('fallback').hidden=false"></script>
   </head>
   <body>
     <main id="ride" class="ride" data-mode="welcome" data-view="toy" aria-label="Assembly Park">
@@ -49,7 +49,7 @@
             <svg viewBox="0 0 24 24"><use href="#sun-symbol"/></svg>
             <svg viewBox="0 0 24 24"><use href="#moon-symbol"/></svg>
           </div>
-          <span id="clock-hint" class="visually-hidden">Tap to open, then tap the sun for noon, the moon for midnight or a point between them. Arrow keys adjust time by 15 minutes.</span>
+          <span id="clock-hint" class="visually-hidden">Tap to open, then drag or tap between the sun at noon and the moon at midnight. Arrow keys adjust time by 15 minutes.</span>
         </div>
         <div class="view-controls">
           <button type="button" id="views" aria-label="Choose a view" title="Choose a view" aria-controls="view-list" aria-expanded="false" disabled><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg></button>
@@ -76,7 +76,6 @@
         </div>
         <div class="actions">
           <button type="button" id="door" aria-label="Enter" title="Enter" hidden><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 4h9v16h-9M2 12h12M9 7l5 5-5 5"/></svg></button>
-          <button type="button" id="surface" aria-label="Return to lake" title="Return to lake" hidden><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3m-5 5 5-5 5 5M2 19q2-2 5 0t5 0 5 0 5 0"/></svg></button>
         </div>
       </header>
 
