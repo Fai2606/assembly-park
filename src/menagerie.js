@@ -1,4 +1,5 @@
 import * as T from '../vendor/three.module.min.js';
+import { mergeVertices } from '../vendor/BufferGeometryUtils.js';
 import { bubbleBlower } from './bubbles.js?v=22';
 
 // Local +Z is the front of each figure. Colour lives in the mesh so a whole
@@ -39,7 +40,7 @@ export class Figure {
   }
   // Horizontal octagons in increasing height, with independent depth and
   // offset. The broken planes form a cheek, a rump or a shoulder in profile.
-  form(color,x,y,z,profile,cut=.24) {
+  form(color,x,y,z,profile,cut=.24,cap=color) {
     let base;
     for (const [dy,w,d,dz=0,dx=0,tint=color] of profile) {
       const a=w/2,b=d/2,l=a*(1-cut),k=b*(1-cut);
@@ -49,7 +50,7 @@ export class Figure {
       else for(let i=1;i<7;i++) this.tri(color,ring[0],ring[i],ring[i+1]);
       base=ring;
     }
-    for(let i=1;i<7;i++) this.tri(color,base[0],base[i+1],base[i]);
+    for(let i=1;i<7;i++) this.tri(cap,base[0],base[i+1],base[i]);
   }
   block(c,x,y,z,w,h,d,cut=.18) {
     const r=Math.min(w,h,d)*cut*.5;
@@ -65,7 +66,7 @@ export class Figure {
   }
   // Successive sections through the hips, ribs, withers and muzzle.
   // Each station specifies forward position, underside, back height and width.
-  outline(c, sections, cut=.29) {
+  outline(c, sections, cut=.29, front=c) {
     let prev;
     for (const [z,lo,hi,w,tint=c] of sections) {
       const r=w*.5, f=r*(1-cut), h=(hi-lo)*cut*.5;
@@ -74,7 +75,7 @@ export class Figure {
       else for(let i=1;i<7;i++)this.tri(c,ring[0],ring[i],ring[i+1]);
       prev=ring;
     }
-    for(let i=1;i<7;i++)this.tri(c,prev[0],prev[i+1],prev[i]);
+    for(let i=1;i<7;i++)this.tri(front,prev[0],prev[i+1],prev[i]);
   }
   eye(s,x,y,z,r) {
     this.rod(0x211f1a,[s*(x-r),y,z],[s*(x+r*.28),y,z],r,r,9);
@@ -96,11 +97,25 @@ export class Figure {
       this.tri(c,hi[0],hi[i+1],hi[i]);
     }
   }
+  // Oval sections along the spine (+Z), or up a curving neck (+Y).
+  plumage(color,sections,upright=false,n=12) {
+    this.smooth=true;
+    let prev;
+    for(const [along,offset,rx,radius,x=0] of sections){
+      const ring=Array.from({length:n},(_,i)=>{
+        const a=i*2*Math.PI/n,u=x+rx*Math.cos(a),v=radius*Math.sin(a);
+        return upright?[u,along,offset+v]:[u,offset-v,along];
+      });
+      if(prev)this.join(color,prev,ring);
+      else for(let i=1;i<n-1;i++)this.tri(color,ring[0],ring[i],ring[i+1]);
+      prev=ring;
+    }
+    for(let i=1;i<n-1;i++)this.tri(color,prev[0],prev[i+1],prev[i]);
+  }
   finish(coat) {
-    const geometry=new T.BufferGeometry();
+    let geometry=new T.BufferGeometry();
     geometry.setAttribute('position',new T.Float32BufferAttribute(this.xyz,3));
     geometry.setAttribute('color',new T.Float32BufferAttribute(this.rgb,3));
-    geometry.computeVertexNormals();
     if(coat) {
       const uv=[];
       for(let i=0;i<this.xyz.length;i+=3){
@@ -109,6 +124,9 @@ export class Figure {
       }
       geometry.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
     }
+    // Only weld matching positions and colours on soft feather contours.
+    if(this.smooth)geometry=mergeVertices(geometry);
+    geometry.computeVertexNormals();
     this.parent.add(new T.Mesh(geometry,coat?coats[coat]:pigment));
     return this.parent;
   }
@@ -225,12 +243,12 @@ function pinna(m,c,s,x,y,z,dx,h,zTip,r) {
 }
 // Accessories use the host's local coordinates so that a turn, bow or
 // tumble carries the cloth along with the joint it dresses.
-const paradeBlue=0x174ab3;
-function partyCap(head,y,z,r){
+const paradeBlue=0x174ab3,paradeRed=0xda223e;
+function partyCap(head,y,z,r,stripe=paradeBlue){
   const tip=[0,y+2.66*r,z-.32*r];
   const edge=i=>[r*Math.sin(i*Math.PI/5),y,z+r*Math.cos(i*Math.PI/5)];
-  for(let i=0;i<10;i++)head.tri(i%2?chalk:paradeBlue,edge(i),edge(i+1),tip);
-  head.rod(paradeBlue,[0,y-.17*r,z],[0,y+.08*r,z],1.07*r,r,10);
+  for(let i=0;i<10;i++)head.tri(i%2?chalk:stripe,edge(i),edge(i+1),tip);
+  head.rod(stripe,[0,y-.17*r,z],[0,y+.08*r,z],1.07*r,r,10);
   head.block(gold,0,tip[1],tip[2],r*.57,r*.57,r*.57,.54);
 }
 function frill(m,y,z,r,ink=paradeBlue){
@@ -244,28 +262,43 @@ function frill(m,y,z,r,ink=paradeBlue){
   }
   m.rod(ink,[0,y-.085*r,z],[0,y+.11*r,z],r*.84,r*.77,16);
 }
-function saddleCloth(m,y,z,w,len){
-  for(const s of sides){
-    const edge=(i,t)=>[s*w*(.67+.38*t),y-t*.228,z+len*(i/6-.5)];
-    for(let j=0;j<6;j++){
-      const a=edge(j,1),b=edge(j+1,1),c=edge(j,0),d=edge(j+1,0);
-      m.tri(paradeBlue,a,b,c);m.tri(paradeBlue,c,b,d);
-      const e=[a[0],y-.429,a[2]],f=[b[0],y-.429,b[2]];
-      m.tri(0x2669bb,a,b,e);m.tri(0x2669bb,e,b,f);
-      m.tri(j%2?gold:chalk,[s*w*1.061,e[1],e[2]],[s*w*1.061,f[1],f[2]],[s*w*1.061,y-.292,(e[2]+f[2])/2]);
+function saddleCloth(m,back,cut){
+  // Follow the same bevels and the same change of slope as the back.
+  const row=i=>{
+    const mid=back[3],end=back[i<2?2:4],z=mid[0]+(i-2)*.125;
+    const t=(z-mid[0])/(end[0]-mid[0]);
+    const [,lo,hi,w]=mid.map((v,k)=>T.MathUtils.lerp(v,end[k],t));
+    const half=w*.5+.021,top=w*.5*(1-cut)+.01;
+    const y=hi-(hi-lo)*cut*.5+.01;
+    return [[-half,1.11,z],[-half,y,z],[-top,hi+.022,z],
+      [top,hi+.022,z],[half,y,z],[half,1.11,z]];
+  };
+  let a=row(0);
+  for(let i=1;i<=6;i++){
+    const b=row(i);
+    for(let j=1;j<4;j++){
+      m.tri(paradeBlue,a[j],b[j],a[j+1]);
+      m.tri(paradeBlue,a[j+1],b[j],b[j+1]);
+    }
+    for(const [k,j] of [[0,1],[5,4]]){
+      const e=a[k],f=b[k],tip=[(e[0]+f[0])/2,1.247,(e[2]+f[2])/2];
+      m.tri(0x2669bb,e,a[j],tip);m.tri(0x2669bb,a[j],b[j],tip);m.tri(0x2669bb,b[j],f,tip);
+      m.tri(i%2?chalk:gold,e,f,tip);
       m.rod(gold,e,f,.014);
       m.rod(paradeBlue,e,[e[0],e[1]-.092,e[2]],.012,.024,5);
     }
+    a=b;
   }
-  m.block(paradeBlue,0,y-.033,z,w*1.39,.085,len,.16);
 }
 function horse(m,move,zebra=false) {
   const bay=zebra?chalk:0x975636;
   const mane=0x382b27;
   const coat=zebra?new Figure(m.parent):m;
-  coat.outline(bay,[[-.961,.886,1.316,.38],[-.788,.78,1.503,.626],[-.56,.779,1.537,.653],
-    [-.194,.726,1.442,.692],[.31,.759,1.47,.703],[.54,.79,1.562,.627],[.785,.901,1.463,.461],[.843,1.104,1.417,.297]]);
-  if(move.dressed)saddleCloth(m,1.539,-.073,.348,.76);
+  const back=[[-.961,.886,1.316,.38],[-.788,.78,1.503,.626],[-.56,.779,1.537,.653],
+    [-.194,.726,1.442,.692],[.31,.759,1.47,.703],[.54,.79,1.562,.627],[.785,.901,1.463,.461],[.843,1.104,1.417,.297]];
+  const cut=.29;
+  coat.outline(bay,back,cut);
+  if(move.dressed)saddleCloth(m,back,cut);
   const neck = move.watch([0,1.37,.55],.33);
   const head = move.watch([0,1.91,.94],.67,neck);
   neck.form(bay,0,0,0,[[1.055,.494,.563,.523],[1.504,.425,.535,.58],
@@ -316,9 +349,10 @@ function dairy(m,move) {
     hoof(m,chalk,s*.245,.563,.894,.153,true,s*.066);
   }
   const head=move.watch([0,.992,1],1,null,true);
-  if(move.dressed)partyCap(head,.218,.083,.105);
+  if(move.cap)partyCap(head,.218,.083,.105,move.cap);
+  const nose=0xe69b82;
   head.outline(chalk,[[-.136,-.117,.122,.343],[.079,-.156,.246,.432],[.239,-.18,.21,.39],
-    [.464,-.26,.063,.253],[.552,-.276,-.043,.296,0xe69b82],[.622,-.246,-.077,.23,0xe69b82]]);
+    [.464,-.26,.063,.253],[.552,-.276,-.043,.296,nose],[.622,-.246,-.077,.23,nose]],.29,nose);
   for(const s of sides){
     head.rod(0x433d35,[s*.142,.127,.099],[s*.357,.143,.048],.075,.04,5);
     head.rod(0xe7c18b,[s*.134,.156,.13],[s*.23,.323,.091],.039,.019);
@@ -336,7 +370,7 @@ function sheep(m,move) {
   const wool=0xfff9e8, charcoal=0x423b35;
   m.outline(wool,[[-.711,.338,.862,.502],[-.494,.301,.94,.687],[.486,.302,.922,.673],[.711,.409,.874,.441]],.217);
   const head=move.watch([0,.729,.633]);
-  if(move.dressed)partyCap(head,.893,.694,.115);
+  if(move.cap)partyCap(head,.893,.694,.115,move.cap);
   head.outline(charcoal,[[.513,.591,.812,.306],[.711,.564,.906,.381],[.917,.461,.807,.246],[1.064,.458,.632,.177]]);
   for (const s of sides) {
     head.rod(charcoal,[s*.169,.811,.74],[s*.356,.764,.658],.045,.025,5);
@@ -354,7 +388,7 @@ function pig(m,move) {
   m.outline(hide,[[-.954,.284,.68,.289],[-.727,.201,.949,.617],[-.412,.198,1.03,.701],
     [.233,.206,.992,.729],[.556,.313,.909,.551],[.622,.376,.796,.406]],.43);
   const head=move.watch([0,.623,.556]);
-  if(move.dressed)partyCap(head,.891,.59,.123);
+  if(move.cap)partyCap(head,.891,.59,.123,move.cap);
   head.outline(hide,[[.445,.389,.824,.428],[.556,.313,.909,.55],[.794,.351,.728,.419],[1.019,.371,.596,.236],[1.079,.361,.592,.224,ear]],.43);
   for (const s of sides){
     pinna(head,ear,s,.161,.736,.617,.058,.225,.107,.156);
@@ -371,7 +405,7 @@ function bison(m,move) {
   m.outline(umber,[[-1.266,.674,1.078,.323],[-.976,.496,1.238,.627],[-.434,.438,1.367,.734],
     [.168,.367,1.632,.873],[.506,.31,1.687,.911,dark],[.904,.448,1.436,.848,dark],[1.018,.524,1.091,.604,dark]]);
   const head=move.watch([0,.857,.937]);
-  if(move.dressed)partyCap(head,1.217,1.011,.174);
+  if(move.cap)partyCap(head,1.217,1.011,.174,move.cap);
   head.outline(dark,[[.755,.587,1.246,.555],[1.06,.399,1.211,.704],[1.279,.338,.968,.531],[1.488,.321,.638,.381],[1.536,.342,.609,.358,ink]]);
   head.form(dark,0,0,1.09,[[.132,.045,.023],[.523,.348,.388]],.41);
   for(const s of sides) {
@@ -697,7 +731,30 @@ function koala(m,move) {
   head.finish();
 }
 
-function bird(m,move,heron,egret=false) {
+function egret(m,move){
+  const white=0xfffdf2;
+  m.plumage(white,[[-.87,1.09,.027,.018],[-.64,1.055,.136,.096],[-.43,1.018,.218,.172],
+    [-.16,.992,.254,.228],[.024,.993,.235,.232],[.185,1.017,.188,.202],[.298,1.055,.112,.144],[.34,1.066,.033,.071]]);
+  for(const s of sides){
+    m.plumage(0xe9ece5,[[-.806,1.12,.012,.013,.12*s],[-.495,1.062,.079,.091,.145*s],
+      [-.22,1.02,.093,.157,.183*s],[.008,1.031,.08,.154,.177*s],[.157,1.055,.032,.084,.147*s]],false,9);
+    m.rod(ink,[s*.086,.022,-.201],[s*.086,.455,-.237],.016,.021);
+    m.rod(ink,[s*.086,.455,-.237],[s*.085,.867,-.105],.021,.027);
+    for(const toe of [-1,0,1])m.rod(ink,[s*.086,.02,-.201],[s*.086+toe*.069,.01,-.028-.04*Math.abs(toe)],.012,.006,5);
+  }
+  const neck=move.watch([0,1.097,.202],.18,null,true);
+  neck.plumage(white,[[-.128,-.029,.134,.121],[.023,.027,.113,.107],[.155,.05,.091,.09],
+    [.272,.023,.081,.085],[.421,-.045,.073,.078],[.535,-.075,.066,.073],
+    [.639,-.068,.064,.074],[.722,-.028,.071,.082],[.796,.014,.078,.081]],true,10);
+  const head=move.watch([0,.794,.064],.82,neck);
+  head.plumage(white,[[-.121,.8,.015,.012],[-.083,.804,.071,.069],[-.018,.8,.101,.104],
+    [.064,.794,.107,.111],[.137,.795,.091,.091],[.198,.789,.051,.048]]);
+  for(const s of sides)head.eye(s,.101,.819,.101,.014);
+  head.rod(0xf2c743,[0,.794,.14],[0,.769,.739],.048,.003,9);
+  neck.finish();
+  head.finish();
+}
+function bird(m,move,heron) {
   const plumage=heron?chalk:0x2e393c;
   const rise=heron?.753:.196;
   m.outline(plumage,[[-.877,rise+.309,rise+.358,.14],[-.505,rise+.069,rise+.421,.403],
@@ -705,7 +762,7 @@ function bird(m,move,heron,egret=false) {
   for(const s of sides){
     m.rod(ink,[s*.083,.037,-.206],[s*.083,rise+.101,-.117],heron?.019:.036);
     m.box(ink,s*.083,.019,-.131,.071,.038,.224);
-    m.rod(egret?0xede9d9:heron?0x536066:ink,[s*.155,rise+.275,-.134],[s*.099,rise+.367,-.792],.135,.037);
+    m.rod(heron?0x536066:ink,[s*.155,rise+.275,-.134],[s*.099,rise+.367,-.792],.135,.037);
   }
   const neck=move.watch([0,rise+.344,.202],.18,null,true);
   const h=heron?.794:.262;
@@ -714,7 +771,7 @@ function bird(m,move,heron,egret=false) {
   head.outline(plumage,[[-.103,h-.059,h+.041,.112],[.062,h-.117,h+.123,.21],[.199,h-.059,h+.064,.137]],.455);
   for(const s of sides)head.eye(s,.091,h+.025,.117,.014);
   head.rod(gold,[0,h,.142],[0,h-.016,.74],heron?.048:.087,heron?.002:.024);
-  if(heron&&!egret)head.block(0xbc4c37,0,h+.106,.048,.118,.058,.149,.329);
+  if(heron)head.block(0xbc4c37,0,h+.106,.048,.118,.058,.149,.329);
   neck.finish();
   head.finish();
 }
@@ -724,6 +781,7 @@ function deer(m,move,stag) {
     [.436,.759,1.405,.463],[.662,.978,1.296,.33]],.33);
   m.form(fawn,0,0,0,[[.931,.339,.359,.454],[1.358,.323,.432,.521],[1.767,.218,.235,.741]],.4);
   const head=move.watch([0,1.70,.738]);
+  if(!stag&&move.cap===paradeRed)partyCap(head,1.884,.792,.091,paradeRed);
   if(move.dressed)frill(m,1.535,.609,.229);
   head.outline(fawn,[[.61,1.666,1.812,.123],[.793,1.587,1.899,.295],[.91,1.583,1.819,.239],
     [1.133,1.557,1.698,.142],[1.177,1.56,1.671,.113,ink]]);
@@ -754,6 +812,7 @@ function goose(m,move) {
   head.form(chalk,0,0,0,[[.457,.205,.214,.374],[.732,.185,.219,.425],[1.114,.138,.158,.392]]);
   head.outline(chalk,[[.263,1.046,1.207,.099],[.397,1.007,1.267,.252],[.561,1.041,1.208,.177]]);
   if(move.dressed)frill(head,.919,.414,.149,0xd73750);
+  if(move.cap===paradeRed)partyCap(head,1.254,.401,.085,paradeRed);
   head.rod(gold,[0,1.103,.545],[0,1.084,.813],.074,.029);
   for(const s of sides)head.eye(s,.112,1.16,.458,.013);
   head.finish();
@@ -897,7 +956,7 @@ function saurian(m,move) {
     for(const s of [-1,0,1]){
       const h=r*(s?.62:1);
       m.form(plate,s*r*.45,y-.32,z,[[0,h*.32,h*.565],[.263+h*.41,h*.27,h*.762,-h*.34],
-        [.267+h*.75,h*.193,h*.405,-h*.52,0,light],[.29+h,.04,.041,-h*.632,0,edge]],.27);
+        [.267+h*.75,h*.193,h*.405,-h*.52,0,light],[.29+h,.04,.041,-h*.632,0,edge]],.27,edge);
     }
   }
   const legs=[];
@@ -1033,7 +1092,7 @@ const limits={
   sheep:[.71,.31,.28,.16,29], stag:[1.04,.42,.36,.23,34],
   doe:[1.04,.42,.36,.17,32], goose:[.86,.31,.34,.18,29],
 };
-const cast={ leopard,camel,kangaroo,saurian,crocodile:(m,j)=>reptile(m,j,true),komodo:(m,j)=>reptile(m,j,false),koala, egret:(m,move)=>bird(m,move,true,true), horse, stag:(m,move)=>deer(m,move,true), doe:(m,move)=>deer(m,move,false), goose, zebra:(m,move)=>horse(m,move,true), elephant, dairy, giraffe, bear, bison, sheep, pig,
+const cast={ leopard,camel,kangaroo,saurian,crocodile:(m,j)=>reptile(m,j,true),komodo:(m,j)=>reptile(m,j,false),koala, egret, horse, stag:(m,move)=>deer(m,move,true), doe:(m,move)=>deer(m,move,false), goose, zebra:(m,move)=>horse(m,move,true), elephant, dairy, giraffe, bear, bison, sheep, pig,
   crane:(m,move)=>bird(m,move,true), hornbill:(m,move)=>bird(m,move,false) };
 
 export function makeCast(animations,dynamic) {
@@ -1044,6 +1103,11 @@ export function makeCast(animations,dynamic) {
     g.scale.setScalar(size);
     g.rotation.y=heading;
     g.userData.animal=mode;
+    if(name==='saurian')g.userData.perch=size*3.45;
+    if(size>=4.4&&['giraffe','bear','elephant','horse','zebra','pig','dairy','bison','sheep','leopard','camel'].includes(name)){
+      g.userData.perch=size*2;
+      dynamic.add(g);
+    }
     g.userData.striding=parent.name==='Parade scenery'&&
       (['zebra','stag','doe','bison','dairy','horse','pig','sheep'].includes(name)||name==='camel'&&mode==='meadow');
     if(name==='sheep'||g.userData.striding)dynamic.add(g);
@@ -1068,8 +1132,12 @@ export function makeCast(animations,dynamic) {
     };
     const body=new Figure(g);
     move.dressed=size>6||size>1.1&&serial%3===1;
+    move.cap=move.dressed?paradeBlue:size>.94&&serial%5<2?paradeRed:null;
     cast[name](body,move);
     body.finish();
+    if(g.userData.perch)for(const {joint} of joints){
+      joint.traverse(part=>{if(part.isMesh)part.userData.mobileHead=size;});
+    }
     if(['doe','stag','camel','kangaroo','horse','giraffe'].includes(name)){
       g.traverse(part=>{if(part.material===pigment)part.material=naturalCoat;});
     }

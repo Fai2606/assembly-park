@@ -1,13 +1,13 @@
 import * as T from '../vendor/three.module.min.js';
-import { Figure } from './menagerie.js?v=17';
+import { Figure } from './menagerie.js?v=25';
 import { garland } from './nightlights.js?v=13';
-import { lawn } from './land.js?v=17';
+import { lawn } from './land.js?v=25';
 
 const cream=0xfff6db, ink=0x294457, brass=0xf3ad40, leaf=0x308261;
 // Pastel ceramic panels, with a different awning at each shop.
 const styles=[
   ['BAKERY',0xf5b4bc,0x3269aa,0x254875],
-  ['HOTEL',0xfbe175,0xe0596b,0x9a3442],
+  ['TOYS',0xfbe175,0xe0596b,0x9a3442],
   ['FLOWERS',0xf9c9ca,0x34755a,0x285447],
   ['GELATO',0xb1cfe7,0xec7a91,0x9d374b],
   ['POST',0xf1d670,0xda3c48,0x982735],
@@ -103,14 +103,60 @@ function stock(f,style,x,y,z,j){
     f.box(cream,x,y+.197,z,.068,.4,.403);
     f.box(cream,x+.132,y+.22,z+.2,.1,.08,.014);
   }else if(style===1){
-    f.box(brass,x,y+.312,z,.072,.289,.07);
-    f.rod(brass,[x,y+.438,z+.064],[x,y+.438,z-.05],.077);
-    f.box(c,x,y+.189,z,.21,.16,.082);
+    // Wooden engines on the shelves and counters.
+    f.box(c,x,y+.168,z,.55,.17,.27);
+    f.box(hues[(j+3)%6],x-.13,y+.326,z,.238,.167,.25);
+    f.box(cream,x-.13,y+.432,z,.29,.06,.31);
+    f.rod(ink,[x+.146,y+.25,z],[x+.146,y+.387,z],.043,.063);
+    for(const d of [-.16,.16])f.rod(ink,[x+d,y+.086,z-.16],[x+d,y+.086,z+.16],.085,.085,9);
   }else{
     f.rod(c,[x,y,z],[x,y+.26,z],.134,.169);
     f.rod(ink,[x,y+.26,z],[x,y+.271,z],.129);
     f.block(c,x+.164,y+.164,z,.142,.135,.06);
   }
+}
+// One continuous set of shopfronts, dimensioned in metres and scaled
+// with its host. Keep the central door human-sized even on long facades.
+export function streetLevel(g,width,depth,height,k,stone=0xf7f2de,edge=0x96a7ab){
+  const frame=new T.Group(),f=new Figure(frame),lights=[];
+  const scale=height/3.36,w=width/scale,d=depth/scale;
+  frame.scale.setScalar(scale);g.add(frame);
+  const accent=[0x227a80,0xc9384c,0x255798,0x26518a,0x408275][k%5];
+  f.box(ink,0,1.655,0,w+.025,3.36,d+.025);
+  for(let side=0;side<4;side++){
+    const sign=side<2?1:-1,across=side%2;
+    const length=across?d:w,at=(across?w:d)/2;
+    const point=(x,y,z)=>across?[sign*(at+z),y,-sign*x]:[sign*x,y,sign*(at+z)];
+    const box=(color,x,y,z,b,h,s)=>f.box(color,...point(x,y,z),across?s:b,h,across?b:s);
+    const bays=Math.max(1,Math.round((length/2-1.48)/1.96)),span=(length/2-1.48)/bays;
+    box(edge,0,3.19,.104,length+.23,.32,.227);
+    box(stone,0,2.995,.16,length+.26,.084,.183);
+    for(const s of sides){
+      // Recessed double doors, kick plates and brass pulls.
+      box(0x193957,s*.652,1.328,.046,1.258,2.59,.058);
+      box(0x3b6d8b,s*.652,1.459,.083,1.079,2.16,.038);
+      box(0x87b5c8,s*.652,2.39,.11,1.08,.284,.021);
+      box(brass,s*.192,1.25,.17,.055,.738,.155);
+      box(edge,s*.652,.209,.085,1.13,.173,.047);
+      box(stone,s*1.333,1.451,.119,.135,2.913,.253);
+      for(let i=0;i<bays;i++){
+        const x=s*(1.43+(i+.5)*span);
+        box((k+i)%2?0x53829f:0x487493,x,1.55,.041,span-.082,2.49,.047);
+        box(0x85aec1,x,2.553,.079,span-.082,.485,.053);
+        box(ink,x,2.32,.121,span-.056,.062,.062);
+        box(edge,x,.217,.083,span,.392,.143);
+        box(stone,x,.444,.128,span,.105,.226);
+        box(stone,x+s*span/2,1.484,.091,.127,2.977,.199);
+      }
+    }
+    box(cream,0,.05,.234,2.79,.103,.456);
+    box(cream,0,2.732,.348,3.44,.114,.822);
+    box(accent,0,2.879,.35,3.5,.186,.856);
+    box(brass,0,2.786,.775,3.45,.036,.027);
+    for(let j=-1;j<=1;j++)lights.push(point(j,2.675,.655));
+  }
+  f.finish();
+  garland(frame,lights,0xffdfa0,1.14);
 }
 function shop(park,x,z,angle,style,levels){
   const g=group(park,'Shop',x,z,angle),m=new Figure(g);
@@ -171,11 +217,20 @@ function shop(park,x,z,angle,style,levels){
     c.textAlign='center';c.font='bold 88px Helvetica,Arial';c.fillText(name,512,97);
     for(const i of [24,785]){c.fillRect(i,58,211,5);c.fillRect(i,71,211,5);}
   }));
-  for(let j=0;j<17;j++){
-    const a=-3.85+j*7.7/17,b=a+7.7/17,c=j%2?cream:roof;
-    m.join(c,[[a,3.1,3.58],[b,3.1,3.58],[b,3.18,3.58],[a,3.18,3.58]],
-      [[a,2.72,4.68],[b,2.72,4.68],[b,2.79,4.68],[a,2.79,4.68]]);
-    m.box(c,(a+b)/2,2.64,4.67,b-a,.188,.08);
+  // A continuous folded sheet, with one lip shared by the slope and valance.
+  // Neighbouring stripes share edges without internal overlapping faces.
+  const fold=x=>[[x,3.18,3.63],[x,2.79,4.71],[x,2.54,4.71],
+    [x,2.54,4.63],[x,2.71,4.63],[x,3.10,3.63]];
+  let left=fold(-3.85);
+  for(let j=1;j<=17;j++){
+    const right=fold(-3.85+j*7.7/17);
+    m.join(j%2?roof:cream,left,right);
+    if(j===1||j===17){
+      const [a,b,c,d,e,h]=j===1?left:right;
+      m.tri(roof,a,b,e);m.tri(roof,a,e,h);
+      m.tri(roof,b,c,d);m.tri(roof,b,d,e);
+    }
+    left=right;
   }
   const h=storeys(g,m,4,7.75,6.87,levels,base,0x96abc0,4,style%3);
   roofPlant(m,h,7.82,7,style);
@@ -197,6 +252,66 @@ function roofPlant(m,h,w,d,k){
     for(let j=-1;j<=1;j++)m.box(0x697775,-a*w*.23,h+.87,z+.27*j,1.14,.046,.146);
   }
 }
+// The yoke turns in the direction of impact. Only contact with the moving
+// casting or clapper rings it, never a camera collision or a nearby flyby.
+function hangBell(tower,top){
+  const pivot=new T.Group(),tongue=new T.Group();
+  pivot.name='Skybridge bell';
+  pivot.position.y=top+9.48;
+  tower.add(pivot);pivot.add(tongue);
+  const bell=new Figure(pivot),hammer=new Figure(tongue);
+  const gold=0xffd34a,shade=0xb77727,ivory=0xffefaf;
+  bell.rod(ink,[0,.06,0],[0,-.65,0],.33,.33,14);
+  bell.rod(shade,[0,-.43,0],[0,-.76,0],.7,.83,20);
+  const rim=(y,r)=>Array.from({length:28},(_,i)=>[r*Math.cos(i*Math.PI/14),-y,r*Math.sin(i*Math.PI/14)]);
+  let last=rim(.63,.47);
+  for(const [y,r,c] of [[.8,1,gold],[1.04,1.27,gold],[1.49,1.46,gold],[1.59,1.48,ivory],
+    [1.76,1.5,shade],[1.85,1.51,ivory],[2.82,1.57,gold],[3.28,1.68,gold],[3.45,1.78,ivory],
+    [3.56,1.86,shade],[3.78,2.12,gold],[3.94,2.16,ivory],[4.08,2.11,gold],[4.08,1.85,shade],
+    [3.56,1.57,shade],[2.71,1.33,shade],[1.47,1.21,shade],[.78,.29,shade]]){
+    const next=rim(y,r);
+    bell.join(c,last,next);last=next;
+  }
+  hammer.rod(ink,[0,-.61,0],[0,-4.29,0],.115,.15,10);
+  hammer.rod(shade,[0,-3.96,0],[0,-4.43,0],.21,.491,14);
+  hammer.rod(gold,[0,-4.43,0],[0,-4.87,0],.491,.177,14);
+  bell.finish();hammer.finish();
+  let audio,age=10;
+  const axis=new T.Vector3();
+  function unlock(){
+    if(!window.AudioContext||!navigator.userActivation?.isActive)return;
+    audio??=new AudioContext();
+    if(audio.state==='suspended')audio.resume().catch(()=>{});
+  }
+  function strike(direction){
+    if(age<1.25)return;
+    age=0;
+    axis.set(-direction.z,0,direction.x);
+    if(axis.lengthSq()<1e-8)axis.x=1;
+    axis.normalize();
+    if(audio?.state!=='running')return;
+    const now=audio.currentTime;
+    for(const [hz,level,duration] of [[196,.043,3.5],[392,.085,2.9],[469,.035,2.1],[787,.027,1.8],[1054,.02,.94],[1592,.01,.44]]){
+      const tone=audio.createOscillator(),amp=audio.createGain();
+      tone.frequency.value=hz;
+      amp.gain.setValueAtTime(0,now);
+      amp.gain.linearRampToValueAtTime(level,now+.009);
+      amp.gain.exponentialRampToValueAtTime(.0001,now+duration);
+      tone.connect(amp).connect(audio.destination);
+      tone.start(now);tone.stop(now+duration);
+    }
+  }
+  pivot.traverse(o=>{if(o.isMesh)o.userData.strike=strike;});
+  return {pivot,unlock,update(dt){
+    if(age>=8)return;
+    age+=dt;
+    const fade=age>=8?0:Math.exp(-age*.78);
+    pivot.quaternion.setFromAxisAngle(axis,.38*Math.sin(age*4.82)*fade);
+    tongue.quaternion.setFromAxisAngle(axis,-.33*Math.sin(age*7.68)*fade);
+    pivot.updateWorldMatrix(true,true);
+  }};
+}
+
 // Shared podiums keep shopfronts at street scale. Above them the skyline
 // alternates between glass ribbons, setbacks and observation galleries.
 function skyline(g,m,k,base,edge,w,d){
@@ -273,6 +388,7 @@ function skyline(g,m,k,base,edge,w,d){
     m.box(sill,0,top+11.86,0,w+.32,.27,d*.71);
     for(const s of sides)panel(g,0,top+10.66,s*(d*.33+.02),w-.3,1.77,s>0?0:Math.PI,facade(metal,edge,1,8,2));
     garland(g,[[-5.3,top+12.1,0],[5.3,top+12.1,0]],0xff9c58,2);
+    return hangBell(g,top);
   }else if(k===7){
     const section=11.16;
     for(let i=0;i<6;i++){
@@ -304,14 +420,12 @@ function tower(park,x,z,k,n){
   const colors=[[0xdadbd6,0xb3bec7],[0x98bde0,0x5885b1],[0xebb5b6,0xb97f86],[0xebe5d8,0xbac0c5],[0x8da5b4,0x59748f]];
   const [base,edge]=colors[k%colors.length];
   const w=[11.6,10.6,11.94,10.9][k%4],d=k%2?10.93:9.9;
-  m.box(0x44585b,0,1.76,0,w-.42,3.56,d-.5);
-  for(const s of sides)for(let j=-3;j<=3;j++)
-    m.box(base,j*(w-.45)/6,1.83,s*d*.491,.32,3.69,.61);
+  streetLevel(g,w-.42,d-.5,3.36,k,base,edge);
   m.box(edge,0,3.57,0,w+.46,.42,d+.52);
   if([1,2,3,5,6,7,9].includes(k)){
-    skyline(g,m,k,base,edge,w,d);
+    const bell=skyline(g,m,k,base,edge,w,d);
     m.finish();
-    return;
+    return bell;
   }
   const floors=n+Math.ceil(n*.31);
   const y=storeys(g,m,3.77,w,d,floors,base,edge,k%2?7:6,k%3);
@@ -322,7 +436,75 @@ function tower(park,x,z,k,n){
   roofPlant(m,y,w+.17,d+.17,k);
   m.finish();
 }
+// Staggered porcelain dots follow the curved fascia. Paint them onto the
+// surface to keep them flush against the rounded shoulders from every angle.
+function rotunda(park,x,z,small){
+  const g=group(park,'Pavilion',x,z,small?-.33:.19),f=new Figure(g);
+  const {sin,cos,PI}=Math,blue=0x144f9f,navy=0x143865,red=0xdd2340,gold=0xffd54a;
+  const glaze=small?blue:red,accent=small?red:blue;
+  const ring=(y,r,h,c,r2=r)=>f.rod(c,[0,y,0],[0,y+h,0],r,r2,48);
+  const at=(a,r,y)=>[r*sin(a),y,r*cos(a)];
+  const polar=(k,r,y)=>at(k*PI/8,r,y);
+  const dots=new T.MeshLambertMaterial({map:painted('porcelain'+glaze,1024,256,c=>{
+    c.fillStyle=hex(glaze);c.fillRect(0,0,1024,256);
+    c.fillStyle='#fff9ec';
+    for(let i=0;i<16;i++)for(let j=0;j<3;j++){
+      c.beginPath();c.ellipse(i*64+(j===1?48:16),48+j*80,14,23,0,0,2*PI);c.fill();
+    }
+  }).map});
+  const curve=(y,r,h)=>{
+    const path=[];
+    for(let j=0;j<=16;j++){
+      const a=(j/16-.5)*PI*.91;
+      path.push(new T.Vector2(r+1.36*cos(a),y+h*.5*(1+sin(a))));
+    }
+    g.add(new T.Mesh(new T.LatheGeometry(path,64),dots));
+  };
+  const windows=(y,r,h,columns)=>{
+    const wall=new T.Mesh(new T.CylinderGeometry(r,r,h,48,1,true),facade(cream,navy,1,columns,2));
+    wall.position.y=y+h/2;g.add(wall);
+  };
+  ring(-.11,4.91,.41,navy);
+  ring(.3,4.79,.27,gold,4.43);
+  ring(.57,4.28,3.34,cream);
+  // Deep, arched cobalt bays with fanlights and gold mullions.
+  for(let j=0;j<12;j++){
+    const a=j*PI/6;
+    for(const [h,r,w,c] of [[2.43,4.28,.814,glaze],[2.41,4.34,.69,navy]]){
+      f.rod(c,at(a,r-.18,h),at(a,r+.048,h),w,w,20);
+      const p=(s,y)=>at(a+s*Math.atan(w/r),Math.hypot(r+.035,w),y);
+      f.tri(c,p(-1,.58),p(1,.58),p(-1,h));
+      f.tri(c,p(1,.58),p(-1,h),p(1,h));
+    }
+    f.rod(gold,at(a,4.435,.58),at(a,4.435,3.05),.034);
+    f.rod(cream,at(a-.156,4.46,2.36),at(a+.156,4.46,2.36),.044);
+  }
+  ring(3.42,4.52,.54,accent,5.44);ring(3.96,5.57,.19,gold);
+  curve(4.13,4.845,3.79);
+  ring(7.89,5.43,.22,cream,5.16);ring(8.11,5.17,.21,navy);
+  windows(8.32,4.62,2.47,16);
+  for(let j=0;j<16;j++)f.rod(cream,polar(j,4.65,8.26),polar(j,4.65,10.81),.076);
+  ring(10.79,5.11,.17,gold);ring(10.96,5.09,.24,cream,4.9);
+  if(small){
+    ring(11.2,4.65,1.12,accent,2.63);ring(12.32,2.77,.24,navy);
+    windows(12.56,2.48,1.84,12);ring(14.4,3.1,.23,gold);
+  }
+  const y=small?14.63:11.2,r=small?3.22:4.95,h=small?4.9:3.49;
+  const point=(j,t)=>polar(j,r*(small?1-.91*t:cos(t*1.48)),y+h*(small?t:sin(t*1.48)));
+  for(let j=0;j<16;j++)for(let i=0;i<10;i++){
+    const a=point(j,i/10),b=point(j+1,i/10),u=point(j,(i+1)/10),v=point(j+1,(i+1)/10);
+    f.tri(j%2?cream:accent,a,b,u);f.tri(j%2?cream:accent,b,v,u);
+  }
+  ring(y+h-.15,.69,.46,gold,.34);ring(y+h+.31,.067,2.13,navy);
+  f.tri(glaze,[0,y+h+2.44,0],[0,y+h+1.17,0],[2.42,y+h+2.07,-.37]);
+  ring(y+h+2.42,.17,.25,gold,.08);
+  f.finish();
+  garland(g,Array.from({length:48},(_,i)=>polar(i/3,5.57,4.03)),0xffe8b3,1.24,1.4);
+}
+
 export function town(park){
+  rotunda(park,103,78,false);
+  rotunda(park,61,-150,true);
   // Street frontage uses one scale throughout. Height comes from floors.
   const rows=[
     [55,98,0,5],[55,118,Math.PI,3],[102,98,0,1],[101,118,Math.PI,4],
@@ -337,5 +519,10 @@ export function town(park){
   }
   const towers=[[57,131,4],[72,131,6],[109,131,7],[124,131,10],[160,119,6],
     [99,-126,7],[114,-126,11],[129,-126,6],[-56,84,4],[184,68,5]];
-  towers.forEach(([x,z,n],k)=>tower(park,x,z,k,n));
+  let bell;
+  towers.forEach(([x,z,n],k)=>{
+    const chime=tower(park,x,z,k,n);
+    if(chime)bell=chime;
+  });
+  return bell;
 }

@@ -1,7 +1,7 @@
 import * as T from '../vendor/three.module.min.js';
-import { kitten,coats } from './kittens.js?v=24';
-import { Figure } from './menagerie.js?v=17';
-import { colossi } from './places.js?v=17';
+import { kitten,coats } from './kittens.js?v=25';
+import { Figure } from './menagerie.js?v=25';
+import { colossi } from './places.js?v=25';
 import { lake } from './track.js?v=13';
 const {cos,sin,PI,atan2,hypot}=Math, tau=2*PI;
 const sand=0xffdb8c,cream=0xfff5cd,ink=0x24263a,gold=0xffbb28,aqua=0x20caba,blue=0x1a678f;
@@ -47,43 +47,98 @@ function treasure(parent,x,z,turn,size){
 }
 function crashSite(parent){
   const site=node(parent,'UFO wreck',89,lake.floor,-31);
-  groundShade(site,0,0,24,21);
-  const disc=node(site,'Broken saucer',0,5.3,0);
-  disc.rotation.set(.25,-.79,-.333,'YXZ');
+  groundShade(site,0,0,33,31);
+  const disc=node(site,'Crystal saucer',0,10.4,0);
+  disc.rotation.y=-PI/4;
+  disc.scale.setScalar(1.33);
   const m=new Figure(disc);
-  const steel=0x778c9c,pearl=0xc8dcd7,red=0xc46145,slate=0x34465d,foam=0x74f5dc;
+  const steel=0x778c9c,pearl=0xc8dcd7,red=0xd83c53,slate=0x34465d,foam=0x74f5dc;
   const polar=(a,r,h)=>[sin(a)*r,h,cos(a)*r];
-  // Each radial slice is closed at both ends of the torn hull.
-  const section=[[6.3,-4.92,slate],[13,-3.43,steel],[22,-1.58,slate],
+  // A continuous annular hull with a wide open section towards the lake.
+  // The same entrance and floor triangles guide the submarine camera.
+  const profile=[[12,-4.56,ink],[16,-3.23,steel],[22,-1.58,slate],
     [23.9,-.68,red],[24,.31,ink],[23.6,.64,pearl],[21,1.49,red],
-    [12.5,4.56,pearl],[10.37,4.97,steel],[6.4,4.96,slate]];
+    [12.5,4.56,pearl],[12,4.97,steel],[12,3.96,slate],[12,3.76,foam],
+    [12,-3.49,blue],[12,-3.68,foam],[12,-4.56,slate]];
+  const section=angle=>profile.map(([r,h])=>polar(angle,r,h));
+  const glow=new Figure(disc);
   for(let j=0;j<48;j++){
     const a=tau*j/48,b=tau*(j+1)/48;
-    const severed=j<4||j>45;
-    const profile=severed?[[6.3,-4.92,slate],[10,-3.7,steel],[11.3,-1.32,ink],
-      [10.52,1.21,blue],[10.37,4.97,slate],[6.4,4.96,slate]]:section;
-    const end=ang=>profile.map(([r,h])=>polar(ang,r,h));
-    const u=end(a),v=end(b);
+    m.tri(slate,[0,-4.56,0],polar(a,12,-4.56),polar(b,12,-4.56));
+    m.tri(ink,[0,4.92,0],polar(b,12,4.92),polar(a,12,4.92));
+    if(j<4||j>=44)continue;
+    const u=section(a),v=section(b);
     for(let k=1;k<u.length;k++){
       const color=k===7&&j%4===1?0xa5bdc1:profile[k][2];
-      cloth(m,color,u[k-1],u[k],v[k],v[k-1]);
+      cloth(color===foam?glow:m,color,u[k-1],u[k],v[k],v[k-1]);
     }
-    if(severed){
-      const r=13.4+3.6*Math.abs(cos(j*2.4));
-      m.rod(steel,polar(a,9,-2.51),polar(a,r,-2.7+sin(j)*1.59),.59,.26);
-      m.rod(j%2?red:slate,polar(a,9,2.77),polar(a,r-2,.3+2.14*cos(j)),.347,.19);
-      if(j%2===0)m.rod(foam,polar(a,10.47,1.42),polar(a,11.17,1.42),.42);
-    }else{
-      if(j===4||j===45){
-        const rim=j===4?u:v;
-        for(let i=1;i<rim.length-1;i++)m.tri(slate,rim[0],rim[i],rim[i+1]);
-        for(let i=0;i<3;i++)m.rod(steel,polar(j===4?a:b,13+3*i,2.3-i*.65),polar(j===4?a:b,13+3*i,-2+i*.25),.23);
+    if(j===4||j===43){
+      const rim=j===4?u:v;
+      for(let i=1;i<rim.length-1;i++)m.tri(slate,rim[0],rim[i],rim[i+1]);
+      const angle=j===4?a:b;
+      for(let i=0;i<4;i++){
+        const r=12.1+2.64*i,y=4.24-.9*i;
+        glow.rod(i%2?cream:foam,polar(angle,r,y),polar(angle,r,-y),.176,.176,8);
       }
-      if(j%2===0)m.rod(j%6?foam:gold,polar(a,23.62,-.16),polar(a,24.19,-.16),.337,.282,9);
-      if(j%3===0)m.rod(steel,polar(a,12,4.54),polar(a,21.3,1.37),.104);
+    }
+    if(j%2===0)glow.rod(j%6?foam:gold,polar(a,23.62,-.16),polar(a,24.19,-.16),.337,.282,9);
+    if(j%3===0){
+      m.rod(steel,polar(a,12,4.54),polar(a,21.3,1.37),.104);
+      m.rod(steel,polar(a,11.84,-4.56),polar(a,11.84,4.97),.223);
     }
   }
-  m.rod(ink,[0,-5,0],[0,5,0],6.56,6.62,32);
+  // A low dais leaves a full turning circle around the luminous geode.
+  m.rod(ink,[0,-4.6,0],[0,-3.95,0],3.92,3.46,24);
+  glow.rod(foam,[0,-3.97,0],[0,-3.8,0],3.49,3.39,24);
+  m.rod(steel,[0,-3.8,0],[0,-3.62,0],3.39,3.21,24);
+  // An asymmetric milky quartz. Rotate and offset the rings independently
+  // so each broad face breaks the light at a different angle.
+  const geode=new Figure(disc);
+  const facets=[0xeafff6,0xa9d8cf,0xc9efdf,0x90cec2,0xd8eee5,0x70b9af,0xebfff9];
+  function crystal(x,y,z,r,h,turn){
+    const rings=[[0,.47,0,0,0],[.24,.69,.05,-.08,.24],[.46,1,0,.02,-.11],
+      [.713,.72,.045,-.16,.23],[.909,.44,-.099,-.07,-.12]];
+    const sections=rings.map(([t,rad,u,v,a],k)=>Array.from({length:7},(_,i)=>{
+      const b=i*tau/7+turn+a;
+      const reach=r*rad*(1+.121*sin(i*3.19+turn+k*4.26));
+      return [x+r*u+reach*sin(b),y+h*(t+(k?.059*sin(i*4.7+k+turn):0)),z+r*v+reach*cos(b)];
+    }));
+    for(let i=0;i<7;i++){
+      const j=(i+1)%7;
+      for(let k=1;k<sections.length;k++){
+        const a=sections[k-1],b=sections[k];
+        geode.tri(facets[(i*3+k*2)%7],a[i],a[j],b[i]);
+        geode.tri(facets[(i*2+k+2)%7],a[j],b[j],b[i]);
+      }
+      geode.tri(facets[i%3],sections[4][i],sections[4][j],[x+.098*r,y+h,z-.18*r]);
+    }
+  }
+  crystal(0,-3.65,0,2.54,7.53,.14);
+  for(let j=0;j<7;j++){
+    const a=j*2.55;
+    crystal(1.82*sin(a),-3.66,1.83*cos(a),.42+.23*sin(a),.69+.47*cos(4*a),a);
+  }
+  geode.finish();
+  const quartz=disc.children.at(-1);
+  quartz.name='Sea glass';
+  quartz.material=new T.MeshPhongMaterial({vertexColors:true,flatShading:true,
+    specular:0xd8ffef,shininess:23,emissive:0x84bfb2,emissiveIntensity:.46,side:T.DoubleSide});
+  // A soft core of light at the waist, inside the facets.
+  const xyz=quartz.geometry.attributes.position,colors=quartz.geometry.attributes.color;
+  const core=new T.Color(0x58b5aa);
+  for(let i=0;i<xyz.count;i++){
+    const a=.57*Math.exp(-((xyz.getY(i)+.21)**2)*.41);
+    const tint=new T.Color().fromBufferAttribute(colors,i).lerp(core,a);
+    colors.setXYZ(i,tint.r,tint.g,tint.b);
+  }
+  glow.finish().children.at(-1).material=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide});
+  const canvas=document.createElement('canvas');canvas.width=canvas.height=96;
+  const ctx=canvas.getContext('2d'),fade=ctx.createRadialGradient(48,48,0,48,48,48);
+  fade.addColorStop(0,'#ffffff');fade.addColorStop(.29,'#ffffff80');fade.addColorStop(1,'#ffffff00');
+  ctx.fillStyle=fade;ctx.fillRect(0,0,96,96);
+  const light=new T.Sprite(new T.SpriteMaterial({map:new T.CanvasTexture(canvas),color:0x98f5db,
+    opacity:.43,depthWrite:false,transparent:true,blending:T.AdditiveBlending}));
+  light.position.set(0,.13,0);light.scale.set(12,13,1);disc.add(light);
   for(const [y,y2,r,r2,c] of [[4.96,5.51,10.17,10.24,red],[5.5,6.26,9.86,9.24,slate],
     [6.25,9.42,9.08,7.68,0x247497],[9.41,11.4,7.71,5.39,0x499daf],[11.39,12.27,5.41,2.81,0x78b5ba],
     [12.26,12.59,2.87,2.3,pearl]])m.rod(c,[0,y,0],[0,y2,0],r,r2,32);
@@ -101,7 +156,7 @@ function crashSite(parent){
   m.rod(red,[-4.73,16.08,.23],[-3.98,15.996,.183],.67,.56,10);
   m.finish();
   // A sheared-off turbine and a curled section of the outer rim on the sand.
-  const pod=node(site,'Detached ion drive',-7,2.24,17);
+  const pod=node(site,'Detached ion drive',4,2.33,29);
   pod.rotation.set(-.18,-.63,.13);
   const f=new Figure(pod);
   for(const [z,z2,r,r2,c] of [[-5,1,2.34,3,steel],[.98,1.52,3.28,3.26,red],[1.51,2.01,2.97,3.1,pearl],
@@ -111,7 +166,7 @@ function crashSite(parent){
     f.rod(steel,[sin(a),cos(a),2.16],[2.51*sin(a+.25),2.51*cos(a+.25),2.24],.093,.32,6);
   }
   f.finish();
-  const panel=node(site,'Rim fragment',-20,1,8);
+  const panel=node(site,'Rim fragment',-31,1,7);
   panel.rotation.set(-.35,-.61,-.23);
   const skin=new Figure(panel);
   skin.block(pearl,0,0,0,9.7,1.9,4.26,.33);
@@ -172,30 +227,19 @@ function seaKing(site){
     for(let j=-1;j<=1;j++)m.block(pale,s*2.824,y+.214*j,2.537,.686,.198,.247,.32);
     m.rod(hair,[s*.826,9.44,0],[s*1.407,7.56,-.24],.646,.59,9);
   }
-  // The upper planes of the face catch the light above recessed lids.
-  m.form(pale,0,0,.498,[[7.73,1.18,1.443,.091],[8.46,1.89,1.844,.083],
-    [8.89,2.114,1.982],[9.93,1.989,1.917],[10.32,1.476,1.57]],.42);
+  // An absent-minded stare and a small round mouth carved into the beard.
+  m.form(pale,0,0,.51,[[7.73,1.28,1.46],[8.38,2.13,1.88],[8.98,2.22,2.03],[9.93,2.06,1.96]],.32);
+  m.form(beard,0,0,1.02,[[6.8,.52,.65,.45],[7.18,1.55,1.08,.32],
+    [7.96,2.34,1.29,.11],[8.52,2.09,1.13,.02]],.46);
   for(const s of sides){
-    m.rod(shadow,[s*.195,8.956,1.548],[s*.813,9.043,1.392],.108,.065,7);
-    m.rod(jade,[s*.238,8.927,1.557],[s*.721,8.989,1.51],.048,.056,7);
-    m.rod(pale,[s*.058,9.084,1.467],[s*.862,9.224,1.373],.178,.121,7);
-    m.rod(jade,[s*.347,8.594,1.432],[s*.823,8.784,1.359],.143,.153,7);
-    m.rod(hair,[s*.072,8.384,1.783],[s*.828,8.077,1.591],.145,.088);
-    for(let j=0;j<4;j++){
-      const x=s*(.173+.266*j),h=6.5+.29*j;
-      const a=[x,8.203+.127*j,1.381-.103*j],b=[x+s*.085,7.768+.148*j,1.787-.114*j];
-      const c=[x-s*.051,h+.44,1.842-.103*j],d=[x*.8+s*.153,h,1.78-.118*j];
-      m.rod(j%2?hair:beard,a,b,.29,.238);
-      m.rod(beard,b,c,.241,.172);
-      m.rod(hair,c,d,.178,.041);
-      const u=s*(1.019+.16*j),z=.934-.296*j;
-      m.rod(hair,[s*.747,9.897,z],[u,9.19,z],.297,.336);
-      m.rod(j%2?beard:hair,[u,9.263,z],[u+s*.193,8.28,z+.19],.315,.258);
-      m.rod(hair,[u+s*.193,8.33,z+.19],[u+s*.53,7.58,z-.124],.264,.096);
-    }
+    const x=s*.53,y=9.01+s*.044;
+    m.rod(jade,[x,y,1.43],[x,y,1.55],.29,.255,16);
+    m.rod(shadow,[x-.05,y+.014,1.54],[x-.05,y+.014,1.59],.112,.107,12);
+    m.rod(hair,[s*.075,8.35,1.69],[s*.79,8.26+s*.076,1.64],.19,.103,9);
+    m.rod(hair,[s*1.028,9.65,.43],[s*1.34,8.02,.22],.439,.58,10);
   }
-  m.form(pale,0,0,1.544,[[8.402,.324,.34,.161],[8.521,.467,.465,.114],[9.188,.236,.351]],.32);
-  m.block(shadow,0,8.128,1.696,.71,.069,.137,.3);
+  m.block(pale,0,8.69,1.685,.48,.59,.62,.54);
+  m.rod(shadow,[.06,7.98,1.71],[.06,7.98,1.82],.161,.138,12);
   m.rod(bronze,[0,9.694,.377],[0,10.012,.377],1.465,1.507,16);
   m.rod(rim,[0,9.686,.377],[0,9.766,.377],1.489,1.49,16);
   for(let j=-5;j<=5;j++){
@@ -236,13 +280,26 @@ function sanctum(parent) {
     for(const y of [5,5.6,h-.34,h+.16])f.rod(y===5||y===h+.16?deep:gold,[x,y,z],[x,y+.333,z],1.235,1.235,12);
     f.box(stone,x,h+.69,z,2.9,.64,2.9);
   }
-  for(const [y,w,h,c] of [[17.97,30,2,deep],[18.61,31,.52,gold],[19.04,32,.46,stone]])
-    f.box(c,0,y,0,w,h,15.3);
+  // A single stepped cornice. The frieze, gold trim and stone lip share
+  // edges so no two colours compete for the same depth on either face.
+  const rim=(y,x,z)=>[[-x,y,z],[-x,y,-z],[x,y,-z],[x,y,z]];
+  let edge=rim(16.97,15,7.65);
+  cloth(f,deep,...edge);
+  for(const [y,x,z,c] of [
+    [18.35,15,7.65,deep],
+    [18.35,15.5,7.78,gold],[18.81,15.5,7.78,gold],
+    [18.81,16,7.93,stone],[19.27,16,7.93,stone]
+  ]){
+    const next=rim(y,x,z);
+    f.join(c,edge,next);
+    edge=next;
+  }
+  cloth(f,stone,...edge.reverse());
   for(const s of sides){
     f.tri(stone,[-15,19,7.45*s],[15,19,7.45*s],[0,25,7.45*s]);
     cloth(f,deep,[s*16,19,8],[s*16,19,-8],[0,25,-8],[0,25,8]);
     f.rod(stone,[s*16,19,8],[0,25,8],.41);
-    for(let k=0;k<6;k++)f.box(gold,s*(2+k*2.14),17.9,7.72,.9,.79,.28);
+    for(let k=0;k<6;k++)f.box(gold,s*(2+k*2.14),17.66,7.72,.9,.79,.28);
   }
   f.rod(gold,[0,21.45,7.43],[0,21.45,7.88],2.1,2.1,16);
   f.rod(aqua,[0,21.45,7.91],[0,21.45,8.17],1.51,1.51,12);
@@ -320,6 +377,47 @@ function whale(g) {
   }
   l.finish();m.finish();
   return t=>{tail.rotation.x=.39*sin(t*1.8);for(const {fin,s} of fins)fin.rotation.z=s*.233*cos(t*1.4);};
+}
+
+// Rounded paddle tail, paired flippers and a divided, bristled muzzle.
+function manatee(g,k){
+  const back=k===8?0x819895:0x839599,fin=0x72898e,mouth=0x536970;
+  const m=new Figure(g);
+  m.plumage(back,[[-2.1,-.035,.27,.21],[-1.68,0,.478,.41],[-1.24,.02,.636,.636],
+    [-.6,.02,.781,.771],[.07,0,.807,.812],[.69,0,.776,.773],[1.08,.05,.675,.699],
+    [1.43,.13,.567,.556],[1.71,.15,.532,.521],[1.98,.146,.49,.476],
+    [2.23,.06,.428,.377],[2.4,-.029,.35,.25],[2.51,-.079,.226,.157]],false,20);
+  const flippers=[];
+  m.plumage(mouth,[[1.96,-.21,.34,.17],[2.31,-.325,.383,.175],
+    [2.54,-.35,.301,.103],[2.625,-.32,.151,.059]]);
+  for(const s of sides){
+    m.plumage(0x9eaeac,[[2.06,-.126,.223,.154,s*.196],[2.26,-.084,.268,.241,s*.199],
+      [2.47,-.099,.262,.219,s*.204],[2.638,-.142,.193,.154,s*.17],
+      [2.698,-.173,.092,.077,s*.139]],false,14);
+    m.rod(0x24383c,[.471*s,.182,1.979],[s*.507,.182,1.998],.049,.044,10);
+    m.rod(mouth,[s*.129,.105,2.487],[s*.13,.154,2.52],.052,.039,10);
+    for(let j=0;j<5;j++){
+      const u=.164+.044*j;
+      m.rod(0xd4d9c8,[s*u,-.11-.029*(j%2),2.63-.014*j],
+        [s*(u+.056),-.165-.037*(j%2),2.747-.021*j],.009,.004,4);
+    }
+    const finRoot=node(g,'Fore flipper',s*.596,-.132,1.181);
+    const blade=new Figure(finRoot);
+    blade.plumage(fin,[[-.931,-.647,.056,.093,s*.56],[-.864,-.59,.116,.214,s*.52],
+      [-.665,-.447,.123,.288,.472*s],[-.341,-.21,.123,.25,.286*s],
+      [-.15,-.08,.174,.201,.151*s],[.087,0,.115,.16,0]],true);
+    blade.finish();flippers.push(finRoot);
+  }
+  m.finish();
+  const tail=node(g,'Paddle',0,-.027,-1.86),paddle=new Figure(tail);
+  paddle.plumage(fin,[[-1.71,-.026,.094,.025],[-1.644,-.014,.352,.043],
+    [-1.47,0,.573,.089],[-1.22,0,.72,.118],[-.933,0,.733,.123],
+    [-.63,0,.607,.131],[-.34,0,.377,.147],[-.14,0,.281,.195],[.07,0,.275,.154]],false,18);
+  paddle.finish();
+  return t=>{
+    tail.rotation.x=.318*sin(2.08*t);
+    flippers.forEach((f,i)=>f.rotation.x=.15+.35*sin(1.48*t+.7*i));
+  };
 }
 
 function turtle(g){
@@ -455,9 +553,31 @@ function penguin(g){
 // Each path has a home depth. A nearby sub or coaster pushes swimmers
 // off that path. The offset decays more slowly than the escape stroke.
 export function oceanLife(root){
-  const flows=[];
+  const flows=[],whales=[];
+  // A yaw-aligned wake, wide enough for the paddling fins and sweeping
+  // flukes. Choose the passing side from home depth so it stays stable
+  // even when a swimmer and the whale are bobbing at the same depth.
+  function clearWhales(p,home,span,height){
+    for(const w of whales){
+      const dx=p.x-w.position.x,dz=p.z-w.position.z,s=w.scale.x;
+      if(dx*dx+dz*dz>(17*s+span+12)**2)continue;
+      const x=Math.abs(dx*w.cos-dz*w.sin),z=dx*w.sin+dz*w.cos;
+      const gap=Math.min(
+        Math.max(x-3.26*s,z-9.58*s,-8.9*s-z),
+        Math.max(x-6.48*s,z-3.35*s,-3.64*s-z),
+        Math.max(x-5.24*s,z+7.8*s,-14.54*s-z)
+      )-span;
+      if(gap>=12)continue;
+      const side=home>-22?1:-1;
+      const room=(4.36+.89*T.MathUtils.smoothstep(-z/s,6,9))*s+height+.45;
+      const intrusion=room-side*(p.y-w.position.y);
+      if(intrusion>0)p.y+=side*intrusion*(1-T.MathUtils.smootherstep(gap,0,12));
+    }
+  }
   function cruise(name,build,x,y,z,rx,rz,size,rate,k,r){
     const g=node(root,name);g.scale.setScalar(size);
+    const large=build===whale;
+    if(large)whales.push(g);
     const wag=build(g,k),base=new T.Vector3(),offset=new T.Vector3(),ahead=new T.Vector3();
     flows.push((t,dt,p)=>{
       const a=t*rate+k*2.4;
@@ -466,12 +586,19 @@ export function oceanLife(root){
       escape(base,offset,p,r,dt,k);
       g.position.copy(base).add(offset);
       g.rotation.set(-.12*cos(a*2.69),atan2(ahead.x,ahead.z),.114*sin(a),'YXZ');
+      if(large){
+        g.sin=sin(g.rotation.y);g.cos=cos(g.rotation.y);
+        g.position.y=T.MathUtils.clamp(g.position.y,-38,-27);
+      }else clearWhales(g.position,y,size*(build===grouper?3.6:build===penguin?1.4:3),size*(build===grouper?1.83:1.54));
       wag(t+k+.17*offset.length());
     });
   }
   cruise('Blue whale',whale,37,-28,81,40,14,2.38,.146,1,25);
   cruise('Fin whale',whale,112,-29,-70,53,12,2.76,.103,2,27);
   cruise('Blue whale',whale,-51,-32,-7,13,51,2.24,.135,5,24);
+  cruise('Manatee',manatee,106,-29,20,15,10,1.44,.144,8,8.3);
+  cruise('Manatee calf',manatee,106,-30.4,20,12,7.15,.929,.144,7.88,7.8);
+  cruise('Manatee',manatee,132,-24,17,8,16,1.26,.125,12,8.1);
   for(const [i,p] of [[109,-28,12],[43,-34,32],[81,-24,-22],[9,-27,38],[131,-35,39],
     [15,-34,-27],[59,-31,-45],[93,-21,27],[134,-36,-34],[22,-29,102]].entries())
     cruise('Green turtle',turtle,...p,8,7,1.45+i%3*.39,.24,i,8);
@@ -486,7 +613,7 @@ export function oceanLife(root){
       cruise('Diving penguin',penguin,x,y-1.48*(i%3),z,14+3.24*(i%2),9+3.11*(i%2),1.07+.13*(i%3),.39,k,6.2);
     }
   }
-  return (t,dt,p)=>{for(const flow of flows)flow(t,dt,p);};
+  return {clearWhales,moveLife(t,dt,p){for(const flow of flows)flow(t,dt,p);}};
 }
 export function escape(base,off,p,r,dt,k){
   const dx=base.x-p.x,dy=base.y-p.y,dz=base.z-p.z;

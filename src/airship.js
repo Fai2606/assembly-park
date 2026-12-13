@@ -1,5 +1,6 @@
 import * as T from '../vendor/three.module.min.js';
-import { Figure } from './menagerie.js?v=17';
+import { circusAnimal } from './control-room.js?v=25';
+import { Figure } from './menagerie.js?v=25';
 import { garland } from './nightlights.js?v=13';
 
 const {PI,cos,sin}=Math;
@@ -9,7 +10,7 @@ const navy=0x254657,green=0x275c9b,red=0xe94457,cream=0xfff7e1,gold=0xffdb35;
 // directly on the hull, including the two narrow bands at the stern.
 export function airship(parent){
   const ship=new T.Group();ship.name='Park airship';parent.add(ship);
-  ship.scale.setScalar(1.1);
+  ship.scale.setScalar(1.32);
   const f=new Figure(ship);
   const rings=[[-24,.65],[-22,2.74],[-19,4.34],[-16,5.72],[-15.4,5.93],
     [-14.1,6.36],[-13.6,6.51],[-9,7.58],[-3,8.16],[5,8.3],[11,7.97],
@@ -42,14 +43,39 @@ export function airship(parent){
     }
   }
   // Suspended passenger cabin with a wraparound windscreen.
-  f.form(navy,0,0,2,[[-12.6,2.57,8.21],[-11.69,4.23,11],[-9.47,4.27,11.74],[-9.14,4.74,12]],.33);
+  f.form(navy,0,0,2,[[-12.6,2.57,8.21],[-11.69,4.23,11.48],[-11.26,4.27,11.68]],.19);
+  const glass=new Figure(ship),passengers=[];
+  const frame=[[2.12,-2.73],[2.12,6.73],[1.61,7.79],[-1.61,7.79],
+    [-2.12,6.73],[-2.12,-2.73],[-1.61,-3.79],[1.61,-3.79]];
+  const panel=y=>frame.map(([x,z])=>[x,y,z]);
+  glass.join(0xc6f9ff,panel(-11.26),panel(-9.36));
+  const windows=glass.finish().children.at(-1);
+  windows.name='Gondola glass';
+  windows.material=new T.MeshBasicMaterial({color:0xaeecff,transparent:true,opacity:.122,
+    depthWrite:false,side:T.DoubleSide});
+  windows.material.forceSinglePass=true;
+  for(const [x,z] of frame)f.rod(navy,[x,-11.32,z],[x,-9.28,z],.095,.095,8);
+  f.block(cream,0,-11.245,2,4.26,.092,11.62,.18);
+  f.block(navy,0,-9.393,2,4.385,.131,11.65,.18);
+  const cast=['Lion','Monkey','Bear','Elephant','Monkey'];
   f.block(cream,0,-9.15,2,4.74,.46,12,.23);
   f.block(gold,0,-11.73,2,4.27,.53,10.42,.24);
   const rotors=[];
   for(const s of [-1,1]){
     for(const z of [-2,6])f.rod(navy,[s*1.5,-9.13,z],[s*3,-6.55,z],.17);
-    for(let i=0;i<6;i++)f.box(0x9dd4ce,s*2.14,-10.48,-1.04+i*1.24,.11,1.27,.97);
-    f.rod(navy,[s*1.88,-10.75,0],[s*5.18,-9.74,-1.67],.24);
+    for(let i=0;i<cast.length;i++){
+      const z=2+(i-2)*1.892;
+      if(i)f.box(navy,s*2.12,-10.34,z-.946,.151,1.92,.118);
+      const seat=new T.Group();ship.add(seat);
+      seat.position.set(s*1.135,-11.195,z);seat.rotation.y=s*PI/2;
+      const kind=cast[s<0?i:cast.length-1-i];
+      seat.scale.setScalar(kind==='Lion'?.53:kind==='Bear'?.567:.547);
+      f.block(red,s*.658,-10.76,z,.18,.92,.87,.29);
+      const seatHeight=kind==='Bear'?.305:.199;
+      f.block(red,s*1.06,-11.195+seatHeight/2,z,.729,seatHeight,.87);
+      passengers.push(circusAnimal(seat,kind,s<0,true));
+    }
+    f.rod(navy,[s*1.88,-11.65,-1.77],[s*5.18,-9.74,-1.67],.212);
     f.rod(red,[s*5.23,-9.74,-3.26],[s*5.23,-9.74,-.22],.78,1.06,10);
     f.rod(cream,[s*5.23,-9.74,-.25],[s*5.23,-9.74,.76],1.06,.37,10);
     const rotor=new T.Group();ship.add(rotor);rotors.push(rotor);
@@ -62,10 +88,72 @@ export function airship(parent){
   f.finish();
   garland(ship,[[0,0,23.52],[0,10.8,-23.4],[-10.8,0,-23.4],[10.8,0,-23.4]],
     [0xffd780,0xff6245,0x56ffd2,0xff6245],4.1);
-  return time=>{
+  // In ship space, a section through the envelope is a piecewise linear
+  // profile. Use its slope for glancing impacts around the nose and stern.
+  const local=new T.Vector3(),inverse=new T.Matrix4(),near=new T.Vector3();
+  const cabin=new T.Box3(new T.Vector3(-2.37,-12.6,-4),new T.Vector3(2.37,-8.92,8));
+  const fins=[];
+  for(let i=0;i<4;i++){
+    const point=(y,z)=>new T.Vector3(y*sin(i*PI/2),y*cos(i*PI/2),z);
+    const edge=[point(1,-23),point(1,-12),point(8.6,-19.7),point(10.8,-22.4),point(10.8,-25)];
+    for(let j=2;j<edge.length;j++)fins.push(new T.Triangle(edge[0],edge[j-1],edge[j]));
+  }
+  function contact(point,radius,normal){
+    if(point.distanceToSquared(ship.position)>1600)return 0;
+    local.copy(point).applyMatrix4(inverse);
+    const {x,y,z}=local,r=radius/ship.scale.x;
+    if(Math.abs(x)>11+r||y>11+r||y< -13-r||z>23.6+r||z< -25-r)return 0;
+    let depth=0;
+    const d=Math.hypot(x,y);
+    for(let i=1;i<rings.length;i++){
+      const [a,u]=rings[i-1],[b,v]=rings[i];
+      if(z<a||z>b)continue;
+      const slope=(v-u)/(b-a);
+      depth=r+(u+slope*(z-a)-d)/Math.hypot(1,slope);
+      if(depth>0)normal.set(d?x/d:0,d?y/d:1,-slope);
+      break;
+    }
+    function round(pad){
+      const gap=local.distanceTo(near);
+      if(gap>0&&pad+r-gap>depth){
+        normal.subVectors(local,near);depth=pad+r-gap;
+      }
+    }
+    if(z>20){near.set(0,0,T.MathUtils.clamp(z,22,23.15));round(1.81-.99*(near.z-22));}
+    if(z< -23.5){near.set(0,0,-24);round(.65);}
+    if(z< -11)for(const fin of fins){
+      fin.closestPointToPoint(local,near);round(.27);
+    }
+    if(y< -7){
+      cabin.clampPoint(local,near);
+      if(local.equals(near)){
+        // The gondola can sweep over a stationary bird during a view change.
+        let gap=Infinity;
+        for(const axis of ['x','y','z'])for(const sign of [-1,1]){
+          const d=sign*((sign<0?cabin.min:cabin.max)[axis]-local[axis]);
+          if(d<gap){gap=d;normal.set(0,0,0)[axis]=sign;}
+        }
+        depth=r+gap;
+      }else round(0);
+      for(const side of [-1,1]){
+        near.set(side*5.23,-9.74,T.MathUtils.clamp(z,-3.4,.1));round(1.05);
+        const reach=Math.max(1,Math.hypot(x-side*5.23,y+9.74)/2.72);
+        near.set(side*5.23+(x-side*5.23)/reach,-9.74+(y+9.74)/reach,-3.49);round(.23);
+      }
+    }
+    if(depth<=0)return 0;
+    normal.transformDirection(ship.matrixWorld);
+    return depth*ship.scale.x;
+  }
+  function update(time){
     const a=.78+time*PI/90;
     ship.position.set(61+134*cos(a),107+4*sin(a*3),109*sin(a));
     ship.rotation.set(-.023*cos(a*3),Math.atan2(-134*sin(a),109*cos(a)),.045*sin(a*2),'YXZ');
     rotors.forEach((r,i)=>r.rotation.z=(i?1:-1)*time*9.1);
-  };
+    passengers.forEach((pose,i)=>pose(time+2.1*i));
+    ship.updateWorldMatrix(true,false);
+    inverse.copy(ship.matrixWorld).invert();
+  }
+  update(0);
+  return {update,contact};
 }

@@ -15,16 +15,16 @@
   font-style:normal;
   font-display:block;
 }
-body, #preloader {background:#060e10}
+body, #preloader {background:#fff}
 #preloader {
   position:absolute;inset:0;z-index:16;display:grid;place-items:center;
-  color:#fff9df;cursor:progress;
+  color:#173353;cursor:progress;
 }
 .loading-mark {
   display:grid;justify-items:center;gap:14px;
   text-transform:uppercase;font-size:10px;letter-spacing:.26em;
 }
-.loading-mark svg {width:60px;color:#a2ddff}
+.loading-mark svg {width:60px;color:#1c518f}
 .loading-mark svg > g {transform-origin:36px 34px;animation:loading-turn 3.6s linear infinite}
 @keyframes loading-turn {to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion: reduce) {
@@ -33,7 +33,7 @@ body, #preloader {background:#060e10}
 #ride:has(#fallback:not([hidden]),noscript .fallback) :is(#preloader,#opening) {display:none}
 #opening {
   position:absolute;inset:0;z-index:15;display:grid;place-items:center;
-  pointer-events:none;white-space:nowrap;
+  pointer-events:auto;touch-action:none;user-select:none;white-space:nowrap;
   font:400 min(25vw,26vh)/.84 "Eyescream Display",serif;
   font-variation-settings:"wght" 400;
   text-align:center;letter-spacing:-.034em;
@@ -84,7 +84,26 @@ button:focus-visible, .viewport:focus-visible { outline: 3px solid #ffe268; outl
 .fallback button { background: transparent; padding: 0 2px; font-weight: 700; text-decoration: underline; }
 #roam {cursor:crosshair}
 [data-view=cat] #roam {cursor:pointer}
+#roam.over-sphere {cursor:pointer}
 #roam.panning {cursor:grabbing}
+#touch-actions {
+  position:absolute;right:max(14px,env(safe-area-inset-right));
+  bottom:max(19px,env(safe-area-inset-bottom));z-index:2;
+  display:flex;gap:8px;
+}
+#ride:has(#opening) #touch-actions,#ride:has(#views[aria-expanded=true]) #touch-actions {visibility:hidden}
+#touch-actions button {
+  display:grid;place-items:center;width:46px;height:46px;
+  background:var(--glass);color:white;border-radius:50%;
+  touch-action:none;user-select:none;-webkit-touch-callout:none;
+}
+#touch-actions button:active {background:#ffe268;color:#133257}
+#touch-actions #summon {background:#ffe268;color:#133257}
+#touch-actions svg {
+  fill:none;width:24px;height:24px;stroke:currentColor;stroke-width:1.85;
+  stroke-linecap:round;stroke-linejoin:round;pointer-events:none;
+}
+@media(max-width:389px){#touch-actions {flex-direction:column}}
 #thumbpad {
   position:fixed;z-index:5;pointer-events:none;width:102px;height:102px;
   margin:-51px;border:1.5px solid #ffffffa6;border-radius:50%;
@@ -105,7 +124,7 @@ button:focus-visible, .viewport:focus-visible { outline: 3px solid #ffe268; outl
   text-shadow:none;
   user-select:none;pointer-events:none;
 }
-.topbar:has(#moon[aria-pressed=true]) .park-logo {color:#fff}
+.in-observatory .park-logo, .topbar:has(#moon[aria-pressed=true]) .park-logo {color:#fff}
 @keyframes reveal-controls {from{opacity:0}to{opacity:1}}
 @media (prefers-reduced-motion:no-preference){
   #ride:not(:has(#opening)) :is(.topbar,#hints){animation:reveal-controls .32s ease-out}
@@ -133,6 +152,7 @@ button:focus-visible, .viewport:focus-visible { outline: 3px solid #ffe268; outl
   --centre:calc(var(--disc)/2 + (100% - var(--disc))*var(--phase));
   position:relative;isolation:isolate;justify-content:space-between;
   width:calc(2*var(--disc) + 6px);border-radius:30px;
+  max-width:var(--span);max-height:var(--span);
   touch-action:none;user-select:none;-webkit-touch-callout:none;
   transition:width .18s ease-out,height .18s ease-out;
 }
@@ -156,9 +176,10 @@ button:focus-visible, .viewport:focus-visible { outline: 3px solid #ffe268; outl
 #park-hour {
   position:absolute;top:calc(100% + 6px);left:calc(3px + var(--disc)/2 + (100% - 6px - var(--disc))*var(--phase));
   transform:translateX(-50%);color:white;background:var(--glass);border-radius:14px;
-  font:600 13px/1.1 "Helvetica Neue",Arial,sans-serif;font-variant-numeric:tabular-nums;
+  font:600 13px/1.1 "Helvetica Neue",Arial,sans-serif;white-space:nowrap;
   padding:6px 10px;pointer-events:none;opacity:0;transition:opacity .15s;
 }
+#park-hour::after {content:" ↔"}
 .day-control.adjusting #park-hour,.day-control:has(:focus-visible) #park-hour {opacity:1}
 @media(hover:hover){.day-control:hover #park-hour{opacity:1}}
 @media(prefers-reduced-motion:reduce){.day-control,#park-hour{transition:none}}
@@ -168,6 +189,15 @@ button:focus-visible, .viewport:focus-visible { outline: 3px solid #ffe268; outl
   gap:3px;width:max-content;border-radius:26px;
 }
 #view-list button {width:var(--disc);height:var(--disc);flex:none}
+#view-list {clip-path:inset(0 round 26px)}
+#view-list[inert] {
+  clip-path:inset(var(--reveal-from,0 0 0 calc(100% - 50px)) round 26px);
+  opacity:0;visibility:hidden;pointer-events:none;
+}
+@media(prefers-reduced-motion:no-preference){
+  #view-list {transition:clip-path .24s cubic-bezier(.2,.75,.25,1),opacity .18s}
+  #view-list[inert] {transition:clip-path .2s ease-in,opacity .14s .06s,visibility 0s .2s}
+}
 #view-list svg,#views svg {width:var(--glyph,24px);height:var(--glyph,24px)}
 #view-onboard svg {width:calc(var(--glyph,24px) + 4px);height:calc(var(--glyph,24px) + 4px)}
 /* Keep the wordmark clear when the extra coaster controls are visible. */
@@ -193,6 +223,7 @@ button:focus-visible, .viewport:focus-visible { outline: 3px solid #ffe268; outl
 @media(max-width:720px),(pointer:coarse) and (max-width:1024px){
   .day-control,#view-list,.day-control button,.clock-ink {flex-direction:column}
   #view-list {
+    --reveal-from:0 0 calc(100% - 44px) 0;
     top:calc(100% + 8px);right:0;align-items:center;max-height:calc(100dvh - 91px);
     overflow-y:auto;scrollbar-width:none;
   }
@@ -206,6 +237,7 @@ button:focus-visible, .viewport:focus-visible { outline: 3px solid #ffe268; outl
     align-items:center;
   }
   .clock-ink {clip-path:circle(calc(var(--disc)/2) at 50% var(--centre))}
+  #park-hour::after {content:" ↕"}
   #park-hour {
     left:calc(100% + 6px);top:calc(3px + var(--disc)/2 + (100% - 6px - var(--disc))*var(--phase));
     transform:translateY(-50%);

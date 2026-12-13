@@ -1,5 +1,5 @@
 import * as T from '../vendor/three.module.min.js';
-import { Figure } from './menagerie.js?v=17';
+import { Figure } from './menagerie.js?v=25';
 
 const {lerp}=T.MathUtils;
 const {sin,cos,PI}=Math;
@@ -17,7 +17,7 @@ export function joint(parent,x=0,y=0,z=0){
   g.position.set(x,y,z);parent.add(g);return g;
 }
 // One face for walkers, swimmers and riders. Local +Z points towards the nose.
-function catHead(body,index,y,z){
+export function catHead(body,index,y,z){
   const [,fur,mark]=coats[index];
   const tabby=index===0||index===3,point=index===4,patch=index===2;
   const head=joint(body,0,y,z),face=new Figure(head);

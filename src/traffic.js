@@ -1,7 +1,7 @@
-import { streamliner,comet,isetta } from './garage.js?v=17';
+import { streamliner,comet,isetta } from './garage.js?v=25';
 import * as T from '../vendor/three.module.min.js';
-import { Figure,balancingElephant,balancingBear,polarCoat } from './menagerie.js?v=24';
-import { roadPoint, lawn, segments, da, landHeight } from './land.js?v=17';
+import { Figure,balancingElephant,balancingBear,polarCoat } from './menagerie.js?v=25';
+import { roadPoint, lawn, segments, da, landHeight } from './land.js?v=25';
 
 const {sin,cos,PI}=Math;
 const {damp,clamp}=T.MathUtils;
@@ -384,32 +384,32 @@ export function makeRover(scene){
   const car=group(scene);car.name='Meadow roadster';
   const bodies=Array.from({length:4},()=>group(car));
   const m=new Figure(bodies[0]);
-  const red=0xbe604b,ochre=0xb87a43,brass=0xe3ab59,teal=0x4b8b84,gold=0xd9a251;
-  const glass=0x3d6579,ice=0xf4e8d4,tyre=0x364456;
+  const red=0xe93f58,blue=0x1c60b9,gold=0xffe047;
+  const glass=0x305e85,ice=0xfffbee,tyre=0x1c3455;
   m.form(tyre,0,0,0,[[.19,1.02,1.92],[.35,1.72,2.55],[.61,1.73,2.54]],.35);
-  m.outline(gold,[[-1.45,.52,.76,.815],[-1.33,.367,.91,1.42],[-.83,.289,1.012,1.717],
+  m.outline(blue,[[-1.45,.52,.76,.815],[-1.33,.367,.91,1.42],[-.83,.289,1.012,1.717],
     [.585,.287,1.06,1.796],[1.236,.37,.91,1.541],[1.382,.525,.801,1.035]],.306);
-  m.form(red,0,.844,.082,[[0,1.68,2.28],[.16,1.54,2.057],[.218,1.46,1.895]],.296);
+  m.form(gold,0,.844,.082,[[0,1.68,2.28],[.16,1.54,2.057],[.218,1.46,1.895]],.296);
   m.form(glass,0,1.024,.091,[[0,1.463,1.91],[.336,1.368,1.604],[.572,1.087,1.311]],.284);
   m.form(ice,0,1.558,.117,[[0,1.251,1.511],[.099,1.154,1.43],[.179,.781,1.134]],.283);
   for(const s of sides) {
     m.rod(ice,[.717*s,1.033,.045],[.555*s,1.618,.037],.041);
     for(const k of sides) {
-      m.rod(red,[s*.556,1.02,.132+k*.922],[s*.39,1.598,.109+k*.646],.052);
-      m.rod(brass,[s*.48,1.04,.123+k*.937],[s*.33,1.541,.117+k*.697],.018);
+      m.rod(gold,[s*.556,1.02,.132+k*.922],[s*.39,1.598,.109+k*.646],.052);
+      m.rod(ice,[s*.48,1.04,.123+k*.937],[s*.33,1.541,.117+k*.697],.018);
       m.rod(tyre,[.577*s,.753,k*1.188],[.589*s,.753,k*1.324],.161,.158,14);
-      m.rod(k>0?0xff4c2d:ice,[.589*s,.753,k*1.32],[.589*s,.753,k*1.352],.113,.111,14);
+      m.rod(k>0?red:ice,[.589*s,.753,k*1.32],[.589*s,.753,k*1.352],.113,.111,14);
     }
     m.rod(tyre,[s*.786,.704,-.046],[s*.903,.704,-.046],.22,.22,16);
     m.rod(ice,[s*.903,.704,-.046],[s*.925,.704,-.046],.172,.169,16);
-    m.rod(teal,[s*.925,.704,-.046],[s*.931,.704,-.046],.121,.121,16);
-    for(let j=0;j<5;j++)m.rod(ochre,[s*.804,.9,j*.28-.552],[s*.836,.9,j*.28-.552],.031);
+    m.rod(blue,[s*.925,.704,-.046],[s*.931,.704,-.046],.121,.121,16);
+    for(let j=0;j<5;j++)m.rod(gold,[s*.804,.9,j*.28-.552],[s*.836,.9,j*.28-.552],.031);
     m.rod(tyre,[.657*s,1.113,-.546],[.913*s,1.174,-.51],.023);
     m.block(red,.925*s,1.176,-.504,.154,.113,.127,.31);
     m.box(chrome,.925*s,1.176,-.433,.116,.081,.014);
     m.block(ice,0,.435,s*1.32,1.216,.112,.152,.377);
   }
-  for(const [y,z,r,color] of [[1.743,0,.299,teal],[1.803,0,.23,red],[1.866,0,.152,brass]]){
+  for(const [y,z,r,color] of [[1.743,0,.299,blue],[1.803,0,.23,red],[1.866,0,.152,gold]]){
     m.rod(color,[0,y-.038,z],[0,y+.038,z],r,r,16);
   }
   for(let i=-3;i<=3;i++)m.box(tyre,i*.079,.691,-1.429,.046,.163,.062);
@@ -419,7 +419,7 @@ export function makeRover(scene){
   const hatch=group(bodies[0],0,1.316,.958);
   hatch.rotation.x=-.485;
   const port=new Figure(hatch);
-  for(const [r,z,c] of [[.315,.053,teal],[.276,.08,gold],[.219,.092,tyre],[.186,.098,glass]]){
+  for(const [r,z,c] of [[.315,.053,blue],[.276,.08,gold],[.219,.092,tyre],[.186,.098,glass]]){
     port.rod(c,[0,0,-.016],[0,0,z],r,r,22);
   }
   for(let j=0;j<8;j++){
@@ -455,7 +455,7 @@ export function makeRover(scene){
   for(const s of sides){
     for(const f of sides) {
       const wheel=group(car,s*.816,.376,f*.838),w=new Figure(wheel);
-      for(const [x1,x2,r,color] of [[-.147,.122,.373,tyre],[.12,.151,.308,tyre],[.15,.163,.249,ice],[.16,.173,.176,teal],[.172,.186,.067,gold]]) {
+      for(const [x1,x2,r,color] of [[-.147,.122,.373,tyre],[.12,.151,.308,tyre],[.15,.163,.249,ice],[.16,.173,.176,blue],[.172,.186,.067,gold]]) {
         w.rod(color,[x1*s,0,0],[x2*s,0,0],r,r,18);
       }
       for(let j=0;j<6;j++){
@@ -466,15 +466,15 @@ export function makeRover(scene){
     }
     const fin=group(car,s*.69,.722,.113);
     const f=new Figure(fin);
-    f.form(teal,s*.431,0,.05,[[-.063,.963,.679],[.01,1.09,.844],[.082,.879,.577]],.39);
+    f.form(blue,s*.431,0,.05,[[-.063,.963,.679],[.01,1.09,.844],[.082,.879,.577]],.39);
     f.block(ice,.883*s,.011,.087,.074,.134,.519,.24);
     f.block(red,.987*s,.073,.053,.153,.361,.577,.36);f.finish();
     fins.push(fin);
     const pod=group(car,s*.477,.697,.99);
     const j=new Figure(pod);
-    j.rod(ochre,[0,0,-.32],[0,0,.033],.202,.312,20);
+    j.rod(gold,[0,0,-.32],[0,0,.033],.202,.312,20);
     j.rod(tyre,[0,0,.041],[0,0,.11],.312,.29,20);
-    j.rod(teal,[0,0,.105],[0,0,.124],.249,.249,18);
+    j.rod(blue,[0,0,.105],[0,0,.124],.249,.249,18);
     j.rod(ice,[0,0,.126],[0,0,.248],.094,.066,12);j.finish();
     const rotor=group(pod,0,0,.151),prop=new Figure(rotor);
     for(let i=0;i<3;i++){
@@ -485,7 +485,7 @@ export function makeRover(scene){
   }
   const scope=group(car,0,1.85,0);
   const pole=new Figure(scope);
-  pole.rod(teal,[0,0,0],[0,.525,0],.076,.076,12);
+  pole.rod(blue,[0,0,0],[0,.525,0],.076,.076,12);
   pole.rod(ice,[0,.23,0],[0,.29,0],.081,.081,12);
   pole.rod(red,[0,.518,.071],[0,.518,-.228],.122,.128,12);
   pole.rod(glass,[0,.518,-.225],[0,.518,-.24],.095,.095,10);pole.finish();

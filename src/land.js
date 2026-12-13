@@ -61,8 +61,7 @@ export function elevation(a,pad) {
     // the bank below the actual carriageway at their original heights.
     rise*=1-(1-smoothstep(interval(a,97),6,13))*smoothstep(-d,5.7,8.25);
   }
-  return lawn+rise*(1-smoothstep(pad,-6,0))+
-    (1-smoothstep(Math.abs(d),5.6,12))*6.6*bell(interval(a,bridge),22);
+  return lawn+rise*(1-smoothstep(pad,-6,0));
 }
 export function roadPoint(a,side=0,lift=0) {
   const pad=roadOffset+side;

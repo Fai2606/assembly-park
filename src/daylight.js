@@ -14,7 +14,7 @@ const openingHour=previewHour>=0&&previewHour<24?previewHour:12;
 // separately so dawn and dusk can share a position without losing time.
 function parkClock(){
   const day=document.getElementById('sun'),moon=document.getElementById('moon');
-  const group=day.parentElement,readout=document.getElementById('park-hour');
+  const group=day.parentElement;
   let offset=openingHour,start=performance.now(),lastMinute=-1,activeDay;
   let press,holdTimer,ignoreClick=false;
   function hour(){
@@ -34,30 +34,41 @@ function parkClock(){
     const button=event.target.closest('button');
     if(!button)return;
     const now=hour();
-    const vertical=getComputedStyle(group).flexDirection==='column';
-    press={id:event.pointerId,vertical,start:vertical?event.clientY:event.clientX,hour:now,initial:now,
+    const style=getComputedStyle(group),vertical=style.flexDirection==='column';
+    const box=group.getBoundingClientRect(),start=vertical?event.clientY:event.clientX;
+    // Measure the fully open track once. Its animated size must never feed
+    // back into the time, even on a quick swipe or a change of direction.
+    const inset=(vertical?box.width:box.height)/2;
+    const from=(vertical?box.top:box.left)+inset;
+    const to=from+parseFloat(vertical?style.maxHeight:style.maxWidth)-2*inset;
+    const phase=Math.abs(now-12)/12;
+    const thumb=from+phase*((vertical?box.height:box.width)-2*inset);
+    const grabbed=Math.abs(start-thumb)<inset;
+    press={id:event.pointerId,vertical,start,from,to,phase,grabbed,hour:now,initial:now,
       direction:now<12?-1:1,dragged:false,expanded:false};
     ignoreClick=false;
     button.setPointerCapture(event.pointerId);
     holdTimer=setTimeout(expand,155);
   });
   function scrub(position){
-    press.last=position;
-    const travel=Math.abs(position-press.start);
-    if(!press.dragged&&travel<5)return;
+    const {start,from,to,phase:initial}=press;
+    if(!press.dragged&&Math.abs(position-start)<5)return;
     press.dragged=true;
     clearTimeout(holdTimer);
     if(!press.expanded)expand();
-    // Read the actual icon centres during the widening animation. Ease
-    // into the new range to avoid a jump when grabbing the moon end.
-    const center=button=>{
-      const b=button.querySelector('svg').getBoundingClientRect();
-      return press.vertical?b.y+b.height/2:b.x+b.width/2;
-    };
-    const from=center(day),to=center(moon);
-    const target=T.MathUtils.clamp((position-from)/(to-from),0,1);
-    const phase=lerp(Math.abs(press.initial-12)/12,target,smoothstep(travel,4,23));
-    press.hour=(12+press.direction*12*phase)%24;
+    // Anchor an existing grab to the current time. After reaching either
+    // end, the pointer can sweep the full track back in the other direction.
+    let phase=(position-from)/(to-from);
+    if(press.grabbed){
+      const left=position<start;
+      const span=Math.max(1,left?start-from:to-start);
+      phase=initial+(position-start)/span*(left?initial:1-initial);
+      if(position<=from||position>=to){
+        press.grabbed=false;
+        phase=position<=from?0:1;
+      }
+    }
+    press.hour=(12+press.direction*12*T.MathUtils.clamp(phase,0,1))%24;
   }
   function move(event){
     if(event.pointerId===press?.id)scrub(press.vertical?event.clientY:event.clientX);
@@ -73,11 +84,6 @@ function parkClock(){
     group.classList.remove('adjusting');
   }
   group.addEventListener('pointermove',move);
-  // A quick swipe can finish before the capsule has fully opened.
-  group.addEventListener('transitionend',event=>{
-    if(event.target===group&&press?.dragged&&event.propertyName===(press.vertical?'height':'width'))
-      scrub(press.last);
-  });
   for(const type of ['pointerup','pointercancel','lostpointercapture'])group.addEventListener(type,release);
   window.addEventListener('blur',release);
   group.addEventListener('contextmenu',event=>event.preventDefault());
@@ -99,7 +105,6 @@ function parkClock(){
       lastMinute=minute;
       const pad=n=>String(n).padStart(2,'0');
       const time=pad(Math.floor(minute/60))+':'+pad(minute%60);
-      readout.textContent=time;
       group.setAttribute('aria-label','Park time '+time);
     }
     const isDay=hr>=6&&hr<18;
@@ -147,7 +152,7 @@ export function parkTime(scene,lights,fog,night,illumination){
       if(hand.name==='Second hand')hand.visible=false;
       hand.rotation.z=-tau*(hr%periods[hand.name])/periods[hand.name];
     }
-    if(Math.abs(hr-last)<1/3600)return;
+    if(Math.abs(hr-last)<1/3600)return hr;
     last=hr;
     const distance=Math.abs(hr-12);
     const rose=smoothstep(distance,4.31,5.76);
@@ -171,6 +176,7 @@ export function parkTime(scene,lights,fog,night,illumination){
       bulbs.material.uniforms.power.value=light;
     }
     for(const [mat,min,max] of lamps)mat.emissiveIntensity=lerp(min,max,light);
+    return hr;
   };
 }
 
