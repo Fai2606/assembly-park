@@ -20,9 +20,8 @@ export function followLag(lag,distance,dt){
 }
 
 // Integrate a smooth acceleration once, then keep the same turn rate.
-// A steady sideways push reaches 60 degrees/s in 0.7 s. Rear diagonals
-// mirror the front ones, with a small straight zone at either pole.
-const rise=.7,stopTime=.2;
+// A steady sideways push reaches 60 degrees/s in 0.7 s.
+const rise=.7,stopTime=.2,forwardBuffer=20*Math.PI/180;
 function turnTime(t){
   if(t<=0)return 0;
   return t<rise?rise*ramp(t/rise):t-rise*.5;
@@ -43,20 +42,25 @@ export function followDrag(pad,dt){
     pad.held=-.15;
     pad.steadyDirection=angle;
   }
-  const side=Math.min(Math.abs(angle),Math.PI-Math.abs(angle));
+  // Only the camera has a forward buffer. Map 20–90 degrees to the full
+  // turn range, keeping the cat's heading and rear controls unchanged.
+  const offset=Math.abs(angle),rear=Math.PI-offset;
+  const strength=offset<=Math.PI/2
+    ?Math.max(0,(offset-forwardBuffer)/(Math.PI/2-forwardBuffer))
+    :rear<.085?0:rear/(Math.PI/2);
   const before=pad.held;
-  pad.held=side<.085?0:Math.min(rise,before+dt);
+  pad.held=strength===0?0:Math.min(rise,before+dt);
   if(pad.held<=0){
     // Start slowing even if the thumb passes through a diagonal on its
     // way up. Integrate the falling speed once, without restarting on
     // each pointer event. A full sideways turn carries at most 4 degrees.
-    if(Math.abs(angle)>=Math.PI/2 || (side>=.085 && angle*pad.turnRate<0))pad.brake=0;
+    if(offset>=Math.PI/2 || (strength>0 && angle*pad.turnRate<0))pad.brake=0;
     if(!pad.brake)return 0;
     const left=pad.brake;
     pad.brake=Math.max(0,left-dt);
     return pad.turnRate*(left**3-pad.brake**3)/(3*stopTime**2);
   }
-  const rate=Math.sign(angle)*side*(2/3),t=pad.held/rise;
+  const rate=Math.sign(angle)*strength*(Math.PI/3),t=pad.held/rise;
   pad.turnRate=rate*t*t*(3-2*t);
   pad.brake=stopTime;
   const elapsed=before===rise?dt:turnTime(before+dt)-turnTime(before);
