@@ -3,7 +3,7 @@ import { mobile } from './mobile.js?v=31';
 import { wordmarkContrast } from './wordmark.js?v=27';
 import { frameAt, jump, pointAt, trackLength } from './track.js?v=13';
 import { Ride } from './ride.js?v=31';
-import { buildWorld } from './world.js?v=31.8';
+import { buildWorld } from './world.js?v=32';
 import { createLook, createLookStick, pitchLimit } from './look.js?v=31.9';
 import { createDiorama } from './diorama.js?v=31.9';
 import { hintPanel } from './hints.js?v=31.5';
@@ -270,7 +270,9 @@ async function run() {
     const tap=touch.matches?'Tap':'Click';
     let hint;
     root.classList.toggle('in-observatory',!!world.explore.skyPrompt);
-    if(world.explore.skyPrompt){
+    if(mode==='drive'&&world.explore.inPassage){
+      hint=world.explore.diving?'Tidal current':'Drag to drive · Steer along the curve';
+    }else if(world.explore.skyPrompt){
       const effect=world.explore.skyEvent;
       hint=effect?(effect==='rainbow'?'Rainbow over the park':'Meteor shower')+' · '+world.explore.skyTime+'s':
         (touch.matches?'Tap ☆':'Click the sphere')+' - '+world.explore.skyPrompt;
@@ -331,10 +333,14 @@ async function run() {
     toyLook.update(2);
     toyLook.offset.set(Math.min(.51,.83/aspect),portrait?.01:.11*Math.min(1,aspect/1.68));
   }else if(section){
-    const portrait=innerWidth<innerHeight*.82;
+    // Fit the tip of the bedrock as well as the waterfront in the side view.
+    const aspect=innerWidth/innerHeight,portrait=aspect<.82;
     toyLook.pan(portrait?1.75:0,-1.45);
-    toyLook.offset.set(portrait?0:-.112,portrait?-.067:-.219);
-    toyLook.update(1);
+    const scale=Math.max(228,185*aspect)/Math.max(227,132.45*aspect);
+    toyLook.setAhead(portrait?-.46:(.82-scale)/.58);
+    toyLook.update(2);
+    toyView=createDiorama(renderer,toyBounds);
+    toyView.centerOn(toyLook,new T.Vector3(61,-29,1));
   }else if(lookingAtToy){
     // Settle directly into the interactive view without changing the zoom limits.
     const portrait=innerWidth<innerHeight*.82;
@@ -351,8 +357,11 @@ async function run() {
     for (const button of [views,...modes]) button.disabled = false;
   }
   // The mobile logo follows the day/night palette without GPU readback.
-  const updateLogo=mobile ? null : wordmarkContrast(renderer,document.querySelector('.park-logo'));
-  function present() {
+  const logo=document.querySelector('.park-logo');
+  const updateLogo=mobile ? null : wordmarkContrast(renderer,logo);
+  function present(below=false) {
+    if(mobile&&below&&!logo.dataset.ink)logo.dataset.ink='white';
+    if(mobile&&!below&&logo.dataset.ink)delete logo.dataset.ink;
     if(!opening.isConnected)updateLogo?.(elapsed);
     // Present a full WebGL frame behind the curtain first. A slow shader
     // compile or webfont download must never consume the opening shot.
@@ -428,7 +437,7 @@ async function run() {
       hudTime = 0;
     }
     if(!rendered&&destination){
-      if(mode==='drive'&&['giant','parade','manatees','penguins','divers','elephant','stone','shops','ruins','king','kelp','whales','wreck','ship'].includes(destination))world.explore.visit(destination);
+      if(mode==='drive'&&['giant','parade','manatees','penguins','divers','elephant','stone','shops','ruins','king','kelp','whales','wreck','ship','passage','base'].includes(destination))world.explore.visit(destination);
       if(mode==='fly')world.explore.visit(destination);
       if(mode==='cat'&&['steps','gate','bear','tree','hollow','treetop','slides','pool','shops','clock','sphinx','court','lagoon','pyramid','base','lift','lobby','circus','rabbit','seal','fish','juggler','moon'].includes(destination))cat.visit(destination);
       updateHud();
@@ -455,6 +464,10 @@ async function run() {
         // Hold a deep-linked bird at its starting perch until controls open.
         lookStick.update(dt);
         world.explore.update(opening.isConnected ? 0 : dt,camera);
+        if(mode==='drive'&&world.explore.renderBelow(renderer,camera,elapsed)){
+          present(true);
+          return;
+        }
         world.setDepth(camera.position);
       }
       renderer.render(world.scene,camera);

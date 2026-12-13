@@ -3,7 +3,8 @@ import { mobile } from './mobile.js?v=31';
 import { nearLiner } from './liner.js?v=31.4';
 import { lake, clearanceAt } from './track.js?v=13';
 import { coast, shorePoint, ribbon, margin, segments, strata } from './land.js?v=31';
-import { buildReef, oceanLife, escape, sandWalk, snorkeller } from './reef.js?v=31.4';
+import { buildReef, oceanLife, escape, sandWalk, snorkeller } from './reef.js?v=32';
+import { hatch } from './passage.js?v=32';
 import { otters } from './otters.js?v=31.4';
 import { Figure,bearRig,polarCoat,swimRing } from './menagerie.js?v=31.4';
 
@@ -161,9 +162,9 @@ function floatingBear(parent){
   swimRing(float,.947,.947,.332,0xe8364e);
   let ox=0,oz=0;
   return (t,dt,p,bird)=>{
-    const x=72+4.23*sin(.157*t),z=22.7+1.65*cos(.214*t);
+    const x=68+4.23*sin(.157*t),z=30+1.65*cos(.214*t);
     const dx=x-p.x,dz=z-p.z,d=Math.hypot(dx,dz);
-    const push=bird?0:Math.max(0,5.7-Math.hypot(d,p.y-lake.level))/Math.max(d,.1);
+    const push=bird?0:Math.min(2.35,Math.max(0,5.7-Math.hypot(d,p.y-lake.level)))/Math.max(d,.1);
     ox=T.MathUtils.damp(ox,push*dx,2.2,dt);
     oz=T.MathUtils.damp(oz,push*dz,2.2,dt);
     float.position.set(x+ox,lake.level+.085+.091*sin(2.2*t),z+oz);
@@ -560,8 +561,41 @@ export function buildLagoon(scene,merge) {
   ribbon(root,mat(0x634740),[false,-5.9,plinth],[false,-7.25,plinth-1.1]);
   const bed=mat(0xf1da9a);
   bed.userData.sand=true;
-  cap(floor,-5,bed);
-  cap(plinth-1.1,-7.25,mat(0x503e39));
+  // Fan the sand out from the shaft rather than covering it with a disc.
+  const sand=new T.RingGeometry(1,2,segments);
+  const vertices=sand.attributes.position;
+  for(let i=0;i<=segments;i++){
+    const pt=shorePoint(tau*i/segments,false,-5,floor);
+    const a=atan2(pt[2]-hatch.z,pt[0]-hatch.x);
+    vertices.setXYZ(i,hatch.x+hatch.r*cos(a),floor,hatch.z+hatch.r*sin(a));
+    vertices.setXYZ(i+segments+1,...pt);
+  }
+  sand.computeVertexNormals();
+  shape(root,sand,bed,[0,0,0]);
+  function addKeel(){
+    const rock=new Figure(root);
+    const edge=(scale,depth,n)=>Array.from({length:n},(_,i)=>{
+      const a=tau*i/n,[px,,pz]=shorePoint(a,false,-7.25);
+      const fault=scale*(1-scale)*(4*sin(7*a)+2*cos(17*a));
+      return [coast.x+(px-coast.x)*scale,plinth-depth+fault,coast.z+(pz-coast.z)*scale];
+    });
+    let last=edge(1,1.1,segments);
+    for(const [scale,depth,tone] of [[.97,6,0x674842],[.84,22,0x976d57],[.8,26,0xd5a678],
+      [.64,44,0x805853],[.56,51,0x684749],[.32,74,0x533e44],[.22,85,0x74514c]]){
+      // Match the entire rim but halve the resolution on the way down.
+      const next=edge(scale,depth,Math.max(segments/8,last.length/2));
+      if(next.length===last.length)rock.join(tone,last,next);
+      else for(let i=0;i<next.length;i++){
+        const a=next[i],b=next[(i+1)%next.length],mid=last[i*2+1];
+        rock.tri(tone,last[i*2],a,mid);
+        rock.tri(tone,mid,a,b);
+        rock.tri(tone,mid,b,last[(i*2+2)%last.length]);
+      }
+      last=next;
+    }
+    for(let i=0;i<last.length;i++)rock.tri(0x443542,last[i],[coast.x,plinth-111,coast.z],last[(i+1)%last.length]);
+    rock.finish().children.at(-1).name='Tapered bedrock';
+  }
   const ice=[mat(0xfff7dc),mat(0x8dd3dd),mat(0xb2eee3)];
   const stones=[mat(0x5782a5),mat(0x7ac3bd),mat(0xebb969)];
   // Concentrate the reef in outcrops, leaving lanes of uninterrupted sand.
@@ -677,7 +711,7 @@ export function buildLagoon(scene,merge) {
   }),224);
   root.add(bubbles);
   const bubble=new T.Object3D();
-  return {root,sites,diver,night:water.uniforms.night,dive(blend,tint,cover){
+  return {root,sites,diver,addKeel,night:water.uniforms.night,dive(blend,tint,cover){
     water.uniforms.depth.value=blend;
     water.uniforms.cover.value=cover;
     mist.value.copy(tint);

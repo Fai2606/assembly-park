@@ -3,6 +3,8 @@ import {coast,margin,lawn,beachHeight,landHeight,tunnelHeight,outsideDeck,roadPo
 import { dragGuide } from './hints.js?v=31.5';
 import { createCat } from './cat.js?v=31.7';
 import { travelFraction,followLag,followDrag } from './motion.js?v=31.7';
+import { hatch, sample, hall, obstructs, waterline, dock, dry, coil, landing, end } from './passage.js?v=32';
+import { underground } from './abyss.js?v=32';
 import { makeRover } from './traffic.js?v=31.4';
 import { liner } from './liner.js?v=31.4';
 import { Figure } from './menagerie.js?v=31.4';
@@ -497,9 +499,12 @@ export function createExplorers(scene,terrain,canvas,boardRide,zeppelin) {
     trails.clear();
   }
   const look=vector(),cam=vector(),goal=vector();
+  let passage=null,atBase=false,releaseHatch=false,below=null;
   function reset(which) {
     if(which==='cat')cat.visit('lake');
     if(which==='drive') {
+      passage=null;atBase=releaseHatch=false;
+      if(car.parent!==scene)scene.add(car,carShadow);
       diving=launchDive=false;sub=heave=slope=0;
       animate(0,0,0,0);carShadow.visible=true;
       carOrbit=carTilt=backTime=carTurn=0;
@@ -747,13 +752,14 @@ export function createExplorers(scene,terrain,canvas,boardRide,zeppelin) {
       const span=g.touch?32:clamp(canvas.clientWidth*.09,62,96);
       guide.stretch(dx,dy,span,span);
       horizontal=clamp(dx/span,-1,1);
-    }else if((mode==='drive'&&diving)||g.glide){
+    }else if((mode==='drive'&&(diving||passage))||g.glide){
       const span=g.touch?44:clamp(canvas.clientHeight*.2,96,170);
       guide.stretch(dx,dy,span,span);
       horizontal=clamp(dx/span,-1,1);
       vertical=clamp(-dy/span,-1,1);
       if(g.glide)autoLand=false;
-      else throttle=g.touch?clamp((Math.hypot(dx,dy)-7)/(span-7),0,1):1;
+      else throttle=passage?clamp((Math.hypot(dx,dy)-5)/(span-5),0,1):
+        g.touch?clamp((Math.hypot(dx,dy)-7)/(span-7),0,1):1;
     }else dragPad(g,dx,dy);
   });
   canvas.addEventListener('pointerup',e=>{
@@ -810,6 +816,14 @@ export function createExplorers(scene,terrain,canvas,boardRide,zeppelin) {
     return damp(current,target,land?(release?28:13.4):(release?24:10.5),dt);
   }
   const normal=vector(),slide=vector(),stepVector=vector();
+  function carContact(x,z,angle,out,escaping,impact){
+    if(!atBase)return terrain.hitsCar(x,z,angle,out,escaping,impact);
+    if(!obstructs(x,z,1.94))return false;
+    // Keep sliding along console edges when the front corner brushes one.
+    const test=(x,z)=>Number(obstructs(x,z,1.94));
+    out.set(test(x-.17,z)-test(x+.17,z),0,test(x,z-.17)-test(x,z+.17)).normalize();
+    return true;
+  }
   function driveLand(dt,pedal,escaping,target) {
     const p=car.position;
     cooldown=Math.max(0,cooldown-dt);
@@ -832,7 +846,7 @@ export function createExplorers(scene,terrain,canvas,boardRide,zeppelin) {
       // the same swept body and tyre contact tests used by keyboard input.
       const step=directed&&Math.abs(speed)>1.5
         ?damp(0,delta,22*(1+driftWeight),dt):delta;
-      if(!terrain.hitsCar(p.x,p.z,yaw+step,normal,escaping)){
+      if(!carContact(p.x,p.z,yaw+step,normal,escaping)){
         yaw+=step;
         if(directed){
           carOrbit-=step;
@@ -840,15 +854,15 @@ export function createExplorers(scene,terrain,canvas,boardRide,zeppelin) {
         }
       }else if(directed)speed=0;
     }
-    if(!kick)terrain.wildlife.startle(p,yaw,speed,dt);
+    if(!atBase&&!kick)terrain.wildlife.startle(p,yaw,speed,dt);
     const vx=sin(yaw-slip)*speed*dt,vz=-cos(yaw-slip)*speed*dt;
-    if(!terrain.hitsCar(p.x+vx,p.z+vz,yaw,normal,escaping,kick?0:speed)) {
+    if(!carContact(p.x+vx,p.z+vz,yaw,normal,escaping,kick?0:speed)) {
       p.x+=vx;p.z+=vz;
     }else{
       const into=Math.min(0,vx*normal.x+vz*normal.z);
       const headOn=-into>Math.abs(speed)*dt*.76;
       const sx=vx-normal.x*into,sz=vz-normal.z*into;
-      if(!headOn && !terrain.hitsCar(p.x+sx,p.z+sz,yaw,normal,escaping)){
+      if(!headOn && !carContact(p.x+sx,p.z+sz,yaw,normal,escaping)){
         p.x+=sx;p.z+=sz;
       }else if(!cooldown && Math.abs(speed)>1.75) {
         speed=-Math.sign(speed)*clamp(Math.abs(speed)*.32,2.7,5.4);
@@ -908,6 +922,62 @@ export function createExplorers(scene,terrain,canvas,boardRide,zeppelin) {
     slope=damp(slope,clamp(heave*.055,-.69,.63),5.9,dt);
   }
 
+  // A current pulls the car through the flooded U. On the dry track the
+  // driver controls speed and lateral travel while the rails guide the turn.
+  function embark(inbound){
+    const direction=inbound?1:-1;
+    passage={direction,s:inbound?Math.max(0,hatch.y+9-car.position.y):end,shift:0,age:0,from:car.position.clone(),
+      yaw,pitch:slope,eye:viewCamera.position.clone(),aim:viewCamera.quaternion.clone()};
+    atBase=false;
+    carOrbit=carTilt=carTurn=heave=kick=driftWeight=driftTime=steer=0;
+    if(gesture){gesture.heading=gesture.steadyHeading=null;gesture.freeLook=false;}
+  }
+  function runPassage(dt,turn,pedal){
+    const route=passage,sign=route.direction,p=car.position;
+    route.age+=dt;
+    const wet=route.s<dry+(sign>0?0:-1);
+    const aligned=T.MathUtils.smootherstep(route.age,0,sign>0?1.06:.48);
+    steer=steerAxis(steer,wet?0:turn,dt,true);
+    const current=sign>0?12.4:lerp(3.2,12.4,T.MathUtils.smoothstep(route.s,5,15));
+    speed=damp(speed,wet?current:pedal*16,wet?4:6,dt);
+    route.s=clamp(route.s+sign*speed*dt*(sign>0?aligned:1),0,end);
+    const s=route.s;
+    const q=sample(s);
+    const lane=T.MathUtils.smoothstep(s,dry-1,coil)*(1-T.MathUtils.smoothstep(s,landing+10,end));
+    route.shift=damp(route.shift,2*steer*sign*lane,5,dt);
+    yaw=route.yaw+wrapAngle(q.yaw+(sign<0?PI:0)-route.yaw)*aligned;
+    slope=lerp(route.pitch,q.pitch*sign,aligned);
+    p.set(hatch.x+q.x+cos(q.yaw)*route.shift,hatch.y+q.y,hatch.z+q.z+sin(q.yaw)*route.shift);
+    p.lerp(route.from,1-aligned);
+    // Level out above the lip and glide away from Poseidon on the return.
+    if(sign<0&&s<17){
+      yaw+=PI/2*(1-T.MathUtils.smootherstep(s,6,17));
+      slope*=T.MathUtils.smoothstep(s,0,3.9);
+      p.z-=5*Math.max(0,1-s/4.1)**1.45;
+    }
+    // Only the slipway crosses the pool. The lower levels are dry.
+    sub=s<dock?1:s>=dry?0:1-T.MathUtils.smoothstep(q.y,waterline-1.65,waterline+1.1);
+    diving=sub>.42;
+    car.rotation.set(slope,-yaw,-steer*.038,'YXZ');
+    carShadow.visible=sub<.05;
+    carShadow.position.copy(p).y+=.055;
+    carShadow.rotation.set(slope-PI/2,-yaw,0,'YXZ');
+    animate(dt,sub,steer,speed);
+    if(!gesture?.pan&&!gesture?.freeLook&&pedal){
+      carTilt=damp(carTilt,0,4,dt);carOrbit=damp(carOrbit,0,4,dt);
+    }
+    if((sign<0&&s<=0)||(s>=end&&sign*speed>0)){
+      atBase=s>=end;passage=null;
+      if(!atBase){
+        releaseHatch=true;yaw=0;slope=0;speed=3;steer=heave=0;
+        car.rotation.set(0,0,0);scene.add(car,carShadow);
+      }
+      if(sign<0&&atBase)speed=-Math.abs(speed);
+      pathTime=carTurn=carOrbit=carTilt=lift=lag=0;
+      if(gesture){gesture.base=yaw;gesture.heading=yaw;}
+      horizontal=vertical=0;
+    }
+  }
   function drive(dt,turn,rise,escaping) {
     const p=car.position;
     const boost=T.MathUtils.smoothstep(dashDuration-dashTime,0,.1)*T.MathUtils.smoothstep(dashTime,0,.14);
@@ -915,6 +985,7 @@ export function createExplorers(scene,terrain,canvas,boardRide,zeppelin) {
     dashTime=Math.max(0,dashTime-dt);
     driftTime=Math.max(0,driftTime-dt);
     if(backTime>0){rise=0;backTime=Math.max(0,backTime-dt);}
+    if(passage){runPassage(dt,turn,pedal);return;}
     let target=null;
     const pad=gesture&&!gesture.pan&&!diving&&gesture.moved;
     if(pad&&!keys.has('ArrowLeft')&&!keys.has('ArrowRight')){
@@ -925,13 +996,20 @@ export function createExplorers(scene,terrain,canvas,boardRide,zeppelin) {
       // the dive on that heading instead of snapping back to the view.
       if(diving&&gesture?.heading!=null)carOrbit=damp(wrapAngle(carOrbit),0,4.5,dt);
       const delta=diving&&gesture?.heading!=null?0:wrapAngle(carOrbit);
-      if(diving||!terrain.hitsCar(p.x,p.z,yaw+delta,normal,escaping)){
+      if(diving||!carContact(p.x,p.z,yaw+delta,normal,escaping)){
         yaw+=delta;carTurn=wrapAngle(carTurn+delta);carOrbit-=delta;
       }else if(!kick)speed=pedal=0;
     }
     if(pedal>0&&!gesture?.pan&&!gesture?.freeLook)carTilt=damp(carTilt,0,5.5,dt);
     steer=steerAxis(steer,turn,dt,!diving);
-    if(diving)swim(dt,turn,rise,pedal);
+    if(diving){
+      swim(dt,turn,rise,pedal);
+      const distance=Math.hypot(p.x-hatch.x,p.z-hatch.z);
+      if(distance>5)releaseHatch=false;
+      if(!releaseHatch&&distance<2.92&&p.y<hatch.y+11.8&&heave<3.5){
+        embark(true);return;
+      }
+    }
     else{
       driveLand(dt,pedal,escaping,target);
       if(target!=null&&!kick&&speed>0){
@@ -944,7 +1022,10 @@ export function createExplorers(scene,terrain,canvas,boardRide,zeppelin) {
     }
     const gap=-margin(p.x,p.z,true);
     const bump=sin(kick*PI/.145);
-    if(!diving) {
+    if(atBase){
+      p.y=hall.y;slope=0;
+      if(p.x>hall.x+28.5&&Math.abs(p.z-hall.z)<3.45){embark(false);return;}
+    }else if(!diving) {
       const ax=sin(yaw)*.84,az=-cos(yaw)*.84;
       const front=beachHeight(p.x+ax,p.z+az),back=beachHeight(p.x-ax,p.z-az);
       const roadDist=Math.abs(roadSide(p.x,p.z));
@@ -972,10 +1053,10 @@ export function createExplorers(scene,terrain,canvas,boardRide,zeppelin) {
       if(gap<0&&!airTime)terrain.wildlife.hit(p,yaw,speed);
       if(gap>10.98){diving=launchDive=true;kick=driftTime=0;heave=-3.8;}
     }
-    sub=damp(sub,diving?1:T.MathUtils.smoothstep(gap,4,10),7.3,dt);
+    sub=damp(sub,atBase?0:diving?1:T.MathUtils.smoothstep(gap,4,10),7.3,dt);
     carTurn=damp(carTurn,0,21,dt);
     car.rotation.set(slope-.043*bump+.012*airSpeed,-yaw+carTurn,-steer*speed*(.003+.008*sub),'YXZ');
-    carShadow.visible=!diving && gap<.17 && p.y>lake.level;
+    carShadow.visible=atBase||!diving && gap<.17 && p.y>lake.level;
     carShadow.position.set(p.x,p.y+.044-clearance,p.z);
     carShadow.rotation.set(-PI*.5+slope,-yaw+carTurn,0,'YXZ');
     if(diving||airTime||kick||speed<3.5||gap>0)driftTime=driftWeight=0;
@@ -1242,6 +1323,10 @@ export function createExplorers(scene,terrain,canvas,boardRide,zeppelin) {
     ray.set(-ax*cos(angle),-sin(angle),-az*cos(angle));
     for(let r=.46;r<length+.26;r+=.32) {
       cam.copy(goal).addScaledVector(ray,r);
+      if(atBase&&mode==='drive'){
+        if(cam.y<hall.y+.22||cam.y>hall.y+18||obstructs(cam.x,cam.z,.24))return Math.max(.36,r-.34);
+        continue;
+      }
       if(cam.y<landHeight(cam.x,cam.z)+.62) {
         const gap=-margin(cam.x,cam.z,true);
         const behindWall=gap<9.65 && cam.y> -11.74 && cam.y<beachHeight(cam.x,cam.z)+.29;
@@ -1263,7 +1348,7 @@ export function createExplorers(scene,terrain,canvas,boardRide,zeppelin) {
     const atGenerator=!driving&&perched&&Math.abs(p.y-power.y)<1.2&&Math.hypot(p.x-power.x,p.z-power.z)<8;
     const inTent=atWindow||atGenerator||(!driving&&perched&&observatory.inside(p));
     const offset=driving?.115+.08*sub:inTent?.26:perched?.044:.135;
-    const basePitch=driving?(beach?-.85:slope*.79*cos(carOrbit)-.39+.17*sub):
+    const basePitch=driving?(atBase?-.245:beach?-.85:slope*.79*cos(carOrbit)-.39+.17*sub):
       (perched?(inTent?-.13:-.28):pitch*.73*cos(orbit)-.39);
     const targetPitch=clamp(basePitch+(driving?carTilt:tilt),-1.51-offset,1.51-offset);
     const narrow=camera.aspect<.9;
@@ -1314,7 +1399,7 @@ export function createExplorers(scene,terrain,canvas,boardRide,zeppelin) {
     ray.set(-ax*cos(angle),-sin(angle),-az*cos(angle));
     arm=Math.min(limit,damp(arm,targetLength,4.7,dt));
     camera.position.copy(goal).addScaledVector(ray,Math.min(limit,arm+lag));
-    if(!diving&&driving&&margin(camera.position.x,camera.position.z,true)>0){
+    if(!atBase&&!diving&&driving&&margin(camera.position.x,camera.position.z,true)>0){
       camera.position.y=Math.max(camera.position.y,landHeight(camera.position.x,camera.position.z)+.64);
     }
     const elevation=clamp(angle+followPitch-boomPitch+offset,-1.51,1.51);
@@ -1324,6 +1409,40 @@ export function createExplorers(scene,terrain,canvas,boardRide,zeppelin) {
     pathTime+=dt;
   }
 
+  function passageCamera(camera){
+    const {s,direction,age,eye,aim}=passage;
+    const f=T.MathUtils.smoothstep(s,dock-3,dry);
+    // Pull in before the camera swings over the stone rim on ascent.
+    const lip=direction<0?1-T.MathUtils.smoothstep(s,2.2,4.4):0;
+    const boom=lerp(5.55,6.52,f)-lip*1.07;
+    const angle=yaw+carOrbit*f,tilt=clamp(carTilt,-.91,.32)*f;
+    const elev=slope+tilt;
+    const up=vector(-sin(angle)*sin(elev),cos(elev),cos(angle)*sin(elev));
+    ray.set(sin(angle)*cos(elev),sin(elev),-cos(angle)*cos(elev));
+    goal.copy(car.position).addScaledVector(up,1.08);
+    camera.position.copy(goal).addScaledVector(ray,-boom).addScaledVector(up,lerp(.92,2.07,f));
+    // A side glance should stop inside the two narrow doorways.
+    if(s>dock&&s<dry){
+      camera.position.z=hatch.z+clamp(camera.position.z-hatch.z,-4.75,4.75);
+    }else if(s>landing+15){
+      camera.position.z=hall.z+clamp(camera.position.z-hall.z,-4.75,4.75);
+    }
+    camera.up.copy(up);
+    camera.lookAt(goal.addScaledVector(ray,1.55).addScaledVector(up,.36));
+    if(direction<0&&s<1.75){
+      const exit=1-T.MathUtils.smoothstep(s,0,1.75);
+      const distance=camera.aspect<.9?8.63:7.66;
+      cam.copy(car.position);cam.y+=1.1+distance*sin(.22);cam.z+=distance*cos(.22);
+      camera.position.lerp(cam,exit);
+      camera.quaternion.slerp(exitAim,exit);
+    }
+    const t=T.MathUtils.smootherstep(age,0,direction>0?1.07:.53);
+    camera.position.lerp(eye,1-t);
+    camera.quaternion.slerp(aim,1-t);
+    followYaw=yaw;
+  }
+
+  const exitAim=new T.Quaternion().setFromAxisAngle(new T.Vector3(1,0,0),-.025);
   // Explicit travel shortcuts never steer the free camera or hold a heading.
   function visit(place) {
     if(mode==='fly'&&(place==='treetop'||place==='observatory')){
@@ -1371,7 +1490,12 @@ export function createExplorers(scene,terrain,canvas,boardRide,zeppelin) {
     if(mode!=='drive')return;
     release();reset('drive');pathTime=0;
     const p=car.position;
-    if(place==='giant'){
+    if(place==='passage'){
+      diving=true;sub=1;
+      p.set(hatch.x+1,hatch.y+11.3,hatch.z-12.5);yaw=PI+.08;carTilt=-.58;
+    }else if(place==='base'){
+      atBase=true;p.set(hall.x+23,hall.y,hall.z);yaw=-PI/2;
+    }else if(place==='giant'){
       p.set(13,beachHeight(13,144)+.085,144);
       yaw=1.11;carTilt=.49;
     }else if(place==='parade'){
@@ -1491,6 +1615,16 @@ export function createExplorers(scene,terrain,canvas,boardRide,zeppelin) {
       if(event.code==='Space'&&mode==='fly') {if(!event.repeat)beat();return true;}
       return false;
     },
+    get inPassage(){return !!passage;},
+    renderBelow(renderer,camera,time){
+      if(!atBase&&(!passage||car.position.y>hatch.y-6)){
+        if(car.parent!==scene)scene.add(car,carShadow);
+        return false;
+      }
+      below??=underground(scene);
+      below.render(renderer,camera,time,car,carShadow,atBase?end:passage.s);
+      return true;
+    },
     get diving(){return diving;},
     get underLawn(){return diving && margin(car.position.x,car.position.z,true)>-12;},
     get lakeDistance(){return Math.ceil(Math.hypot(lake.x-car.position.x, lake.z-car.position.z));},
@@ -1517,7 +1651,7 @@ export function createExplorers(scene,terrain,canvas,boardRide,zeppelin) {
       const rise=axis('ArrowUp','ArrowDown')||deadzone(vertical);
       const n=Math.max(1,Math.ceil(dt/.012));
       let escaping=false;
-      if(driving&&!diving&&terrain.overlapsAnimal(car.position.x,car.position.z,yaw,normal)){
+      if(driving&&!passage&&!atBase&&!diving&&terrain.overlapsAnimal(car.position.x,car.position.z,yaw,normal)){
         if(terrain.freeCar(car.position,yaw,normal)){
           speed=kick=0;
           cooldown=.15;
@@ -1535,7 +1669,8 @@ export function createExplorers(scene,terrain,canvas,boardRide,zeppelin) {
         const distance=easing?Math.hypot(pos.x-x,pos.z-z):0;
         lag=followLag(lag,distance*(driving?.4:1),dt/n);
       }
-      chase(camera,dt,driving);
+      if(driving&&passage)passageCamera(camera);
+      else chase(camera,dt,driving);
     }
   };
 }

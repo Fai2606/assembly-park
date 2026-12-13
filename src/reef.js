@@ -4,6 +4,7 @@ import { kitten,coats } from './kittens.js?v=31.4';
 import { Figure,elephant } from './menagerie.js?v=31.4';
 import { colossi } from './places.js?v=31.4';
 import { lake } from './track.js?v=13';
+import { hatch } from './passage.js?v=32';
 const {cos,sin,PI,atan2,hypot}=Math, tau=2*PI;
 const sand=0xffdb8c,cream=0xfff5cd,ink=0x24263a,gold=0xffbb28,aqua=0x20caba,blue=0x1a678f;
 const sides=[-1,1];
@@ -193,7 +194,7 @@ function guardian(site,x,z,turn){
 }
 // Carved limestone, darker recesses and a weathered bronze diadem.
 function seaKing(site){
-  const g=node(site,'King of the tides',0,4.32,-.95);
+  const g=node(site,'King of the tides',0,4.32,3.54);
   const m=new Figure(g),upper=new Figure(g),lower=new Figure(g),staff=new Figure(g);
   const jade=0x93b5a5,pale=0xc6cfb6,rock=0x375e64,hair=0x547b74;
   const beard=0x719087,shadow=0x304949,bronze=0xba9749,rim=0xe5c97e;
@@ -284,14 +285,38 @@ function seaKing(site){
   };
 }
 function sanctum(parent) {
-  const site=node(parent,'Temple of the Sun',23,lake.floor,-11);
+  const site=node(parent,'Temple of the Sun',hatch.x,lake.floor,-11);
   site.scale.setScalar(1.14);
-  groundShade(site,0,0,29,19);
   const stone=0xb8cca7,deep=0x64958f;
   const f=new Figure(site);
-  for(let j=0;j<6;j++)f.box(j%2?stone:deep,0,.38+j*.713,0,37-j*1.7,.77,23-j*1.71);
+  const cz=(hatch.z-site.position.z)/site.scale.z,r=hatch.r/site.scale.x;
+  // Open all six steps down the centre. Close the four corners of the
+  // square well with stone voussoirs, leaving a round mouth behind the king.
+  for(let j=0;j<6;j++){
+    const w=18.5-j*.85,d=11.5-j*.855,c=j%2?stone:deep,y=.38+j*.713;
+    for(const s of sides){
+      f.box(c,s*(w+r)/2,y,0,w-r,.77,2*d);
+      f.box(c,0,y,(cz+s*(d+r))/2,2*r,.77,d-r-s*cz);
+    }
+  }
+  const throat=node(site,'Tidal shaft',0,0,cz);
+  const well=new Figure(throat),lamps=new Figure(throat);
+  const at=(a,r,y)=>[r*cos(a),y,r*sin(a)],lip=4.33;
+  for(let i=0;i<48;i++){
+    const a=tau*i/48,b=tau*(i+1)/48;
+    const corner=t=>at(t,r/Math.max(Math.abs(cos(t)),Math.abs(sin(t))),lip);
+    cloth(well,stone,corner(a),corner(b),at(b,r,lip),at(a,r,lip));
+    const strip=(m,c,rad,h,next,k)=>cloth(m,c,at(a,rad,h),at(b,rad,h),at(b,next,k),at(a,next,k));
+    strip(well,i%4?0x20475a:0x356b71,r,lip,r,-17);
+    strip(well,i%3?deep:gold,r+.36,lip+.018,r-.03,lip+.018);
+    strip(well,0x96743a,r-.03,lip+.018,r-.03,lip-.23);
+    for(const y of [4.01,2,-3.2,-8.2,-13.2])strip(lamps,i%3?0x40e0cf:0xe4ffcf,r-.04,y,r-.04,y-.11);
+    well.tri(0x0a233a,[0,-17,0],at(a,r,-17),at(b,r,-17));
+  }
+  well.finish();lamps.finish().children.at(-1).material=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide});
+  throat.children.forEach(o=>o.userData.pavement=true);
   for(const s of sides)for(let j=-3;j<=3;j++){
-    if(j===0&&s>0)continue;
+    if(j===0)continue;
     const x=j*4.28+(s>0?Math.sign(j)*.89:0),z=s*5.43;
     const h=j===-2&&s>0?8.6:16.2;
     f.block(deep,x,4.72,z,3.1,.89,3.1);
@@ -403,10 +428,10 @@ function wakeWatchers(sites){
 }
 function greetVisitor(site,raise){
   const waves=[0,1,2].map(i=>{
-    const wave=ring(site,1,.047,5.38,6,i===1?0xffe8a7:0x95fff8);
+    const wave=ring(site,1,.047,5.38,10,i===1?0xffe8a7:0x95fff8);
     wave.visible=false;return wave;
   });
-  return arrival(site,[0,9,6],7.6,6,u=>{
+  return arrival(site,[0,9,10],7.6,6,u=>{
     const lift=T.MathUtils.smootherstep(u,0,1.31)*(1-T.MathUtils.smootherstep(u,3.57,4.88));
     raise(lift);
     waves.forEach((wave,i)=>{
