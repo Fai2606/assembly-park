@@ -19,30 +19,38 @@ export function followLag(lag,distance,dt){
   return lag*decay+distance*(1-decay)/(dt*34);
 }
 
-// The 2.5 seconds include the initial pause. The remaining arc starts
-// at rest and reaches zero with both zero velocity and zero acceleration.
-const followDelay=.28,followDuration=2.5;
-function remainingArc(time){
-  const t=Math.max(0,(time-followDelay)/(followDuration-followDelay));
-  return (1-t)**3*(1+3*t+2*t*t);
+// Start a steady drag immediately. The extra early travel disappears
+// with the cubic tail, keeping the end speed and acceleration at zero.
+const followDuration=2;
+function remainingArc(time,delay){
+  const t=Math.max(0,(time-delay)/(followDuration-delay));
+  const tail=(1-t)**3;
+  return tail*(1+3*t-4*t*t*tail);
 }
 
 // Measure changes against a fixed sample so even a slow circle keeps
 // the view steady. Leave room to move straight towards the camera.
 export function followDrag(pad,gap,dt){
-  if(!pad.force||pad.freeLook||Math.abs(gap)>Math.PI*5/6){
+  if(!pad.force||pad.freeLook){
     pad.steadyHeading=null;
     return 0;
   }
-  if(pad.steadyHeading==null||Math.abs(pad.heading-pad.steadyHeading)>.085){
+  // Catch a circle early, then tolerate small thumb movements on a hold.
+  const tolerance=pad.delay===0&&pad.held<.12 ? .035 : .085;
+  if(pad.steadyHeading==null||Math.abs(pad.heading-pad.steadyHeading)>tolerance){
+    // Only wait for the heading to settle when steering through a turn.
+    pad.delay=pad.steadyHeading==null?0:.2;
     pad.steadyHeading=pad.heading;
     pad.arc=gap;
     pad.held=0;
   }
+  // Sample the heading through the rear sector too, so crossing its
+  // far edge during a circle doesn't trigger a fresh camera move.
+  if(Math.abs(gap)>Math.PI*5/6)return 0;
   const before=pad.held;
   pad.held=Math.min(followDuration,before+dt);
-  if(pad.held<=followDelay)return 0;
+  if(pad.held<=pad.delay)return 0;
   // Dampen tiny course corrections separately, even after the orbit ends.
-  const correction=gap-pad.arc*remainingArc(before);
-  return gap-pad.arc*remainingArc(pad.held)-correction*Math.exp(-2.35*dt);
+  const correction=gap-pad.arc*remainingArc(before,pad.delay);
+  return gap-pad.arc*remainingArc(pad.held,pad.delay)-correction*Math.exp(-2.35*dt);
 }

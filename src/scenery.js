@@ -35,7 +35,7 @@ function circusBall([red,cream,blue,gold]) {
 function stripePaint(palette, index) {
   if(index===3)return circusBall(palette);
   const canvas = document.createElement('canvas');
-  canvas.width = 512;
+  canvas.width = index===4 ? 4 : 512;
   canvas.height = 256;
   const context = canvas.getContext('2d');
   const { width, height } = canvas;
@@ -64,26 +64,12 @@ function stripePaint(palette, index) {
     }
     return textureOf(canvas);
   }
-  // Curved, branching zebra stripes. Repeat across the longitude seam
-  // and taper to white at each pole.
-  context.fillStyle=palette[0];context.fillRect(0,0,width,height);
-  context.fillStyle=palette[1];
-  for(let i=-1;i<=10;i++){
-    const phase=(i+10)%10*2.3;
-    const centre=t=>i*width/10+19*Math.sin(7*t)+7*Math.cos(13*t+phase);
-    const stripe=(a,b,fork)=>{
-      context.beginPath();
-      for(const side of [1,-1])for(let j=0;j<=40;j++){
-        const u=side>0?j/40:1-j/40,t=a+(b-a)*u;
-        const x=centre(t)+(fork?25*Math.sin(1.7*u):0);
-        const w=(fork?6:12+2.5*Math.cos(12*t+phase))*Math.pow(Math.sin(Math.PI*u),.53);
-        context.lineTo(x+side*w,t*height);
-      }
-      context.fill();
-    };
-    stripe(.014+.054*Math.cos(phase)**2,.986-.068*Math.sin(phase)**2,false);
-    const start=.19+.34*(.5+.5*Math.cos(phase));
-    stripe(start,start+.34,true);
+  // Nine unbroken latitude bands, with matching black caps at both poles.
+  const bands=9;
+  for(let i=0;i<bands;i++){
+    const y=Math.round(height*i/bands);
+    context.fillStyle=palette[(i+1)%2];
+    context.fillRect(0,y,width,Math.round(height*(i+1)/bands)-y);
   }
   return textureOf(canvas);
 }
