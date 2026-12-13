@@ -87,21 +87,31 @@ export function lightShow(scene,night){
   banks.name='Sky lights';
   scene.add(banks);
   const beams=[];
-  // Lamps on the Lido, on the wheel feet and beside the station.
-  for(const [x,y,z,gap,base] of [[183,45,-4.7,6,0],[-8,-3,137,17,1.1],[0,24.15,57,6.35,2.7]]){
+  // Lido, wheel and station, then three pairs on the stepped, bell and spiral towers.
+  const sites=[
+    [183,45,-4.7,6,0],[-8,-3,137,17,1.1],[0,24.15,57,6.35,2.7],
+    [99,30.38,-126,1.33,3.4,true],[114,56.11,-126,4.16,4.7,true],[129,67.82,-126,1.84,5.8,true]
+  ];
+  for(const [x,y,z,gap,base,city] of sites){
     for(const s of [-1,1]){
       const lamp=new T.Group();
       banks.add(lamp);lamp.position.set(x+gap*s,y,z);
-      const hue=s<0?0x33daff:base===0?0xffb161:0xb28dff;
-      const cone=shaft(lamp,hue,176,1,16.4);
-      garland(lamp,[[0,1,0]],hue,13);
-      beams.push({cone,s,base});
+      const hue=city?(s<0?0xd9ecff:0xffefcd):s<0?0x33daff:base===0?0xffb161:0xb28dff;
+      const cone=city?shaft(lamp,hue,126,.46,8.9):shaft(lamp,hue,176,1,16.4);
+      garland(lamp,[[0,city?.22:1,0]],hue,city?6.8:13);
+      beams.push({cone,s,base,city});
     }
   }
   return time=>{
     sweep.value=time;
     banks.visible=night.value>.005;
-    if(banks.visible)for(const {cone,s,base} of beams){
+    if(banks.visible)for(const {cone,s,base,city} of beams){
+      if(city){
+        cone.rotation.z=s*(.19+.4*Math.sin(time*.37+base))+.105*Math.cos(time*.22+base);
+        cone.rotation.x=.18*Math.cos(time*.31+base+s*.68);
+        cone.material.uniforms.strength.value=.44*night.value;
+        continue;
+      }
       cone.rotation.z=s*(.22+.45*Math.sin(time*.63+base)+.13*Math.sin(time*.95+s));
       cone.rotation.x=.27*Math.cos(time*.41+s*1.2+base)+(base===1.1?.33:-.13);
       cone.material.uniforms.strength.value= .58*night.value;

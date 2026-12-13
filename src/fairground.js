@@ -1,11 +1,11 @@
 import * as T from '../vendor/three.module.min.js';
-import { Figure } from './menagerie.js?v=25';
-import { armillary } from './observatory.js?v=25';
-import { catHead,coats } from './kittens.js?v=25';
-import { garland } from './nightlights.js?v=13';
+import { Figure } from './menagerie.js?v=27';
+import { armillary } from './observatory.js?v=27';
+import { catHead,coats } from './kittens.js?v=27';
+import { garland } from './nightlights.js?v=27';
 import { lawn } from './land.js?v=25';
-import { chutes,playroom } from './playroom.js?v=25';
-import { slideSteps,treeHouse } from './access.js?v=25';
+import { chutes,playroom } from './playroom.js?v=27';
+import { slideSteps,treeHouse } from './access.js?v=27';
 
 const {sin,cos,PI}=Math;
 const white=0xfff9e9,blue=0x1665b9,navy=0x163c6b,pink=0xf78fa1,rose=0xb85064,
@@ -239,9 +239,10 @@ function sideShow(g,r,act,animations){
   }
   function oval(f,c,x,y,z,w,d=w,l=w){
     let last;
-    for(let j=0;j<=6;j++){
-      const a=PI*j/6;
-      const ring=Array.from({length:12},(_,k)=>[x+w*sin(a)*cos(k*PI/6),y-d*cos(a),z+l*sin(a)*sin(k*PI/6)]);
+    const rows=f.smooth?12:6;
+    for(let j=0;j<=rows;j++){
+      const a=PI*j/rows;
+      const ring=Array.from({length:2*rows},(_,k)=>[x+w*sin(a)*cos(k*PI/rows),y-d*cos(a),z+l*sin(a)*sin(k*PI/rows)]);
       if(last)f.join(c,last,ring);
       last=ring;
     }
@@ -331,18 +332,23 @@ function sideShow(g,r,act,animations){
     const fur=0xd8c9b3,earPink=0xd9988f;
     player.form(fur,0,0,0,[[.13,.61,.58,-.078],[.34,.73,.66,-.078],
       [.66,.59,.49,-.038],[.83,.39,.36,.012]],.47);
-    oval(player,white,0,.56,.133,.186,.254,.119);
+    const paws=new Figure(p);
+    paws.smooth=true;
+    oval(paws,white,0,.56,.133,.186,.254,.119);
     const head=part(p,0,.91,.006);
     head.outline(fur,[[-.267,-.084,.108,.215],[-.144,-.218,.244,.488],
       [.038,-.227,.266,.56],[.207,-.194,.196,.453],[.33,-.161,.062,.261],
       [.397,-.111,-.022,.124]],.45);
-    head.tri(0x9a615b,[-.054,-.032,.41],[.054,-.032,.41],[0,-.082,.425]);
+    const muzzle=new Figure(head.parent);
+    muzzle.smooth=true;
+    muzzle.form(0x9a615b,0,-.081,.407,[[0,.019,.018,.01],[.025,.074,.04,.006],
+      [.041,.099,.046],[.052,.084,.033],[.056,.045,.016]],.52);
     head.rod(0x69443e,[0,-.076,.423],[0,-.135,.401],.006);
     const ears=[];
     for(const s of sides){
-      player.rod(fur,[s*.205,.657,.063],[s*.196,.429,.257],.097,.063);
-      oval(player,white,s*.196,.407,.302,.07,.064,.113);
-      oval(head,white,s*.081,-.111,.326,.093,.075,.083);
+      paws.rod(fur,[s*.205,.657,.063],[s*.196,.429,.257],.097,.063,16);
+      oval(paws,white,s*.196,.407,.302,.07,.064,.113);
+      oval(muzzle,white,s*.081,-.111,.326,.093,.075,.083);
       oval(head,ink,s*.234,.064,.154,.037,.045,.044);
       oval(head,white,s*.254,.08,.183,.009);
       for(let j=-1;j<=1;j++)
@@ -362,7 +368,7 @@ function sideShow(g,r,act,animations){
       }
       ears.push(ear.finish());
     }
-    head.finish();
+    muzzle.finish();paws.finish();head.finish();
     perform=t=>{
       const rise=T.MathUtils.smoothstep(cos(1.39*t),-.82,.12);
       p.position.y=.045+.651*rise;

@@ -1,9 +1,9 @@
 import * as T from '../vendor/three.module.min.js';
 import { mergeGeometries } from '../vendor/BufferGeometryUtils.js';
-import { Figure } from './menagerie.js?v=25';
+import { Figure } from './menagerie.js?v=27';
 import { groundAt,margin } from './land.js?v=25';
 import { clearanceAt } from './track.js?v=13';
-import { nearRoad } from './avenues.js?v=25';
+import { nearRoad } from './avenues.js?v=27';
 
 const {PI,sin,cos}=Math;
 const greens=[0x1e7755,0x44a456,0x91c044,0x0d825e],blue=[0x428e81,0x67b5a1,0x276b65];

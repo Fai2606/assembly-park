@@ -1,6 +1,6 @@
 import * as T from '../vendor/three.module.min.js';
-import { Figure } from './menagerie.js?v=25';
-import { garland } from './nightlights.js?v=13';
+import { Figure } from './menagerie.js?v=27';
+import { garland } from './nightlights.js?v=27';
 import { da,tunnel,bridge,landHeight,roadPoint,streetPlan } from './land.js?v=25';
 import { rounded } from './streets.js?v=17';
 

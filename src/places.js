@@ -1,8 +1,9 @@
 import * as T from '../vendor/three.module.min.js';
-import { Figure } from './menagerie.js?v=25';
-import { ballPool } from './playroom.js?v=25';
-import { flightDeck } from './base.js?v=25';
-import { grotto } from './grotto.js?v=25';
+import { Figure } from './menagerie.js?v=27';
+import { sunMural } from './sun-mural.js?v=27';
+import { ballPool } from './playroom.js?v=27';
+import { flightDeck } from './base.js?v=27';
+import { grotto } from './grotto.js?v=27';
 import { lawn, groundAt, pool } from './land.js?v=25';
 import { lake } from './track.js?v=13';
 
@@ -92,22 +93,18 @@ function tumblingCourt(g,dynamic,animations){
     rail.box(lapis,s*2.42,2.18,-6.69,.61,4.4,.45);
     for(let j=0;j<4;j++)glyph(rail,s*2.42,.61+.93*j,-6.935,.59,j);
     for(let j=0;j<6;j++)trim.box(j%2?gold:light,s*2.083,.41+.52*j,-6.69,.082,.255,.414);
-    for(let j=0;j<4;j++)rail.block(j%2?gold:teal,s*(1.15+.747*j),3.37-.12*j,5.69,.686,1.2-.23*j,.18);
   }
   rail.box(stone,0,5.07,-6.04,7.4,2.12,1.12);
   rail.box(lapis,0,4.18,-6.7,6.04,.68,.52);
   rail.box(ochre,0,4.59,-6.75,6.31,.18,.58);
   trim.rod(gold,[0,4.19,-6.94],[0,4.19,-7.08],.358,.32,16);
-  for(let j=0;j<12;j++){
-    const a=j*PI/6;
-    trim.rod(j%2?light:gold,[.84*sin(a),3.2+.84*cos(a),5.673],
-      [1.03*sin(a),3.2+1.03*cos(a),5.673],.057,.024,6);
-  }
-  trim.rod(gold,[0,3.2,5.77],[0,3.2,5.625],.69,.67,24);
+  const sun=sunMural();
+  sun.position.set(0,3.14,5.72);
+  room.add(sun);
   finish(rail);finish(trim,lamp,true);
   const play=ballPool(room,4.39,4.91,0);
   const runners=[0,1].map(i=>({
-    model:littleSphinx(room,i),p:new T.Vector3(),v:new T.Vector3(),cool:0,flight:0,spin:0,angle:i*2.18
+    model:littleSphinx(room,i),p:new T.Vector3(),v:new T.Vector3(),cool:0,flight:0,spin:0,angle:i*2.18,pace:0
   }));
   const positions=runners.map(r=>r.p);
   animations.push((t,dt,visitor,distance,passenger,cat)=>{
@@ -140,14 +137,21 @@ function tumblingCourt(g,dynamic,animations){
           }
           if(p.y<0){
             p.y=0;v.multiplyScalar(.47);v.y*=-.65;
-            if(++r.flight>2){r.flight=0;break;}
+            if(++r.flight>2){r.flight=0;r.pace=0;break;}
           }
         }
         r.spin=Math.min(2*PI,r.spin+dt*7.72);
         model.rotation.set(0,Math.atan2(v.x,v.z),r.spin,'YXZ');
       }else{
-        p.x=T.MathUtils.damp(p.x,tx,6,dt);p.z=T.MathUtils.damp(p.z,tz,6,dt);
-        model.rotation.set(.06*sin(t*9+i),Math.atan2(tx-p.x,tz-p.z),.07*cos(t*7+i),'YXZ');
+        // Rejoin the moving circuit on foot. Cap the return just above
+        // the usual 4.3 units/s, even after a bounce across the room.
+        const ax=tx-p.x,az=tz-p.z,gap=Math.hypot(ax,az);
+        const turn=Math.atan2(ax,az)-model.rotation.y;
+        const yaw=model.rotation.y+T.MathUtils.clamp(Math.atan2(sin(turn),cos(turn)),-dt*10,dt*10);
+        r.pace=Math.min(5.15,r.pace+dt*27);
+        const step=Math.min(1-Math.exp(-6*dt),r.pace*dt/Math.max(gap,.001))*Math.max(0,cos(turn));
+        p.x+=ax*step;p.z+=az*step;
+        model.rotation.set(.06*sin(t*9+i),yaw,.07*cos(t*7+i),'YXZ');
       }
       model.position.copy(p);model.position.y+=.058+.107*Math.abs(sin(8.5*t+i));
     }
@@ -261,20 +265,18 @@ function cyclops(g,seat,dynamic) {
     bib.rod(j%2?blue:gold,[x*1.06,.27,z*1.06],[x*.77,1.75,z*.77],.337,.258);
   }
   bib.finish();
-  const head=group(keeper,'Cyclops',0,4.05,.1);
-  head.scale.setScalar(.86);
+  const head=group(keeper,'Cyclops',0,3.82,.1);
+  head.scale.setScalar(.75);
   oval(head,jade,0,0,0,3.07,3,2.57);
   oval(head,jade,0,-1.35,.48,2.41,1.84,2.03);
   const details=new Figure(head);
-  details.form(ivory,0,2.69,0,[[0,1.35,1.24],[.79,.9,.84,-.14],[1.48,.42,.43,-.61],[1.86,.046,.046,-1.11]],.5);
-  details.rod(gold,[0,2.77,0],[0,3.14,-.08],.84,.71,16);
+  details.rod(ivory,[0,2.84,0],[0,4.55,0],.65,.023,16);
+  details.rod(gold,[0,2.77,0],[0,3.14,0],.84,.71,16);
   const hands=[];
   for(const s of sides){
     details.rod(jade,[s*2.38,.09,0],[s*4.06,.94,-.67],.955,.06,9);
     oval(head,shade,s*3.01,.32,.264,.51,.27,.27).rotation.z=.47*s;
     oval(head,gold,s*3.14,-.23,.13,.28,.31,.26);
-    oval(head,shade,s*1.42,-.76,2.03,.23,.15,.195);
-    oval(head,shade,s*1.79,-.49,1.89,.14,.12,.14);
     const hand=group(keeper,'Gripping hand',s*3.24,0,0);
     hands.push(hand);
     oval(hand,jade,0,.33,3.6,.99,.98,2.2).rotation.x=.13;
@@ -287,7 +289,7 @@ function cyclops(g,seat,dynamic) {
   details.finish();
   // The lids blink independently of the jaw, horn and head turn.
   const eye=group(head,'Golden eye',0,.42,2.26);
-  eye.scale.set(.9,.9,.53);
+  eye.scale.set(.826,.895,.505);
   oval(eye,shade,0,.04,-.16,2,1.79,.99);
   oval(eye,ivory,0,0,0,1.8,1.61,1);
   const pupil=group(eye,'Gaze',0,0,0);
@@ -306,7 +308,7 @@ function cyclops(g,seat,dynamic) {
     const turn=(delay)=>-.76*ease(2.91+delay,3.48+delay)+1.53*ease(4.88+delay,5.51+delay)-.77*ease(7.12+delay,7.88+delay);
     head.rotation.set(.083+.116*sin(2*u),turn(.18),.087*sin(u*2.26),'YXZ');
     pupil.rotation.y=turn(0)*.34;
-    eye.scale.y=1-.97*ease(6.45,6.56)*(1-ease(6.56,6.71));
+    eye.scale.y=.895*(1-.97*ease(6.45,6.56)*(1-ease(6.56,6.71)));
     for(const [i,hand] of hands.entries()){
       const grip=ease(2.21+i*.16,2.92+i*.16)*(1-ease(8.42+i*.1,9.04+i*.1));
       hand.position.z=-1.72*(1-grip);
@@ -442,4 +444,5 @@ export function colossi(sites){
       m.rod(rock,[j*.78,17.3,0],[j*1.27,22-.81*Math.abs(j),0],.57,.32,5);
     m.finish();
   }
+  return court;
 }

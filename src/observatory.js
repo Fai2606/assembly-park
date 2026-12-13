@@ -1,6 +1,6 @@
 import * as T from '../vendor/three.module.min.js';
-import { Figure } from './menagerie.js?v=25';
-import { treeHouse } from './access.js?v=25';
+import { Figure } from './menagerie.js?v=27';
+import { treeHouse } from './access.js?v=27';
 
 const {PI,cos,sin}=Math,tau=2*PI;
 const brass=0xffc74a,light=0xffeb9d,deep=0x123060,enamel=0x1d8193;
@@ -122,7 +122,7 @@ export function armillary(parent){
 // radial gradient provides a soft halo without a full-screen blur pass.
 function rainbow(mini=false){
   const pos=[],rgba=[],idx=[];
-  const palette=[0xff4657,0xfffdf4,0xffe15c,0x3986ff].map(c=>new T.Color(c));
+  const palette=[0xff4657,0xffe15c,0x3986ff,0xfffdf4].map(c=>new T.Color(c));
   const smooth=T.MathUtils.smoothstep;
   for(let j=0;j<=80;j++){
     const t=j/16-.5,r=1-t*.035;
@@ -133,8 +133,8 @@ function rainbow(mini=false){
       const a=PI*i/128,k=pos.length/3;
       if(mini){
         // Follow the cyclorama so neither end vanishes behind its wings.
-        const angle=1.025*r*cos(a);
-        pos.push(5.02*sin(angle),.42+3.94*r*sin(a),2.914-5.02*cos(angle));
+        const angle=1.001*r*cos(a);
+        pos.push(5.02*sin(angle),.42+4.105*r*sin(a),2.914-5.02*cos(angle));
       }else pos.push(r*cos(a),r*sin(a),0);
       rgba.push(color.r,color.g,color.b,opacity*smooth(sin(a),0,mini?.44:.35));
       if(i&&j)idx.push(k-130,k-129,k,k-130,k,k-1);
@@ -204,7 +204,7 @@ export function observatory(scene){
   const instrument=scene.getObjectByName('Armillary sphere');
   const arch=rainbow(),echo=rainbow(true),sky=shower(false),stars=shower(true);
   arch.name='Island rainbow';sky.name='Meteor shower';
-  arch.position.set(61,-4.54,5);arch.rotation.y=-.33;arch.scale.set(189,148,1);
+  arch.position.set(61,-4.54,5);arch.rotation.y=-.33;arch.scale.set(189,166,1);
   stars.material.uniforms.ratio.value=2.5;
   instrument.parent.add(echo,stars);
   scene.add(arch,sky);

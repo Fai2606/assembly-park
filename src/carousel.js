@@ -1,6 +1,6 @@
 import * as T from '../vendor/three.module.min.js';
-import { Figure } from './menagerie.js?v=25';
-import { garland } from './nightlights.js?v=13';
+import { Figure } from './menagerie.js?v=27';
+import { garland } from './nightlights.js?v=27';
 
 const red=0xd92f40,white=0xfffdf3,gold=0xffce5b,navy=0x254775,jade=0x158882;
 const {sin,cos,PI}=Math,tau=PI*2;

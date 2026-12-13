@@ -923,7 +923,7 @@ function kangaroo(m,move) {
 }
 function saurian(m,move) {
   const g=m.parent;
-  const shale=0x424956,light=0x686f78,plate=0x303744,edge=0x8d99a1;
+  const shale=0x424956,light=0x686f78,plate=0x78838e;
   m.outline(shale,[[-3.34,.079,.18,.124],[-2.44,.13,.529,.518],[-1.35,.245,1.19,.957],
     [-.721,.54,2.05,1.491],[-.14,.62,2.58,1.729],[.38,.725,2.953,1.59],
   ],.46);
@@ -954,9 +954,9 @@ function saurian(m,move) {
   for(const [y,z,r] of [[.37,-2.76,.157],[.55,-2.26,.26],[.79,-1.86,.36],
     [1.122,-1.44,.55],[1.625,-1.075,.68],[2.049,-.734,.81],[2.452,-.357,.74],[2.723,.026,.54],[2.94,.375,.315]]){
     for(const s of [-1,0,1]){
-      const h=r*(s?.62:1);
-      m.form(plate,s*r*.45,y-.32,z,[[0,h*.32,h*.565],[.263+h*.41,h*.27,h*.762,-h*.34],
-        [.267+h*.75,h*.193,h*.405,-h*.52,0,light],[.29+h,.04,.041,-h*.632,0,edge]],.27,edge);
+      const h=r*(s?.62:1),rise=h*.84;
+      m.form(plate,s*r*.45,y-.32,z,[[0,h*.32,h*.565],[.263+rise*.41,h*.27,h*.762,-rise*.34],
+        [.267+rise*.75,h*.193,h*.405,-rise*.52],[.29+rise,.04,.041,-rise*.632]],.27);
     }
   }
   const legs=[];
@@ -1006,7 +1006,9 @@ function saurian(m,move) {
   const h=move.watch([0,2.83,.747]);
   const head=h.parent.parent;
   h.outline(shale,[[.29,2.693,3.143,.636],[.695,2.635,3.539,1.225],[1.197,2.74,3.39,1.159],[1.754,2.801,3.26,.921]],.34);
-  h.block(0x3c2a31,0,2.78,1.354,.9,.136,.788,.23);
+  // Inset the gum along the taper of the snout, above the closed lower lip.
+  h.outline(0x3c2a31,[[1.066,2.774,2.913,.956],[1.21,2.769,2.951,.971],
+    [1.58,2.769,2.966,.833],[1.694,2.776,2.974,.743]],.19);
   const hinge=group(h.parent,0,2.737,.868),jaw=new Figure(hinge);
   jaw.block(light,0,-.07,.404,.967,.183,.901,.26);
   jaw.block(0xa55552,0,.026,.422,.698,.057,.71,.3);
