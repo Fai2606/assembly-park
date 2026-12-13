@@ -1,5 +1,7 @@
 import * as T from '../vendor/three.module.min.js';
 
+import { coast } from './land.js?v=31';
+
 const { clamp, lerp } = T.MathUtils;
 const baseAzimuth = 3.45;
 const baseElevation = .55;
@@ -14,7 +16,10 @@ export function overviewScale(zoom,portrait){
 export function createDiorama(renderer, bounds) {
   const camera = new T.OrthographicCamera(-1, 1, 1, -1, .8, 1500);
   camera.layers.enable(2);
+  // Keep the island on the orbit axis even when scenery extends past one shore.
   const center = bounds.getCenter(new T.Vector3());
+  center.x = coast.x;
+  center.z = coast.z;
   const extent = bounds.getSize(new T.Vector3());
   const radius = Math.max(130, extent.length() * 1.12);
   const elevationVector = new T.Vector3();

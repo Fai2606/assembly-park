@@ -1,5 +1,5 @@
 import * as T from '../vendor/three.module.min.js';
-import { Figure } from './menagerie.js?v=27';
+import { Figure } from './menagerie.js?v=31';
 
 const {lerp}=T.MathUtils;
 const {sin,cos,PI}=Math;
@@ -16,35 +16,72 @@ export function joint(parent,x=0,y=0,z=0){
   const g=new T.Group();
   g.position.set(x,y,z);parent.add(g);return g;
 }
-// One face for walkers, swimmers and riders. Local +Z points towards the nose.
+// Compact faces for the divers, stage performers and coaster riders. Local +Z is forward.
 export function catHead(body,index,y,z){
   const [,fur,mark]=coats[index];
   const tabby=index===0||index===3,point=index===4,patch=index===2;
   const head=joint(body,0,y,z),face=new Figure(head);
   const eyes=joint(head,0,.014,.195),pupils=new Figure(eyes);
-  face.outline(point?mark:fur,[[-.23,-.083,.112,.288],[-.127,-.16,.18,.427],
-    [.082,-.184,.16,.471,patch?mark:point?mark:fur],[.195,-.137,.09,.322]],.43);
+  face.plumage(point?mark:fur,[
+    [-.226,.014,.086,.084],[-.147,.01,.184,.15],[-.022,0,.226,.181],
+    [.102,-.012,.201,.157],[.17,-.025,.149,.119],[.198,-.04,.085,.081]
+  ],false,10);
   for(const s of [-1,1]){
     const ear=point?mark:patch?(s<0?black:mark):tabby?mark:fur;
     face.form(ear,s*.147,.088,-.049,[[0,.178,.192],[.095,.153,.099,.018],[.25,.02,.025,.015,s*.057]],.1);
     face.tri(pink,[s*.1,.155,.034],[s*.2,.153,.034],[s*.199,.3,-.008]);
     pupils.rod(0x181620,[s*.101,0,-.021],[s*.101,0,.013],.028,.028,10);
     pupils.rod(white,[s*.101-.008,.009,.012],[s*.101-.008,.009,.016],.008,.008,7);
-    face.block(point?0x715450:white,s*.048,-.079,.195,.109,.087,.087,.44);
+    face.plumage(point?0x715450:white,[[.143,-.075,.051,.042,s*.049],
+      [.206,-.079,.056,.045,s*.047],[.236,-.083,.029,.024,s*.036]],false,8);
     for(const y of [-.06,-.092])face.rod(0xf9e7cb,[s*.078,y,.221],[s*.299,y*1.63,.18],.006,.002);
   }
   face.tri(pink,[-.039,-.047,.241],[.039,-.047,.241],[0,-.082,.244]);
   if(tabby)for(const s of [-1,0,1]){
-    const x=s*.048;
-    face.tri(mark,[x-.015,.146,.108],[x+.015,.146,.108],[x,s?.096:.066,.197]);
+    const x=s*.05;
+    // Follow the rounded forehead from crown to brow.
+    const tip=[x,s?.079:.054,s?.159:.182];
+    const left=[x-.014,.141,.102],right=[x+.014,.141,.102];
+    face.tri(mark,[x-.019,.174,-.022],[x+.019,.174,-.022],right);
+    face.tri(mark,[x-.019,.174,-.022],right,left);
+    face.tri(mark,left,right,tip);
   }
   face.finish();pupils.finish();
   return {head,eyes};
 }
 
+// Sweep cross sections perpendicular to the curl. A hemispherical cap
+// keeps the end round even when viewed head-on from the chase camera.
+export function catTail(body,index){
+  const [,fur,mark]=coats[index],point=index===4;
+  const tail=joint(body,0,.101,-.47),f=new Figure(tail);
+  const path=new T.CatmullRomCurve3([[0,0,0],[0,.176,-.165],[.018,.5,-.221],
+    [.063,.73,-.224],[.14,.88,-.2],[.245,.948,-.169]].map(v=>new T.Vector3(...v)));
+  const frames=path.computeFrenetFrames(16,false);
+  const base=point?mark:index===2?black:fur,tip=point?mark:white;
+  const band=[base,base,base,base,mark,mark,base,base,base,mark,mark,base,base,mark,mark,tip,tip];
+  let previous;
+  function ring(i,r,extra,tint){
+    const center=path.getPointAt(i/16).addScaledVector(frames.tangents[i],extra);
+    const next=Array.from({length:10},(_,j)=>{
+      const a=j*PI/5;
+      return center.clone().addScaledVector(frames.normals[i],r*cos(a))
+        .addScaledVector(frames.binormals[i],-r*sin(a)).toArray();
+    });
+    if(previous)f.join(tint,previous,next);
+    previous=next;
+  }
+  for(let i=0;i<=16;i++)ring(i,.073-.019*i/16,0,band[i]);
+  for(const a of [PI/6,PI/3])ring(16,.054*cos(a),.054*sin(a),tip);
+  const end=path.getPointAt(1).addScaledVector(frames.tangents[16],.054).toArray();
+  for(let j=0;j<10;j++)f.tri(tip,previous[j],end,previous[(j+1)%10]);
+  f.smooth=true;f.finish();
+  return tail;
+}
+
 export function kitten(parent,index){
   const [name,fur,mark,sock]=coats[index];
-  const tabby=index===0||index===3,point=index===4,patch=index===2;
+  const tabby=index===0||index===3,patch=index===2;
   const root=joint(parent),body=joint(root,0,.65,0);
   root.name=name;
   const rump=patch?black:fur;
@@ -72,12 +109,7 @@ export function kitten(parent,index){
     paw.block(sock,0,-.574,.049,.121,.091,.172,.37);
     paw.finish();legs.push({hip,sign:front*side,front});
   }
-  const tail=joint(body,0,.101,-.47),plume=new Figure(tail);
-  plume.form(point?mark:rump,0,0,0,[[0,.137,.15],[.16,.116,.141,-.16],[.284,.115,.129,-.21,0,mark],
-    [.45,.105,.115,-.232,0,point?mark:fur],[.578,.112,.119,-.234,.01,mark],
-    [.77,.117,.118,-.22,.04,point?mark:patch?black:fur],[.911,.123,.118,-.185,.096,mark],
-    [.967,.115,.106,-.161,.182,point?mark:white],[1.012,.069,.075,-.134,.209,point?mark:white]],.5);
-  plume.finish();
+  const tail=catTail(body,index);
   return {root,body,tail,head,eyes,legs};
 }
 
@@ -100,7 +132,7 @@ export function seatCats(cart,left,right){
       cat.block(sock,s*.159,1.679,.449,.191,.174,.241,.43);
     }
     if(index===1)cat.form(white,0,0,.24,[[1.62,.091,.095],[1.82,.218,.129,-.04],[1.98,.139,.108,-.062]],.39);
-    cat.finish();
+    cat.smooth=true;cat.finish();
     const {head,eyes}=catHead(seat,index,2.117,.122);
     head.scale.set(1.438,1.493,1.32);
     const phase=1.74*index+.52*side;

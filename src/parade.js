@@ -1,25 +1,25 @@
-import { carousel } from './carousel.js?v=27';
-import { mobile, packSurface } from './mobile.js?v=29';
-import { noonClock } from './clockwork.js?v=27';
-import { buildFairground } from './fairground.js?v=27';
-import { buildEntrances } from './access.js?v=27';
+import { carousel } from './carousel.js?v=31';
+import { mobile, packSurface } from './mobile.js?v=31';
+import { clockGallery,roosterClock } from './clockwork.js?v=31';
+import { buildFairground } from './fairground.js?v=31';
+import { buildEntrances } from './access.js?v=31';
 import { garland } from './nightlights.js?v=27';
-import { wildlife } from './wildlife.js?v=27';
+import { wildlife } from './wildlife.js?v=31';
 import * as T from '../vendor/three.module.min.js';
 import { mergeGeometries } from '../vendor/BufferGeometryUtils.js';
-import { waterfront } from './esplanade.js?v=27';
-import { da,roadPoint } from './land.js?v=25';
-import { lawn,makeGround,groundAt,margin,shorePoint } from './land.js?v=25';
-import { mapPark } from './explore.js?v=29';
-import { buildTraffic } from './traffic.js?v=27';
-import { town,facade,streetLevel } from './village.js?v=30';
-import { avenues,nearRoad } from './avenues.js?v=27';
-import { desert } from './places.js?v=27';
-import { plantGarden, orchard, winterGarden, dandelions } from './botany.js?v=29';
-import { Figure, makeCast } from './menagerie.js?v=27';
+import { waterfront } from './esplanade.js?v=31';
+import { da,roadPoint } from './land.js?v=31';
+import { lawn,makeGround,groundAt,margin,shorePoint } from './land.js?v=31';
+import { mapPark } from './explore.js?v=31';
+import { buildTraffic } from './traffic.js?v=31';
+import { town,facade,streetLevel } from './village.js?v=31';
+import { avenues,nearRoad } from './avenues.js?v=31';
+import { desert } from './places.js?v=31';
+import { plantGarden, orchard, orchardSpheres, winterGarden, dandelions } from './botany.js?v=31';
+import { Figure, makeCast } from './menagerie.js?v=31';
 import { clearanceAt, treeSpiral } from './track.js?v=13';
-import { streetWalker } from './walker.js?v=27';
-import { hollow } from './kite.js?v=27';
+import { streetWalker } from './walker.js?v=31';
+import { hollow } from './kite.js?v=31';
 
 const { sin, cos, PI } = Math;
 const TAU = PI * 2;
@@ -56,9 +56,9 @@ function groupAt(parent, [x, y, z], size = 1, azimuth = 0) {
   return group;
 }
 
-function stroke(group, points, width, material, segments = 22) {
+function stroke(group, points, width, material, segments = 22, sides = width > .5 ? 20 : 9) {
   const path = new T.CatmullRomCurve3(points.map(p => vec(...p)));
-  return put(group, new T.TubeGeometry(path, segments, width, width > .5 ? 20 : 9, false), material, [0, 0, 0]);
+  return put(group, new T.TubeGeometry(path, segments, width, sides, false), material, [0, 0, 0]);
 }
 
 function pattern(background, foreground, style) {
@@ -296,7 +296,7 @@ function pavilion(parent, pos, scale, tilt, type, decorated) {
       const skylight=new T.CylinderGeometry(.82,.82,2.5,24,1,false,0,PI);
       put(g,skylight,seaStripe,[0,h+.08,0]).rotation.z=PI/2;
       for(const x of [-1.25,-.62,0,.62,1.25]) {
-        put(g,new T.TorusGeometry(.82,.036,6,20,PI),ivory,[x,h+.08,0]).rotation.y=PI/2;
+        put(g,new T.TorusGeometry(.82,.036,mobile?5:6,mobile?16:20,PI),ivory,[x,h+.08,0]).rotation.y=PI/2;
       }
     }
     for(const s of [-1,1]) {
@@ -314,7 +314,7 @@ function conservatory(parent, pos, scale, angle, decor, orchids=false) {
   put(g, box, decor.facades[2], [0,1.08,0], [4.02,1.67,2.2]);
   winterGarden(g,orchids);
   const canopy = paint(0x9dcfc4, { transparent: true, opacity: .24, depthWrite:false });
-  const roofShape = new T.CylinderGeometry(1,1,1,36,1,true,0,PI);
+  const roofShape = new T.CylinderGeometry(1,1,1,mobile?16:36,1,true,0,PI);
   const roof = put(g, roofShape, canopy, [0,1.90,0], [1.10,4.12,1.11]);
   roof.rotation.z = PI/2;
   for (let bay = -5; bay <= 5; bay++) {
@@ -323,12 +323,12 @@ function conservatory(parent, pos, scale, angle, decor, orchids=false) {
       const a = PI * step / 9;
       points.push([bay*.388,1.89+sin(a)*1.135,cos(a)*1.117]);
     }
-    stroke(g, points, .016, ivory, 16);
+    stroke(g, points, .016, ivory, 16, mobile?5:9);
   }
   for (let step = 0; step < 9; step++) {
     const a = PI * step / 8;
     stroke(g,[[-2.1,1.89+sin(a)*1.136,cos(a)*1.122],[0,1.89+sin(a)*1.136,cos(a)*1.122],
-      [2.1,1.89+sin(a)*1.136,cos(a)*1.122]],.014,ivory,5);
+      [2.1,1.89+sin(a)*1.136,cos(a)*1.122]],.014,ivory,1,mobile?5:9);
   }
   return g;
 }
@@ -676,7 +676,8 @@ function smallArch(park,pos,width,height,thick,azimuth,shaft,stripe) {
 // Each building is authored in local coordinates. The street front points to +Z.
 function pipeOrgan(parent, points, radius, finish, cuff) {
   const path = new T.CatmullRomCurve3(points.map(p => vec(...p)));
-  put(parent, new T.TubeGeometry(path, 88, radius, 24, false), finish, [0, 0, 0]);
+  const segments=mobile ? 4*(points.length-1) : 88;
+  put(parent, new T.TubeGeometry(path, segments, radius, mobile?16:24, false), finish, [0, 0, 0]);
   for (const at of [.095, .27, .62, .88]) {
     const join = put(parent, column, cuff, [...path.getPointAt(at)], [radius * 1.08, .48, radius * 1.08]);
     join.quaternion.setFromUnitVectors(vec(0, 1, 0), path.getTangentAt(at));
@@ -686,6 +687,7 @@ function pipeOrgan(parent, points, radius, finish, cuff) {
 function promenade(parent, position, turn, scale, decor) {
   const hall = groupAt(parent, position, scale, turn);
   hall.name = 'Pipe organ promenade';
+  const post=mobile ? new T.CylinderGeometry(1,1,1,6) : column;
   const stone = paint(0xc4c2b7);
   const shade = paint(0x7d8b88);
   streetLevel(hall,30,12,3.98,4);
@@ -716,11 +718,11 @@ function promenade(parent, position, turn, scale, decor) {
         else line.unshift(point);
       }
     }
-    stroke(hall, line, .105, maize, 80);
+    stroke(hall, line, .105, maize, mobile?40:80, mobile?5:9);
     garland(hall,line.map(([x,y,z])=>[x,y+.15,z]),0xffbb66,2.59);
     for (let i = 0; i < line.length; i += 2) {
       const [x, , z] = line[i];
-      put(hall, column, maize, [x, y + 1.10, z], [.068, 1.75, .068]);
+      put(hall, post, maize, [x, y + 1.10, z], [.068, 1.75, .068]);
     }
     if (floor < 3) {
       for (const x of [-9.9, 9.9]) {
@@ -754,13 +756,14 @@ function promenade(parent, position, turn, scale, decor) {
   return hall;
 }
 
-function clockHouse(parent, position, heading, decor, dynamic) {
+function clockHouse(parent, position, heading, animations, dynamic) {
   const house = groupAt(parent, position, 1, heading);
   house.name = 'Clock arcade';
-  house.userData.strikeTwelve=noonClock(house,dynamic);
-  streetLevel(house,20.42,13.04,3.26,1);
+  house.userData.updateRooster=roosterClock(house,dynamic);
+  house.userData.shop='Clock tower';
+  house.userData.gallery=clockGallery(house,dynamic,animations);
   const slate=paint(0x62756e);
-  put(house, box, facade(0xd9d6c9,0xb5b5a9,11,9,1), [0, 15, 0], [19, 30, 12]);
+  put(house, box, facade(0xd9d6c9,0xb5b5a9,8,9,1), [0, 18.75, 0], [19, 22.5, 12]);
   for (const side of [-1, 1]) {
     put(house, box, slate, [side * 9, 16, 0], [2.4, 32, 13]);
     put(house, box, ivory, [side * 9, 32, 0], [3.2, 1, 14]);
@@ -1106,6 +1109,9 @@ function pastureGroups(park,animal,groundAt,supports){
     [118,-116,'dairy',2.53,6],[-38,-61,'stag',2.7,5],
     [130,-34,'dairy',2.35,4],[22,86,'dairy',2.25,4],[-51,34,'dairy',2.31,4]
   ];
+  // Trim one place per small species across the park. Grazing groups
+  // alternate adult and young, so skip a young animal in a full group.
+  const trim=new Set(['goose','sheep','pig']);
   // Reserve the swept path of each flock, including the space above
   // each bounce. Never send a bird across a building, planter or pier.
   function circuit(cx,cz,r,count,kind,size) {
@@ -1117,11 +1123,13 @@ function pastureGroups(park,animal,groundAt,supports){
       patch.set(x,lawn+1.1,z);
       if(obstacles.some(b=>b.distanceToPoint(patch)<reach))continue;
       if(Array.from({length:24},(_,k)=>groundAt(x+r*cos(k*PI/12),z+r*sin(k*PI/12))).some(y=>y!==lawn))continue;
-      for(let j=0;j<count;j++){
-        const a=j*TAU/count;
+      const total=count>5 && trim.delete(kind) ? count-1 : count;
+      for(let j=0;j<total;j++){
+        const a=j*TAU/total;
         const g=animal(park,kind,[x+r*cos(a),lawn,z+r*sin(a)],size*(1-.09*(j%3)),-a,'walker');
         g.userData.circuit={x,z,r,a,phase:j*.18};
       }
+      if(total<count)animal.skip();
       occupied.push([x,z,reach]);return;
     }
   }
@@ -1144,7 +1152,8 @@ function pastureGroups(park,animal,groundAt,supports){
       if(obstacles.some(b=>b.distanceToPoint(patch)<r+.29))continue;
       if([0,1,2,3,4,5,6,7].some(j=>groundAt(x+r*cos(j*PI/4),z+r*sin(j*PI/4))!==y)) continue;
       const species=kind==='stag' && n>0?'doe':kind;
-      animal(park,species,[x,y,z],s,2.37*k+.63*sin(a*5),n===0?'meadow':'grazing');
+      if(n>=5 && n%2 && n===count-1 && trim.delete(kind))animal.skip();
+      else animal(park,species,[x,y,z],s,2.37*k+.63*sin(a*5),n===0?'meadow':'grazing');
       occupied.push([x,z,r]);
       n++;
     }
@@ -1257,7 +1266,7 @@ export function buildParade(scene, supports, shells, night) {
   lily([-.5, 54.5, -58], 8.7, -.02, 1, 2);
   lily([19, 12, -122], 8.85, -.87, 6, 1);
   smallArch(park, [17.5, -4.65, -67], 28, 88.3, 1.78, -.45, turquoise, redStripe);
-  clockHouse(park, [40, -4.7, -107], .16, decor, dynamic);
+  clockHouse(park, [40, -4.7, -107], .16, animations, dynamic);
   exhibit('zebra', [45.73, .5, -65], 8.9, 2.14, 10.1, 20, guava);
   promenade(park, [109, -4.8, -62], PI, .78, { ...decor, vioStripe: seaStripe, redStripe: vioStripe });
   const farm = exhibit('dairy', [70, -.7, -106.5], 10.82, -1.19, 20.75, 25.2, fern);
@@ -1408,7 +1417,8 @@ export function buildParade(scene, supports, shells, night) {
     }
   }
   // Small stands of trees, anchored to the highest patch of turf at each site.
-  for(const [cx,cz,rows,bearing] of [[44,-94,4,.14],[72,-91,4,-.02],[81,-72,3,.05],
+  const berries=[];
+  for(const [cx,cz,rows,bearing] of [[49,-93.3,3,.14],[72,-91,4,-.02],[81,-72,3,.05],
     [150,-46,4,.55],[160,19,4,.79],[21,-50,4,.26],[94,86,5,1.04],
     [36,77,6,.74],[-27,72,5,.91],[-31,0,4,1.7],[13,-19,5,.44]]){
     for (let i=0;i<rows;i++) {
@@ -1423,7 +1433,7 @@ export function buildParade(scene, supports, shells, night) {
       const tree=groupAt(park,[x,y-.06,z]);
       tree.name='Orchard';
       const r=1.38+.47*cos(x+i);
-      orchard(tree,r*.91,cx+cz+1.73*i);
+      orchard(tree,r*.91,cx+cz+1.73*i,berries);
       shadow(tree,0,0,1.02*r,1.23*r);
       planted.push({x,z,size:r});
     }
@@ -1496,6 +1506,7 @@ export function buildParade(scene, supports, shells, night) {
   });
   mergeStaticScenery(terrace);
   mergeStaticScenery(park, dynamic);
+  orchardSpheres(park,berries);
   // These low flowers are scenery only, outside the collision map.
   const scatter=dandelions(park,terrain.spawn,reserved,planted,supports,night);
   return {terrain,traffic,animateParade(time,dt,visitor,distance,passenger,step,car,cat,mode){

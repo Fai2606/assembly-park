@@ -37,7 +37,22 @@ export const streetPlan=makePlan(i=>{
   return [x,z];
 });
 const {smoothstep}=T.MathUtils;
-const interval=(a,c)=>Math.abs(Math.atan2(sin(a-c*da),cos(a-c*da)))/da;
+const station=(a,c)=>Math.atan2(sin(a-c*da),cos(a-c*da))/da;
+const interval=(a,c)=>Math.abs(station(a,c));
+// The deck is a straight chord. Cross-sections use its normal, so both
+// lanes, arches and rails stay parallel over the entire inlet.
+const span=17;
+const [ax,,az]=shorePoint((bridge-span)*da,false,roadOffset);
+const [bx,,bz]=shorePoint((bridge+span)*da,false,roadOffset);
+const length=hypot(bx-ax,bz-az);
+const nx=(bz-az)/length,nz=(ax-bx)/length;
+const approach=d=>smoothstep(Math.abs(d),span,21);
+export function roadSide(x,z,pad=margin(x,z,false),a){
+  const side=pad-roadOffset;
+  if(Math.abs(side)>10)return side;
+  const angle=a??Math.atan2(z-coast.z,x-coast.x);
+  return T.MathUtils.lerp((x-ax)*nx+(z-az)*nz,side,approach(interval(angle,bridge)));
+}
 // Clamp both sides of a hill. The signed offset on the inland side
 // must fall to zero before the outer mesh meets the flat grass.
 const bell=(d,w)=>Math.abs(d)<w?.5+.5*cos(PI*d/w):0;
@@ -65,13 +80,20 @@ export function elevation(a,pad) {
 }
 export function roadPoint(a,side=0,lift=0) {
   const pad=roadOffset+side;
-  return shorePoint(a,false,pad,elevation(a,pad)+lift);
+  const road=shorePoint(a,false,pad,elevation(a,pad)+lift);
+  const d=station(a,bridge),blend=approach(d);
+  if(blend<1){
+    const t=.5+.5*d/span;
+    road[0]=T.MathUtils.lerp(ax+(bx-ax)*t+nx*side,road[0],blend);
+    road[2]=T.MathUtils.lerp(az+(bz-az)*t+nz*side,road[2],blend);
+  }
+  return road;
 }
 export function outsideDeck(x,z,r=0) {
   const pad=margin(x,z,false);
   if(pad < -45-r)return false;
   const a=Math.atan2(z-coast.z,x-coast.x);
-  return pad>-r || (pad>-inlet(a)-r && Math.abs(pad-roadOffset)>5.1-r);
+  return pad>-r || (pad>-inlet(a)-r && Math.abs(roadSide(x,z,pad,a))>5.1-r);
 }
 export function landHeight(x,z) {
   const d=margin(x,z,false);

@@ -1,5 +1,5 @@
 import { MathUtils, Vector2 } from '../vendor/three.module.min.js';
-import { overviewScale } from './diorama.js?v=23';
+import { overviewScale } from './diorama.js?v=31';
 
 const { clamp, damp, degToRad, lerp } = MathUtils;
 export const pitchLimit = Math.PI / 2 - .06;
@@ -20,7 +20,8 @@ export function createLook(viewport, camera, reduced, toy=false, onTap=null) {
   const limitPitch = y => clamp(y,...pitchBounds());
   let drag;
   let flick;
-  let gap = 0;
+  let pinch;
+  let recenter = false;
   let targetAhead = 0;
   let ahead = 0;
 
@@ -49,9 +50,11 @@ export function createLook(viewport, camera, reduced, toy=false, onTap=null) {
   }
 
   function setAhead(amount,x,y) {
+    if(toy && amount<0 && targetAhead>ahead)targetAhead=ahead;
     targetAhead = clamp(targetAhead + amount, -1, toy?2:1);
     if(!toy)return;
-    if(x===undefined){focus.set(0,0);return;}
+    recenter=amount<0;
+    if(recenter || x===undefined){focus.set(0,0);return;}
     const rect=viewport.getBoundingClientRect();
     focus.set((x-rect.left)/rect.width-.5,(y-rect.top)/rect.height-.5);
   }
@@ -63,19 +66,49 @@ export function createLook(viewport, camera, reduced, toy=false, onTap=null) {
     offset.y=clamp(offset.y,-.53*extent,.53*extent);
   }
 
-  function applyZoom(next){
-    if(!toy||next===ahead){ahead=next;return;}
-    // Keep the park detail under the cursor or pinch midpoint as zoom eases.
-    const portrait=viewport.clientWidth<viewport.clientHeight*.82;
-    const ratio=overviewScale(ahead,portrait)/overviewScale(next,portrait);
-    offset.sub(focus).multiplyScalar(ratio).add(focus);
+  function applyZoom(next,dt){
+    if(!toy){ahead=next;return;}
+    if(recenter){
+      // Return to the island's centre even at the zoom limit. Limit the
+      // initial speed on a long pan across the island at maximum zoom.
+      const distance=offset.length();
+      const step=Math.min(1.8*dt,distance*(1-Math.exp(-7.4*dt)));
+      if(reduced.matches || distance<.00001){
+        offset.set(0,0);
+        recenter=false;
+      }else offset.multiplyScalar(1-step/distance);
+    }else{
+      if(next===ahead)return;
+      // Focus on the pointer or pinch midpoint only on the way in.
+      const portrait=viewport.clientWidth<viewport.clientHeight*.82;
+      const ratio=overviewScale(ahead,portrait)/overviewScale(next,portrait);
+      offset.sub(focus).multiplyScalar(ratio).add(focus);
+    }
     ahead=next;
     constrainPan();
   }
 
-  function separation() {
-    const [a, b] = pointers.values();
-    return Math.hypot(a.x - b.x, a.y - b.y);
+  function fingerPair(){
+    const [a,b]=pointers.values();
+    return {gap:Math.hypot(a.x-b.x,a.y-b.y),x:(a.x+b.x)/2,y:(a.y+b.y)/2};
+  }
+  // Both fingers send independent moves. Sample them together so alternating
+  // events don't turn a pinch into a sideways pan.
+  function applyPinch(){
+    if(!pinch?.moved)return;
+    const prev=pinch;
+    pinch=fingerPair();
+    if(prev.gap<=1 || pinch.gap<=1)return;
+    const zoom=Math.log(pinch.gap/prev.gap);
+    if(toy && Math.abs(pinch.gap-prev.gap)<.5){
+      if(recenter && Math.hypot(pinch.x-prev.x,pinch.y-prev.y)<1)return;
+      recenter=false;
+      offset.x+=(pinch.x-prev.x)/viewport.clientWidth;
+      offset.y+=(pinch.y-prev.y)/viewport.clientHeight;
+      constrainPan();
+      return;
+    }
+    setAhead(zoom*(toy?1.2:1.7),pinch.x,pinch.y);
   }
 
   viewport.addEventListener('pointerdown', event => {
@@ -97,7 +130,7 @@ export function createLook(viewport, camera, reduced, toy=false, onTap=null) {
     else {
       drag = undefined;
       flick = undefined;
-      gap = separation();
+      pinch=fingerPair();
     }
   });
 
@@ -115,20 +148,11 @@ export function createLook(viewport, camera, reduced, toy=false, onTap=null) {
     point.y = event.clientY;
     point.time = event.timeStamp;
     if (pointers.size === 2) {
-      const distance = separation();
-      if (gap > 1 && distance > 1) {
-        const [a,b]=pointers.values();
-        if(toy){
-          offset.x+=dx/(2*viewport.clientWidth);
-          offset.y+=dy/(2*viewport.clientHeight);
-          constrainPan();
-        }
-        setAhead(Math.log(distance / gap) * (toy?1.2:1.7),(a.x+b.x)/2,(a.y+b.y)/2);
-      }
-      gap = distance;
+      pinch.moved=true;
       return;
     }
     if(drag.translate){
+      recenter=false;
       offset.x+=dx/viewport.clientWidth;
       offset.y+=dy/viewport.clientHeight;
       constrainPan();
@@ -157,7 +181,9 @@ export function createLook(viewport, camera, reduced, toy=false, onTap=null) {
   });
 
   function release(event) {
-    if (!pointers.delete(event.pointerId)) return;
+    if (!pointers.has(event.pointerId)) return;
+    applyPinch();
+    pointers.delete(event.pointerId);
     const tap=drag?.tap&&!drag.anchor&&event.type==='pointerup'&&
       Math.hypot(event.clientX-drag.startX,event.clientY-drag.startY)<5;
     if (drag?.anchor && event.type === 'pointerup' && !reduced.matches) {
@@ -176,7 +202,7 @@ export function createLook(viewport, camera, reduced, toy=false, onTap=null) {
       center.copy(cursor);
       glanceTarget.set(0, 0);
     }
-    gap = 0;
+    pinch=undefined;
     drag = undefined;
     viewport.classList.remove('is-dragging');
     if (pointers.size === 1) beginDrag(pointers.values().next().value);
@@ -215,10 +241,14 @@ export function createLook(viewport, camera, reduced, toy=false, onTap=null) {
       glance.set(0, 0);
       glanceTarget.set(0, 0);
       center.set(0, 0);
-      targetAhead = 0;
+      recenter=false;
+      targetAhead = ahead = 0;
+      pointers.clear();
+      drag = pinch = undefined;
       flick = undefined;
     },
     update(dt) {
+      applyPinch();
       if (flick) {
         flick.time += dt;
         const progress = clamp(flick.time / .3, 0, 1);
@@ -228,14 +258,14 @@ export function createLook(viewport, camera, reduced, toy=false, onTap=null) {
       if (reduced.matches) {
         angle.copy(aim);
         glance.set(0, 0);
-        applyZoom(targetAhead);
+        applyZoom(targetAhead,dt);
         return;
       }
       const response = drag?.anchor || flick ? 20.4 : 12;
       angle.set(damp(angle.x, aim.x, response, dt), damp(angle.y, aim.y, response, dt));
       glance.set(damp(glance.x, glanceTarget.x, 2.4, dt), damp(glance.y, glanceTarget.y, 2.4, dt));
       const next=damp(ahead, targetAhead, 7.4, dt);
-      applyZoom(Math.abs(next-targetAhead)<.00001?targetAhead:next);
+      applyZoom(Math.abs(next-targetAhead)<.00001?targetAhead:next,dt);
     },
   };
 }

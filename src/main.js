@@ -1,12 +1,12 @@
 import * as T from '../vendor/three.module.min.js';
-import { mobile } from './mobile.js?v=29';
+import { mobile } from './mobile.js?v=31';
 import { wordmarkContrast } from './wordmark.js?v=27';
 import { frameAt, jump, pointAt, trackLength } from './track.js?v=13';
-import { Ride } from './ride.js?v=24';
-import { buildWorld } from './world.js?v=30';
-import { createLook, pitchLimit } from './look.js?v=26';
-import { createDiorama } from './diorama.js?v=23';
-import { hintPanel } from './hints.js?v=27';
+import { Ride } from './ride.js?v=31';
+import { buildWorld } from './world.js?v=31';
+import { createLook, pitchLimit } from './look.js?v=31';
+import { createDiorama } from './diorama.js?v=31';
+import { hintPanel } from './hints.js?v=31';
 
 document.addEventListener('contextmenu',event=>event.preventDefault());
 const element = id => document.getElementById(id);
@@ -124,7 +124,7 @@ async function run() {
     if(e.key==='Escape'&&!options.inert){menu(false);views.focus();}
   });
   function switchView(next) {
-    if (mode!==next) view.reset();
+    if (mode!==next||next==='onboard') view.reset();
     mode=next;
     lookingAtToy=mode==='toy';
     root.dataset.view=mode;
@@ -149,6 +149,7 @@ async function run() {
 
   for(const button of modes)button.addEventListener('click',()=>{
     const next=button.dataset.camera;
+    if(next==='onboard')model.depart();
     world.explore.cycle(next);
     switchView(next);
   });
@@ -435,7 +436,7 @@ async function run() {
     if(!rendered&&destination){
       if(mode==='drive'&&['giant','parade','manatees','penguins','divers','stone','shops','ruins','king','kelp','whales','wreck','ship'].includes(destination))world.explore.visit(destination);
       if(mode==='fly')world.explore.visit(destination);
-      if(mode==='cat'&&['steps','gate','bear','tree','hollow','treetop','slides','pool','shops','sphinx','court','lagoon','pyramid','base','lift','lobby','circus','rabbit','seal','fish','juggler','moon'].includes(destination))cat.visit(destination);
+      if(mode==='cat'&&['steps','gate','bear','tree','hollow','treetop','slides','pool','shops','clock','sphinx','court','lagoon','pyramid','base','lift','lobby','circus','rabbit','seal','fish','juggler','moon'].includes(destination))cat.visit(destination);
       updateHud();
     }
     if (lookingAtToy) {

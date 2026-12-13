@@ -1,20 +1,20 @@
 import { mergeGeometries } from '../vendor/BufferGeometryUtils.js';
 import { mobileRails } from './rail-mesh.js?v=30';
-import { mobile, prepareMobile } from './mobile.js?v=29';
+import { mobile, prepareMobile } from './mobile.js?v=31';
 import { lakeFireworks } from './fireworks.js?v=19';
-import { airship } from './airship.js?v=27';
-import { observatory } from './observatory.js?v=27';
-import { pool } from './land.js?v=25';
+import { airship } from './airship.js?v=31';
+import { observatory } from './observatory.js?v=31';
+import { pool } from './land.js?v=31';
 import { garland,lightShow } from './nightlights.js?v=27';
-import { parkTime,windowLight } from './daylight.js?v=27';
+import { parkTime,windowLight } from './daylight.js?v=31';
 import { makeSplash } from './splash.js?v=13';
 import * as T from '../vendor/three.module.min.js';
 import { clearanceAt, frameAt, jump, lake, loopRun, trackLength, tunnels } from './track.js?v=13';
-import { createExplorers } from './explore.js?v=29';
-import { seatCats } from './kittens.js?v=27';
-import { buildLagoon } from './lagoon.js?v=29';
+import { createExplorers } from './explore.js?v=31';
+import { seatCats } from './kittens.js?v=31';
+import { buildLagoon } from './lagoon.js?v=31';
 import { loadScenery, paintedRamp } from './scenery.js?v=25';
-import { buildParade, mergeStaticScenery } from './parade.js?v=30';
+import { buildParade, mergeStaticScenery } from './parade.js?v=31';
 
 const { PI, sin, cos } = Math;
 const TAU = PI * 2;
@@ -786,8 +786,7 @@ export async function buildWorld(boardRide) {
     node.castShadow = true;
     node.receiveShadow = true;
   });
-  // The submerged view never sees buildings through the opaque underside.
-  // Keep the lake opening, sand banks and rails independent of that layer.
+  // Keep the sand banks and rails independent of the deep-water cut-off.
   const terrace=park.getObjectByName('Garden terrace');
   const fleet=scene.getObjectByName('Street traffic');
   const overviewBounds = new T.Box3().setFromObject(park ?? scene);
@@ -877,12 +876,15 @@ export async function buildWorld(boardRide) {
       return ray.ray.intersectsBox(box);
     },
     setDepth(eye) {
-      const blend = eye ? T.MathUtils.smoothstep(lake.level-eye.y,-.3,2.4) : 0;
-      const depth=eye?T.MathUtils.smoothstep(lake.level-eye.y,9,lake.level-lake.floor):0;
+      const below=eye?lake.level-eye.y:-1;
+      const blend=T.MathUtils.smoothstep(below,-.3,2.4);
+      const depth=T.MathUtils.smoothstep(below,9,lake.level-lake.floor);
+      const cover=T.MathUtils.smoothstep(below,1,13);
       scene.fog.color.copy(daylight).lerp(seawater.copy(cyan).lerp(deepSea,depth),blend);
       scene.fog.density = .0056 + .0052*blend;
-      park.visible=fleet.visible=blend<1;
-      lagoon.dive(blend,seawater);
+      // Cull only once the surface completely hides the island.
+      park.visible=fleet.visible=cover<1;
+      lagoon.dive(blend,seawater,cover);
     },
     update(frame, time, dt, distance = 0, mode = 'toy',step=dt) {
       zeppelin.update(time);

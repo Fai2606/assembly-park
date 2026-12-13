@@ -1,8 +1,8 @@
 import * as T from '../vendor/three.module.min.js';
-import { steamer } from './liner.js?v=27';
-import { kitten,coats } from './kittens.js?v=27';
-import { Figure } from './menagerie.js?v=27';
-import { colossi } from './places.js?v=27';
+import { steamer } from './liner.js?v=31';
+import { kitten,coats } from './kittens.js?v=31';
+import { Figure } from './menagerie.js?v=31';
+import { colossi } from './places.js?v=31';
 import { lake } from './track.js?v=13';
 const {cos,sin,PI,atan2,hypot}=Math, tau=2*PI;
 const sand=0xffdb8c,cream=0xfff5cd,ink=0x24263a,gold=0xffbb28,aqua=0x20caba,blue=0x1a678f;

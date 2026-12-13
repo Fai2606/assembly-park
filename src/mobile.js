@@ -29,7 +29,7 @@ export function prepareMobile(scene, park) {
       maps.add(map);
       const { image } = map;
       // Static painted decorations, including the large interior murals.
-      if (image.width * image.height >= 512 * 256) {
+      if (!map.userData.mobileAtlas && image.width * image.height >= 512 * 256) {
         const small = document.createElement('canvas');
         small.width = Math.ceil(image.width / 2);
         small.height = Math.ceil(image.height / 2);

@@ -37,6 +37,7 @@ export class Ride {
   }
 
   depart() {
+    this.distance = this.dwell = 0;
     this.phase = 'running';
     this.stopRequested = false;
     this.paused = false;

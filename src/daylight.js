@@ -121,7 +121,7 @@ export function parkTime(scene,lights,fog,night,illumination){
   const clock=parkClock();
   const {sky,fill,key,rim}=lights;
   const hands=[],lamps=[],strings=[],seen=new Set();
-  const strikeTwelve=scene.getObjectByName('Clock arcade').userData.strikeTwelve;
+  const updateRooster=scene.getObjectByName('Clock arcade').userData.updateRooster;
   scene.traverse(n=>{
     if(periods[n.name])hands.push(n);
     if(n.userData.garland)strings.push(n);
@@ -148,7 +148,7 @@ export function parkTime(scene,lights,fog,night,illumination){
   let last=-1;
   return ()=>{
     const hr=clock();
-    strikeTwelve(hr);
+    updateRooster(hr);
     for(const hand of hands){
       // At 180x speed a second hand would spin three times per second.
       if(hand.name==='Second hand')hand.visible=false;

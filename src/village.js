@@ -1,10 +1,10 @@
 import * as T from '../vendor/three.module.min.js';
 import { mergeGeometries } from '../vendor/BufferGeometryUtils.js';
-import { mobile } from './mobile.js?v=29';
-import { mouseMill } from './clockwork.js?v=27';
-import { Figure } from './menagerie.js?v=27';
+import { mobile } from './mobile.js?v=31';
+import { mouseMill } from './clockwork.js?v=31';
+import { Figure } from './menagerie.js?v=31';
 import { garland } from './nightlights.js?v=27';
-import { lawn } from './land.js?v=25';
+import { lawn } from './land.js?v=31';
 
 const cream=0xfff6db, ink=0x294457, brass=0xf3ad40, leaf=0x308261;
 // Pastel ceramic panels, with a different awning at each shop.
@@ -79,11 +79,13 @@ export function facade(base,color,floors,n,variant){
 }
 function storeys(g,m,y,w,d,count,base,edge,n,style){
   const h=count*2.64;
-  m.box(base,0,y+h/2,0,w,h,d);
+  // The window panels are the exterior. Recess the opaque core so
+  // distant cameras never resolve both surfaces to the same depth.
+  m.box(base,0,y+h/2,0,w-.4,h,d-.4);
   for(const s of sides){
     panel(g,0,y+h/2,s*(d/2+.022),w-.26,h,s===1?0:Math.PI,facade(base,edge,count,n,style));
     panel(g,s*(w/2+.022),y+h/2,0,d-.24,h,s*Math.PI/2,facade(base,edge,count,Math.max(3,n-1),style));
-    for(const k of sides)m.box(edge,s*w/2,y+h/2,k*d/2,.31,h+.28,.32);
+    for(const k of sides)m.box(edge,s*(w/2-.04),y+h/2,k*d/2,.31,h+.28,.32);
   }
   m.box(base,0,y+h,0,w+.18,.22,d+.18);
   return y+h;
@@ -213,7 +215,9 @@ function shop(park,x,z,angle,style,levels){
   paving.finish();g.children.at(-1).userData.pavement=true;
   // Separate wall leaves and transom leave a genuine walk-through doorway.
   m.box(base,0,2,-3.47,7.98,4,.22);
-  m.box(cream,0,3.94,0,8,.24,7);
+  // The cornice and the sign ends used to share the side wall's
+  // outer plane at x = ±4. Terminate each piece at its own seam.
+  m.box(cream,0,3.94,0,7.92,.24,7);
   for(const s of sides){
     m.box(base,s*3.88,2,0,.24,4,6.97);
     m.box(roof,s*2.55,.377,3.45,2.74,.75,.22);
@@ -222,7 +226,7 @@ function shop(park,x,z,angle,style,levels){
     m.box(roof,s*2.56,.59,2.7,2.43,1.17,.97);
     m.box(cream,s*2.56,1.18,2.7,2.5,.08,1.05);
   }
-  g.add(new T.Mesh(displayGlass,glass));
+  if(!mobile)g.add(new T.Mesh(displayGlass,glass));
   fitShop(g,style,roof,shade);
   for(const s of sides){
     const counter=style===6||style===3;
@@ -244,7 +248,7 @@ function shop(park,x,z,angle,style,levels){
       for(let i=-2;i<=2;i++)c.fillRect(249+i*36,171,14,14);
     }));
   }
-  m.box(roof,0,3.56,3.47,8,.98,.32);
+  m.box(roof,0,3.56,3.49,7.87,.98,.28);
   panel(g,0,3.57,3.66,7.46,.93,0,painted(name,1024,128,c=>{
     c.fillStyle=hex(shade);c.fillRect(0,0,1024,128);c.fillStyle=hex(cream);
     c.textAlign='center';c.font='bold 88px Helvetica,Arial';c.fillText(name,512,97);
@@ -252,8 +256,8 @@ function shop(park,x,z,angle,style,levels){
   }));
   // A continuous folded sheet, with one lip shared by the slope and valance.
   // Neighbouring stripes share edges without internal overlapping faces.
-  const fold=x=>[[x,3.18,3.63],[x,2.79,4.71],[x,2.54,4.71],
-    [x,2.54,4.63],[x,2.71,4.63],[x,3.10,3.63]];
+  const fold=x=>[[x,3.18,3.60],[x,2.79,4.71],[x,2.54,4.71],
+    [x,2.54,4.63],[x,2.71,4.63],[x,3.10,3.60]];
   let left=fold(-3.85);
   for(let j=1;j<=17;j++){
     const right=fold(-3.85+j*7.7/17);
@@ -268,6 +272,7 @@ function shop(park,x,z,angle,style,levels){
   const h=storeys(g,m,4,7.75,6.87,levels,base,0x96abc0,4,style%3);
   roofPlant(m,h,7.82,7,style);
   m.finish();
+  return g;
 }
 function roofPlant(m,h,w,d,k){
   // Recessed flat roof, parapets, lift overrun and condenser grilles.
@@ -420,7 +425,7 @@ function skyline(g,m,k,base,edge,w,d){
     }
     m.box(metal,0,top+10.62,0,w+.18,2.31,d*.66);
     m.box(sill,0,top+11.86,0,w+.32,.27,d*.71);
-    for(const s of sides)panel(g,0,top+10.66,s*(d*.33+.02),w-.3,1.77,s>0?0:Math.PI,facade(metal,edge,1,8,2));
+    for(const s of sides)panel(g,0,top+10.66,s*(d*.33+.083),w-.3,1.77,s>0?0:Math.PI,facade(metal,edge,1,8,2));
     garland(g,[[-5.3,top+12.1,0],[5.3,top+12.1,0]],0xff9c58,2);
     return hangBell(g,top);
   }else if(k===7){
@@ -476,7 +481,8 @@ function rotunda(park,x,z,small){
   const g=group(park,'Pavilion',x,z,small?-.33:.19),f=new Figure(g);
   const {sin,cos,PI}=Math,blue=0x144f9f,navy=0x143865,red=0xdd2340,gold=0xffd54a;
   const glaze=small?blue:red,accent=small?red:blue;
-  const ring=(y,r,h,c,r2=r)=>f.rod(c,[0,y,0],[0,y+h,0],r,r2,48);
+  const sides=mobile?32:48;
+  const ring=(y,r,h,c,r2=r)=>f.rod(c,[0,y,0],[0,y+h,0],r,r2,sides);
   const at=(a,r,y)=>[r*sin(a),y,r*cos(a)];
   const polar=(k,r,y)=>at(k*PI/8,r,y);
   const dots=new T.MeshLambertMaterial({map:painted('porcelain'+glaze,1024,256,c=>{
@@ -487,15 +493,15 @@ function rotunda(park,x,z,small){
     }
   }).map});
   const curve=(y,r,h)=>{
-    const path=[];
-    for(let j=0;j<=16;j++){
-      const a=(j/16-.5)*PI*.91;
+    const path=[],rows=mobile?10:16;
+    for(let j=0;j<=rows;j++){
+      const a=(j/rows-.5)*PI*.91;
       path.push(new T.Vector2(r+1.36*cos(a),y+h*.5*(1+sin(a))));
     }
-    g.add(new T.Mesh(new T.LatheGeometry(path,64),dots));
+    g.add(new T.Mesh(new T.LatheGeometry(path,mobile?48:64),dots));
   };
   const windows=(y,r,h,columns)=>{
-    const wall=new T.Mesh(new T.CylinderGeometry(r,r,h,48,1,true),facade(cream,navy,1,columns,2));
+    const wall=new T.Mesh(new T.CylinderGeometry(r,r,h,sides,1,true),facade(cream,navy,1,columns,2));
     wall.position.y=y+h/2;g.add(wall);
   };
   ring(-.11,4.91,.41,navy);
@@ -505,7 +511,7 @@ function rotunda(park,x,z,small){
   for(let j=0;j<12;j++){
     const a=j*PI/6;
     for(const [h,r,w,c] of [[2.43,4.28,.814,glaze],[2.41,4.34,.69,navy]]){
-      f.rod(c,at(a,r-.18,h),at(a,r+.048,h),w,w,20);
+      f.rod(c,at(a,r-.18,h),at(a,r+.048,h),w,w,mobile?16:20);
       const p=(s,y)=>at(a+s*Math.atan(w/r),Math.hypot(r+.035,w),y);
       f.tri(c,p(-1,.58),p(1,.58),p(-1,h));
       f.tri(c,p(1,.58),p(-1,h),p(1,h));
@@ -525,8 +531,10 @@ function rotunda(park,x,z,small){
   }
   const y=small?14.63:11.2,r=small?3.22:4.95,h=small?4.9:3.49;
   const point=(j,t)=>polar(j,r*(small?1-.91*t:cos(t*1.48)),y+h*(small?t:sin(t*1.48)));
-  for(let j=0;j<16;j++)for(let i=0;i<10;i++){
-    const a=point(j,i/10),b=point(j+1,i/10),u=point(j,(i+1)/10),v=point(j+1,(i+1)/10);
+  // The pointed roof has straight seams. Only the rounded one needs rings.
+  const rows=small?1:mobile?6:10;
+  for(let j=0;j<16;j++)for(let i=0;i<rows;i++){
+    const a=point(j,i/rows),b=point(j+1,i/rows),u=point(j,(i+1)/rows),v=point(j+1,(i+1)/rows);
     f.tri(j%2?cream:accent,a,b,u);f.tri(j%2?cream:accent,b,v,u);
   }
   ring(y+h-.15,.69,.46,gold,.34);ring(y+h+.31,.067,2.13,navy);
@@ -534,6 +542,46 @@ function rotunda(park,x,z,small){
   ring(y+h+2.42,.17,.25,gold,.08);
   f.finish();
   garland(g,Array.from({length:48},(_,i)=>polar(i/3,5.57,4.03)),0xffe8b3,1.24,1.4);
+}
+
+// Pack the shop signs and facades separately. Their two shaders can then
+// share one draw each per neighbourhood, keeping lit windows in the alpha
+// channel. Reuse UVs for every branch of the same shop.
+function packPanels(shops,windows){
+  const panels=shops.flatMap(g=>g.children.filter(n=>
+    n.geometry===plane&&n.material.userData.windows===windows));
+  const tiles=new Map(panels.map(n=>[n.material,n.material.map.image]));
+  const sheet=document.createElement('canvas'),pad=3,boxes=[];
+  let x=0,y=0,row=0,width=0;
+  for(const [material,image] of [...tiles].sort((a,b)=>b[1].height-a[1].height)){
+    const w=image.width+2*pad,h=image.height+2*pad;
+    if(x+w>1050){y+=row;row=x=0;}
+    boxes.push({material,image,x:x+pad,y:y+pad});
+    row=Math.max(row,h);
+    width=Math.max(width,x+=w);
+  }
+  sheet.width=width;sheet.height=y+row;
+  const ctx=sheet.getContext('2d'),uvs=new Map();
+  for(const {material,image,x,y} of boxes){
+    const {width:w,height:h}=image;
+    // Extend edge pixels into the gutter for filtering at oblique angles.
+    for(const [u,sw,dx,dw] of [[0,1,-pad,pad],[0,w,0,w],[w-1,1,w,pad]]){
+      for(const [v,sh,dy,dh] of [[0,1,-pad,pad],[0,h,0,h],[h-1,1,h,pad]])
+        ctx.drawImage(image,u,v,sw,sh,x+dx,y+dy,dw,dh);
+    }
+    const panel=plane.clone(),uv=panel.attributes.uv;
+    for(let i=0;i<uv.count;i++)uv.setXY(i,(x+w*uv.getX(i))/width,1-(y+h*(1-uv.getY(i)))/sheet.height);
+    uvs.set(material,panel);
+  }
+  const common=panels[0].material.clone(),map=new T.CanvasTexture(sheet);
+  map.colorSpace=T.SRGBColorSpace;
+  map.userData.mobileAtlas=true;
+  common.map=map;
+  for(const n of panels){
+    n.geometry=uvs.get(n.material);
+    n.material=common;
+  }
+  for(const [key,material] of atlas)if(tiles.has(material))atlas.delete(key);
 }
 
 export function town(park){
@@ -546,10 +594,24 @@ export function town(park){
     [194,-67,Math.PI/2,2],[194,22,Math.PI/2,4],[114,-105,Math.PI,3],
     [168,-105,Math.PI,1],[49,-127,Math.PI,2]
   ];
-  let serial=0;
-  for(const [x,z,a,n] of rows)for(let i=0;i<n;i++){
-    const style=(serial++*5+4)%8;
-    shop(park,x+8.04*i*Math.abs(Math.cos(a)),z+8.04*i*Math.abs(Math.sin(a)),a,style,1+(serial%3));
+  const shops=[];
+  for(const [x,z,a,n] of rows){
+    // One coplanar bank of glazing per street, independent of the doors.
+    const panes=mobile?new T.InstancedMesh(displayGlass,glass,n):null;
+    for(let i=0;i<n;i++){
+      const style=(shops.length*5+4)%8;
+      const g=shop(park,x+8.04*i*Math.abs(Math.cos(a)),z+8.04*i*Math.abs(Math.sin(a)),a,style,1+((shops.length+1)%3));
+      shops.push(g);
+      if(panes){
+        g.updateMatrix();
+        panes.setMatrixAt(i,g.matrix);
+      }
+    }
+    if(panes)park.add(panes);
+  }
+  if(mobile){
+    packPanels(shops,true);
+    packPanels(shops,false);
   }
   const towers=[[57,131,4],[72,131,6],[109,131,7],[124,131,10],[160,119,6],
     [99,-126,7],[114,-126,11],[129,-126,6],[-56,84,4],[184,68,5]];

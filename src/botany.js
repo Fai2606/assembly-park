@@ -1,10 +1,10 @@
 import * as T from '../vendor/three.module.min.js';
-import { mobile } from './mobile.js?v=29';
+import { mobile } from './mobile.js?v=31';
 import { mergeGeometries } from '../vendor/BufferGeometryUtils.js';
-import { Figure } from './menagerie.js?v=27';
-import { groundAt,margin } from './land.js?v=25';
+import { Figure } from './menagerie.js?v=31';
+import { groundAt,margin } from './land.js?v=31';
 import { clearanceAt } from './track.js?v=13';
-import { nearRoad } from './avenues.js?v=27';
+import { nearRoad } from './avenues.js?v=31';
 
 const {PI,sin,cos}=Math;
 const greens=[0x1e7755,0x44a456,0x91c044,0x0d825e],blue=[0x428e81,0x67b5a1,0x276b65];
@@ -150,7 +150,7 @@ const species=[['Blue agave',agave,1.7,2],['Torch lily',poker,1.31,3],['Travelle
   ['Saguaro',cactus,1.76,6],['Papyrus',papyrus,1.9,4],['Prickly pear',pricklyPear,1.49,2.87]];
 // Faceted clusters have darker undersides and scalloped edges. Each
 // fork starts on the trunk rather than at the bottom of the canopy.
-export function orchard(tree,r,seed){
+export function orchard(tree,r,seed,berries){
   const f=new Figure(tree);
   const kind=Math.abs(Math.floor(seed))%4;
   const palette=[
@@ -168,10 +168,11 @@ export function orchard(tree,r,seed){
   f.rod(bark,[0,0,0],[.12,1.11,-.08],.32,.22,8);
   f.rod(bark,[.12,1.02,-.08],[-.13,2.29,0],.24,.16,8);
   f.rod(trunk,[-.13,2.22,0],[.17,h,.06],.17,.1);
-  const foliage=new Figure(tree);
+  const foliage=new Figure(tree),crowns=[],spots=[];
   for(let i=0;i<9;i++){
     const a=i*2.4,d=i===8?.05:r*(i<5?.76:.43),s=r*(i<5?.65:.71);
     const [x,y,z]=polar(a,d,h+(i<5?-.41:i===8?1:.34)*r+.19*cos(i*2.7+seed));
+    crowns.push({x,y,z,s});
     const elbow=polar(a-.32,d*.7,y-.77*r);
     f.rod(bark,[-.06,1.47+.12*i,0],elbow,.12,.086,6);
     f.rod(trunk,elbow,[x,y,z],.091,.049,6);
@@ -184,33 +185,36 @@ export function orchard(tree,r,seed){
       }
       if(prev)foliage.join(palette[k-1],prev,ring);
       if(k===0||k===4)for(let j=1;j<8;j++)foliage.tri(palette[k?3:0],ring[0],ring[j],ring[j+1]);
+      // Pick actual surface points between adjacent rings, so only the
+      // back of each sphere touches the uneven crown.
+      if(k===2||k===3)for(const j of (k===2?[0,7]:[8])){
+        const p=new T.Vector3(...ring[j]).lerp(new T.Vector3(...prev[(j+1)%9]),.54);
+        const radius=.152+.022*cos(seed+i*3+j);
+        p.addScaledVector(p.clone().sub(new T.Vector3(x,y,z)).normalize(),radius*.62);
+        spots.push({p,radius,i});
+      }
       prev=ring;
     }
-    for(let j=0;j<4;j++){
-      const b=a+(j-1.5)*.91;
-      const u=x+.92*s*sin(b),v=y-.24*s+.18*s*sin(seed+i+j*7),w=z+.92*s*cos(b);
-      if(kind!==1&&kind!==2)for(const dir of [-1,1]){
-        const p=[u,v,w],q=[u+.29*sin(b+dir),v+.14,w+.29*cos(b+dir)];
-        const tip=[u+.46*sin(b+dir*.54),v+.27,w+.46*cos(b+dir*.54)];
-        foliage.tri(palette[3],p,q,tip);
-        foliage.tri(palette[2],p,[u+.2*sin(b),v+.04,w+.2*cos(b)],tip);
-      }
-      if(kind===2||kind===1){
-        const p=[u,v+.15,w];
-        for(let n=0;n<5;n++){
-          const angle=n*2*PI/5,size=.154+.04*cos(seed+j);
-          const petal=t=>[u+size*cos(b)*cos(t),v+.15+size*sin(t),w-size*sin(b)*cos(t)];
-          foliage.tri(kind===2?0xfff7df:0xf9aeb3,p,petal(angle-.56),petal(angle+.56));
-        }
-        foliage.rod(0xffdf68,p,[u+.055*sin(b),v+.15,w+.055*cos(b)],.058,.04,5);
-      }else if(j%2){
-        foliage.rod(bark,[u,v+.16,w],[u,v-.06,w],.017);
-        foliage.block(kind===0?0xd94343:0xffdb46,u,v-.112,w,.228,.25,.219,.51);
-      }
-    }
+  }
+  tree.updateMatrix();
+  for(const {p,radius,i} of spots){
+    if(crowns.some(({x,y,z,s},k)=>i!==k&&Math.hypot(p.x-x,(p.y-y)*1.2,p.z-z)<s*1.07+radius))continue;
+    berries.push({p:p.applyMatrix4(tree.matrix),radius,color:[0xe64044,0xffa5ba,0xfff6de,0xffd641][kind]});
   }
   f.finish();
   foliage.finish().children.at(-1).userData.airborne=true;
+}
+
+export function orchardSpheres(park,berries){
+  const shape=new T.SphereGeometry(1,mobile?8:12,mobile?6:8);
+  const fruit=new T.InstancedMesh(shape,new T.MeshLambertMaterial(),berries.length);
+  fruit.name='Orchard spheres';fruit.userData.airborne=true;
+  const matrix=new T.Matrix4(),tint=new T.Color();
+  berries.forEach(({p,radius,color},i)=>{
+    fruit.setMatrixAt(i,matrix.makeScale(radius,radius,radius).setPosition(p));
+    fruit.setColorAt(i,tint.setHex(color));
+  });
+  park.add(fruit);
 }
 
 export function plantGarden(park,reserved,planted,supports){
@@ -233,8 +237,8 @@ export function plantGarden(park,reserved,planted,supports){
     [-92,-71,3,1.37],[-86,-61,0,1.38],[-62,-123,0,1.1],[-18,-149,3,.87]]){
     grow(k,x,z,s,.35,true);
   }
-  for(const [x,z,i,s] of [[-62,-116,3,1.14],[-59,-117,5,1.03],[-31,-75,5,1.1],
-    [-34,-122,3,.88],[-27,-72,5,.84],[12,-83,3,1.07],[14,-81,5,.96],
+  for(const [x,z,i,s] of [[-63.9,-105.8,3,1.08],[-63.5,-101,5,1.03],[-31,-75,5,1.1],
+    [-31.2,-123.8,3,.88],[-27,-72,5,.84],[12,-83,3,1.07],[14,-81,5,.96],
     [-15,-63,3,.92],[-18,-64,5,1.08],[-44,-128,5,.85]]){
     grow(i,x,z,s,x*.24,true);
   }
