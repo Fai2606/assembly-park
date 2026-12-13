@@ -16,85 +16,58 @@ function parkClock(){
   const day=document.getElementById('sun'),moon=document.getElementById('moon');
   const group=day.parentElement;
   let offset=openingHour,start=performance.now(),lastMinute=-1,activeDay;
-  let press,holdTimer,ignoreClick=false;
+  let idleTimer,press,swiped=false;
   function hour(){
-    if(press)return press.hour;
     return (offset+24*((performance.now()-start)%cycleMs)/cycleMs)%24;
   }
   function resume(value){
     offset=(value+24)%24;
     start=performance.now();
   }
-  function expand(){
-    group.classList.add('adjusting');
-    press.expanded=true;
+  function expand(open){
+    clearTimeout(idleTimer);
+    group.classList.toggle('adjusting',open);
+    day.setAttribute('aria-expanded',String(open));
+    moon.setAttribute('aria-expanded',String(open));
+    if(open)idleTimer=setTimeout(()=>expand(false),5000);
   }
+  expand(false);
+  // Discard a swipe even if the browser generates a click at its end.
   group.addEventListener('pointerdown',event=>{
-    if(press||!event.isPrimary||event.button!==0)return;
-    const button=event.target.closest('button');
-    if(!button)return;
-    const now=hour();
-    const style=getComputedStyle(group),vertical=style.flexDirection==='column';
-    const box=group.getBoundingClientRect(),start=vertical?event.clientY:event.clientX;
-    // Measure the fully open track once. Its animated size must never feed
-    // back into the time, even on a quick swipe or a change of direction.
-    const inset=(vertical?box.width:box.height)/2;
-    const from=(vertical?box.top:box.left)+inset;
-    const to=from+parseFloat(vertical?style.maxHeight:style.maxWidth)-2*inset;
-    const phase=Math.abs(now-12)/12;
-    const thumb=from+phase*((vertical?box.height:box.width)-2*inset);
-    const grabbed=Math.abs(start-thumb)<inset;
-    press={id:event.pointerId,vertical,start,from,to,phase,grabbed,hour:now,initial:now,
-      direction:now<12?-1:1,dragged:false,expanded:false};
-    ignoreClick=false;
-    button.setPointerCapture(event.pointerId);
-    holdTimer=setTimeout(expand,155);
+    if(!event.isPrimary||event.button!==0)return;
+    press={id:event.pointerId,x:event.clientX,y:event.clientY};
+    swiped=false;
+    if(group.classList.contains('adjusting'))expand(true);
   });
-  function scrub(position){
-    const {start,from,to,phase:initial}=press;
-    if(!press.dragged&&Math.abs(position-start)<5)return;
-    press.dragged=true;
-    clearTimeout(holdTimer);
-    if(!press.expanded)expand();
-    // Anchor an existing grab to the current time. After reaching either
-    // end, the pointer can sweep the full track back in the other direction.
-    let phase=(position-from)/(to-from);
-    if(press.grabbed){
-      const left=position<start;
-      const span=Math.max(1,left?start-from:to-start);
-      phase=initial+(position-start)/span*(left?initial:1-initial);
-      if(position<=from||position>=to){
-        press.grabbed=false;
-        phase=position<=from?0:1;
-      }
-    }
-    press.hour=(12+press.direction*12*T.MathUtils.clamp(phase,0,1))%24;
+  group.addEventListener('pointermove',event=>{
+    if(press?.id===event.pointerId&&Math.hypot(event.clientX-press.x,event.clientY-press.y)>8)swiped=true;
+  });
+  for(const type of ['pointerup','pointercancel']){
+    window.addEventListener(type,event=>{if(press?.id===event.pointerId)press=null;});
   }
-  function move(event){
-    if(event.pointerId===press?.id)scrub(press.vertical?event.clientY:event.clientX);
-  }
-  function release(event){
-    if(!press||(event.pointerId!=null&&event.pointerId!==press.id))return;
-    clearTimeout(holdTimer);
-    const commit=event.type==='pointerup';
-    if(commit&&press.dragged)move(event);
-    ignoreClick=!commit||press.dragged||press.expanded;
-    resume(commit?press.hour:press.initial);
-    press=null;
-    group.classList.remove('adjusting');
-  }
-  group.addEventListener('pointermove',move);
-  for(const type of ['pointerup','pointercancel','lostpointercapture'])group.addEventListener(type,release);
-  window.addEventListener('blur',release);
-  group.addEventListener('contextmenu',event=>event.preventDefault());
   group.addEventListener('click',event=>{
-    const button=event.target.closest('button');
-    if(!button||press||(ignoreClick&&event.detail!==0))return;
-    resume(button===day?12:0);
+    if(swiped&&event.detail)return;
+    const open=group.classList.contains('adjusting');
+    expand(true);
+    if(!open)return;
+    if(!event.detail){
+      resume(event.target.closest('button')===day?12:0);
+      return;
+    }
+    // Use the visible bar so a quick second tap also works during opening.
+    const box=group.getBoundingClientRect();
+    const vertical=box.height>box.width;
+    const pos=vertical?event.clientY-box.top:event.clientX-box.left;
+    const length=vertical?box.height:box.width;
+    const size=vertical?box.width:box.height;
+    const phase=pos<=size?0:pos>=length-size?1:(pos-size/2)/(length-size);
+    resume(12+(hour()<12?-12:12)*phase);
   });
   group.addEventListener('keydown',event=>{
-    if(press||!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(event.key))return;
+    if(event.key==='Escape'){expand(false);return;}
+    if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(event.key))return;
     event.preventDefault();event.stopPropagation();
+    expand(true);
     resume(Math.round(hour()*4)/4+(event.key==='ArrowLeft'||event.key==='ArrowUp'?-.25:.25));
   });
 

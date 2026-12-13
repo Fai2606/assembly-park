@@ -482,7 +482,7 @@ export function createCat(scene,terrain,car){
     },
     pan(dx,dy){
       if(kite.active)return kite.pan(dx,dy);
-      cancel();speed=0;
+      if(!joystick){cancel();speed=0;}
       looking=true;
       bearing+=dx;
       tilt=clamp(tilt-dy,-1.72,1.45);
@@ -494,10 +494,10 @@ export function createCat(scene,terrain,car){
     },
     get kiteSteering(){return kite.flying;},
     reverseView(){faceView();cancel();speed=0;aim=yaw+PI;tilt=0;},
-    pad(steer,force){
+    pad(steer,force,freeLook=false){
       if(kite.active){joystick={steer,force:0};return;}
       route.stop();back=coast=0;aim=null;
-      if(steer||force)faceView();
+      if((steer||force)&&!freeLook)faceView();
       joystick={steer,force};
     },
     releasePad(){if(joystick){joystick=null;speed=turn=0;}},

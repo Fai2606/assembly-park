@@ -3,8 +3,8 @@ import { mobile } from './mobile.js?v=31';
 import { wordmarkContrast } from './wordmark.js?v=27';
 import { frameAt, jump, pointAt, trackLength } from './track.js?v=13';
 import { Ride } from './ride.js?v=31';
-import { buildWorld } from './world.js?v=31.2';
-import { createLook, pitchLimit } from './look.js?v=31';
+import { buildWorld } from './world.js?v=31.3';
+import { createLook, createLookStick, pitchLimit } from './look.js?v=31.3';
 import { createDiorama } from './diorama.js?v=31';
 import { hintPanel } from './hints.js?v=31.2';
 
@@ -61,6 +61,7 @@ async function run() {
   });
 
   const world = await buildWorld(boardRide);
+  const lookStick=createLookStick(element('around'),world.explore.lookAround);
   const model = new Ride(reduce.matches);
   const camera = new T.PerspectiveCamera(66, 1, .065, 1040);
   camera.layers.enable(1);
@@ -112,6 +113,7 @@ async function run() {
 
   const views=element('views'),options=element('view-list');
   function menu(open){
+    if(open)lookStick.stop();
     options.inert=!open;
     options.setAttribute('aria-hidden', String(!open));
     views.setAttribute('aria-expanded',String(open));
@@ -124,6 +126,7 @@ async function run() {
     if(e.key==='Escape'&&!options.inert){menu(false);views.focus();}
   });
   function switchView(next) {
+    lookStick.stop();
     if (mode!==next||next==='onboard') view.reset();
     mode=next;
     lookingAtToy=mode==='toy';
@@ -192,14 +195,15 @@ async function run() {
   const door=element('door'),surface=element('surface');
   const cat=world.explore.cat;
   if(entry==='cat')cat.change(params.get('coat'));
-  const actions=element('touch-actions'),around=element('around');
+  const actions=element('touch-actions');
   const touchModes={
-    glide:['around'],drive:['around','dash','back','drift'],sub:['around','dash','back'],
+    glide:['around'],drive:['around','dash','back'],sub:['around','dash','back'],
     cat:['around','dash','back','leap'],landed:['around','back','lift-off'],fly:['around','flap','barrel-roll','auto-land']
   };
   function touchControls(state){
     const shown=touch.matches&&touchModes[state];
     actions.hidden=!shown;
+    if(!shown)lookStick.stop();
     if(shown)for(const button of actions.children){
       if(button.id==='summon'){
         button.hidden=!world.explore.skyPrompt;
@@ -213,25 +217,9 @@ async function run() {
     if(id==='leap')cat.jump();
     if(id==='dash'||id==='barrel-roll')world.explore.scroll(-100);
     if(id==='back'||id==='auto-land')world.explore.scroll(100);
-    if(id==='drift')world.explore.drift();
     if(id==='lift-off'||id==='flap')world.explore.flap();
     updateHud();
   });
-  let eyeX,eyeY,eyePointer=null;
-  around.addEventListener('pointerdown',event=>{
-    if(eyePointer!==null)return;
-    around.setPointerCapture(event.pointerId);
-    eyePointer=event.pointerId;
-    eyeX=event.clientX;eyeY=event.clientY;
-  });
-  around.addEventListener('pointermove',event=>{
-    if(eyePointer!==event.pointerId)return;
-    world.explore.lookAround(clamp(event.clientX-eyeX,-45,45)*.012,clamp(event.clientY-eyeY,-45,45)*.004);
-    eyeX=event.clientX;eyeY=event.clientY;
-  });
-  for(const type of ['pointerup','pointercancel','lostpointercapture']){
-    around.addEventListener(type,event=>{if(eyePointer===event.pointerId)eyePointer=null;});
-  }
   const platform=()=>mode==='cat'&&cat.grounded?cat.ride:null;
   const wheelWait=()=>world.wheelSeat.userData.boardingIn;
   const ready=ride=>ride==='wheel'?wheelWait()===0:ride==='onboard'&&model.atStation;
@@ -459,6 +447,7 @@ async function run() {
         camera.lookAt(sight.copy(camera.position).add(direction));
       }else {
         // Hold a deep-linked bird at its starting perch until controls open.
+        lookStick.update(dt);
         world.explore.update(opening.isConnected ? 0 : dt,camera);
         world.setDepth(camera.position);
       }
