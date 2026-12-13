@@ -19,27 +19,50 @@ export function followLag(lag,distance,dt){
   return lag*decay+distance*(1-decay)/(dt*34);
 }
 
-// Start a steady drag immediately. The extra early travel disappears
-// with the cubic tail, keeping the end speed and acceleration at zero.
 const followDuration=2;
-function remainingArc(time,delay){
-  const t=Math.max(0,(time-delay)/(followDuration-delay));
-  const tail=(1-t)**3;
-  return tail*(1+3*t-4*t*t*tail);
-}
+const walkingFollow={
+  settle:.2,
+  remaining(time,delay){
+    const t=Math.max(0,(time-delay)/(followDuration-delay));
+    const tail=(1-t)**3;
+    return tail*(1+3*t-4*t*t*tail);
+  }
+};
+
+// Peak speed 0.3 s after the camera starts moving. A direction change
+// spends 0.1 s of the same two-second budget waiting for a steady drag.
+export const drivingFollow={
+  settle:.1,
+  remaining(time,delay){
+    const rise=.3,fall=followDuration-delay-rise;
+    const elapsed=Math.max(0,time-delay);
+    // Integrate a cubic speed rise and a smoothstep deceleration.
+    // Normalise by their combined area so every turn finishes on target.
+    const area=.75*rise+.5*fall;
+    if(elapsed<rise){
+      const rest=1-elapsed/rise;
+      return 1-(elapsed-.25*rise*(1-rest**4))/area;
+    }
+    return fall*ramp((followDuration-time)/fall)/area;
+  }
+};
 
 // Measure changes against a fixed sample so even a slow circle keeps
 // the view steady. Leave room to move straight towards the camera.
-export function followDrag(pad,gap,dt){
+export function followDrag(pad,gap,dt,profile=walkingFollow){
   if(!pad.force||pad.freeLook){
     pad.steadyHeading=null;
     return 0;
   }
   // Catch a circle early, then tolerate small thumb movements on a hold.
-  const tolerance=pad.delay===0&&pad.held<.12 ? .035 : .085;
+  // Keep the same angular rate threshold while waiting for a turn to
+  // settle, even with the shorter driving delay.
+  const settling=pad.delay>0&&pad.held<=pad.delay;
+  const tolerance=pad.delay===0&&pad.held<.12 ? .035 :
+    settling ? .085*(pad.delay/.2) : .085;
   if(pad.steadyHeading==null||Math.abs(pad.heading-pad.steadyHeading)>tolerance){
     // Only wait for the heading to settle when steering through a turn.
-    pad.delay=pad.steadyHeading==null?0:.2;
+    pad.delay=pad.steadyHeading==null?0:profile.settle;
     pad.steadyHeading=pad.heading;
     pad.arc=gap;
     pad.held=0;
@@ -51,6 +74,6 @@ export function followDrag(pad,gap,dt){
   pad.held=Math.min(followDuration,before+dt);
   if(pad.held<=pad.delay)return 0;
   // Dampen tiny course corrections separately, even after the orbit ends.
-  const correction=gap-pad.arc*remainingArc(before,pad.delay);
-  return gap-pad.arc*remainingArc(pad.held,pad.delay)-correction*Math.exp(-2.35*dt);
+  const correction=gap-pad.arc*profile.remaining(before,pad.delay);
+  return gap-pad.arc*profile.remaining(pad.held,pad.delay)-correction*Math.exp(-2.35*dt);
 }
