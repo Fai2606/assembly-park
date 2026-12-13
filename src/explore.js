@@ -1,7 +1,7 @@
 import * as T from '../vendor/three.module.min.js';
 import {coast,margin,lawn,beachHeight,landHeight,tunnelHeight,outsideDeck,roadPoint,roadOffset,da} from './land.js?v=25';
 import { dragGuide } from './hints.js?v=27';
-import { createCat } from './cat.js?v=28';
+import { createCat } from './cat.js?v=29';
 import { travelFraction,followLag } from './motion.js?v=27';
 import { makeRover } from './traffic.js?v=27';
 import { liner } from './liner.js?v=27';
@@ -39,7 +39,10 @@ export function mapPark(park,groundAt,supports,shells=[],traffic) {
   function insert(bounds,geometry,matrix,solid=true,roof=false,stair=false,moving=null) {
     const {min,max}=bounds;
     if(max.y<lake.floor)return;
-    const item={box:bounds.clone(),geometry,matrix,solid,roof,stair,moving,stamp:0};
+    // Collision only needs these two buffers. The render meshes may be batched
+    // and discarded, together with their normals, colours and texture coordinates.
+    const item={box:bounds.clone(),position:geometry?.attributes.position,index:geometry?.index?.array,
+      matrix,solid,roof,stair,moving,stamp:0};
     for(let i=cell(min.x);i<=cell(max.x);i++)for(let j=cell(min.z);j<=cell(max.z);j++) {
       const k=key(i,j);
       if(!bins.has(k))bins.set(k,[]);
@@ -97,9 +100,9 @@ export function mapPark(park,groundAt,supports,shells=[],traffic) {
   function updateVertices(b){
     if(b.moving&&!b.matrix.equals(b.moving.matrixWorld)){
       b.matrix.copy(b.moving.matrixWorld);
-      if(b.vertices)b.vertices.copy(b.geometry.attributes.position).applyMatrix4(b.matrix);
+      if(b.vertices)b.vertices.copy(b.position).applyMatrix4(b.matrix);
     }
-    b.vertices??=b.geometry.attributes.position.clone().applyMatrix4(b.matrix);
+    b.vertices??=b.position.clone().applyMatrix4(b.matrix);
   }
   // Cache transformed positions only for meshes actually approached.
   function contact(x,y,z,r,car=false,out=null,checkTraffic=true,onFoot=false,flight=null) {
@@ -114,7 +117,7 @@ export function mapPark(park,groundAt,supports,shells=[],traffic) {
         if(b.stamp===stamp || (car&&!b.solid) || (onFoot&&b.stair)) continue;
         b.stamp=stamp;
         if(b.box.clampPoint(point,nearest).distanceToSquared(point)>=best)continue;
-        if(!b.geometry) {
+        if(!b.position) {
           if(!out)return true;
           out.subVectors(point,nearest).normalize();
           strike=null;
@@ -122,7 +125,7 @@ export function mapPark(park,groundAt,supports,shells=[],traffic) {
           continue;
         }
         updateVertices(b);
-        const v=b.vertices,idx=b.geometry.index?.array;
+        const v=b.vertices,idx=b.index;
         const count=idx?idx.length:v.count;
         for(let k=0;k<count;k+=3) {
           triangle.a.fromBufferAttribute(v,idx?idx[k]:k);
@@ -159,7 +162,7 @@ export function mapPark(park,groundAt,supports,shells=[],traffic) {
       const {min,max}=b.box;
       if(!b.roof||max.y<y-8||max.y<=top||min.y>y+.09||x<min.x||x>max.x||z<min.z||z>max.z)continue;
       updateVertices(b);
-      const v=b.vertices,index=b.geometry.index?.array;
+      const v=b.vertices,index=b.index;
       for(let k=0;k<(index?.length??v.count);k+=3){
         triangle.a.fromBufferAttribute(v,index?index[k]:k);
         triangle.b.fromBufferAttribute(v,index?index[k+1]:k+1);
@@ -507,7 +510,7 @@ export function createExplorers(scene,terrain,canvas,boardRide,zeppelin) {
     canvas.classList.toggle('over-sphere',on);
   }
   function refreshHover(){
-    if(!mouse||pointer||!atSphere()||!viewCamera)return hoverSphere(false);
+    if(!mouse||gesture||!atSphere()||!viewCamera)return hoverSphere(false);
     hoverSphere(observatory.hit(viewCamera,mouse.x,mouse.y));
   }
   function clearHover(){
@@ -636,8 +639,11 @@ export function createExplorers(scene,terrain,canvas,boardRide,zeppelin) {
     const force=clamp((distance-7)/(radius-7),0,1);
     const ux=dx/(distance||1),uy=-dy/(distance||1);
     if(mode==='cat'){
+      if(cat.gliding)return cat.pad(ux*force,0);
+      // Independent axes keep slight thumb drift from changing the heading.
+      const steer=Math.sign(dx)*T.MathUtils.smoothstep(Math.abs(dx),10,82);
       const pace=clamp((Math.abs(dy)-7)/(radius-7),0,1);
-      cat.pad(ux*force,uy*force,pace*catDragSpeed);
+      cat.pad(steer,pace*(dy>0?-.72:catDragSpeed));
     }
     else {
       horizontal=clamp(ux*force*1.41,-1,1);
@@ -647,7 +653,7 @@ export function createExplorers(scene,terrain,canvas,boardRide,zeppelin) {
   }
   canvas.addEventListener('pointerdown',event=>{
     if(mode==='fly')terrain.bell.unlock();
-    if(pointer||![0,2].includes(event.button))return;
+    if(gesture||![0,2].includes(event.button))return;
     event.preventDefault();
     canvas.focus({preventScroll:true});
     canvas.setPointerCapture(event.pointerId);
@@ -655,7 +661,7 @@ export function createExplorers(scene,terrain,canvas,boardRide,zeppelin) {
     const x=event.clientX,y=event.clientY;
     const ground=mode==='fly'&&perched;
     const touch=event.pointerType==='touch'&&mode!=='fly';
-    const pan=event.button===2;
+    const pan=event.pointerType!=='touch'&&event.button===2;
     const relative=!pan&&(mode==='cat'?cat.looking:mode==='drive'?!!carOrbit:flightLooking);
     const glide=mode==='fly'&&!ground&&!pan;
     if(ground&&!pan){hopGoal=null;hopBack=0;}
@@ -690,7 +696,7 @@ export function createExplorers(scene,terrain,canvas,boardRide,zeppelin) {
       const b=canvas.getBoundingClientRect();
       mouse={x:2*(e.clientX-b.left)/b.width-1,y:1-2*(e.clientY-b.top)/b.height};
     }
-    if(!pointer){
+    if(!gesture){
       if(e.pointerType==='mouse')refreshHover();
       return;
     }
@@ -770,9 +776,9 @@ export function createExplorers(scene,terrain,canvas,boardRide,zeppelin) {
     const x=2*(e.clientX-b.left)/b.width-1,y=1-2*(e.clientY-b.top)/b.height;
     if(!boardRide(x,y))cat.pick(viewCamera,x,y);
   });
-  canvas.addEventListener('pointercancel',release);
+  canvas.addEventListener('pointercancel',e=>{if(e.pointerId===pointer)release();});
   canvas.addEventListener('lostpointercapture',e=>{if(e.pointerId===pointer)letGo();});
-  canvas.addEventListener('pointerleave',e=>{clearHover();if(!pointer && e.pointerType==='mouse')horizontal=vertical=0;});
+  canvas.addEventListener('pointerleave',e=>{clearHover();if(!gesture && e.pointerType==='mouse')horizontal=vertical=0;});
   window.addEventListener('blur',release);
   document.addEventListener('visibilitychange',release);
   window.addEventListener('keyup',e=>keys.delete(e.code));
@@ -818,7 +824,7 @@ export function createExplorers(scene,terrain,canvas,boardRide,zeppelin) {
   const buoyancy=vector();
   function swim(dt,turn,rise,pedal) {
     const p=car.position;
-    const input=axis('KeyW','KeyS')||((pedal||pointer)&&Math.abs(rise)>.13?rise:0);
+    const input=axis('KeyW','KeyS')||((pedal||gesture)&&Math.abs(rise)>.13?rise:0);
     const thrust=pedal<0?9.5:15;
     speed=damp(speed,pedal*thrust*(1-.3*Math.abs(input)),4.1,dt);
     yaw+=steer*dt*(pedal<0?-1:1)*1.65;
