@@ -13,7 +13,7 @@ const guides={
 };
 const touchGuides={
   cat:'Drag up — Walk\nDrag sideways — Turn\nTap — Walk there',
-  drive:'Drag — Drive & Steer\nPull down — Back',
+  drive:'Drag — Drive & Steer\nPull down — Turn around',
   sub:'Drag — Dive & Steer\nUp / down — Rise / dive',
   fly:'Drag — Fly',landed:'Drag — Walk\nTap — Walk there',
   glide:'Drag sideways — Steer\nDrag the eye — Look around',

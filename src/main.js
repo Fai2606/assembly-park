@@ -3,10 +3,10 @@ import { mobile } from './mobile.js?v=31';
 import { wordmarkContrast } from './wordmark.js?v=27';
 import { frameAt, jump, pointAt, trackLength } from './track.js?v=13';
 import { Ride } from './ride.js?v=31';
-import { buildWorld } from './world.js?v=31.1';
+import { buildWorld } from './world.js?v=31.2';
 import { createLook, pitchLimit } from './look.js?v=31';
 import { createDiorama } from './diorama.js?v=31';
-import { hintPanel } from './hints.js?v=31';
+import { hintPanel } from './hints.js?v=31.2';
 
 document.addEventListener('contextmenu',event=>event.preventDefault());
 const element = id => document.getElementById(id);
@@ -194,7 +194,7 @@ async function run() {
   if(entry==='cat')cat.change(params.get('coat'));
   const actions=element('touch-actions'),around=element('around');
   const touchModes={
-    glide:['around'],drive:['around','dash','drift'],sub:['around','dash','back'],
+    glide:['around'],drive:['around','dash','back','drift'],sub:['around','dash','back'],
     cat:['around','dash','back','leap'],landed:['around','back','lift-off'],fly:['around','flap','barrel-roll','auto-land']
   };
   function touchControls(state){
