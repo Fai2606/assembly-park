@@ -10,7 +10,7 @@ import { mergeGeometries } from '../vendor/BufferGeometryUtils.js';
 import { waterfront } from './esplanade.js?v=31.4';
 import { da,roadPoint } from './land.js?v=31';
 import { lawn,makeGround,groundAt,margin,shorePoint } from './land.js?v=31';
-import { mapPark } from './explore.js?v=32.6';
+import { mapPark } from './explore.js?v=32.7';
 import { buildTraffic } from './traffic.js?v=32.1';
 import { town,facade,streetLevel } from './village.js?v=31.8';
 import { avenues,nearRoad } from './avenues.js?v=31.4';

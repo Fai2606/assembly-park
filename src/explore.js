@@ -37,13 +37,13 @@ export function mapPark(park,groundAt,supports,shells=[],traffic,dynamic=new Set
   let stamp=0;
   const bounds=new T.Box3();
   const buildings=new Set(['Miniature street','Shop','Sphinx','Pyramid','Assembly tower','Skyline','Lido lookout','Pavilion','Clock arcade','Pipe organ promenade','Palm house','Orchid house','High aviary','Slide Park','Big Top']);
-  function insert(bounds,geometry,matrix,solid=true,roof=false,stair=false,moving=null,rail=false) {
+  function insert(bounds,geometry,matrix,solid=true,roof=false,stair=false,moving=null,barrier=false) {
     const {min,max}=bounds;
     if(max.y<lake.floor)return;
     // Collision only needs these two buffers. The render meshes may be batched
     // and discarded, together with their normals, colours and texture coordinates.
     const item={box:bounds.clone(),position:geometry?.attributes.position,index:geometry?.index?.array,
-      matrix,solid,roof,stair,moving,rail,stamp:0};
+      matrix,solid,roof,stair,moving,barrier,stamp:0};
     for(let i=cell(min.x);i<=cell(max.x);i++)for(let j=cell(min.z);j<=cell(max.z);j++) {
       const k=key(i,j);
       if(!bins.has(k))bins.set(k,[]);
@@ -77,7 +77,8 @@ export function mapPark(park,groundAt,supports,shells=[],traffic,dynamic=new Set
       else if(n.userData.capstone)bounds.max.y+=n.userData.capstone;
       else if(n.userData.mobileHead)bounds.expandByScalar(n.userData.mobileHead);
       else if(moving)bounds.setFromCenterAndSize(obj.position,new T.Vector3(82,86,42));
-      insert(bounds,n.geometry,n.matrixWorld.clone(),obj.name!=='Leaf bed',roof,n.userData.stairDeck,moving,obj.name==='Crash barriers');
+      const barrier=obj.name==='Crash barriers'||roof==='building';
+      insert(bounds,n.geometry,n.matrixWorld.clone(),obj.name!=='Leaf bed',roof,n.userData.stairDeck,moving,barrier);
     });
   }
   // Only the cat and its camera fit through the hollow tree.
@@ -112,7 +113,7 @@ export function mapPark(park,groundAt,supports,shells=[],traffic,dynamic=new Set
   function contact(x,y,z,r,car=false,out=null,checkTraffic=true,onFoot=false,flight=null) {
     if(terrain.pedestrian?.contact(x,y,z,r,out)||terrain.diver?.contact(x,y,z,r,out))return true;
     point.set(x,y,z);
-    let best=r*r,strike=null,rail=false;
+    let best=r*r,strike=null,barrier=false;
     stamp++;
     for(let i=cell(x-r);i<=cell(x+r);i++)for(let j=cell(z-r);j<=cell(z+r);j++) {
       const list=bins.get(key(i,j));
@@ -124,7 +125,7 @@ export function mapPark(park,groundAt,supports,shells=[],traffic,dynamic=new Set
         if(!b.position) {
           if(!out)return true;
           out.subVectors(point,nearest).normalize();
-          strike=null;rail=false;
+          strike=null;barrier=false;
           best=point.distanceToSquared(nearest);
           continue;
         }
@@ -143,14 +144,14 @@ export function mapPark(park,groundAt,supports,shells=[],traffic,dynamic=new Set
           if(!out)return true;
           best=d2;
           strike=b.moving?.userData.strike;
-          rail=b.rail;
+          barrier=b.barrier;
           out.subVectors(point,nearest).normalize();
         }
       }
     }
     if(flight&&strike)strike(flight);
     if(checkTraffic&&traffic?.contact(x,y,z,Math.sqrt(best),out))return true;
-    return rail?'rail':best<r*r;
+    return car&&barrier?'barrier':best<r*r;
   }
   // Query the same world-space triangles as the collision map, before
   // the meshes are merged. Moving animals have their own landing surfaces.
@@ -887,15 +888,15 @@ export function createExplorers(scene,terrain,canvas,boardRide,zeppelin,surface)
     return true;
   }
   const kickDuration=.145;
-  function hitRail(){
+  function hitBarrier(){
     const sign=Math.sign(speed),v=Math.abs(speed);
     if(cooldown||!sign||normal.lengthSq()<.5)return false;
     const nx=normal.x,nz=normal.z;
     const approach=clamp(sign*(nz*cos(yaw)-nx*sin(yaw)),0,1);
     const away=sign*(nx*cos(yaw)+nz*sin(yaw));
-    // Even a side scrape needs clearance for the tail to swing away.
-    // Retain motion along the rail, taking more speed off a direct hit.
-    const distance=.34+Math.min(.65,v*(.022+.035*approach));
+    // Give rails and walls the same short push. Keep the turning time
+    // independent of the distance so the tail can still swing clear.
+    const distance=.5*(.34+Math.min(.65,v*(.022+.035*approach)));
     const turn=(Math.sign(away)||sign*Math.sign(steer)||1)*(Math.asin(approach)+.13);
     const duration=kickDuration+Math.max(0,Math.abs(turn)-.4)*.27;
     rebound={nx,nz,distance,turn,duration,age:0,sign};
@@ -936,7 +937,7 @@ export function createExplorers(scene,terrain,canvas,boardRide,zeppelin,surface)
     if(step){
       const hit=carContact(p.x,p.z,yaw+step,normal,escaping);
       if(!hit)yaw+=step;
-      else if(hit==='rail')hitRail();
+      else if(hit==='barrier')hitBarrier();
     }
     if(!atBase&&!kick)terrain.wildlife.startle(p,yaw,speed,dt);
     let vx=sin(yaw-slip)*speed*dt,vz=-cos(yaw-slip)*speed*dt;
@@ -947,7 +948,7 @@ export function createExplorers(scene,terrain,canvas,boardRide,zeppelin,surface)
     const hit=carContact(p.x+vx,p.z+vz,yaw,normal,escaping,kick?0:speed);
     if(!hit) {
       p.x+=vx;p.z+=vz;
-    }else if(hit!=='rail'||!hitRail()){
+    }else if(hit!=='barrier'||!hitBarrier()){
       const into=Math.min(0,vx*normal.x+vz*normal.z);
       const headOn=-into>Math.abs(speed)*dt*.76;
       const sx=vx-normal.x*into,sz=vz-normal.z*into;
