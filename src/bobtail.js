@@ -1,0 +1,170 @@
+import * as T from '../vendor/three.module.min.js';
+import { Figure } from './menagerie.js?v=27';
+import { joint } from './kittens.js?v=27';
+
+const white=0xfff9ec, sable=0x81674e, brown=0x584335, dark=0x392c26;
+const {PI,sin,cos}=Math;
+
+// Draw one side of the coat. Fold the UVs at the spine and belly (or the
+// nose and nape) so the markings meet exactly across the curved sections.
+function coat(parent,upright,sections,paint){
+  const canvas=document.createElement('canvas');
+  canvas.width=upright?256:512;
+  canvas.height=256;
+  const ctx=canvas.getContext('2d');
+  const patch=(color,path)=>{
+    ctx.fillStyle=color;
+    ctx.fill(new Path2D(path));
+  };
+  paint(ctx,patch);
+
+  const vertices=[],uv=[],faces=[],n=16;
+  for(const [along,offset,width,radius,pixel] of sections){
+    const base=vertices.length/3;
+    for(let i=0;i<n;i++){
+      const a=i*2*PI/n,x=width*sin(a),v=offset+radius*cos(a);
+      if(upright)vertices.push(x,along,v);
+      else vertices.push(x,v,along);
+      const arc=Math.min(i,n-i)*2/n;
+      if(upright)uv.push(arc,1-pixel/256);
+      else uv.push(pixel/512,1-arc);
+      if(!base)continue;
+      const p=base+i,q=base+(i+1)%n;
+      if(upright)faces.push(p-n,q-n,p, p,q-n,q);
+      else faces.push(p-n,p,q-n, p,q,q-n);
+    }
+  }
+  const last=vertices.length/3-n;
+  for(let i=1;i<n-1;i++){
+    if(upright)faces.push(0,i+1,i,last,last+i,last+i+1);
+    else faces.push(0,i,i+1,last,last+i+1,last+i);
+  }
+  const geometry=new T.BufferGeometry();
+  geometry.setAttribute('position',new T.Float32BufferAttribute(vertices,3));
+  geometry.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+  geometry.setIndex(faces);
+  geometry.computeVertexNormals();
+  const map=new T.CanvasTexture(canvas);
+  map.colorSpace=T.SRGBColorSpace;
+  parent.add(new T.Mesh(geometry,new T.MeshLambertMaterial({map})));
+}
+
+function saddle(ctx,patch){
+  const base=ctx.createLinearGradient(0,0,0,197);
+  base.addColorStop(0,'#503e33');
+  base.addColorStop(.55,'#7b6753');
+  base.addColorStop(1,'#a48965');
+  ctx.fillStyle=base;
+  ctx.fillRect(0,0,512,256);
+  patch('#3c3029','M0 0 H512 V15 Q397 10 283 22 T0 14Z');
+  // The bars are longer over the shoulder and break up towards the hips.
+  for(const [x,w,h,bend] of [[34,18,108,10],[72,25,154,-19],[115,24,137,-24],
+    [159,15,100,-16],[196,23,165,-23],[246,18,146,-9],[287,14,111,-7],
+    [322,24,167,9],[369,23,177,19],[417,18,143,26],[459,18,132,20]]){
+    ctx.save();
+    ctx.translate(x,0);
+    ctx.transform(w/20,0,bend/h,h/160,0,0);
+    patch('#4c3d33','M-10 0 H12 Q20 34 8 79 Q1 108 4 160 Q-13 139 -7 77 Q0 34 -10 0Z');
+    ctx.restore();
+  }
+  patch('#574235','M130 73 Q164 116 139 166 Q145 118 130 73 M224 91 Q249 126 221 160 Q228 119 224 91 M291 120 Q314 143 299 170Z');
+  patch('#fff9ec','M0 212 Q85 183 134 196 Q208 168 310 189 Q368 192 388 156 Q433 123 447 68 L473 50 L512 51 V256 H0Z');
+}
+
+function mask(ctx,patch){
+  const base=ctx.createLinearGradient(0,0,0,196);
+  base.addColorStop(0,'#524032');
+  base.addColorStop(.65,'#a17d56');
+  base.addColorStop(1,'#b89569');
+  ctx.fillStyle=base;
+  ctx.fillRect(0,0,256,256);
+  patch('#d3b17d','M0 12 L34 12 L44 99 Q28 89 16 126 L0 106Z');
+  patch('#473326','M0 0 H7 Q3 26 8 42 L3 68 L11 83 L18 49 L20 22 L17 0 H31 L26 29 Q21 49 23 61 L30 94 L17 68 L12 93 L0 78Z');
+  patch('#473326','M47 0 H58 Q53 52 70 96 Q48 82 47 0 M80 0 H99 L103 71Z');
+  patch('#493629','M145 0 H168 Q148 40 167 103 Q138 77 145 0 M193 0 H215 L206 123 Q185 56 193 0 M241 0 H256 V145 Q236 76 241 0');
+  patch('#dbbb88','M10 125 Q29 85 77 107 Q38 105 10 125 M14 132 Q31 163 81 141 Q33 182 14 132');
+  patch('#402d22','M48 122 Q89 120 147 93 Q114 130 48 134 M53 150 Q114 150 161 129 Q128 161 86 161Z');
+  patch('#60402a','M49 174 Q121 202 159 159 Q139 216 49 174');
+  patch('#fff9ec','M0 181 L18 171 Q30 187 48 192 L89 208 Q123 212 165 189 L218 256 H0Z');
+}
+
+function tabbyHead(body){
+  const head=joint(body,0,.362,.485),face=new Figure(head);
+  coat(head,true,[
+    [-.183,.056,.074,.103,256],[-.155,.034,.143,.154,226],
+    [-.08,.009,.201,.196,179],[.005,0,.226,.21,124],
+    [.093,-.016,.209,.202,70],[.157,-.033,.161,.155,28],[.183,-.039,.085,.093,0]
+  ],mask);
+  const eyes=joint(head,0,.009),gaze=new Figure(eyes);
+  for(const s of [-1,1]){
+    const tip=[s*.209,.313,-.057],ear=[
+      [s*.06,.13,.054],[s*.218,.094,.009],[s*.204,.093,-.106],[s*.079,.09,-.156]
+    ];
+    for(let j=0;j<4;j++)face.tri(j===0?sable:brown,ear[j],ear[(j+1)%4],tip);
+    // Inset the pink triangle along the rake of the ear.
+    const inside=(u,v)=>ear[0].map((x,i)=>x*(1-u-v)+u*ear[1][i]+v*tip[i]+(i===2?.003:0));
+    face.tri(0xcb947f,inside(.1,.12),inside(.8,.1),inside(.04,.825));
+    // A shallow, angled eye with a golden olive rim and a single catchlight.
+    const point=(x,y,d)=>[s*(.095+x+.48*d),y+.12*x,.189-.48*x+d];
+    const lid=(angle,r,d)=>point(r*cos(angle),r*sin(angle)*(.87-.17*Math.abs(cos(angle))),d);
+    for(let i=0;i<20;i++){
+      const a=i*PI/10,b=(i+1)*PI/10;
+      gaze.tri(0x34271e,point(0,0,.005),lid(a,.047,.005),lid(b,.047,.005));
+      gaze.tri(0xd3c574,point(0,0,.007),lid(a,.041,.007),lid(b,.041,.007));
+    }
+    gaze.rod(0x211e1a,point(-.004,.004,.007),point(-.004,.004,.01),.03,.03,16);
+    gaze.rod(white,point(-.004-s*.01,.018,.01),point(-.004-s*.01,.018,.011),.006,.006);
+    face.plumage(white,[[.144,-.096,.06,.052,s*.049],[.212,-.1,.059,.046,s*.044],
+      [.244,-.1,.036,.034,s*.035],[.249,-.1,.012,.017,s*.03]],false,10);
+    face.tri(0x9f7753,[s*.039,-.051,.251],[s*.051,-.01,.187],[0,-.051,.251]);
+    face.tri(0x9f7753,[s*.039,-.051,.251],[s*.051,-.01,.187],[s*.034,-.068,.201]);
+    for(let i=-1;i<=1;i++){
+      face.rod(white,[s*.06,-.103+i*.012,.236],[s*(.311-.021*i*i),-.111+.058*i,.156],.0036,.0008,5);
+    }
+  }
+  face.tri(0x9f7753,[-.051,-.01,.187],[.051,-.01,.187],[0,-.051,.251]);
+  face.tri(dark,[-.039,-.051,.251],[.039,-.051,.251],[0,-.093,.253]);
+  face.tri(0xd48d7d,[-.029,-.054,.254],[.029,-.054,.254],[0,-.081,.255]);
+  face.rod(dark,[0,-.088,.253],[0,-.116,.248],.003,.002);
+  face.finish();gaze.finish();
+  return {head,eyes};
+}
+
+// The same hip positions and pivots as the other playable cats let him
+// walk, jump, swim and hang from the kite with the existing animations.
+export function bobtail(parent){
+  const root=joint(parent),body=joint(root,0,.65,0);
+  root.name='Short-tailed tabby';
+  coat(body,false,[
+    [-.548,.028,.096,.092,0],[-.503,.006,.174,.173,39],[-.412,.002,.222,.222,84],
+    [-.235,-.003,.226,.231,159],[.024,0,.209,.212,260],[.188,.022,.206,.224,330],
+    [.323,.058,.211,.25,390],[.431,.097,.188,.264,445],[.509,.13,.133,.216,483],
+    [.548,.152,.081,.151,512]
+  ],saddle);
+  const {head,eyes}=tabbyHead(body),legs=[];
+  for(const front of [-1,1])for(const side of [-1,1]){
+    const hip=joint(body,.121*side,-.031,.333*front),paw=new Figure(hip);
+    // His right foreleg is white all the way up. The left has a low sock.
+    const tabby=front>0&&side>0;
+    const limb=front<0||tabby?sable:white,bar=front<0||tabby?0x4a3a2c:white;
+    const bend=front<0?-.066:.026;
+    paw.form(white,0,0,0,[[-.59,.105,.135,.01],[-.5,.093,.103,bend],
+      [-.39,.092,.102,bend,0,tabby?limb:white],[-.342,.098,.111,bend*.56,0,tabby?bar:white],
+      [-.282,.108,.126,0,0,limb],[-.23,.121,.137,-bend*.55,0,bar],
+      [-.166,.142,.165,-bend*.61,0,limb],[-.119,.149,.181,-bend*.34,0,bar],
+      [-.06,.153,front<0?.242:.158,0,0,limb],[.05,.103,.124,0,-side*.024,limb]
+    ],.4,limb);
+    paw.form(white,0,0,.049,[[-.619,.108,.154],[-.602,.13,.178],
+      [-.563,.126,.168],[-.538,.087,.103,-.027]],.44);
+    paw.finish();
+    legs.push({hip,sign:front*side,front});
+  }
+  const tail=joint(body,0,.091,-.471),tip=new Figure(tail);
+  tip.form(brown,0,0,0,[
+    [0,.148,.16],[.068,.151,.156,-.072],[.123,.144,.15,-.109,0,dark],
+    [.171,.139,.139,-.13,.008,sable],[.219,.13,.126,-.14,.012,0x302623],
+    [.249,.087,.091,-.139,.022,0x302623],[.259,.048,.055,-.135,.025,0x302623]
+  ],.48,0x302623);
+  tip.finish();
+  return {root,body,tail,head,eyes,legs};
+}

@@ -2,7 +2,7 @@ import * as T from '../vendor/three.module.min.js';
 import { wordmarkContrast } from './wordmark.js?v=27';
 import { frameAt, jump, pointAt, trackLength } from './track.js?v=13';
 import { Ride } from './ride.js?v=24';
-import { buildWorld } from './world.js?v=27';
+import { buildWorld } from './world.js?v=28';
 import { createLook, pitchLimit } from './look.js?v=26';
 import { createDiorama } from './diorama.js?v=23';
 import { hintPanel } from './hints.js?v=27';
@@ -177,6 +177,7 @@ async function run() {
 
   const door=element('door'),surface=element('surface');
   const cat=world.explore.cat;
+  if(entry==='cat')cat.change(params.get('coat'));
   const actions=element('touch-actions'),around=element('around');
   const touchModes={
     glide:['around'],drive:['around','dash','drift'],sub:['around','dash','back'],
