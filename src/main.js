@@ -3,7 +3,7 @@ import { mobile } from './mobile.js?v=31';
 import { wordmarkContrast } from './wordmark.js?v=27';
 import { frameAt, jump, pointAt, trackLength } from './track.js?v=13';
 import { Ride } from './ride.js?v=31';
-import { buildWorld } from './world.js?v=32';
+import { buildWorld } from './world.js?v=32.1';
 import { createLook, createLookStick, pitchLimit } from './look.js?v=31.9';
 import { createDiorama } from './diorama.js?v=31.9';
 import { hintPanel } from './hints.js?v=31.5';
@@ -437,7 +437,7 @@ async function run() {
       hudTime = 0;
     }
     if(!rendered&&destination){
-      if(mode==='drive'&&['giant','parade','manatees','penguins','divers','elephant','stone','shops','ruins','king','kelp','whales','wreck','ship','passage','base'].includes(destination))world.explore.visit(destination);
+      if(mode==='drive'&&['giant','parade','manatees','penguins','divers','elephant','stone','shops','ruins','king','kelp','whales','wreck','passage','base'].includes(destination))world.explore.visit(destination);
       if(mode==='fly')world.explore.visit(destination);
       if(mode==='cat'&&['steps','gate','bear','tree','hollow','treetop','slides','pool','shops','clock','sphinx','court','lagoon','pyramid','base','lift','lobby','circus','rabbit','seal','fish','juggler','moon'].includes(destination))cat.visit(destination);
       updateHud();

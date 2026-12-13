@@ -1,5 +1,4 @@
 import * as T from '../vendor/three.module.min.js';
-import { steamer } from './liner.js?v=31.4';
 import { kitten,coats } from './kittens.js?v=31.4';
 import { Figure,elephant } from './menagerie.js?v=31.4';
 import { colossi } from './places.js?v=31.4';
@@ -228,21 +227,34 @@ function seaKing(site){
     hand.rod(bronze,[s*2.823,y-.18*s,1.61],[s*2.829,y-.055*s,1.89],.508,.488,10);
     hand.block(jade,s*2.83,y,2.19,.821,.907,.798,.42);
     for(let j=-1;j<=1;j++)hand.block(pale,s*2.824,y+.214*j,2.537,.686,.198,.247,.32);
-    m.rod(hair,[s*.826,9.44,0],[s*1.407,7.56,-.24],.646,.59,9);
   }
-  // An absent-minded stare and a small round mouth carved into the beard.
-  m.form(pale,0,0,.51,[[7.73,1.28,1.46],[8.38,2.13,1.88],[8.98,2.22,2.03],[9.93,2.06,1.96]],.32);
+  const startHead=m.xyz.length;
+  // The core stops behind the eye sockets. Each half of the face folds
+  // inward below the brow and back out along the cheekbone.
+  m.form(pale,0,0,.235,[[7.73,1.28,1.46],[8.38,2.13,1.73],[8.98,2.22,1.81],[9.93,2.06,1.72]],.32);
   m.form(beard,0,0,1.02,[[6.8,.52,.65,.45],[7.18,1.55,1.08,.32],
     [7.96,2.34,1.29,.11],[8.52,2.09,1.13,.02]],.46);
   for(const s of sides){
-    const x=s*.53,y=9.01+s*.044;
-    m.rod(jade,[x,y,1.43],[x,y,1.55],.29,.255,16);
-    m.rod(shadow,[x-.05,y+.014,1.54],[x-.05,y+.014,1.59],.112,.107,12);
-    m.rod(hair,[s*.075,8.35,1.69],[s*.79,8.26+s*.076,1.64],.19,.103,9);
+    let last;
+    for(const [y,p,q,u,v,c] of [
+      [8.31,1.69,1.59,1.49,1.04,pale],
+      [8.78,1.78,1.49,1.54,1.06,pale],
+      [8.96,1.76,1.29,1.35,1.08,beard],
+      [9.12,1.69,1.25,1.29,1.09,hair],
+      [9.26,1.62,1.62,1.58,1.1,beard],
+      [9.76,1.51,1.52,1.44,1.03,pale]
+    ]){
+      const row=[[0,y,p],[s*.208,y,q],[s*.771,y+.077,u],[s*1.05,y,v]];
+      if(last)for(let i=0;i<3;i++)cloth(m,i===1?c:pale,last[i],last[i+1],row[i+1],row[i]);
+      last=row;
+    }
+    m.rod(hair,[s*.826,9.44,0],[s*1.407,7.56,-.24],.646,.59,9);
     m.rod(hair,[s*1.028,9.65,.43],[s*1.34,8.02,.22],.439,.58,10);
+    m.rod(hair,[s*.09,8.36,1.75],[s*.86,8.03,1.54],.186,.107,8);
+    m.rod(beard,[s*.67,7.97,1.64],[s*.29,7.07,1.8],.158,.084,6);
   }
-  m.block(pale,0,8.69,1.685,.48,.59,.62,.54);
-  m.rod(shadow,[.06,7.98,1.71],[.06,7.98,1.82],.161,.138,12);
+  m.form(pale,0,0,1.61,[[8.42,.46,.44],[8.57,.52,.77],[9.36,.263,.19,-.065]],.38);
+  m.rod(shadow,[-.325,8.025,1.788],[.325,8.025,1.788],.036);
   m.rod(bronze,[0,9.694,.377],[0,10.012,.377],1.465,1.507,16);
   m.rod(rim,[0,9.686,.377],[0,9.766,.377],1.489,1.49,16);
   for(let j=-5;j<=5;j++){
@@ -252,12 +264,18 @@ function seaKing(site){
   }
   m.rod(rim,[0,9.924,1.76],[0,9.924,1.978],.329,.286,6);
   m.rod(0x239e91,[0,9.924,1.974],[0,9.924,2.1],.221,.167,6);
-  // Flared prongs with spear-shaped finials.
+  // Keep the base of the beard seated against the chest.
+  for(let i=startHead;i<m.xyz.length;i+=3){
+    m.xyz[i]*=.81;
+    m.xyz[i+1]=7.37+(m.xyz[i+1]-7.37)*.84;
+    m.xyz[i+2]=.51+(m.xyz[i+2]-.51)*.9;
+  }
+  // Allow the raised staff room below the lintel and between the columns.
   const x=-2.81,z=2.347;
-  staff.rod(bronze,[x,1.07,z],[x,11.61,z],.116,.11,10);
+  staff.rod(bronze,[x,1.07,z],[x,10.76,z],.116,.11,10);
   for(const y of [1.46,5.49,6.901,8.22,8.52])staff.rod(rim,[x,y,z],[x,y+.147,z],.195,.192,9);
   for(const j of [-1,0,1]){
-    const u=x+j*.84,y=j?10.32:11.13;
+    const u=x+j*.84,y=j?9.94:10.54;
     if(j){
       staff.rod(bronze,[x,8.446,z],[u,9.203,z],.156,.133);
       staff.rod(bronze,[u,9.17,z],[u,y,z],.133,.103);
@@ -279,7 +297,7 @@ function seaKing(site){
     arm.rotation.z=a;
     hand.position.set(-2.81+dx,5.11+dy,.447);
     trident.position.set(x+dx,6.21+dy,z);
-    trident.rotation.z=.51*lift;
+    trident.rotation.set(.28*lift,0,.112*lift);
     if(lift||arm.userData.raised)g.updateWorldMatrix(true,true);
     arm.userData.raised=lift>0;
   };
@@ -307,17 +325,16 @@ function sanctum(parent) {
     const corner=t=>at(t,r/Math.max(Math.abs(cos(t)),Math.abs(sin(t))),lip);
     cloth(well,stone,corner(a),corner(b),at(b,r,lip),at(a,r,lip));
     const strip=(m,c,rad,h,next,k)=>cloth(m,c,at(a,rad,h),at(b,rad,h),at(b,next,k),at(a,next,k));
-    strip(well,i%4?0x20475a:0x356b71,r,lip,r,-17);
+    strip(well,i%4?0x20475a:0x356b71,r,lip,r,3.7);
     strip(well,i%3?deep:gold,r+.36,lip+.018,r-.03,lip+.018);
     strip(well,0x96743a,r-.03,lip+.018,r-.03,lip-.23);
-    for(const y of [4.01,2,-3.2,-8.2,-13.2])strip(lamps,i%3?0x40e0cf:0xe4ffcf,r-.04,y,r-.04,y-.11);
-    well.tri(0x0a233a,[0,-17,0],at(a,r,-17),at(b,r,-17));
+    strip(lamps,i%3?0x40e0cf:0xe4ffcf,r-.04,4.01,r-.04,3.90);
   }
   well.finish();lamps.finish().children.at(-1).material=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide});
   throat.children.forEach(o=>o.userData.pavement=true);
   for(const s of sides)for(let j=-3;j<=3;j++){
     if(j===0)continue;
-    const x=j*4.28+(s>0?Math.sign(j)*.89:0),z=s*5.43;
+    const x=s>0?Math.sign(j)*(3.45*Math.abs(j)+3.2):j*4.28,z=s*5.43;
     const h=j===-2&&s>0?8.6:16.2;
     f.block(deep,x,4.72,z,3.1,.89,3.1);
     f.rod(stone,[x,4.9,z],[x,h,z],1.18,.938,12);
@@ -448,9 +465,6 @@ export function buildReef(root){
   const sites=node(root,'Expedition sites');
   crashSite(sites);
   const temple=sanctum(sites),watchers=wakeWatchers(sites);
-  const ship=steamer(sites);
-  groundShade(ship,0,0,39,14);
-  treasure(ship,12,12,-.32,1.15);
   return {sites,visitSites(t,sub){temple(t,sub);watchers(t,sub);}};
 }
 
@@ -662,7 +676,6 @@ export function snorkeller(root){
   },grey,shade);
   m.finish();
   const gear=new Figure(head),glass=new Figure(head);
-  const red=0xf55238;
   // Oval glass with a shallow double gasket, following the cheeks.
   for(const s of sides){
     const pt=(u,v,d)=>[s*(.286+u*.929+d*.37),1.461+v,1.517-u*.37+d*.929];
@@ -684,7 +697,7 @@ export function snorkeller(root){
   const tube=[[.115,1.13,1.42],[.403,1.09,1.476],[.557,1.18,1.46],
     [.598,1.355,1.41],[.668,1.939,1.211],[.71,2.282,1.13],tip];
   for(let i=1;i<tube.length;i++){
-    const c=i===6?red:i===5?cream:gold;
+    const c=i===6?blue:i===5?cream:gold;
     gear.rod(c,tube[i-1],tube[i],.069,.069,10);
     if(i<4)gear.rod(c,tube[i],[tube[i][0],tube[i][1]+.035,tube[i][2]],.074,.069,10);
   }

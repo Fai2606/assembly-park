@@ -10,11 +10,11 @@ import { parkTime,windowLight } from './daylight.js?v=31.4';
 import { makeSplash } from './splash.js?v=13';
 import * as T from '../vendor/three.module.min.js';
 import { clearanceAt, frameAt, jump, lake, loopRun, trackLength, tunnels } from './track.js?v=13';
-import { createExplorers } from './explore.js?v=32';
+import { createExplorers } from './explore.js?v=32.1';
 import { seatCats } from './kittens.js?v=31.4';
-import { buildLagoon } from './lagoon.js?v=32';
+import { buildLagoon } from './lagoon.js?v=32.1';
 import { loadScenery, paintedRamp } from './scenery.js?v=31.7';
-import { buildParade, mergeStaticScenery } from './parade.js?v=32';
+import { buildParade, mergeStaticScenery } from './parade.js?v=32.1';
 
 const { PI, sin, cos } = Math;
 const TAU = PI * 2;
@@ -774,7 +774,7 @@ export async function buildWorld(boardRide) {
   const shells = tunnels.map((tunnel, index) => createTunnel(scene, batch, tunnel, index === 1));
   const floats = populateAir(scene, assets, random);
   const illumination={value:0};
-  const {terrain,traffic,animateParade} = buildParade(scene, supports, shells,illumination);
+  const {terrain,traffic,animateParade,spin} = buildParade(scene, supports, shells,illumination);
   const passenger = v(0,0,0), visitor = v(0,0,0);
   const lagoon = buildLagoon(scene, mergeStaticScenery);
   batch.flush();
@@ -796,7 +796,8 @@ export async function buildWorld(boardRide) {
   lagoon.addKeel();
   const zeppelin=airship(park);
   terrain.observatory=observatory(scene);
-  const explore = createExplorers(scene,terrain,document.getElementById('roam'),boardRide,zeppelin);
+  const surface={lights,distance:0,wheel:0,time:0};
+  const explore = createExplorers(scene,terrain,document.getElementById('roam'),boardRide,zeppelin,surface);
   terrain.diver=lagoon.diver;
   terrain.addReef(lagoon.sites);
   terrain.addReef(lagoon.root.getObjectByName('Nessie'),true);
@@ -890,8 +891,16 @@ export async function buildWorld(boardRide) {
       lagoon.dive(blend,seawater,cover);
     },
     update(frame, time, dt, distance = 0, mode = 'toy',step=dt) {
-      zeppelin.update(time);
       terrain.observatory.update(tickClock());
+      // The instrument displays only need these signals. No surface
+      // traffic, schools of fish or fireworks to simulate inside the base.
+      if(mode==='drive'&&explore.belowGround){
+        surface.distance=distance;
+        surface.wheel=spin(time);
+        surface.time=time;
+        return;
+      }
+      zeppelin.update(time);
       if(lights.sky.night.value<.68)nightStart=null;
       else nightStart??=time;
       const nightAge=nightStart===null?-1:time-nightStart;

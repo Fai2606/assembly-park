@@ -10,8 +10,8 @@ import { mergeGeometries } from '../vendor/BufferGeometryUtils.js';
 import { waterfront } from './esplanade.js?v=31.4';
 import { da,roadPoint } from './land.js?v=31';
 import { lawn,makeGround,groundAt,margin,shorePoint } from './land.js?v=31';
-import { mapPark } from './explore.js?v=32';
-import { buildTraffic } from './traffic.js?v=31.4';
+import { mapPark } from './explore.js?v=32.1';
+import { buildTraffic } from './traffic.js?v=32.1';
 import { town,facade,streetLevel } from './village.js?v=31.8';
 import { avenues,nearRoad } from './avenues.js?v=31.4';
 import { desert } from './places.js?v=31.4';
@@ -957,7 +957,7 @@ function wheelGarden(parent, position, heading, animate, animal, dynamic) {
   // Ease in and out of a single five-second stop per revolution.
   const dock=-PI/2-TAU*passengers.indexOf(null)/count;
   const speed=.094,ramp=1.8,hold=5,travel=TAU/speed+ramp,period=travel+hold;
-  animate.push(time=>{
+  function spin(time){
     const phase=time===0?0:(time+period-8)%period;
     const t=Math.max(0,phase-hold);
     const turn=t<ramp ? speed*t*t/(2*ramp)
@@ -966,8 +966,10 @@ function wheelGarden(parent, position, heading, animate, animal, dynamic) {
     seat.userData.boardingIn=t===0?0:period-phase;
     wheel.rotation.z=dock+turn;
     for(const cabin of cabins) cabin.rotation.z=-wheel.rotation.z;
-  });
-  return wheel;
+    return wheel.rotation.z;
+  }
+  animate.push(spin);
+  return {wheel,spin};
 }
 
 function treeFriends(tree,animal) {
@@ -1326,7 +1328,7 @@ export function buildParade(scene, supports, shells, night) {
   lily([51, 18.5, 52], 4.32, -.79, 2, 1);
   lily([19, 22, 66], 8.08, 1.84, 4);
   smallArch(park, [25.4, -5.2, 81], 26, 57.2, 1.73, -.55, ultramarine, seaStripe);
-  const rotor = wheelGarden(park, [-8, lawn, 131], -.09, animations, animal, dynamic);
+  const {wheel:rotor,spin} = wheelGarden(park, [-8, lawn, 131], -.09, animations, animal, dynamic);
   dynamic.add(rotor);
   porch([-36.7, -3.6, 98], 4.32, 1.27, 2);
   lily([-35, 4.3, 67], 7.2, 1.32, 6, 1);
@@ -1524,7 +1526,7 @@ export function buildParade(scene, supports, shells, night) {
   orchardSpheres(park,berries);
   // These low flowers are scenery only, outside the collision map.
   const scatter=dandelions(park,terrain.spawn,reserved,planted,supports,night);
-  return {terrain,traffic,animateParade(time,dt,visitor,distance,passenger,step,car,cat,mode){
+  return {terrain,traffic,spin,animateParade(time,dt,visitor,distance,passenger,step,car,cat,mode){
     bell.update(dt);
     for(const {mesh,origin} of interiors)mesh.visible=mode!=='toy'&&origin.distanceToSquared(visitor)<65*65;
     const walker=mode==='cat'?cat:mode==='drive'?car:null;
