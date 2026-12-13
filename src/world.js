@@ -1,7 +1,17 @@
+import { mergeGeometries } from '../vendor/BufferGeometryUtils.js';
+import { lakeFireworks } from './fireworks.js?v=19';
+import { airship } from './airship.js?v=17';
+import { pool } from './land.js?v=17';
+import { garland,lightShow } from './nightlights.js?v=13';
+import { parkTime,windowLight } from './daylight.js?v=24';
+import { makeSplash } from './splash.js?v=13';
 import * as T from '../vendor/three.module.min.js';
-import { clearanceAt, frameAt, loopRun, trackLength, tunnels } from './track.js?v=4';
-import { loadScenery, paintedRamp } from './scenery.js?v=4';
-import { buildParade } from './parade.js?v=4';
+import { clearanceAt, frameAt, jump, lake, loopRun, trackLength, tunnels } from './track.js?v=13';
+import { createExplorers } from './explore.js?v=24';
+import { seatCats } from './kittens.js?v=24';
+import { buildLagoon } from './lagoon.js?v=24';
+import { loadScenery, paintedRamp } from './scenery.js?v=13';
+import { buildParade, mergeStaticScenery } from './parade.js?v=24';
 
 const { PI, sin, cos } = Math;
 const TAU = PI * 2;
@@ -10,21 +20,20 @@ const v = (x, y, z) => new T.Vector3(x, y, z);
 const sphere = new T.SphereGeometry(1, 16, 12);
 const cube = new T.BoxGeometry(1, 1, 1);
 const cylinder = new T.CylinderGeometry(1, 1, 1, 12);
-const gem = new T.IcosahedronGeometry(1, 0);
 const matrix = new T.Matrix4();
 const dummy = new T.Object3D();
 const zeroRotation = new T.Quaternion();
 
 const colors = {
-  petrol: 0x148875, iron: 0x422997, black: 0x29214f, zinc: 0x6262a5,
-  copper: 0xf7753c, rail: 0xd94136, rust: 0xf68956, blue: 0x2f71ce,
-  glass: 0x169e89, cyan: 0x61d7cd, sulfur: 0xf3be34, vermilion: 0xea5244,
-  bone: 0xf6e6ae, white: 0xfff3d0,
+  petrol: 0x246f67, iron: 0x456481, black: 0x203342, zinc: 0x3c7488,
+  copper: 0xea6975, rail: 0xd93e45, rust: 0xf597aa, blue: 0x2163ba,
+  glass: 0x169e89, cyan: 0x61d7cd, sulfur: 0xffdf45, vermilion: 0xe43842,
+  bone: 0xffedbd, white: 0xfff6e1,
 };
 const material = (color, options = {}) => new T.MeshToonMaterial({ color, gradientMap: paintedRamp, ...options });
 const materials = Object.fromEntries(Object.entries(colors).map(([name, color]) => [name, material(color)]));
 const bulbs = Object.fromEntries(['copper', 'sulfur', 'cyan', 'white', 'blue'].map(name => [
-  name, material(colors[name], { emissive: colors[name], emissiveIntensity: .45 }),
+  name, material(colors[name], { emissive: colors[name], emissiveIntensity: 0 }),
 ]));
 
 function randomSource(seed) {
@@ -87,10 +96,14 @@ function setSky(scene) {
     side: T.BackSide,
     depthWrite: false,
     uniforms: {
-      zenith: { value: new T.Color(0x1076ce) },
-      horizon: { value: new T.Color(0x61bee9) },
-      nadir: { value: new T.Color(0x309fd8) },
-      halo: { value: new T.Color(0xffedbd) },
+      night: { value: 0 },
+      twilight: { value: 0 },
+      meteor: { value: -1 },
+      lightDir: { value: new T.Vector3() },
+      zenith: { value: new T.Color(0x3696d7) },
+      horizon: { value: new T.Color(0xfff5df) },
+      nadir: { value: new T.Color(0x93d5de) },
+      halo: { value: new T.Color(0xfffbeb) },
     },
     vertexShader: `
       varying vec3 direction;
@@ -99,35 +112,200 @@ function setSky(scene) {
         gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
       }`,
     fragmentShader: `
-      uniform vec3 zenith, horizon, nadir, halo;
+      uniform vec3 zenith, horizon, nadir, halo, lightDir;
+      uniform float night;
       varying vec3 direction;
       void main() {
         vec3 ray = normalize(direction);
-        vec3 c = mix(horizon, zenith, smoothstep(-0.05, 0.66, ray.y));
+        vec3 c = mix(horizon, zenith, smoothstep(-0.19, 0.59, ray.y));
         c = mix(c, nadir, smoothstep(0.04, 0.84, -ray.y));
-        float sun = max(0.0, dot(ray, normalize(vec3(-0.57, 0.39, -0.7))));
-        c = mix(c, halo, pow(sun, 14.0) * 0.075 + smoothstep(0.9991, 0.9994, sun) * 0.84);
+        float sun = max(0.0, dot(ray, lightDir));
+        c = mix(c, halo, pow(sun, 10.0) * 0.40 + smoothstep(0.9991, 0.9994, sun) * 0.84);
+        if(night>.01){
+          vec2 p=vec2(atan(ray.x,ray.z),asin(clamp(ray.y,-1.,1.)))*43.;
+          vec2 id=floor(p);
+          float h=fract(sin(dot(id,vec2(13.1,77.3)))*925.83);
+          vec2 star=fract(p)-.2-.6*fract(vec2(h*19.26,h*7.3));
+          float point=1.-step(clamp(.74*length(fwidth(p)),.032,.066),length(star));
+          c+=night*point*step(.918,h)*smoothstep(-.86,-.18,ray.y)*.78;
+        }
         gl_FragColor = vec4(c, 1.0);
         #include <colorspace_fragment>
       }`,
   });
   mesh(scene, new T.SphereGeometry(695, 32, 20), sky, v(60, 22, 0)).renderOrder = -10;
-  scene.fog = new T.FogExp2(0x7ec8ef, .00148);
-  scene.add(new T.HemisphereLight(0xfff4df, 0x8e95df, 1.52));
-  const key = new T.DirectionalLight(0xfff1d2, 1.85);
-  key.position.set(-90, 145, 80);
+  // Frame the shooting star in clip space for both camera types. Drawing
+  // only its little moving quad also keeps the sky shader off the hot path.
+  const meteor=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({
+    transparent:true,depthTest:false,depthWrite:false,blending:T.AdditiveBlending,
+    uniforms:{phase:sky.uniforms.meteor,aspect:{value:1},light:sky.uniforms.night},
+    vertexShader:`
+      uniform float phase,aspect;
+      varying vec2 offset;
+      varying float progress;
+      void main(){
+        progress=uv.x;
+        vec2 head=mix(vec2(-.82,.78),vec2(.84,.42),phase);
+        vec2 axis=normalize(vec2(1.66*aspect,-.36));
+        offset=vec2((uv.x-.925)*min(.55,.53*aspect),position.y*.033);
+        vec2 p=axis*offset.x+vec2(-axis.y,axis.x)*offset.y;
+        gl_Position=vec4(head+p/vec2(aspect,1.),0.,1.);
+      }`,
+    fragmentShader:`
+      varying vec2 offset;
+      varying float progress;
+      uniform float phase,light;
+      void main(){
+        float d=length(offset);
+        float ribbon=(1.-smoothstep(.0011,.0048,abs(offset.y)))*smoothstep(0.,.92,progress)*step(offset.x,0.);
+        float star=1.-smoothstep(.004,.008,d)+.42*exp(-120.*d);
+        float a=smoothstep(0.,.14,phase)*(1.-smoothstep(.78,1.,phase));
+        gl_FragColor=vec4(.78,.94,1.,light*a*min(1.,star+ribbon));
+      }`
+  }));
+  meteor.frustumCulled=false;
+  meteor.renderOrder=1000;
+  meteor.onBeforeRender=(_,__,cam)=>{
+    meteor.material.uniforms.aspect.value=cam.isOrthographicCamera?
+      (cam.right-cam.left)/(cam.top-cam.bottom):cam.aspect;
+  };
+  scene.add(meteor);
+  scene.fog = new T.FogExp2(0xfff3d9, .0056);
+  const fill=new T.HemisphereLight(0xfffcf6,0xffeee7,2.31);
+  scene.add(fill);
+  const key = new T.DirectionalLight(0xfff5e4, 1.82);
+  key.target.position.set(54, 18, 0);
+  key.position.set(-48, 215, 81);
+  key.castShadow = true;
+  Object.assign(key.shadow.camera, {left:-229, right:229, top:229, bottom:-229, near:5, far:450});
+  key.shadow.camera.updateProjectionMatrix();
+  key.shadow.mapSize.set(2048,2048);
+  key.shadow.bias = -.00032;
+  key.shadow.normalBias = .18;
+  key.shadow.intensity = .73;
+  key.shadow.radius = 2;
+  scene.add(key.target);
   scene.add(key);
-  const rim = new T.DirectionalLight(0x95caff, .59);
+  const rim = new T.DirectionalLight(0xf6eee0, .42);
   rim.position.set(135, 90, -30);
   scene.add(rim);
+  return {sky:sky.uniforms,fill,key,rim,meteor};
 }
 
-function cloud(scene, textures, position, scale, random, variant = 0) {
-  const puff = new T.Sprite(textures[variant % textures.length]);
-  puff.position.copy(position);
-  puff.scale.set(scale * (2.7 + random() * .5), scale * (1.45 + random() * .39), 1);
-  scene.add(puff);
-  return puff;
+function horizonClouds(scene, random) {
+  const puff = new T.SphereGeometry(1, 14, 10);
+  const milk = new T.MeshLambertMaterial({ color: 0xfffefe, emissive: 0x929fba, emissiveIntensity: .52 });
+  const base = new T.MeshLambertMaterial({ color: 0xe0eefc, emissive: 0x95afc6, emissiveIntensity: .48 });
+  // The big lobes overlap the base and each other, even from the sides.
+  for (let i = 0; i < 30; i++) {
+    const angle = TAU * i / 30;
+    const radius = 255 + random() * 84;
+    const bank = new T.Group();
+    bank.name = "Horizon cloud";
+    bank.position.set(53 + cos(angle) * radius, -23 + random() * 134, sin(angle) * radius);
+    bank.rotation.y = -angle + PI / 2;
+    bank.scale.setScalar(9 + random() * 13);
+    scene.add(bank);
+    mesh(bank, puff, base, v(0, -.04, 0), [1.16, .34, .62]);
+    for (let lobe = -2; lobe <= 2; lobe++) {
+      const breadth = .45 + .19 * random();
+      const height = .45 + .33 * (2 - Math.abs(lobe)) * (.56 + random() * .6);
+      mesh(bank, puff, milk, v(lobe * .52, height * .27 + random() * .09, random() * .27),
+        [breadth, height * .86, .48 + .19 * random()]);
+    }
+    mesh(bank, puff, milk, v(.34, .04, .35), [.64, .47, .55]);
+    mesh(bank, puff, milk, v(-.36, .02, .36), [.58, .41, .53]);
+    mergeStaticScenery(bank);
+    bank.traverse(child => child.layers.set(1));
+  }
+}
+
+function cloudBank(scene,random){
+  const puff=new T.SphereGeometry(1,14,10);
+  const clouds=[];
+  // Actual park coordinates, independent of camera, zoom and aspect.
+  // Leave the airship's flight path and the tops of the rides clear.
+  // Stagger the heights so gaps remain between silhouettes at a low tilt.
+  // The last four drift visually across the interior as the camera orbits.
+  const clusters=[
+    [-126,58,15,18],[-106,87,103,24],[-34,54,160,17],[54,78,176,23],
+    [148,56,145,18],[218,80,94,21],[251,50,12,16],[230,71,-76,23],
+    [166,53,-151,16],[75,72,-179,22],[-18,51,-157,15],[-100,81,-94,21],
+    [-52,63,52,14],[19,94,-66,19],[103,64,82,14],[177,91,-29,16]
+  ];
+  // Only the front shell contributes colour. Otherwise a stack of
+  // translucent overlapping puffs would still obscure the scene.
+  const depth=new T.MeshBasicMaterial({transparent:true,colorWrite:false,depthWrite:true});
+  for(const [x,y,z,size] of clusters){
+    const r=size*1.21;
+    const bank=new T.Group();
+    bank.name='Park cloud';bank.position.set(x,y,z);
+    bank.rotation.y=-Math.atan2(z, x-61)+PI/2;
+    bank.scale.setScalar(r);
+    scene.add(bank);
+    const milk=new T.MeshLambertMaterial({color:0xfffefe,emissive:0x929fba,emissiveIntensity:.52,
+      transparent:true,depthWrite:false,depthFunc:T.EqualDepth});
+    // Keep all lobes in one local mesh, including banks that straddle
+    // multiple world-space scenery cells. The depth pass must match it.
+    const pieces=[];
+    function lobe(x,y,z,sx,sy,sz){
+      pieces.push(puff.clone().scale(sx,sy,sz).translate(x,y,z));
+    }
+    lobe(0,-.04,0,1.26,.34,.71);
+    for(let i=-2;i<=2;i++){
+      const breadth=.45+.19*random(),height=.45+.33*(2-Math.abs(i))*(.56+random()*.6);
+      lobe(i*.52,height*.27+random()*.09,random()*.27,breadth,height*.86,.48+.19*random());
+    }
+    for(const s of [-1,1])lobe(s*.36,.02,s*.4,.67,.44,.56);
+    const body=new T.Mesh(mergeGeometries(pieces),milk);
+    body.renderOrder=501;bank.add(body);
+    const mask=new T.Mesh(body.geometry,depth);mask.renderOrder=500;bank.add(mask);
+    bank.traverse(node=>node.layers.set(2));
+    clouds.push({p:bank.position,r,milk,mask,body,depth:0});
+  }
+  const direction=v(0,0,0),delta=v(0,0,0);
+  const landmarks=[
+    [v(-8,44,131),47],[v(137,86,-12),38],[v(116,37,-126),30],
+    [v(-85,25,-48),29],[v(68,41,0),43],[v(119,27,126),25]
+  ];
+  const {smoothstep}=T.MathUtils;
+  let ship;
+  scene.onBeforeRender=(_,world,camera)=>{
+    if(!camera.layers.isEnabled(2))return;
+    ship??=scene.getObjectByName('Park airship');
+    if(camera.isOrthographicCamera)camera.getWorldDirection(direction);
+    // Draw the back banks before the near ones. A shared pass for
+    // every mask would punch holes at overlapping translucent edges.
+    for(const cloud of clouds){
+      const {p,r,milk}=cloud;
+      const distance=p.distanceTo(camera.position);
+      if(!camera.isOrthographicCamera)direction.subVectors(p,camera.position).normalize();
+      // Continue the viewing ray beyond this cloud. Fade only on the
+      // camera side of the lawn, a high landmark or the passing airship.
+      cloud.depth=delta.subVectors(p,camera.position).dot(direction);
+      let cover=1-smoothstep(distance,1.7*r,3*r);
+      if(direction.y<-.01){
+        const t=(8-p.y)/direction.y;
+        const d=Math.hypot(p.x+t*direction.x-61,p.z+t*direction.z);
+        cover=Math.max(cover,1-smoothstep(d,177-r,203+r));
+      }
+      for(let i=0;i<=landmarks.length;i++){
+        const target=landmarks[i];
+        delta.subVectors(target?target[0]:ship.position,p);
+        const t=delta.dot(direction);
+        if(t<=0)continue;
+        const radius=target?target[1]:24;
+        const d=delta.addScaledVector(direction,-t).length();
+        cover=Math.max(cover,smoothstep(t,0,r)*(1-smoothstep(d,radius*.83,radius+r*1.69)));
+      }
+      milk.opacity=1-.93*cover;
+    }
+    clouds.sort((a,b)=>b.depth-a.depth);
+    for(let i=0;i<clouds.length;i++){
+      clouds[i].mask.renderOrder=500+i*2;
+      clouds[i].body.renderOrder=501+i*2;
+    }
+  };
 }
 
 function ring(parent, radius, tube, surface, position, rotation) {
@@ -137,25 +315,43 @@ function ring(parent, radius, tube, surface, position, rotation) {
 }
 
 function makeTrack(scene, batch) {
-  const railSegments = Math.ceil(trackLength * 1.3);
-  const frames = Array.from({ length: railSegments }, (_, i) => frameAt(trackLength * i / railSegments));
+  const supports = [];
+  // One open sweep runs from landing, through the station, to the take-off.
+  const railLength = trackLength - jump.end + jump.start;
+  const railSegments = Math.ceil(railLength * 1.3);
+  const frames = Array.from({ length: railSegments + 1 }, (_, i) => frameAt(jump.end + railLength * i / railSegments));
+  for(const sign of [-1,1]){
+    const string=[];
+    frames.forEach(({point,right,up},i)=>{
+      if(i%2||point.y<lake.level) return;
+      const p=point.clone().addScaledVector(right,sign*1.208).addScaledVector(up,.15);
+      string.push([p.x,p.y,p.z,i*.092]);
+    });
+    garland(scene,string,sign>0?[0xffdc54,0xff5971,0xffefac]:[0x2aded9,0x56baff,0xb3fff1],3.51,2.2);
+  }
   const sampledRail = (side, below, radius, surface) => {
     const points = frames.map(({ point, right, up }) => point.clone().addScaledVector(right, side).addScaledVector(up, below));
-    const path = new T.CatmullRomCurve3(points, true);
-    mesh(scene, new T.TubeGeometry(path, railSegments, radius, 8, true), surface, v(0, 0, 0));
+    const path = new T.CatmullRomCurve3(points, false);
+    path.arcLengthDivisions = railSegments * 2;
+    mesh(scene, new T.TubeGeometry(path, railSegments, radius, 8, false), surface, v(0, 0, 0));
   };
   sampledRail(-1.03, .04, .158, materials.rail);
   sampledRail(1.03, .04, .158, materials.rail);
-  sampledRail(-1.03, .151, .056, materials.rust);
-  sampledRail(1.03, .151, .056, materials.rust);
+  const tracer=material(colors.rust,{emissive:0xff9847,emissiveIntensity:0});
+  tracer.userData.afterDark=.76;
+  sampledRail(-1.03, .151, .056, tracer);
+  sampledRail(1.03, .151, .056, tracer);
   sampledRail(0, -.43, .28, materials.iron);
-  const tieCount = Math.ceil(trackLength / 1.8);
+  const tieCount = Math.ceil(trackLength / 2.10);
   const frame = {};
   const rotation = new T.Quaternion();
   for (let i = 0; i < tieCount; i++) {
-    frameAt(i * trackLength / tieCount, frame);
+    const d = i * trackLength / tieCount;
+    if (d > jump.start-.45 && d < jump.end+.45) continue;
+    frameAt(d, frame);
     frameMatrix(rotation, frame);
-    batch.add(cube, i % 4 === 0 ? materials.sulfur : materials.bone,
+    const runway = d > jump.start-14 && d < jump.end+10;
+    batch.add(cube, runway && i%2 ? materials.sulfur : materials.bone,
       frame.point.clone().addScaledVector(frame.up, -.09), [2.5, .15, .38], rotation);
     if (i % 4 === 0) {
       const keel = frame.point.clone().addScaledVector(frame.up, -.46);
@@ -164,48 +360,74 @@ function makeTrack(scene, batch) {
     }
   }
 
-  for (let i = 0; i < Math.floor(trackLength / 15); i++) {
-    const distance = 10 + i * 15;
-    if (distance > loopRun.start - 11 && distance < loopRun.end + 10) continue;
-    if (tunnels.some(tunnel => distance > tunnel.start - 3 && distance < tunnel.end + 3)) continue;
-    frameAt(distance, frame);
-    const center = frame.point.clone().addScaledVector(frame.up, -.55);
-    const foot = center.clone().add(v(0, -10 - 6 * (i % 3), 0));
-    const left = center.clone().addScaledVector(frame.right, -1.2);
-    const right = center.clone().addScaledVector(frame.right, 1.2);
-    strut(batch, left, foot, .17, materials.iron);
-    strut(batch, right, foot, .17, materials.iron);
-    if (i % 2 === 0) {
-      batch.add(sphere, materials.glass, foot, [.49, .68, .49]);
-      batch.add(sphere, materials.sulfur, foot.clone().add(v(0, -.8, 0)), [.22, .3, .22]);
+  for (const d of [jump.start,jump.end]) {
+    frameAt(d,frame);
+    frameMatrix(rotation,frame);
+    const local = (x,y,z=0) => frame.point.clone().addScaledVector(frame.right,x)
+      .addScaledVector(frame.up,y).addScaledVector(frame.forward,z);
+    batch.add(cube,materials.iron,local(0,-.29),[4,.9,.42],rotation);
+    batch.add(cube,materials.sulfur,local(0,.15),[4,.09,.44],rotation);
+    for (const s of [-1,1]) {
+      strut(batch,local(s*1.91,-.43),local(s*1.91,1.61),.126,materials.petrol);
+      batch.add(sphere,d===jump.start?bulbs.sulfur:bulbs.cyan,local(s*1.91,1.7),[.25,.25,.25]);
+      for (let i=0;i<3;i++) {
+        const z=(d===jump.start?-1:1)*(1+i*1.36);
+        strut(batch,local(s*1.91,.69,z-.32),local(s*1.91,.38,z+.14),.08,bulbs.sulfur);
+        strut(batch,local(s*1.91,.08,z-.32),local(s*1.91,.38,z+.14),.08,bulbs.sulfur);
+      }
+      batch.add(cube,materials.petrol,local(s*1.91,.39,d===jump.start?-2.27:2.27),[.11,.92,4.7],rotation);
     }
   }
+  // A support has to meet solid ground without cutting a lower turn or a tunnel.
+  const bores = tunnels.flatMap(tunnel => {
+    const samples = [];
+    for (let d = tunnel.start; d <= tunnel.end; d += 1.5) samples.push(frameAt(d).point);
+    return samples;
+  });
+  for (let d = 34; d < trackLength - 27; d += 18) {
+    if (d > loopRun.start - 9 && d < loopRun.end + 8) continue;
+    if (d > jump.start && d < jump.end) continue;
+    if (d > lake.approach+10 && d < lake.surface+26) continue;
+    frameAt(d, frame);
+    const top = frame.point.clone().addScaledVector(frame.up, -.46);
+    const foot = v(top.x, -6.2, top.z);
+    if(Math.abs(top.x-4.65)<2.8&&top.z>62&&top.z<90)continue;
+    // Span the two meadow crossings beside the horse and elephant.
+    // Dropping the foot here also drops its collision proxy.
+    if(top.x<6&&(Math.abs(top.z+4)<6||Math.abs(top.z+33)<6))continue;
+    if(supports.some(p=>Math.hypot(p.x-top.x,p.z-top.z)<15.4))continue;
+    if (bores.some(p => Math.hypot(p.x - top.x, p.z - top.z) < 8.5 && p.y < top.y + 7)) continue;
+    let clear = true;
+    for (let y = top.y - 6; y > -5; y -= 1.5) {
+      if (clearanceAt(top.x, y, top.z) < 4.9) {
+        clear = false;
+        break;
+      }
+    }
+    if (!clear || Math.abs(frame.forward.y) > .75) continue;
+    foot.height = top.y - foot.y;
+    supports.push(foot);
+    const joint = top.clone().add(v(0, -2.85, 0));
+    strut(batch, joint, foot, .37, materials.iron);
+    strut(batch, top, joint, .33, materials.iron);
+    for (const side of [-1, 1]) {
+      const bracket = frame.point.clone().addScaledVector(frame.right, side * .97).addScaledVector(frame.up, -.12);
+      strut(batch, bracket, joint, .15, materials.iron);
+    }
+  }
+  return supports;
 }
 
 function createTunnel(scene, batch, tunnel, dark) {
-  const panelCount = 16;
+  const panelCount = 32;
   const slices = Math.ceil((tunnel.end - tunnel.start) / 1.55);
   const radius = dark ? 5.5 : 6.2;
-  const shade = document.createElement('canvas');
-  shade.width = shade.height = 256;
-  const c = shade.getContext('2d');
-  c.fillStyle = '#fff6df';
-  c.fillRect(0,0,256,256);
-  c.fillStyle = dark ? '#e9a34e' : '#bc76c5';
-  for (let row = -1; row < 9; row++) for (let column = -1; column < 9; column++) {
-    const x=column*32+(row%2)*16, y=row*32;
-    c.beginPath();
-    if (dark) {
-      c.moveTo(x,y-6);c.lineTo(x+5,y);c.lineTo(x,y+6);c.lineTo(x-5,y);
-    } else c.arc(x,y,6.5,0,TAU);
-    c.fill();
-  }
-  const map = new T.CanvasTexture(shade);
-  map.colorSpace = T.SRGBColorSpace;
-  map.wrapS = map.wrapT = T.RepeatWrapping;
-  map.anisotropy = 4;
-  const tunnelMats = (dark ? [0xd74e47, 0x63349f, 0xda883a, 0x6240b3] : [0x8751cb, 0x2a91a7, 0xf5c758, 0xb94297])
-    .map(color => material(color, { map, side: T.DoubleSide, emissive: color, emissiveIntensity: .15 }));
+  const enamel=new T.MeshPhongMaterial({color:dark?0x1754a8:0x216bc3,
+    specular:0x405e83,shininess:31,side:T.DoubleSide});
+  const glass=new T.MeshPhongMaterial({color:0x94deff,specular:0xbde5ff,
+    shininess:44,transparent:true,opacity:.24,depthWrite:false,side:T.DoubleSide});
+  const tunnelMats=[enamel,glass];
+  const lights=[.18,.62].map(t=>[Math.round(t*slices),Math.round((t+.2)*slices)]);
   const panelVertices = [];
   const uv = [];
   const indices = [];
@@ -215,7 +437,7 @@ function createTunnel(scene, batch, tunnel, dark) {
     const distance = T.MathUtils.lerp(tunnel.start, tunnel.end, part);
     const frame = frameAt(distance);
     const center = frame.point.clone().addScaledVector(frame.up, 1.9);
-    const flare = 1 + .29 * Math.max(0, 1 - Math.min(part, 1 - part) * 12);
+    const flare = 1 + .058 * Math.max(0, 1 - Math.min(part, 1 - part) * 12);
     const row = [];
     for (let facet = 0; facet <= panelCount; facet++) {
       const angle = TAU * facet / panelCount;
@@ -223,27 +445,27 @@ function createTunnel(scene, batch, tunnel, dark) {
         .addScaledVector(frame.up, sin(angle) * radius * flare);
       row.push(vertex);
       panelVertices.push(vertex.x, vertex.y, vertex.z);
-      uv.push(facet * .35, part * (tunnel.end - tunnel.start) * .16);
+      uv.push(facet * .35, part * (tunnel.end - tunnel.start) * .075);
     }
     rings.push(row);
     const entrance = slice === 0 || slice === slices;
     if (entrance) {
       const angle = new T.Quaternion();
       frameMatrix(angle, frame);
-      for (let stripe = 0; stripe < 5; stripe++) {
-        const rim = ring(scene, radius * flare + stripe * .34, .22,
-          [materials.bone, materials.copper, materials.iron, materials.glass, materials.sulfur][stripe],
+      for (let stripe = 0; stripe < 3; stripe++) {
+        const rim = ring(scene, radius * flare + stripe * .19, .136,
+          [materials.white, materials.blue, materials.iron][stripe],
           center.clone().addScaledVector(frame.forward, stripe * (slice ? -.145 : .145)));
         rim.quaternion.copy(angle);
       }
     }
-    if (slice % (dark ? 5 : 3) === 0 || entrance) {
-      const rib = dark ? materials.copper : materials.bone;
+    if (slice === Math.floor(slices/2) || entrance) {
+      const rib = materials.iron;
       const glow = dark ? [bulbs.copper, bulbs.blue, bulbs.cyan][Math.floor(slice / 5) % 3] : bulbs.sulfur;
       for (let facet = 0; facet < panelCount; facet++) {
         strut(batch, row[facet], row[facet + 1], entrance ? .23 : .105, rib);
-        if (facet % 2 === 0) {
-          const bulb = row[facet].clone().lerp(center, .065);
+        if (facet % 4 === 0) {
+          const bulb = row[facet].clone().lerp(center, .037);
           batch.add(sphere, materials.iron, bulb, [.26, .26, .26]);
           batch.add(sphere, glow, bulb.clone().lerp(center, .03), [.145, .145, .145]);
         }
@@ -251,23 +473,34 @@ function createTunnel(scene, batch, tunnel, dark) {
     }
   }
   const geometry = new T.BufferGeometry();
-  for (let facet = 0; facet < panelCount; facet++) {
-    const offset = indices.length;
-    for (let slice = 0; slice < slices; slice++) {
-      const a = slice * (panelCount + 1) + facet;
-      const b = a + panelCount + 1;
-      indices.push(a, b, a + 1, b, b + 1, a + 1);
+  // The clear roof panels use the exact same edges as the enamel.
+  // Keep both materials in the collision mesh, with just two draw calls.
+  const glazing=[];
+  for(let slice=0;slice<slices;slice++){
+    const pane=lights.some(([a,b])=>slice>=a&&slice<b);
+    for(let facet=0;facet<panelCount;facet++){
+      const a=slice*(panelCount+1)+facet,b=a+panelCount+1;
+      const faces=pane&&facet>=3&&facet<13?glazing:indices;
+      faces.push(a,b,a+1,b,b+1,a+1);
     }
-    geometry.addGroup(offset, indices.length - offset, (facet + 1) % tunnelMats.length);
   }
+  for(const [a,b] of lights){
+    for(const end of [a,b])for(let j=3;j<13;j++)
+      strut(batch,rings[end][j],rings[end][j+1],.14,materials.white);
+    for(const side of [3,13])for(let i=a;i<b;i++)
+      strut(batch,rings[i][side],rings[i+1][side],.14,materials.white);
+  }
+  geometry.addGroup(0,indices.length,0);
+  geometry.addGroup(indices.length,glazing.length,1);
+  indices.push(...glazing);
   geometry.setAttribute('position', new T.Float32BufferAttribute(panelVertices, 3));
   geometry.setAttribute('uv', new T.Float32BufferAttribute(uv, 2));
   geometry.setIndex(indices);
   geometry.computeVertexNormals();
   mesh(scene, geometry, tunnelMats, v(0, 0, 0));
-  for (const facet of [1, 4, 6, 10, 13]) {
-    const path = rings.map(row => row[facet].clone().lerp(row[(facet + 8) % panelCount], .04));
-    pipe(scene, path, .071, facet % 2 ? materials.black : dark ? bulbs.cyan : bulbs.sulfur, slices * 2);
+  for (const facet of [2, 14]) {
+    const path = rings.map(row => row[facet].clone().lerp(row[(facet + panelCount/2) % panelCount], .04));
+    pipe(scene, path, .071, materials.iron, slices * 2);
   }
   for (let i = 1; i < slices; i++) {
     const frame = frameAt(tunnel.start + i / slices * (tunnel.end - tunnel.start));
@@ -281,13 +514,7 @@ function createTunnel(scene, batch, tunnel, dark) {
       }
     }
   }
-  if (dark) {
-    for (let i = 5; i < slices; i += 5) {
-      const frame = frameAt(tunnel.start + i / slices * (tunnel.end - tunnel.start));
-      const mount = frame.point.clone().addScaledVector(frame.up, 3.9).addScaledVector(frame.right, i % 2 ? 2.8 : -2.8);
-      batch.add(gem, i % 2 ? bulbs.copper : bulbs.cyan, mount, [.29, .61, .3]);
-    }
-  }
+  return geometry;
 }
 
 function signTexture(line, smallLine) {
@@ -295,12 +522,12 @@ function signTexture(line, smallLine) {
   canvas.width = 768;
   canvas.height = 224;
   const context = canvas.getContext('2d');
-  context.fillStyle = '#33217c';
+  context.fillStyle = '#174f61';
   context.beginPath();
   context.roundRect(4, 4, 760, 216, 14);
   context.fill();
   context.lineWidth = 6;
-  context.strokeStyle = '#ffd35b';
+  context.strokeStyle = '#ffda53';
   context.beginPath();
   context.roundRect(15, 15, 738, 194, 9);
   context.stroke();
@@ -347,16 +574,17 @@ function deckFinish() {
   const map = new T.CanvasTexture(tile);
   map.colorSpace = T.SRGBColorSpace;
   map.wrapS = map.wrapT = T.RepeatWrapping;
-  map.repeat.set(1, .3);
+  map.repeat.set(.5, .125);
   map.anisotropy = 6;
   return material(0xffffff, { map });
 }
 
-function makeStation(scene, assets, random) {
+function makeStation(scene) {
   const station = new T.Group();
   station.position.set(0, 15.8, 45);
   scene.add(station);
   const plate = deckFinish();
+  const stationLamps=[];
   for (const side of [-1, 1]) {
     mesh(station, cube, materials.iron, v(side * 4.6, -.63, 1), [5.9, .82, 35]);
     mesh(station, cube, materials.copper, v(side * 4.72, -1.06, 1), [5.6, .22, 35]);
@@ -366,15 +594,16 @@ function makeStation(scene, assets, random) {
       mesh(station, cube, plate, v(side * 4.61, -.19, z), [5.42, .09, 1.37]);
       if (i % 3 === 0) mesh(station, cube, materials.bone, v(side * 1.95, -.124, z), [.33, .018, .064]).rotation.y = side * -.46;
     }
-    for (let z = -14; z <= 16; z += 3.75) {
+    for (let z = -11; z <= 10; z += 3.5) {
       mesh(station, cylinder, materials.bone, v(side * 7.4, .80, z), [.102, 1.95, .102]);
+      stationLamps.push([side*7.4,1.84,z]);
       mesh(station, sphere, bulbs.sulfur, v(side * 7.4, 1.78, z), [.109, .067, .109]);
       mesh(station, cube, materials.black, v(side * 7.4, -.15, z), [.38, .24, .38]);
     }
     for (const y of [.67, 1.41]) {
-      pipe(station, [v(side * 7.4, y, -14), v(side * 7.4, y, 1), v(side * 7.4, y, 16)], .057, y > 1 ? materials.bone : materials.glass);
+      pipe(station, [v(side * 7.4, y, -11), v(side * 7.4, y, 0), v(side * 7.4, y, 10)], .057, y > 1 ? materials.bone : materials.glass);
     }
-    for (const z of [-13, 12]) {
+    for (const z of [12]) {
       const x = side * 6.35;
       for (let course = 0; course < 9; course++) {
         const color = [materials.iron, materials.copper, materials.sulfur][course % 3];
@@ -384,9 +613,9 @@ function makeStation(scene, assets, random) {
       mesh(station, cube, materials.iron, v(x, 7.81, z), [2.45, .53, 2.45]);
       mesh(station, sphere, bulbs.sulfur, v(x, 8.21, z), [.34, .28, .34]);
     }
-    cloud(scene, assets.clouds, v(side * 21, 3, 49), 11, random, 1);
+
   }
-  for (const z of [-13, 12]) {
+  for (const z of [12]) {
     for (const depth of [-.53, .53]) {
       const arch = [];
       for (let i = 0; i <= 16; i++) {
@@ -394,8 +623,10 @@ function makeStation(scene, assets, random) {
         arch.push(v(4.5 * cos(a), 1.7 + 4.9 * sin(a), z + depth));
       }
       pipe(station, arch, .159, depth<0 ? materials.iron : materials.copper, 40);
+      if (depth < 0) continue;
       for (let i = 0; i < arch.length; i++) {
         const point = arch[i];
+        stationLamps.push([point.x,point.y,point.z+.25],[point.x,point.y,point.z-1.32]);
         mesh(station, cube, i % 2 ? materials.bone : materials.glass, v(point.x, point.y, z), [.22, .24, 1.07]);
         if (i % 4 === 2) mesh(station, cube, bulbs.sulfur, v(point.x * .965, point.y - .11, point.z), [.30, .12, .33]).rotation.z = (i - 8) * .16;
       }
@@ -405,8 +636,16 @@ function makeStation(scene, assets, random) {
       mesh(station, cube, materials.bone, v(side * 4.53, .05, z), [.99, .28, 1.58]);
     }
   }
+  for (const z of [-11, 0, 11]) {
+    for (const side of [-1, 1]) {
+      mesh(station, cylinder, materials.iron, v(side * 3.65, -10.8, z), [.65, 19.85, .65]);
+    }
+    mesh(station, cube, materials.iron, v(0, -1.41, z), [12.6, .86, 1.4]);
+  }
   const sign = new T.MeshBasicMaterial({ map: signTexture('CLOUD NINE', 'RIDE STATION'), transparent: true, side: T.DoubleSide, depthWrite: false });
-  mesh(station, new T.PlaneGeometry(5.6, 1.64), sign, v(0, 6.64, -12.39));
+  mesh(station, new T.PlaneGeometry(5.6, 1.64), sign, v(0, 6.64, 11.41));
+  garland(station,stationLamps,0xffbe52,2.32,1.7);
+  mergeStaticScenery(station);
 }
 
 const paintedSphere = new T.SphereGeometry(1, 48, 32);
@@ -415,7 +654,8 @@ function stripedSphere(scene, paint, position, size, index, tilt, ringed) {
   const unit = new T.Group();
   unit.position.copy(position);
   unit.rotation.set(tilt * .65, index * .54, tilt);
-  unit.scale.setScalar(size);
+  unit.name='Striped planet';
+  unit.scale.setScalar(size*.86);
   scene.add(unit);
   const shell = mesh(unit, paintedSphere, paint[index % paint.length], v(0, 0, 0));
   if (ringed) {
@@ -424,57 +664,27 @@ function stripedSphere(scene, paint, position, size, index, tilt, ringed) {
   return { unit, shell };
 }
 
-function relayGate(scene, batch, distance, radius) {
-  const frame = frameAt(distance);
-  const group = new T.Group();
-  group.position.copy(frame.point).addScaledVector(frame.up, 2.8);
-  frameMatrix(group.quaternion, frame);
-  scene.add(group);
-  ring(group, radius, .14, materials.iron, v(0, 0, 0));
-  ring(group, radius + .48, .12, materials.bone, v(0, 0, .19));
-  group.updateMatrixWorld(true);
-  for (let i = 0; i < 13; i++) {
-    const angle = i * TAU / 13;
-    const anchor = v(cos(angle) * (radius + .25), sin(angle) * (radius + .25), .15).applyMatrix4(group.matrixWorld);
-    const rotation = group.quaternion.clone().multiply(new T.Quaternion().setFromAxisAngle(v(0, 0, 1), angle));
-    batch.add(cube, i % 3 ? materials.black : materials.copper, anchor, [.72, .29, .58], rotation);
-    if (i % 3 === 0) batch.add(sphere, bulbs.cyan, anchor.clone().addScaledVector(frame.forward, -.36), [.14, .14, .14]);
-  }
-}
-
-function populateAir(scene, batch, assets, random) {
+function populateAir(scene, assets, random) {
   const floats = [];
   const spheres = [
-    [-20, 48, -12, 5.6, 2, -.32, true], [27, 48, -7, 4.4, 1, -.31, false],
-    [45, 66, -67, 5.5, 3, .47, false], [67, 37, -97, 5, 0, .55, false],
-    [138, 56, -35, 4.1, 2, -.68, true], [145, 31, 8, 5.2, 0, .35, false],
-    [90, 40, 57, 4.6, 3, -.28, true], [18, 39, 105, 4.5, 1, .62, false],
-    [-20, 27, 60, 4.2, 0, .41, false],
+    [-39, 58, 19, 5.5, 2, -.32, true], [43, 72, -21, 4.2, 1, -.31, false],
+    [48, 71, -101, 6.2, 3, .47, false], [81, 37, -117, 5.2, 0, .55, false],
+    [169, 62, -42, 4.1, 2, -.68, true],
+    [118, 54, 64, 4.6, 3, -.28, true],
+    [-34, 36, 77, 4.2, 0, .41, false],
   ];
   for (const [x, y, z, size, color, tilt, ringed] of spheres) {
     if (clearanceAt(x, y, z) < size * (ringed ? 1.38 : 1) + 3.5) continue;
     const { unit, shell } = stripedSphere(scene, assets.paint, v(x, y, z), size, color, tilt, ringed);
     floats.push({ object: unit, shell, y, angle: tilt, amplitude: .48 + random() * .70, period: 7 + random() * 6, phase: random() * TAU });
   }
-  for (const tunnel of tunnels) relayGate(scene, batch, tunnel.start - 5.8, 5.2);
-  for (const [x, y, z, scale, variant] of [
-    [-61, 56, -112, 20, 0], [33, 104, -151, 24, 1], [93, 82, -115, 14, 0],
-    [169, 74, -82, 31, 0], [188, 42, 59, 26, 3], [18, 58, 146, 18, 2],
-  ]) cloud(scene, assets.clouds, v(x, y, z), scale, random, variant);
-  for (let i = 0; i < 26; i++) {
-    const position = v(-165 + random() * 500, 25 + random() * 99, -260 + random() * 440);
-    const size = 9 + random() * 22;
-    if (clearanceAt(position.x, position.y, position.z) > size * 1.8 + 32) cloud(scene, assets.clouds, position, size, random, i);
-  }
-  for (let i = 0; i < 15; i++) {
-    const position = v(-110 + random() * 360, -37 - random() * 33, -142 + random() * 320);
-    cloud(scene, assets.clouds, position, 14 + random() * 16, random, i);
-  }
+  horizonClouds(scene, random);
+  cloudBank(scene, randomSource(92063));
   return floats;
 }
 
 
-function makeCart(scene, body, hood) {
+function makeCart(scene, body, hood, rear = false) {
   const cart = new T.Group();
   cart.scale.set(.9, .86, 1.03);
   scene.add(cart);
@@ -485,7 +695,9 @@ function makeCart(scene, body, hood) {
   mesh(cart, sphere, materials.iron, v(0, .92, .05), [.78, .37, .9]);
   mesh(cart, sphere, materials.petrol, v(0, 1.12, .7), [.79, .71, .26]);
   mesh(cart, sphere, materials.zinc, v(0, 1.35, .68), [.62, .2, .26]);
-  const lapBar = [v(-.87, .79, -.13), v(-.73, 1.22, -.41), v(0, 1.27, -.72), v(.73, 1.22, -.41), v(.87, .79, -.13)];
+  const lapBar = rear
+    ? [v(-.87,.79,-.13),v(-.78,1.52,-.425),v(0,1.55,-.45),v(.78,1.52,-.425),v(.87,.79,-.13)]
+    : [v(-.87, .79, -.13), v(-.73, 1.22, -.41), v(0, 1.27, -.72), v(.73, 1.22, -.41), v(.87, .79, -.13)];
   pipe(cart, lapBar, .075, materials.sulfur);
   for (const side of [-1, 1]) {
     mesh(cart, sphere, materials.iron, v(side, .51, -.57), [.22, .25, 1.32]);
@@ -502,41 +714,197 @@ function makeCart(scene, body, hood) {
     const rib = mesh(cart, cube, materials.black, v(0, 1.424 - (z + 1.32) ** 2 * .13, z), [.33, .02, .038]);
     rib.rotation.y = .015;
   }
+  mergeStaticScenery(cart);
   return cart;
 }
 
-export async function buildWorld() {
+// Display-space grade, including the sky and fog but excluding the HTML controls.
+// Nudge ochre towards yellow and violet towards blue. Deepen midtones
+// slightly while keeping dark silhouettes, white clouds and lights clear.
+const grade = `
+{
+  vec3 rgb = clamp(gl_FragColor.rgb,0.,1.);
+  float l = (max(rgb.r,max(rgb.g,rgb.b))+min(rgb.r,min(rgb.g,rgb.b)))*.5;
+  float top = max(rgb.r,max(rgb.g,rgb.b));
+  float bottom = min(rgb.r,min(rgb.g,rgb.b));
+  float c = top-bottom;
+  float h = (top==rgb.r ? (rgb.g-rgb.b) : top==rgb.g ? (rgb.b-rgb.r)+2.*c : (rgb.r-rgb.g)+4.*c)/max(c,.00001);
+  h = mod(h,6.);
+  // Keep natural browns. Split vivid warm paints into rose and lemon,
+  // and steer violet lights toward swimming-pool blue or rose.
+  float paint = smoothstep(.11,.39,c)*smoothstep(.26,.5,l);
+  #if defined(ANIMAL_HIDE) || defined(KEEP_GOLD)
+    paint=0.;
+  #endif
+  // Never branch abruptly between paint colours as the light changes.
+  float warm=h>5.61?h-6.:h;
+  if(warm<1.05) h=mix(warm,mix(-.095,.927,smoothstep(.40+.125*twilight,.68+.025*twilight,warm)),
+    paint*smoothstep(-.38,-.06,warm)*(1.-smoothstep(.91,1.05,warm)));
+  else if(h>3.53 && h<5.61) {
+    float violet=smoothstep(3.64,4.5,h)*(1.-smoothstep(5.21,5.61,h));
+    c*=1.-.88*violet*(1.-smoothstep(.0,.37,abs(h-4.91)));
+    h=mix(min(h,3.64),5.61,smoothstep(4.84,4.98,h));
+  }
+  else if(h>1.15 && h<2.86) h+=.12*smoothstep(1.15,1.52,h)*(1.-smoothstep(2.58,2.86,h));
+  vec3 ramp = abs(mod(h+vec3(0.,4.,2.),6.)-3.);
+  float white = smoothstep(.68,.96,l)*(1.-smoothstep(.06,.32,c));
+  float mid = 4.*l*(1.-l);
+  float lightness = l - mix(.009,.036,twilight)*mid*mid;
+  float chroma = min(c*(1.+.025*mid),2.*min(lightness,1.-lightness));
+  gl_FragColor.rgb = lightness + chroma*(1.-.32*white)*(clamp(ramp-1.,0.,1.)-.5);
+}
+`;
+
+export async function buildWorld(boardRide) {
   const scene = new T.Scene();
-  setSky(scene);
-  const assets = await loadScenery();
+  const lights=setSky(scene);
+  const assets = loadScenery();
   const batch = makeBatch(scene);
   const random = randomSource(92063);
-  makeTrack(scene, batch);
-  makeStation(scene, assets, random);
-  tunnels.forEach((tunnel, index) => createTunnel(scene, batch, tunnel, index === 1));
-  const floats = populateAir(scene, batch, assets, random);
-  const animateParade = buildParade(scene, assets.models, random);
+  const supports = makeTrack(scene, batch);
+  makeStation(scene);
+  const shells = tunnels.map((tunnel, index) => createTunnel(scene, batch, tunnel, index === 1));
+  const floats = populateAir(scene, assets, random);
+  const illumination={value:0};
+  const {terrain,traffic,animateParade} = buildParade(scene, supports, shells,illumination);
+  const passenger = v(0,0,0), visitor = v(0,0,0);
+  const lagoon = buildLagoon(scene, mergeStaticScenery);
   batch.flush();
   const park = scene.getObjectByName('Parade scenery');
+  // Bake the static midday shadow map once. Moving parts keep their contact shadows.
+  park.traverse(node => {
+    if (!node.isMesh || node.material.transparent) return;
+    if (node.userData.airborne) return;
+    node.castShadow = true;
+    node.receiveShadow = true;
+  });
+  // The submerged view never sees buildings through the opaque underside.
+  // Keep the lake opening, sand banks and rails independent of that layer.
+  const terrace=park.getObjectByName('Garden terrace');
+  const fleet=scene.getObjectByName('Street traffic');
   const overviewBounds = new T.Box3().setFromObject(park ?? scene);
+  scene.attach(terrace);
+  overviewBounds.union(new T.Box3().setFromObject(lagoon.root));
+  const explore = createExplorers(scene,terrain,document.getElementById('roam'),boardRide);
+  terrain.addReef(lagoon.sites);
+  const trainSplash=makeSplash(scene,true),carSplash=makeSplash(scene);
+  const wheelSeat = scene.getObjectByName('Wheel camera');
   const cart = makeCart(scene, materials.sulfur, materials.blue);
   const trailing = [
-    makeCart(scene, materials.rail, materials.iron),
-    makeCart(scene, materials.glass, materials.copper),
+    makeCart(scene, materials.rail, materials.iron, true),
+    makeCart(scene, materials.glass, materials.copper, true),
   ];
+  const riders = [seatCats(trailing[0], 2, 3), seatCats(trailing[1], 1, 0)];
   const trailingFrame = {};
+  const daylight = scene.fog.color.clone();
+  const cyan = new T.Color(0x55d7d4),deepSea=new T.Color(0x2587ac);
+  const seawater = new T.Color();
+  const flyShip=airship(park);
+  const show=lightShow(scene,illumination);
+  const tickClock=parkTime(scene,lights,daylight,lagoon.night,illumination);
+  tickClock();
+  const graded = new Set();
+  scene.traverse(node => {
+    const materials = Array.isArray(node.material) ? node.material : [node.material];
+    for (const mat of materials) {
+      if (!mat || graded.has(mat)) continue;
+      graded.add(mat);
+      if(mat.userData.windows)mat.customProgramCacheKey=()=>'houses';
+      if(mat.userData.dunes)mat.customProgramCacheKey=()=>'oasis';
+      mat.onBeforeCompile = shader => {
+        if(mat.userData.windows)windowLight(shader,illumination);
+        // Shade the actual ground so the dunes continue either side
+        // of the highway without covering the road or changing wheel height.
+        if(mat.userData.dunes){
+          shader.vertexShader='varying vec2 oasis;\n'+shader.vertexShader.replace(
+            '#include <begin_vertex>','#include <begin_vertex>\n oasis=(modelMatrix*vec4(position,1.)).xz;');
+          shader.fragmentShader='varying vec2 oasis;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
+            #include <color_fragment>
+            if(length((oasis-vec2(${pool.x.toFixed(2)},${pool.z.toFixed(2)}))/vec2(${pool.rx},${pool.rz}))<1.)discard;
+            vec2 q=(oasis+vec2(32.,105.))/vec2(73.,59.);
+            float rim=length(q)+.088*sin(q.x*6.+q.y*2.)+.06*sin(q.y*8.-q.x*2.)+.025*cos(q.x*14.+q.y*8.);
+            float wind=oasis.y+.23*oasis.x+2.1*sin(oasis.x*.21);
+            float dune=smoothstep(.71,.94,sin(wind*.36))*.072+.038*cos(wind*.22);
+            vec3 desert=vec3(.92,.674,.295)+vec3(.68,.72,.57)*dune;
+            desert+=.119*smoothstep(.9,.95,rim);
+            diffuseColor.rgb=mix(diffuseColor.rgb,desert,1.-smoothstep(.995,1.005,rim));
+          `);
+        }
+        if(mat.userData.sand){
+          shader.vertexShader='varying vec2 reefUV;\n'+shader.vertexShader.replace(
+            '#include <begin_vertex>','#include <begin_vertex>\n reefUV=position.xz;');
+          shader.fragmentShader='varying vec2 reefUV;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
+            #include <color_fragment>
+            vec2 q=reefUV;
+            float waves=sin(q.x*.47+sin(q.y*.28)+q.y*.11);
+            float ripples=sin(q.y*3.+waves*2.2+sin(q.x*.32));
+            float gleam=cos(q.x*1.1+waves)+sin(q.y*1.17+waves*1.6);
+            diffuseColor.rgb*=vec3(.71,.88,.98)*(.92+.064*ripples+.06*waves+.21*smoothstep(1.06,1.96,gleam));
+          `);
+        }
+        const marker = shader.fragmentShader.includes('#include <fog_fragment>') ?
+          '#include <fog_fragment>' : '#include <colorspace_fragment>';
+        if(shader.fragmentShader.includes(marker)){
+          shader.uniforms.twilight=lights.sky.twilight;
+          shader.fragmentShader='uniform float twilight;\n'+shader.fragmentShader.replace(marker,marker + grade);
+        }
+      };
+    }
+  });
+  const fireworks=lakeFireworks(park,lake,randomSource(2659));
+  let nightStart=null;
   return {
     scene,
-    overviewBounds,
-    update(frame, time, dt, distance = 0) {
+    overviewBounds, explore, wheelSeat,
+    pickRide(ride,camera,x,y) {
+      // Include the open space inside the empty cabin and between car seats.
+      const ray=new T.Raycaster();
+      ray.setFromCamera({x,y},camera);
+      const box=new T.Box3();
+      if(ride==='wheel')box.setFromObject(wheelSeat.parent.parent);
+      else for(const car of [cart,...trailing])box.expandByObject(car);
+      return ray.ray.intersectsBox(box);
+    },
+    setDepth(eye) {
+      const blend = eye ? T.MathUtils.smoothstep(lake.level-eye.y,-.3,2.4) : 0;
+      const depth=eye?T.MathUtils.smoothstep(lake.level-eye.y,9,lake.level-lake.floor):0;
+      scene.fog.color.copy(daylight).lerp(seawater.copy(cyan).lerp(deepSea,depth),blend);
+      scene.fog.density = .0056 + .0052*blend;
+      park.visible=fleet.visible=blend<1;
+      lagoon.dive(blend,seawater);
+    },
+    update(frame, time, dt, distance = 0, mode = 'toy',step=dt) {
+      flyShip(time);
+      tickClock();
+      if(lights.sky.night.value<.68)nightStart=null;
+      else nightStart??=time;
+      const nightAge=nightStart===null?-1:time-nightStart;
+      fireworks(nightAge,lights.sky.night.value);
+      const phase=nightAge<6?-1:((nightAge-6)%60)/1.27;
+      lights.sky.meteor.value=phase;
+      lights.meteor.visible=phase>=0&&phase<1;
+      const car=explore.carPosition;
+      trainSplash(frame.point,dt,mode==='onboard'?frame:null);
+      carSplash(car,dt);
+      traffic.update(dt,car,mode==='fly'||explore.landed?explore.birdPosition:null,mode==='cat'?explore.cat.position:null);
       cart.position.copy(frame.point);
       frameMatrix(cart.quaternion, frame);
       for (const [index, car] of trailing.entries()) {
         frameAt(distance - (index + 1) * 3.67, trailingFrame);
         car.position.copy(trailingFrame.point);
         frameMatrix(car.quaternion, trailingFrame);
+        riders[index](time);
       }
-      animateParade(time, dt);
+      passenger.copy(frame.point).addScaledVector(frame.up,2.14);
+      // Observe the physical rider. Panning, orbiting and zooming never move the target.
+      visitor.copy(passenger);
+      if(mode==='drive') visitor.copy(explore.carPosition).y+=1.12;
+      else if(mode==='cat')visitor.copy(explore.cat.position).y+=.98;
+      else if(mode==='fly') visitor.copy(explore.birdPosition);
+      else if(mode==='wheel') wheelSeat.getWorldPosition(visitor);
+      animateParade(time,dt,visitor,distance,passenger,step,car,mode==='cat'?explore.cat.position:null,mode);
+      show(time);
+      lagoon.update(time,dt,visitor,explore.diving ? explore.carPosition : null);
       for (const { object, shell, y, angle, amplitude, period, phase } of floats) {
         const motion = time * TAU / period + phase;
         object.position.y = y + sin(motion) * amplitude;

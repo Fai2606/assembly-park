@@ -1,0 +1,246 @@
+import * as T from '../vendor/three.module.min.js';
+import { Figure } from './menagerie.js?v=17';
+import { lawn } from './land.js?v=17';
+import { garland } from './nightlights.js?v=13';
+
+const {sin,cos,abs,PI}=Math;
+const {clamp,lerp,smoothstep}=T.MathUtils;
+const white=0xfff9ea,blue=0x1463bd,navy=0x163c6b,rose=0xe66a86,
+  pink=0xf78fa1,red=0xd62c43,gold=0xffda41,aqua=0x23b9ae;
+
+// Local +Z faces the stairs. The handrails, openings, cat and chase
+// camera all use the same centreline, including both curved run-outs.
+const deck=lawn+6;
+function chute(closed,points){
+  const curve=new T.CatmullRomCurve3(points.map(p=>new T.Vector3(...p)));
+  return {curve,closed,radius:closed?1.33:1,length:curve.getLength(),lane:37+points[0][0]};
+}
+export const chutes=[
+  chute(false,[[-11,7,1.8],[-11,7,4.41],[-11.36,5.89,6.48],
+    [-12.56,2.11,9.86],[-12.36,1.22,11.32],[-11.83,1.09,13.39]]),
+  chute(true,[[10.8,7.33,1.8],[10.8,7.31,4.7],[11.6,6.2,7.1],
+    [13.23,3.12,10.2],[12.61,1.77,12.7],[11.16,1.41,14.72]])
+];
+export function inRoom(p){
+  return p.y>=deck-.3&&p.x>222.9&&p.x<233&&abs(p.z-37)<16;
+}
+export function nearSteps(p){
+  return p.x>=206&&p.x<=222.9&&abs(p.z-37)<(p.x<211?4:2.56);
+}
+export function slideFloor(x,z,y){
+  return x>=222.94&&x<233&&abs(z-37)<16&&y>deck-1.05?deck:null;
+}
+export function slidePick(camera,x,y,p){
+  const ray=new T.Raycaster();
+  ray.setFromCamera({x,y},camera);
+  const {origin,direction}=ray.ray;
+  if(abs(direction.x)<.001)return null;
+  const d=(222.88-origin.x)/direction.x;
+  if(d<0||d>30)return null;
+  const hit=ray.ray.at(d,new T.Vector3());
+  if(hit.y<deck-.42||hit.y>deck+3.7)return null;
+  if(nearSteps(p)&&abs(hit.z-37)<3)return 'entry';
+  if(inRoom(p))return chutes.find(s=>abs(hit.z-s.lane)<2.05);
+}
+
+// Travel a little beyond both ends so takeoff and landing are continuous.
+function along(s,d,h){
+  const t=clamp(d/s.length,0,1);
+  const a=s.curve.getPointAt(t),v=s.curve.getTangentAt(t);
+  const right=new T.Vector3(v.z,0,-v.x).normalize();
+  const up=v.clone().cross(right);
+  a.addScaledVector(v,d-t*s.length).addScaledVector(up,h-s.radius);
+  if(d>s.length)a.y=lerp(a.y,h,smoothstep(d-s.length,0,2.35));
+  return new T.Vector3(226-a.z,lawn+a.y,37+a.x);
+}
+export function slideRide(s,root,camera){
+  const entry=root.position.clone(),start=camera.position.clone();
+  const view=camera.getWorldDirection(new T.Vector3());
+  const heading=root.rotation.y;
+  let distance=-1.65;
+  return (dt,model)=>{
+    distance+=dt*(4.3+6.5*smoothstep(distance,1,8));
+    const d=Math.min(s.length+2.35,distance),blend=smoothstep(d,-1.65,.18);
+    const at=along(s,d,.025),dir=along(s,d+.12,.025).sub(at).normalize();
+    root.position.lerpVectors(entry,at,blend);
+    const yaw=Math.atan2(dir.x,dir.z),diff=yaw-heading;
+    root.rotation.y=heading+Math.atan2(sin(diff),cos(diff))*blend;
+    model.body.rotation.x=-Math.asin(dir.y)*blend;
+    model.body.position.y=.65-.18*blend;
+    model.head.rotation.x=-.14*blend;
+    model.tail.rotation.x=-.69;
+    for(const {hip} of model.legs)hip.rotation.x=-.84;
+    const out=smoothstep(d,s.length-.54,s.length+2.35);
+    const eye=along(s,d-2.74-1.46*out,1.59+.5*out);
+    const aim=along(s,d+1.43,1.04);
+    // Keep the rider in shot even on the steepest bend of the silver chute.
+    const subject=at.clone();subject.y+=.68;
+    aim.lerp(subject,.52*(1-out));
+    camera.position.lerpVectors(start,eye,blend);
+    const forward=aim.sub(eye).normalize();
+    camera.lookAt(view.clone().lerp(forward,blend).add(camera.position));
+    return distance>=s.length+2.35;
+  };
+}
+
+export function playroom(g,f,animations){
+  // Hollow upper storey. Leave three independent walk-through openings.
+  f.box(pink,0,2.89,-2,32,5.78,10);
+  f.box(rose,0,7.68,-6.86,32,3.84,.28);
+  f.box(pink,0,9.42,-2,32,.36,10);
+  for(const s of [-1,1]){
+    f.box(pink,s*15.85,7.68,-2,.3,3.84,10);
+    const lane=s<0?11:10.8;
+    const w=lane-1.42-2.42;
+    f.box(pink,s*(2.42+w/2),7.68,2.85,w,3.84,.3);
+    const rim=16-lane-1.42;
+    f.box(pink,s*(16-rim/2),7.68,2.85,rim,3.84,.3);
+  }
+  const detail=new Figure(g);
+  detail.box(white,0,5.88,-2,32,.24,10);
+  for(let j=0;j<16;j++)for(let k=0;k<5;k++)
+    detail.box((j+k)%2?0xfce6c7:white,j*2-15,6.004,2-2*k,2,.008,2);
+  for(const [i,chute] of chutes.entries()){
+    const x=chute.lane-37;
+    // Close the wall above the round mouth and give the rim a lining.
+    const y=chute.curve.points[0].y;
+    for(let j=0;j<24;j++){
+      const edge=k=>[x+1.426*cos(k*PI/24),y+1.426*sin(k*PI/24),3.01];
+      const a=edge(j),b=edge(j+1);
+      const top=v=>[v[0],9.32,3.01];
+      const inside=v=>[v[0],v[1],2.62];
+      detail.tri(pink,a,b,top(b));detail.tri(pink,a,top(b),top(a));
+      detail.tri(i?blue:rose,a,b,inside(b));detail.tri(i?blue:rose,a,inside(b),inside(a));
+    }
+    for(const s of [-1,1]){
+      detail.box(i?blue:rose,x+1.354*s,6.66,2.89,.14,1.36,.22);
+    }
+    // Chevron floor markings pointing towards the exits.
+    for(let j=0;j<3;j++){
+      const z=-2.5+j*1.18;
+      for(const s of [-1,1])detail.tri(i?blue:rose,[x,6.022,z+.34],[x+s*.83,6.022,z-.27],[x,6.022,z+.02]);
+    }
+    for(const s of [-1,1]){
+      detail.box(i?blue:rose,x+1.41*s,7.62,2.69,.23,3.24,.46);
+      detail.box(white,x+1.41*s,7.62,2.43,.09,3.24,.08);
+    }
+  }
+  // Padded ends, candy stripes, prize stars and a string of pennants.
+  const bulbs=[];
+  for(let j=0;j<32;j++){
+    const x=j-15.5;
+    const tint=[rose,blue,aqua,gold][j%4];
+    detail.block(j%2?0x8cd5dd:0xffc2be,x,6.94,-6.57,.977,1.86,.34,.28);
+    detail.tri(tint,[x-.49,9.1,-6.39],[x+.49,9.1,-6.39],[x,8.47,-6.31]);
+    bulbs.push([x,9.07,-6.25]);
+    if(j%3===1){
+      const star=k=>[x+sin(k*PI/5)*(k%2?.17:.39),7.25+cos(k*PI/5)*(k%2?.17:.39),-6.37];
+      for(let k=0;k<10;k++)detail.tri(k%2?gold:white,star(k),star(k+1),[x,7.25,-6.22]);
+    }
+  }
+  for(const s of [-1,1])for(let j=0;j<9;j++)
+    detail.block([aqua,blue,rose,gold][j%4],s*15.51,7.57,j-5.94,.28,3.1,.94,.29);
+  detail.finish().children.at(-1).userData.pavement=true;
+  garland(g,bulbs,0xfff4ce,.87,2.1);
+  // The blue doors part as the cat arrives at either side of the landing.
+  const doors=[];
+  for(const s of [-1,1]){
+    const panel=new T.Group();g.add(panel);
+    const m=new Figure(panel);
+    m.box(blue,0,7.63,3.385,2.46,3.26,.13);
+    for(const z of [3.30,3.47]){
+      m.block(0x80cbe8,0,7.93,z,2.14,2.19,.052);
+      m.box(navy,0,7.37,z,2.13,.082,.074);
+      m.box(gold,-s*.93,7.43,z,.086,.68,.13);
+    }
+    m.finish().children[0].userData.airborne=true;
+    panel.userData.movingDoor=true;doors.push(panel);
+  }
+  const bumper=new Figure(g);
+  for(let j=0;j<48;j++){
+    const at=k=>{
+      const a=k*PI/24;
+      const round=v=>Math.sign(v)*Math.sqrt(abs(v));
+      return [8.49*round(sin(a)),6.115,-2.48+3.39*round(cos(a))];
+    };
+    bumper.rod([blue,aqua,white,rose,gold,white][j%6],at(j),at(j+1),.169,.169,9);
+  }
+  bumper.finish().children.at(-1).userData.pavement=true;
+  // Balls keep their positions between visits. A local contact grid lets
+  // a nudge travel through the pile without checking every possible pair.
+  const balls=[];
+  for(let j=0;j<11;j++)for(let i=0;i<28;i++){
+    const x=i*.568-7.8+j%2*.28,z=-5.18+j*.525;
+    if((x/8.14)**4+((z+2.51)/3.02)**4>1)continue;
+    balls.push({x:x+.048*sin(i*2.7+j),z:z+.056*cos(i*7-j*2.2),
+      vx:0,vz:0,size:.263+.029*cos(i*2+j*3.82)});
+  }
+  const batch=new T.InstancedMesh(new T.SphereGeometry(1,12,8),new T.MeshLambertMaterial(),balls.length);
+  batch.name='Ball pool';batch.userData.airborne=batch.userData.interior=true;
+  const dummy=new T.Object3D(),tint=new T.Color();
+  balls.forEach((b,i)=>{
+    batch.setColorAt(i,tint.setHex([blue,rose,white,aqua,gold,0x87d8f3,red][Math.floor(371.4+338.3*sin(i*12.12))%7]));
+  });
+  g.add(batch);
+  batch.frustumCulled=false;
+  const cells=new Int16Array(32*16),next=new Int16Array(balls.length);
+  const neighbours=[-33,-32,-31,-1,0,1,31,32,33];
+  function simulate(step,x,z,inside){
+    cells.fill(-1);
+    const drag=Math.exp(-4.3*step);
+    for(let i=0;i<balls.length;i++){
+      const a=balls[i],dx=a.x-x,dz=a.z-z;
+      const d=Math.hypot(dx,dz);
+      if(inside&&d<.54+a.size){
+        const impulse=Math.min(5,42*(.54+a.size-d))*Math.min(1,step*28)/Math.max(.01,d);
+        a.vx+=dx*impulse;a.vz+=dz*impulse;
+      }
+      a.vx*=drag;a.vz*=drag;
+      a.x+=a.vx*step;a.z+=a.vz*step;
+      const cell=16+Math.floor(a.x/.64)+32*(8+Math.floor((a.z+2.48)/.64));
+      for(const offset of neighbours)for(let j=cells[cell+offset];j>=0;j=next[j]){
+        const b=balls[j],u=a.x-b.x,v=a.z-b.z,r=a.size+b.size;
+        if(u*u+v*v>=r*r)continue;
+        const sep=Math.max(.0001,Math.hypot(u,v)),nx=u/sep,nz=v/sep;
+        const push=.5*(r-sep);
+        a.x+=nx*push;a.z+=nz*push;b.x-=nx*push;b.z-=nz*push;
+        const hit=Math.min(0,(a.vx-b.vx)*nx+(a.vz-b.vz)*nz)*.69;
+        a.vx-=nx*hit;a.vz-=nz*hit;b.vx+=nx*hit;b.vz+=nz*hit;
+      }
+      next[i]=cells[cell];cells[cell]=i;
+    }
+    // The bumper is a rounded rectangle with a fourth-power profile.
+    let moving=false;
+    for(const b of balls){
+      const rx=8.49-.17-b.size,rz=3.39-.17-b.size;
+      const u=b.x/rx,v=(b.z+2.48)/rz,d=u**4+v**4;
+      if(d>1){
+        const a=u**3/rx,c=v**3/rz;
+        const n=Math.hypot(a,c),nx=a/n,nz=c/n;
+        const hit=1.46*Math.max(0,b.vx*nx+b.vz*nz);
+        b.vx-=nx*hit;b.vz-=nz*hit;
+        const k=d**(-.25);
+        b.x*=k;b.z=(b.z+2.48)*k-2.48;
+      }
+      if(b.vx*b.vx+b.vz*b.vz<.0009)b.vx=b.vz=0;
+      else moving=true;
+    }
+    return moving;
+  }
+  let active=true,previousX,previousZ;
+  animations.push((time,dt,v)=>{
+    const d=Math.hypot(v.x-223,v.z-37);
+    doors.forEach((panel,i)=>panel.position.x=(i?1:-1)*(1.23+2.37*(1-smoothstep(d,3,7))));
+    const x=v.z-37,z=226-v.x;
+    const inside=abs(v.y-deck)<1.88&&abs(x)<9.2&&abs(z+2.48)<4;
+    if(!active&&(!inside||x===previousX&&z===previousZ))return;
+    previousX=x;previousZ=z;
+    const steps=Math.max(1,Math.ceil(dt*90));
+    for(let j=0;j<steps;j++)active=simulate(dt/steps,x,z,inside);
+    balls.forEach((b,i)=>{
+      dummy.position.set(b.x,6.01+b.size,b.z);
+      dummy.scale.setScalar(b.size);dummy.updateMatrix();batch.setMatrixAt(i,dummy.matrix);
+    });
+    batch.instanceMatrix.needsUpdate=true;
+  });
+}

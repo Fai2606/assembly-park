@@ -3,66 +3,91 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-    <meta name="theme-color" content="#215658">
-    <meta name="description" content="Ride a 360° cloud coaster or watch the miniature park from above.">
-    <title>Cloud Coaster — A 360° sky ride</title>
+    <meta name="theme-color" content="#060e10">
+    <meta name="description" content="Explore Assembly Park, a miniature island with a roller coaster, a Ferris wheel and a hidden underwater world. Fly over the rooftops, take the coast road or slip into the Sphinx as a cat.">
+    <title>Assembly Park</title>
+    <link rel="preload" href="./assets/eyescream-display-upright.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="icon" href="./assets/favicon.png">
-    <link rel="stylesheet" href="./style.css?v=4">
-    <script type="module" src="./src/main.js?v=4"></script>
+    <link rel="stylesheet" href="./style.css?v=24">
+    <script type="module" src="./src/main.js?v=24" onerror="document.getElementById('fallback').hidden=false"></script>
   </head>
   <body>
-    <main id="ride" class="ride" data-mode="welcome" data-view="onboard" aria-label="Cloud Coaster">
+    <main id="ride" class="ride" data-mode="welcome" data-view="toy" aria-label="Assembly Park">
+      <div id="preloader" role="status">
+        <div class="loading-mark">
+          <svg viewBox="0 0 72 78" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+            <path d="M21 72 36 34 51 72M12 72H60" stroke-linejoin="round"/>
+            <g>
+              <circle cx="36" cy="34" r="27"/>
+              <path d="M9 34H63M36 7V61M17 15 55 53M17 53 55 15" opacity=".54"/>
+              <circle cx="36" cy="34" r="3.5" fill="currentColor"/>
+              <g fill="#fbe3a1" stroke="none">
+                <circle cx="36" cy="7" r="4.3"/><circle cx="55" cy="15" r="3.4"/>
+                <circle cx="63" cy="34" r="3.4"/><circle cx="55" cy="53" r="3.4"/>
+                <circle cx="36" cy="61" r="3.4"/><circle cx="17" cy="53" r="3.4"/>
+                <circle cx="9" cy="34" r="3.4"/><circle cx="17" cy="15" r="3.4"/>
+              </g>
+            </g>
+          </svg>
+          Loading
+        </div>
+      </div>
+      <div id="opening" hidden aria-hidden="true"><div>Assembly<br>Park</div></div>
       <div id="viewport" class="viewport" tabindex="0" aria-label="360 degree ride view" aria-describedby="keyboard-help"></div>
-      <div id="toy-viewport" class="viewport" tabindex="0" aria-label="Toy park overview" aria-describedby="toy-help" hidden></div>
-      <span id="keyboard-help" class="visually-hidden">Move the mouse to glance around. Drag or use arrow keys to turn. Scroll, pinch, or use plus and minus to look ahead. Press V for Toy View, R to reset the view and Space to pause or resume.</span>
-      <span id="toy-help" class="visually-hidden">Drag or use arrow keys to orbit. Scroll, pinch, or use plus and minus to zoom. Press V to return onboard, R to reset the view and Space to pause or resume.</span>
+      <div id="toy-viewport" class="viewport" tabindex="0" aria-label="Park overview" aria-describedby="toy-help" hidden></div>
+      <div id="roam" class="viewport" tabindex="0" aria-label="Explore the park" aria-describedby="hints" hidden></div>
+      <span id="keyboard-help" class="visually-hidden">Move the mouse to glance around. Drag or use arrow keys to turn. Scroll, pinch, or use plus and minus to zoom. Use [ and ] to change speed. Press V for Park Overview, R to reset the view and Space to pause or resume.</span>
+      <span id="toy-help" class="visually-hidden">Left-drag or use arrow keys to orbit and tilt. Right-drag to pan. Scroll, pinch, or use plus and minus to zoom. Press V to return onboard, R to reset the view and Space to pause or resume.</span>
       <div class="shade" aria-hidden="true"></div>
 
       <header class="topbar">
-        <div class="park-mark"><span class="orbit-mark" aria-hidden="true"><i></i></span><span>Cloud Coaster</span></div>
+        <div class="park-logo" aria-label="Assembly Park">Assembly<br>Park</div>
+        <div class="day-control" role="group" aria-label="Time of day">
+          <button type="button" id="sun" aria-label="Day" aria-describedby="clock-hint"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><g id="sun-symbol"><circle cx="12" cy="12" r="4.7"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></g></svg></button>
+          <button type="button" id="moon" aria-label="Night" aria-describedby="clock-hint"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path id="moon-symbol" d="M21 14A9.1 9.1 0 0 1 10 3a9.2 9.2 0 1 0 11 11Z"/></svg></button>
+          <div class="clock-ink" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><use href="#sun-symbol"/></svg>
+            <svg viewBox="0 0 24 24"><use href="#moon-symbol"/></svg>
+          </div>
+          <span id="park-hour" aria-hidden="true">12:00</span>
+          <span id="clock-hint" class="visually-hidden">Hold and drag between the sun and moon to change park time, or use the arrow keys.</span>
+        </div>
         <div class="view-controls">
-          <button id="view-mode" class="view-mode-button" type="button" aria-pressed="false" aria-keyshortcuts="V" title="Switch to Toy View (V)" disabled>Toy View</button>
-          <button id="reset" class="icon-button" type="button" aria-label="Reset view" title="Reset view (R)" disabled><span class="icon icon-target" aria-hidden="true"></span></button>
-          <button id="fullscreen" class="icon-button" type="button" aria-label="Full screen" title="Full screen" disabled><span class="icon icon-expand" aria-hidden="true"></span></button>
+          <button type="button" id="views" aria-label="Choose a view" title="Choose a view" aria-controls="view-list" aria-expanded="false" disabled><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg></button>
+          <nav id="view-list" aria-label="Views and ride controls" hidden>
+            <button type="button" id="view-mode" aria-label="Park Overview" title="Park Overview" data-camera="toy" aria-pressed="true" disabled><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8V4h4m10 0h4v4m0 8v4h-4M7 20H3v-4M5.5 15.6Q12 9 18.5 15.6M11.5 12.2V5.8l5.2 1.8-5.2 1.9"/></svg></button>
+            <button type="button" id="view-wheel" aria-label="Ferris Wheel" title="Ferris Wheel" data-camera="wheel" aria-pressed="false" disabled><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="10" r="8"/><path d="m6 22 6-12 6 12M4 22h16M4 10h16M12 2v8m-6-5 12 10M6 15 18 5"/></svg></button>
+            <button type="button" id="view-onboard" aria-label="Coaster" title="Coaster" data-camera="onboard" aria-pressed="false" disabled><svg viewBox="0 0 28 28" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <g transform="rotate(24 13 14)">
+                <g fill="currentColor" stroke="none">
+                  <circle cx="8" cy="6.1" r="1.95"/><circle cx="16" cy="6.1" r="1.95"/>
+                  <path d="M3 11.8h19l-1.8 3.4q-.55.9-2 .9H6q-1.5 0-1.9-1.3Z"/>
+                  <circle cx="7" cy="17.7" r="1.15"/><circle cx="17.5" cy="17.7" r="1.15"/>
+                </g>
+                <path d="M4 6.6 6.4 10h3.2L12 6.6l2.4 3.4h3.2L21 4.5M8 10v2m8-2v2"/>
+              </g>
+              <path d="M1 15.1c9.5 0 14 8.7 26 8.7M4 15.6V26m7-7.9V26m7-4.6V26"/>
+            </svg></button>
+            <button type="button" id="view-drive" aria-label="Drive · Click again for the next car" title="Drive · Click again for the next car" data-camera="drive" aria-pressed="false" disabled><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11h18v7H3zM4 11l2-6h12l2 6M5 18v2m14-2v2M6 14h2m8 0h2"/></svg></button>
+            <button type="button" id="view-fly" aria-label="Fly" title="Fly" data-camera="fly" aria-pressed="false" disabled><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 19c4-2 5-5 6-7L4 5c6 0 8 3 10 5 3-5 6-3 8 0l-3 1c-1 5-5 7-10 6l-4 4z"/></svg></button>
+            <button type="button" id="view-cat" aria-label="Cat · Click again for a random coat" title="Cat · Click again for a random coat" data-camera="cat" aria-pressed="false" disabled><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11 3 4l6 3a12 12 0 0 1 6 0l6-3-1 7c3 12-19 12-16 0zM8 12v1m8-1v1m-5 2h2"/></svg></button>
+            <button type="button" id="pause" aria-label="Pause ride" title="Pause ride" hidden><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5v14m6-14v14"/></svg></button>
+            <button type="button" id="station" aria-label="Stop at station" title="Stop at station" hidden><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 21V3m0 1c5-4 10 4 16 0v10c-6 4-11-4-16 0"/></svg></button>
+          </nav>
+        </div>
+        <div class="actions">
+          <button type="button" id="door" aria-label="Enter" title="Enter" hidden><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 4h9v16h-9M2 12h12M9 7l5 5-5 5"/></svg></button>
+          <button type="button" id="surface" aria-label="Return to lake" title="Return to lake" hidden><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3m-5 5 5-5 5 5M2 19q2-2 5 0t5 0 5 0 5 0"/></svg></button>
         </div>
       </header>
 
-      <section id="welcome" class="welcome" aria-labelledby="welcome-title">
-        <div class="welcome-content">
-          <p class="kicker"><span aria-hidden="true"></span> 360° SKY RIDE</p>
-          <h1 id="welcome-title">CLOUD<br><em>COASTER</em></h1>
-          <p class="description">One big loop and a spiral around the giant tree.</p>
-          <button id="start" class="primary" type="button" disabled><span>Loading ride…</span><span class="icon icon-arrow" aria-hidden="true"></span></button>
-        </div>
-      </section>
-
-      <div id="ride-message" class="ride-message" role="status" hidden></div>
+      <div id="hints"></div>
+      <div id="thumbpad" hidden aria-hidden="true"><i></i></div>
       <div id="fallback" class="fallback" role="alert" hidden>
         The 3D ride needs a browser with WebGL 2. <button id="reload" type="button">Try again</button>
       </div>
       <noscript><p class="fallback">Enable JavaScript to load the 3D ride.</p></noscript>
 
-      <footer class="hud">
-        <div class="route-card">
-          <canvas id="map" width="74" height="48" aria-hidden="true"></canvas>
-          <div class="route-copy">
-            <span id="location">Cloud Nine Station</span>
-            <span id="speed">At the platform</span>
-          </div>
-        </div>
-
-        <div class="gesture-help" aria-hidden="true">
-          <span><span class="icon icon-drag"></span><span id="gesture-drag" class="mouse-copy">Move or drag to look</span><span id="gesture-swipe" class="touch-copy">Swipe to look</span></span>
-          <span class="help-divider"></span>
-          <span><span class="icon icon-mouse"></span><span id="gesture-wheel" class="mouse-copy">Scroll to look ahead</span><span id="gesture-pinch" class="touch-copy">Pinch to look ahead</span></span>
-        </div>
-
-        <div class="ride-controls" id="ride-controls" hidden>
-          <button id="toy-start" class="station-button toy-start" type="button" hidden>Start the ride</button>
-          <button id="pause" class="icon-button" type="button" aria-label="Pause ride" title="Pause ride (Space)"><span class="icon icon-pause" aria-hidden="true"></span></button>
-          <button id="station" class="station-button" type="button"><span class="station-light" aria-hidden="true"></span><span id="station-label">Stop at station</span></button>
-        </div>
-      </footer>
     </main>
   </body>
 </html>

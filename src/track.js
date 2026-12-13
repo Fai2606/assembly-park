@@ -19,12 +19,13 @@ for (let step = 1; step <= loopPointCount; step++) {
 const exitLoopIndex = control.length - 1;
 
 control.push(
-  [104, 7, -76], [109, 22, -69], [107, 44, -55],
-  [105.5, 60, -42], [109.2, 68.3, -36.5], [111.9, 69.8, -34.9],
+  [103,5.8,-76.7], [116,8.2,-76.2], [126,4.8,-78],
+  [136, 7, -76], [141, 22, -69], [139, 44, -55],
+  [137.5, 60, -42], [141.2, 68.3, -36.5], [143.9, 69.8, -34.9],
 );
 
 const spiral = {
-  x: 105, z: -12, top: 70, bottom: 15, turns: 2.5, innerRadius: 23.5, outerRadius: 30.5,
+  x: 137, z: -12, top: 70, bottom: 15, turns: 2.5, innerRadius: 23.5, outerRadius: 30.5,
 };
 const spiralStartIndex = control.length;
 const spiralPointCount = 84;
@@ -41,7 +42,11 @@ for (let step = 0; step <= spiralPointCount; step++) {
 const spiralEndIndex = control.length - 1;
 
 control.push(
-  [81, 12, 11], [69, 7, 9], [57, 8, 13], [46, 16, 26],
+  // Both portals lie in the lake. The left bend continues under the lawn.
+  [109,11,12], [94,1,10], [82,-11,10], [65,-21,10],
+  [40,-26,1], [17,-23,1], [-4,-29,15], [-4,-42,40],
+  [17,-51,56], [45,-48,53], [69,-35,36], [75,-20,23],
+  [70,-8,20], [59,6,24], [47,15,32],
   [40, 28, 46], [34, 36, 66], [24, 39, 83], [6, 32, 96],
   [-8, 24, 99], [-17, 19, 97], [-23, 16.3, 90], [-24, 16, 82],
   [-19, 16, 76], [-10, 16, 73], [-3.3, 16, 69],
@@ -67,22 +72,68 @@ export const loopRun = {
 export const treeSpiral = {
   ...spiral, start: distanceAtControl(spiralStartIndex), end: distanceAtControl(spiralEndIndex),
 };
+export const lake = {
+  x: 72, z: 6, rx: 41.5, rz: 36, level: -9.4, floor: -63.4,
+  approach: treeSpiral.end - 6,
+  dive: distanceAtControl(spiralEndIndex + 3),
+  bear: distanceAtControl(spiralEndIndex + 6.4),
+  surface: distanceAtControl(spiralEndIndex + 13),
+};
+export const jump = {start: treeSpiral.start + 89, end: treeSpiral.start + 123};
 export const zones = [
   { name: 'Cloud Nine Station', start: 0 },
   { name: 'The Conservatory Lift', start: distanceAtControl(1.5) },
   { name: 'The Big Drop', start: distanceAtControl(5) },
   { name: 'The Vertical Loop', start: loopRun.start, inversion: true },
-  { name: 'Polka-Dot Tunnel', start: loopRun.end, end: distanceAtControl(exitLoopIndex + 3.6) },
-  { name: 'The Treetop Approach', start: distanceAtControl(exitLoopIndex + 3.6) },
+  { name: 'Tidal Tunnel', start: distanceAtControl(exitLoopIndex + 3), end: distanceAtControl(exitLoopIndex + 6.6) },
+  { name: 'The Treetop Approach', start: distanceAtControl(exitLoopIndex + 6.6) },
   { name: 'The Great Tree Spiral', start: treeSpiral.start, spiral: true },
-  { name: 'The Rooftop Parade', start: treeSpiral.end },
-  { name: 'Lantern Grotto', start: distanceAtControl(spiralEndIndex + 2.4), end: distanceAtControl(spiralEndIndex + 4.6) },
-  { name: 'The Parade Avenue', start: distanceAtControl(spiralEndIndex + 4.6) },
+  { name: 'Sky Jump', start: jump.start - 12 },
+  { name: 'The Great Tree Spiral', start: jump.end + 6, spiral: true },
+  { name: 'Loch Ness', start: lake.approach },
+  { name: 'Polar Lagoon', start: lake.dive },
+  { name: 'Lakeside Rise', start: lake.surface },
+  { name: 'Lantern Grotto', start: distanceAtControl(spiralEndIndex + 13.92), end: distanceAtControl(spiralEndIndex + 17.69) },
+  { name: 'The Parade Avenue', start: distanceAtControl(spiralEndIndex + 17.69) },
   { name: 'Cloud Nine Station', start: distanceAtControl(control.length - 3.6) },
 ];
 export const tunnels = zones.filter(zone => zone.end);
-export const pointAt = (distance, target) => curve.getPointAt(wrapDistance(distance) / trackLength, target);
-export const tangentAt = (distance, target) => curve.getTangentAt(wrapDistance(distance) / trackLength, target);
+const railPoint = (distance, target) => curve.getPointAt(wrapDistance(distance) / trackLength, target);
+const railDirection = (distance, target) => curve.getTangentAt(wrapDistance(distance) / trackLength, target);
+
+// The two launch ramps match the position and slope of both the helix
+// and a ballistic arc. Horizontal velocity is constant across the gap.
+const run = 22, span = jump.end - jump.start;
+const start = railPoint(jump.start), finish = railPoint(jump.end);
+const rise = 5.6;
+const rampIn = jump.start - run, rampOut = jump.end + run;
+const approach = railPoint(rampIn), departure = railPoint(rampOut);
+const into = railDirection(rampIn), out = railDirection(rampOut);
+const launch = finish.clone().sub(start).divideScalar(span);
+const landing = launch.clone();
+launch.y += 4 * rise / span;
+landing.y -= 4 * rise / span;
+function ramp(p, a, b, va, vb, t) {
+  const t2 = t*t, s = 1-t;
+  return p.copy(a).lerp(b,t2*(3-2*t))
+    .addScaledVector(va,run*t*s*s).addScaledVector(vb,-run*t2*s);
+}
+export function pointAt(distance, p = new Vector3()) {
+  const d = wrapDistance(distance);
+  if (d < rampIn || d > rampOut) return railPoint(d,p);
+  if (d < jump.start) return ramp(p,approach,start,into,launch,(d-rampIn)/run);
+  if (d > jump.end) return ramp(p,finish,departure,landing,out,(d-jump.end)/run);
+  const t = (d-jump.start)/span;
+  p.copy(start).lerp(finish,t);
+  p.y += 4*rise*t*(1-t);
+  return p;
+}
+const before = new Vector3();
+export function tangentAt(distance, target = new Vector3()) {
+  const d = wrapDistance(distance);
+  if (d < rampIn || d > rampOut) return railDirection(d,target);
+  return pointAt(d+.02,target).sub(pointAt(d-.02,before)).normalize();
+}
 
 const up = new Vector3(0, 1, 0);
 const loopSide = new Vector3(0, 0, 1);
@@ -154,15 +205,15 @@ export function buildMap(canvas) {
   return distance => {
     context.clearRect(0, 0, width, height);
     context.lineJoin = 'round';
-    context.lineWidth = 4;
-    context.strokeStyle = '#84a5a5';
+    context.lineWidth = 5;
+    context.strokeStyle = '#74ddb6';
     context.stroke(routePath);
     context.fillStyle = '#d4dccc';
     context.fillRect(xOf(station) - 3, yOf(station) - 3, 6, 6);
     pointAt(distance, position);
     context.beginPath();
-    context.arc(xOf(position), yOf(position), 5, 0, Math.PI * 2);
-    context.fillStyle = '#ef975d';
+    context.arc(xOf(position), yOf(position), 7, 0, Math.PI * 2);
+    context.fillStyle = '#ffd52e';
     context.fill();
     context.lineWidth = 2;
     context.strokeStyle = '#281e18';
