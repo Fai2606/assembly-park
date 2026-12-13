@@ -808,6 +808,10 @@ function clockHouse(parent, position, heading, animations, dynamic) {
   }
   put(clock, ball, persimmon, [0, 0, 1.028], [.403, .403, .21]);
   }
+  // Reserve the approach for the cat and the camera, including the
+  // clearing where a visitor can stop to open the glass doors.
+  const {x,z}=house.localToWorld(vec(0,0,house.userData.gallery.front+4.1));
+  return {x,z,size:5.1};
 }
 
 function parachuteTop(fabric){
@@ -1080,7 +1084,7 @@ function saucer(park,animal,animations,dynamic,night) {
 
 // Keep the grazing groups on a single level of lawn, outside the footprints
 // of scenery, rails, and bridge supports.
-function pastureGroups(park,animal,groundAt,supports){
+function pastureGroups(park,animal,groundAt,supports,forecourt){
   park.updateMatrixWorld(true);
   const obstacles=[];
   for(const obj of park.children) {
@@ -1093,11 +1097,12 @@ function pastureGroups(park,animal,groundAt,supports){
   }
   const occupied=supports.map(p=>[p.x,p.z,.55]);
   for(const x of [-3.65,3.65])for(const z of [34,45,56])occupied.push([x,z,.76]);
+  occupied.push([forecourt.x,forecourt.z,forecourt.size]);
   occupied.push([94,-40,7.5],[-47,-71,2.4],[-9,-76,2.4]);
   const patch=vec(0,0,0);
   const herds=[
     [-23,33,'doe',2.21,6],[4,-25,'sheep',1.64,7],
-    [-15,-49,'stag',2.25,5],[21,-51,'bison',2.03,5],[28,-83,'horse',2.41,4],
+    [-15,-49,'stag',2.25,5],[21,-51,'bison',2.03,5],[21,-84,'horse',2.41,4],
     [85,-87,'sheep',1.8,6],[116,-88,'pig',1.68,5],
     [177,-77,'zebra',2.46,4],[152,-36,'doe',2.06,6],[169,1,'sheep',1.87,7],
     [118,62,'dairy',2.7,5],[-52,77,'stag',2.15,5],
@@ -1266,7 +1271,7 @@ export function buildParade(scene, supports, shells, night) {
   lily([-.5, 54.5, -58], 8.7, -.02, 1, 2);
   lily([19, 12, -122], 8.85, -.87, 6, 1);
   smallArch(park, [17.5, -4.65, -67], 28, 88.3, 1.78, -.45, turquoise, redStripe);
-  clockHouse(park, [40, -4.7, -107], .16, animations, dynamic);
+  const forecourt=clockHouse(park, [40, -4.7, -107], .16, animations, dynamic);
   exhibit('zebra', [45.73, .5, -65], 8.9, 2.14, 10.1, 20, guava);
   promenade(park, [109, -4.8, -62], PI, .78, { ...decor, vioStripe: seaStripe, redStripe: vioStripe });
   const farm = exhibit('dairy', [70, -.7, -106.5], 10.82, -1.19, 20.75, 25.2, fern);
@@ -1394,7 +1399,8 @@ export function buildParade(scene, supports, shells, night) {
     reserved.push(new T.Box3().setFromCenterAndSize(vec(x,lawn+1,z),vec(22,8,22)));
   }
   reserved.push(new T.Box3(vec(7,lawn,132),vec(38,lawn+8,141)));
-  const planted = [];
+  // Wildlife uses the same exclusion discs when choosing new walks.
+  const planted = [forecourt];
   const ground = new T.Vector3();
   for (const [index, [cx, cz, width, depth]] of plots.entries()) {
     for (let i = 0; i < 24; i++) {
@@ -1468,7 +1474,7 @@ export function buildParade(scene, supports, shells, night) {
       });
     }
   }
-  pastureGroups(park,animal,groundAt,supports);
+  pastureGroups(park,animal,groundAt,supports,forecourt);
   const leopard=animal(promenadeRoof,'leopard',[-2.62,43.28,-.75],7.38,-1.39);
   shadow(leopard,0,0,.99,1.85);
   const traffic=buildTraffic(scene,avenues(park,night));
