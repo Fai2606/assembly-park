@@ -93,7 +93,7 @@ export function createCat(scene,terrain,car){
   }
   const route=catWalk(scene,p,terrain.shops,(x,z)=>max(floor(x,z),flotation(x,z)));
   let bearing=0,tilt=0,joystick=null,aim=null;
-  let coast=0,lastHop=-Infinity,looking=false,bodyLag=0;
+  let coast=0,lastDash=-Infinity,looking=false,bodyLag=0;
   const angle=(from,to)=>Math.atan2(sin(to-from),cos(to-from));
   function faceView(){
     if(!looking)return;
@@ -155,7 +155,7 @@ export function createCat(scene,terrain,car){
       p.set(tent.x+d*sin(tent.angle),tent.y+.137,tent.z+d*cos(tent.angle));
     }else if(stop){yaw=0;p.set(stop[0],beachHeight(...stop),stop[1]);}
     else p.set(x,beachHeight(x,z),z);
-    cancel();looking=false;bodyLag=0;bearing=yaw;tilt=0;lastHop=-Infinity;
+    cancel();looking=false;bodyLag=0;bearing=yaw;tilt=0;lastDash=-Infinity;
     ledge=null;swimming=air=false;
     speed=turn=rise=buffer=squash=lean=burst=0;eyeY=p.y;arm=4.2;
     safe.copy(p);
@@ -212,7 +212,7 @@ export function createCat(scene,terrain,car){
       speed=pace*strength*(abs(diff)<.15?1:0);
     }
     const sign=Math.sign(burst);
-    const rate=sign>0?5.25:pace*.83;
+    const rate=sign>0?(swimming?9.2:17.8):pace*.83;
     const run=sign?sign*min(abs(burst),rate*dt):0;
     if(sign){burst-=run;speed=0;}
     else if(!target&&!joystick&&aim===null)speed=damp(speed,pedal*pace,air?3.6:swimming?6.5:pedal?13:25,dt);
@@ -447,25 +447,28 @@ export function createCat(scene,terrain,car){
     halt(){cancel();speed=0;},
     active(on){cancel();root.visible=on;if(on&&!cat.root.visible)change();speed=turn=buffer=burst=0;},
     scroll(delta){
-      if(riding||kite.active)return;
+      if(riding||sliding||kite.active)return;
       faceView();
       if(delta<0){
-        // One hop per wheel gesture, even with inertial trackpad events.
-        const repeated=clock-lastHop<.16;
-        lastHop=clock;
+        // A short ground sprint, including the usual wall and animal checks.
+        const repeated=clock-lastDash<.17;
+        lastDash=clock;
         if(repeated||air)return;
         cancel();speed=buffer=0;
-        rise=swimming?6.4:9.25;
-        burst=swimming?2.85:4.34;
-        air=true;swimming=false;
+        burst=swimming?2.83:4.72;
       }else{
         const back=min(0,burst);
         cancel();
         burst=max(-3.4,back-delta*.014);
-        lastHop=-Infinity;
+        lastDash=-Infinity;
       }
     },
-    jump(){if(!swimming&&!riding)buffer=.152;},
+    jump(){
+      if(air||riding||sliding||kite.active)return;
+      burst=0;
+      if(swimming){rise=6.4;air=true;swimming=false;}
+      else buffer=.152;
+    },
     get swimming(){return swimming;},
     get name(){return cat.root.name;},
     get ride(){return boarding(p.x,p.y,p.z);},

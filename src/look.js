@@ -80,7 +80,7 @@ export function createLook(viewport, camera, reduced, toy=false, onTap=null) {
 
   viewport.addEventListener('pointerdown', event => {
     const translate = toy && event.button === 2;
-    if ((!translate && event.button !== 0) || pointers.size > 1) return;
+    if ((event.button !== 0 && event.button !== 2) || pointers.size > 1) return;
     viewport.setPointerCapture(event.pointerId);
     const point = { x: event.clientX, y: event.clientY, time: event.timeStamp };
     pointers.set(event.pointerId, point);
@@ -100,8 +100,6 @@ export function createLook(viewport, camera, reduced, toy=false, onTap=null) {
       gap = separation();
     }
   });
-
-  if(toy)viewport.addEventListener('contextmenu',event=>event.preventDefault());
 
   viewport.addEventListener('pointermove', event => {
     const point = pointers.get(event.pointerId);

@@ -8,11 +8,11 @@ import { parkTime,windowLight } from './daylight.js?v=25';
 import { makeSplash } from './splash.js?v=13';
 import * as T from '../vendor/three.module.min.js';
 import { clearanceAt, frameAt, jump, lake, loopRun, trackLength, tunnels } from './track.js?v=13';
-import { createExplorers } from './explore.js?v=25';
+import { createExplorers } from './explore.js?v=26';
 import { seatCats } from './kittens.js?v=25';
 import { buildLagoon } from './lagoon.js?v=25';
 import { loadScenery, paintedRamp } from './scenery.js?v=25';
-import { buildParade, mergeStaticScenery } from './parade.js?v=25';
+import { buildParade, mergeStaticScenery } from './parade.js?v=26';
 
 const { PI, sin, cos } = Math;
 const TAU = PI * 2;

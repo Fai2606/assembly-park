@@ -1,10 +1,12 @@
 import * as T from '../vendor/three.module.min.js';
 import { frameAt, jump, pointAt, trackLength } from './track.js?v=13';
 import { Ride } from './ride.js?v=24';
-import { buildWorld } from './world.js?v=25';
-import { createLook, pitchLimit } from './look.js?v=23';
+import { buildWorld } from './world.js?v=26';
+import { createLook, pitchLimit } from './look.js?v=26';
 import { createDiorama } from './diorama.js?v=23';
+import { hintPanel } from './hints.js?v=26';
 
+document.addEventListener('contextmenu',event=>event.preventDefault());
 const element = id => document.getElementById(id);
 const root = element('ride');
 const viewport = element('viewport');
@@ -174,7 +176,10 @@ async function run() {
   const door=element('door'),surface=element('surface');
   const cat=world.explore.cat;
   const actions=element('touch-actions'),around=element('around');
-  const touchModes={glide:['around'],drive:['around'],sub:['around'],cat:['around','turn-back','leap'],landed:['around','lift-off'],fly:['around','barrel-roll','flap']};
+  const touchModes={
+    glide:['around'],drive:['around','dash','drift'],sub:['around','dash','back'],
+    cat:['around','dash','back','leap'],landed:['around','back','lift-off'],fly:['around','barrel-roll','auto-land']
+  };
   function touchControls(state){
     const shown=touch.matches&&touchModes[state];
     actions.hidden=!shown;
@@ -189,9 +194,10 @@ async function run() {
     const id=event.target.id;
     if(id==='summon')world.explore.summon();
     if(id==='leap')cat.jump();
-    if(id==='turn-back')cat.reverseView();
-    if(id==='barrel-roll')world.explore.roll();
-    if(id==='flap'||id==='lift-off')world.explore.flap();
+    if(id==='dash'||id==='barrel-roll')world.explore.scroll(-100);
+    if(id==='back'||id==='auto-land')world.explore.scroll(100);
+    if(id==='drift')world.explore.drift();
+    if(id==='lift-off')world.explore.flap();
     updateHud();
   });
   let eyeX,eyeY;
@@ -237,16 +243,7 @@ async function run() {
     switchView('cat');
   }
   surface.addEventListener('click',()=>{world.explore.visit('surface');focusView();});
-  const hints={
-    toy:['Drag — Orbit & tilt\nRight drag — Pan\nScroll — Zoom','Drag — Orbit & tilt\nPinch — Zoom'],
-    cat:['Drag up - Walk\nRight button drag - Look around\nScroll up - Jump','Drag up - Walk\nDrag sideways - Turn\nTap - Walk there'],
-    drive:['Hold left - Drive & steer\nRight button drag - Look around\nScroll down - Reverse','Drag — Drive\nPull down — Reverse'],
-    sub:['Hold left - Swim & steer\nRight button drag - Look around\nScroll down - Reverse\nW / S - Rise / dive','Drag — Swim\nUp / down — Rise / dive'],
-    fly:['Move - Steer\nRight drag - Look around\nClick - Flap\nRight click - Roll\nFly down - Land','Drag - Steer\nFly down - Land'],
-    landed:['Drag up - Hop\nRight button drag - Look around\nRight click - Take off','Drag up - Hop\nDrag sideways - Turn'],
-    wheel:['Drag — Look around\nScroll — Zoom','Drag — Look around\nPinch — Zoom'],
-    onboard:['Drag — Look around\nScroll — Zoom\nSpace — Pause / resume','Drag — Look around\nPinch — Zoom']
-  };
+  const showHints=hintPanel(element('hints'));
   function label(button,text){
     if(button.title===text)return;
     button.title=text;
@@ -258,7 +255,7 @@ async function run() {
     touchControls(mode==='cat'&&cat.gliding?'glide':state);
     const ride=platform();
     const tap=touch.matches?'Tap':'Click';
-    let hint=hints[state][Number(touch.matches)];
+    let hint;
     root.classList.toggle('in-observatory',!!world.explore.skyPrompt);
     if(world.explore.skyPrompt){
       const effect=world.explore.skyEvent;
@@ -266,8 +263,7 @@ async function run() {
         (touch.matches?'Tap ☆':'Click the sphere')+' - '+world.explore.skyPrompt;
     }
     let action=mode==='cat'&&cat.door;
-    if(mode==='cat'&&cat.gliding)hint=cat.kiteSteering?
-      (touch.matches?'Drag sideways - Steer\nDrag the eye - Look around':'Drag sideways - Steer\nRight button drag - Look around'):'';
+    if(mode==='cat'&&cat.gliding&&!cat.kiteSteering)hint='';
     if(action==='Launch')hint=tap+' the cannon - Fly';
     if(ready(ride)){
       const target=ride==='wheel'?'empty cabin':'train';
@@ -278,10 +274,10 @@ async function run() {
       hint=model.paused?'Coaster paused':'Waiting for the train';
       if(model.paused)action='Resume coaster';
     }else if(canLeave()){
-      hint+='\n'+tap+' — Get off';
+      hint=tap+' — Get off';
       if(touch.matches)action='Get off';
     }
-    if(element('hints').textContent!==hint)element('hints').textContent=hint;
+    showHints(mode==='cat'&&cat.gliding?'glide':state,touch.matches,hint);
     door.hidden=!action;
     if(action&&door.title!==action){
       label(door,action);
