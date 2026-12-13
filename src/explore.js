@@ -1,8 +1,8 @@
 import * as T from '../vendor/three.module.min.js';
 import {coast,margin,lawn,beachHeight,landHeight,tunnelHeight,outsideDeck,roadPoint,roadSide,da} from './land.js?v=31';
 import { dragGuide } from './hints.js?v=31.5';
-import { createCat } from './cat.js?v=32.2';
-import { travelFraction,followLag,followDrag,drivingFollow } from './motion.js?v=32.2';
+import { createCat } from './cat.js?v=32.3';
+import { travelFraction,followLag,followDrag,drivingFollow } from './motion.js?v=32.3';
 import { hatch, sample, hall, obstructs, waterline, dock, dry, coil, landing, end } from './passage.js?v=32';
 import { underground, tidalShaft } from './abyss.js?v=32.1';
 import { makeRover } from './traffic.js?v=32.1';
@@ -602,7 +602,13 @@ export function createExplorers(scene,terrain,canvas,boardRide,zeppelin,surface)
   function lookAround(dx,dy){
     // A second thumb can orbit without redirecting an ongoing drag.
     // The next movement gesture takes over the new view as usual.
-    if(gesture&&!gesture.pan)gesture.freeLook=true;
+    if(gesture&&!gesture.pan&&!gesture.freeLook){
+      if(mode!=='fly'){
+        gesture.base=mode==='cat'?cat.bearing:followYaw;
+        if(gesture.direction!=null)gesture.heading=gesture.base+gesture.direction;
+      }
+      gesture.freeLook=true;
+    }
     if(mode==='cat')cat.pan(dx,dy);
     else if(mode==='drive'){
       carOrbit+=dx;
@@ -666,16 +672,20 @@ export function createExplorers(scene,terrain,canvas,boardRide,zeppelin,surface)
     scroll(delta);
   },{passive:false});
   const catDragSpeed=1.1;
-  // Keep the ground controls anchored to the original view while the
-  // camera catches up. Returning to centre picks up the new view.
+  // Ground movement follows the current screen axes, even on one long
+  // drag. A deliberate second-thumb look keeps its own reference frame.
   function dragPad(g,dx,dy){
     const distance=Math.hypot(dx,dy),dead=g.touch?7:4;
     const radius=g.touch?(mode==='cat'?32:44):clamp(canvas.clientHeight*.115,76,104);
     guide.stretch(dx,dy,radius);
     g.force=clamp((distance-dead)/(radius-dead),0,1);
-    if(g.force)g.heading=g.base+Math.atan2(dx,-dy);
-    else{
-      g.heading=g.steadyHeading=null;
+    if(g.force){
+      g.direction=Math.atan2(dx,-dy);
+      if(!g.freeLook&&mode!=='fly')g.base=mode==='cat'?cat.bearing:followYaw;
+      g.heading=g.base+g.direction;
+    }else{
+      g.heading=g.direction=g.steadyDirection=null;
+      g.swept=0;
       g.base=mode==='cat'?cat.bearing:followYaw;
     }
     horizontal=vertical=0;
@@ -846,16 +856,11 @@ export function createExplorers(scene,terrain,canvas,boardRide,zeppelin,surface)
     const delta=directed?wrapAngle(target-yaw):
       steer*turnRate*(1+driftWeight)*dt*clamp(speed/4.35,-1,1)*(kick?.22:1);
     if(delta){
-      // Pivot promptly from rest. Ease small corrections at speed, with
-      // the same swept body and tyre contact tests used by keyboard input.
-      const step=directed&&Math.abs(speed)>1.5
-        ?damp(0,delta,22*(1+driftWeight),dt):delta;
+      // A 100 ms steering time constant, including the first turn from rest.
+      const step=directed?damp(0,delta,(1+driftWeight)/.1,dt):delta;
       if(!carContact(p.x,p.z,yaw+step,normal,escaping)){
         yaw+=step;
-        if(directed){
-          carOrbit-=step;
-          if(step===delta)carTurn=wrapAngle(carTurn+step);
-        }
+        if(directed)carOrbit-=step;
       }else if(directed)speed=0;
     }
     if(!atBase&&!kick)terrain.wildlife.startle(p,yaw,speed,dt);
@@ -934,7 +939,10 @@ export function createExplorers(scene,terrain,canvas,boardRide,zeppelin,surface)
       yaw,pitch:slope,eye:viewCamera.position.clone(),aim:viewCamera.quaternion.clone()};
     atBase=false;
     carOrbit=carTilt=carTurn=heave=kick=driftWeight=driftTime=steer=0;
-    if(gesture){gesture.heading=gesture.steadyHeading=null;gesture.freeLook=false;}
+    if(gesture){
+      gesture.heading=gesture.direction=gesture.steadyDirection=null;
+      gesture.swept=0;gesture.freeLook=false;
+    }
   }
   function runPassage(dt,turn,pedal){
     const route=passage,sign=route.direction,p=car.position;
@@ -1000,7 +1008,9 @@ export function createExplorers(scene,terrain,canvas,boardRide,zeppelin,surface)
     let target=null;
     const pad=gesture&&!gesture.pan&&!diving&&gesture.moved;
     if(pad&&!keys.has('ArrowLeft')&&!keys.has('ArrowRight')){
-      if(pedal>0)target=gesture.heading;
+      // The view can turn between pointer events, or with no events at all.
+      if(pedal>0)target=gesture.freeLook||gesture.direction==null
+        ?gesture.heading:followYaw+gesture.direction;
       turn=target==null?0:clamp(wrapAngle(target-yaw)*5,-1,1);
     }else if(pedal>0&&!gesture?.pan&&!gesture?.freeLook&&(diving||keys.has('ArrowUp'))){
       // On water entry the car may be facing across the camera. Keep
@@ -1026,7 +1036,7 @@ export function createExplorers(scene,terrain,canvas,boardRide,zeppelin,surface)
       if(target!=null&&!kick&&speed>0){
         // This move already eases. Carry the eye with the arm so a new
         // circle doesn't inherit another spring's worth of rotation.
-        const pan=followDrag(gesture,wrapAngle(target-yaw-carOrbit),dt,drivingFollow);
+        const pan=followDrag(gesture,dt,drivingFollow);
         carOrbit+=pan;
         followYaw+=pan;
       }

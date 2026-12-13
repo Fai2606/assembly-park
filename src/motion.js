@@ -47,11 +47,14 @@ export const drivingFollow={
   }
 };
 
-// Measure changes against a fixed sample so even a slow circle keeps
-// the view steady. Leave room to move straight towards the camera.
-export function followDrag(pad,gap,dt,profile=walkingFollow){
-  if(!pad.force||pad.freeLook){
-    pad.steadyHeading=null;
+// Steer in screen space. Give each side push one camera arc, measured
+// from the stick alone. Chasing the moving world heading would spin the
+// camera indefinitely, even with a perfectly stationary thumb.
+export function followDrag(pad,dt,profile=walkingFollow){
+  const angle=pad.direction;
+  if(!pad.force||pad.freeLook||angle==null){
+    pad.steadyDirection=null;
+    pad.swept=0;
     return 0;
   }
   // Catch a circle early, then tolerate small thumb movements on a hold.
@@ -60,20 +63,21 @@ export function followDrag(pad,gap,dt,profile=walkingFollow){
   const settling=pad.delay>0&&pad.held<=pad.delay;
   const tolerance=pad.delay===0&&pad.held<.12 ? .035 :
     settling ? .085*(pad.delay/.2) : .085;
-  if(pad.steadyHeading==null||Math.abs(pad.heading-pad.steadyHeading)>tolerance){
-    // Only wait for the heading to settle when steering through a turn.
-    pad.delay=pad.steadyHeading==null?0:profile.settle;
-    pad.steadyHeading=pad.heading;
-    pad.arc=gap;
+  // Keep a small straight-ahead zone for resetting a turn without
+  // lifting. Still sample through the rear sector during a circle.
+  const sample=Math.abs(angle)<.085?0:angle;
+  if(pad.steadyDirection==null||Math.abs(sample-pad.steadyDirection)>tolerance){
+    pad.delay=pad.steadyDirection==null?0:profile.settle;
+    pad.steadyDirection=sample;
+    if(!pad.swept||sample*pad.swept<=0)pad.swept=0;
+    pad.arc=Math.sign(sample)*Math.max(0,Math.abs(sample)-Math.abs(pad.swept));
     pad.held=0;
   }
-  // Sample the heading through the rear sector too, so crossing its
-  // far edge during a circle doesn't trigger a fresh camera move.
-  if(Math.abs(gap)>Math.PI*5/6)return 0;
+  if(!sample||Math.abs(angle)>Math.PI*5/6||!pad.arc||pad.held>=followDuration)return 0;
   const before=pad.held;
   pad.held=Math.min(followDuration,before+dt);
   if(pad.held<=pad.delay)return 0;
-  // Dampen tiny course corrections separately, even after the orbit ends.
-  const correction=gap-pad.arc*profile.remaining(before,pad.delay);
-  return gap-pad.arc*profile.remaining(pad.held,pad.delay)-correction*Math.exp(-2.35*dt);
+  const pan=pad.arc*(profile.remaining(before,pad.delay)-profile.remaining(pad.held,pad.delay));
+  pad.swept+=pan;
+  return pan;
 }
