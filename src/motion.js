@@ -21,7 +21,7 @@ export function followLag(lag,distance,dt){
 
 // Integrate a smooth acceleration once, then keep the same turn rate.
 // A steady sideways push reaches 60 degrees/s in 0.7 s.
-const rise=.7,stopTime=.2,forwardBuffer=20*Math.PI/180;
+const rise=.7,stopTime=.2,forwardBuffer=16*Math.PI/180;
 function turnTime(t){
   if(t<=0)return 0;
   return t<rise?rise*ramp(t/rise):t-rise*.5;
@@ -42,7 +42,7 @@ export function followDrag(pad,dt){
     pad.held=-.15;
     pad.steadyDirection=angle;
   }
-  // Only the camera has a forward buffer. Map 20–90 degrees to the full
+  // Only the camera has a forward buffer. Map 16–90 degrees to the full
   // turn range, keeping the cat's heading and rear controls unchanged.
   const offset=Math.abs(angle),rear=Math.PI-offset;
   const strength=offset<=Math.PI/2

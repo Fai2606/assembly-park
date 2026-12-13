@@ -3,10 +3,10 @@ import { mobile } from './mobile.js?v=31';
 import { wordmarkContrast } from './wordmark.js?v=27';
 import { frameAt, jump, pointAt, trackLength } from './track.js?v=13';
 import { Ride } from './ride.js?v=31';
-import { buildWorld } from './world.js?v=32.7';
+import { buildWorld } from './world.js?v=32.8';
 import { createLook, createLookStick, pitchLimit } from './look.js?v=31.9';
 import { createDiorama } from './diorama.js?v=31.9';
-import { hintPanel } from './hints.js?v=32.4';
+import { hintPanel } from './hints.js?v=32.8';
 
 document.addEventListener('contextmenu',event=>event.preventDefault());
 const element = id => document.getElementById(id);
