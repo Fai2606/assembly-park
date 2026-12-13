@@ -80,7 +80,7 @@ button:focus-visible, .viewport:focus-visible { outline: 3px solid #ffe268; outl
   gap: 12px;
   pointer-events: none;
 }
-.fallback { position: absolute; z-index: 3; bottom: max(92px, calc(env(safe-area-inset-bottom) + 74px)); left: var(--edge); right: auto; max-width: calc(100% - 2 * var(--edge)); margin: 0; padding: 11px 17px; background: var(--ink); border-radius: 5px; }
+.fallback { position: absolute; z-index: 20; bottom: max(92px, calc(env(safe-area-inset-bottom) + 74px)); left: var(--edge); right: auto; max-width: calc(100% - 2 * var(--edge)); margin: 0; padding: 11px 17px; background: var(--ink); border-radius: 5px; }
 .fallback button { background: transparent; padding: 0 2px; font-weight: 700; text-decoration: underline; }
 #roam {cursor:crosshair}
 [data-view=cat] #roam {cursor:pointer}
