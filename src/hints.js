@@ -3,7 +3,7 @@ const look=['rightDrag','Look around'],dash=['up','Dash'],back=['down','Back'];
 const walk=['leftDrag','Walk'],pick=['left','Walk there'];
 const guides={
   cat:[walk,look,dash,back,pick,['right','Jump']],
-  drive:[['left','Hold to drive'],['leftDrag','Left / right to steer'],['leftDrag','Up to speed up · Down to reverse'],look,dash,back,['right','Drift']],
+  drive:[['left','Hold to drive'],['leftDrag','Turn the wheel'],look,['up','Speed up'],['down','Reverse briefly'],['right','Drift']],
   sub:[['leftDrag','Dive & Steer'],look,dash,back],
   fly:[['leftDrag','Fly & Steer'],look,['up','Rotation dash'],['down','Auto land'],['left','Flap']],
   landed:[walk,look,back,pick,['right','Fly']],
@@ -13,7 +13,7 @@ const guides={
 };
 const touchGuides={
   cat:'Drag in any direction — Walk\nTap — Walk there',
-  drive:'Hold to drive · Drag left / right to steer\nUp to speed up · Down to reverse',
+  drive:'Hold to drive · Drag to steer\nTap ↓ to reverse briefly',
   sub:'Drag — Dive & Steer\nUp / down — Rise / dive',
   fly:'Drag — Fly & Steer\nUp / down — Climb / dive',landed:'Drag — Walk\nTap — Walk there',
   glide:'Drag sideways — Steer\nDrag the eye — Look around',
@@ -51,11 +51,12 @@ function mouseIcon(key){
   return svg;
 }
 
-// Keep the indicator on the pointer ray, stopping at full reach.
+// The steering wheel and drag indicator share the same centre and fade.
 export function dragGuide(pad){
   const pull=pad.querySelector('.pull'),tip=pad.querySelector('.tip');
   function stretch(dx,dy,rangeX,rangeY){
     if(pad.hidden)return;
+    pad.classList.remove('steering');
     const d=rangeY===undefined?Math.min(rangeX,Math.hypot(dx,dy)):
       Math.hypot(dx,dy)/Math.max(1,Math.abs(dx)/rangeX,Math.abs(dy)/rangeY);
     const r=23-10*Math.min(1,d/42);
@@ -72,6 +73,11 @@ export function dragGuide(pad){
       stretch(0,0,1,1);
     },
     stretch,
+    wheel(turn,reach,touch){
+      pad.classList.add('steering');
+      const size=.3+reach*(touch?.38:.62);
+      pad.style.transform='rotate('+(turn*100)+'deg) scale('+size+')';
+    },
     end(){pad.hidden=true;}
   };
 }

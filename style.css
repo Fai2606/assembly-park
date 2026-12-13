@@ -141,6 +141,7 @@ button:focus-visible, .viewport:focus-visible { outline: 3px solid #ffe268; outl
   position:fixed;z-index:5;pointer-events:none;opacity:.1;width:220px;height:220px;
   margin:-110px;filter:drop-shadow(0 1px 3px #10294770);
 }
+#thumbpad.steering .drag-ray, #thumbpad:not(.steering) .steering-wheel {display:none}
 /* Keep the two-line wordmark centred independently of the corner controls. */
 .park-logo {
   position:absolute;left:50%;transform:translateX(-50%);top:0;
