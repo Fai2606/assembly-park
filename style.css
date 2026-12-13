@@ -44,7 +44,7 @@ body, #preloader {background:#fff}
   background:radial-gradient(ellipse at center,#061e2380,#031c232b 78%);
 }
 #opening::before,#opening::after {
-  content:"";position:absolute;inset-inline:0;height:9vh;z-index:1;
+  content:"";position:absolute;inset-inline:0;height:10.8vh;z-index:1;
   background:#060e10;
 }
 #opening::before {top:0;transform:translateY(calc(-1 * var(--travel,0%)))}

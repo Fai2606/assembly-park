@@ -4,8 +4,8 @@ import { wordmarkContrast } from './wordmark.js?v=27';
 import { frameAt, jump, pointAt, trackLength } from './track.js?v=13';
 import { Ride } from './ride.js?v=31';
 import { buildWorld } from './world.js?v=31.8';
-import { createLook, createLookStick, pitchLimit } from './look.js?v=31.4';
-import { createDiorama } from './diorama.js?v=31';
+import { createLook, createLookStick, pitchLimit } from './look.js?v=31.9';
+import { createDiorama } from './diorama.js?v=31.9';
 import { hintPanel } from './hints.js?v=31.5';
 
 document.addEventListener('contextmenu',event=>event.preventDefault());
@@ -335,6 +335,12 @@ async function run() {
     toyLook.pan(portrait?1.75:0,-1.45);
     toyLook.offset.set(portrait?0:-.112,portrait?-.067:-.219);
     toyLook.update(1);
+  }else if(lookingAtToy){
+    // Settle directly into the interactive view without changing the zoom limits.
+    const portrait=innerWidth<innerHeight*.82;
+    toyLook.setAhead(portrait ? .14 : .08);
+    toyLook.update(2);
+    if(!portrait)toyLook.offset.y=.022; // Leave sky above the passing airship.
   }
 
   const duration = 4.2, fadeDuration = .95;

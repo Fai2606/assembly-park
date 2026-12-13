@@ -1,5 +1,5 @@
 import { MathUtils, Vector2 } from '../vendor/three.module.min.js';
-import { overviewScale } from './diorama.js?v=31';
+import { overviewScale } from './diorama.js?v=31.9';
 
 const { clamp, damp, degToRad, lerp } = MathUtils;
 export const pitchLimit = Math.PI / 2 - .06;
