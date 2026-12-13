@@ -29,15 +29,7 @@ function child(g,x,y,z){
   const p=new T.Group();p.position.set(x,y,z);g.add(p);return p;
 }
 export function streetWalker(park,shadow){
-  const path=child(park,22.5,lawn,137.58),stone=new Figure(path);
-  path.name='Sunwheel promenade';
-  stone.box(0xeee0be,0,.026,0,31,.067,5.52);
-  for(let i=-15;i<=15;i++){
-    stone.box(i%2?0xc35958:0xfff1ce,i,.042,2.593,.999,.078,.328);
-    if(i%2)stone.box(0xd3c4ab,i,.059,-.17,.049,.016,5.18);
-  }
-  stone.finish().children[0].userData.pavement=true;
-  const g=child(park,33,lawn+.077,136.7),trunk=child(g,0,0,0);
+  const g=child(park,33,lawn,136.7),trunk=child(g,0,0,0);
   g.name='Promenade ringmaster';g.userData.perch=5;
   const body=new Figure(trunk),limbs=[];
   body.plumage(lagoon,[[2.53,0,1.05,.7,0],[3.12,0,1.48,1.04,0],[4.16,0,1.29,.91,0],

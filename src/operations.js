@@ -1,6 +1,6 @@
 import * as T from '../vendor/three.module.min.js';
 import { Figure } from './menagerie.js?v=31.4';
-import { circusAnimal } from './control-room.js?v=31.4';
+import { circusAnimal } from './control-room.js?v=32.9';
 import { displayFeed } from './feeds.js?v=32.1';
 import { mobile } from './mobile.js?v=31';
 import { hall, stations } from './passage.js?v=32';

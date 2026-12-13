@@ -1,10 +1,11 @@
 import * as T from '../vendor/three.module.min.js';
 import { mergeGeometries } from '../vendor/BufferGeometryUtils.js';
 import { mobile } from './mobile.js?v=31';
-import { mouseMill } from './clockwork.js?v=31.8';
+import { mouseMill } from './clockwork.js?v=32.9';
 import { Figure } from './menagerie.js?v=31.4';
-import { garland } from './nightlights.js?v=27';
+import { garland } from './nightlights.js?v=32.9';
 import { lawn } from './land.js?v=31';
+import { poolBalls,poolColors } from './playroom.js?v=32.9';
 
 const cream=0xfff6db, ink=0x294457, brass=0xf3ad40, leaf=0x308261;
 // Pastel ceramic panels, with a different awning at each shop.
@@ -77,17 +78,17 @@ export function facade(base,color,floors,n,variant){
     }
   },true);
 }
-function storeys(g,m,y,w,d,count,base,edge,n,style){
+function storeys(g,m,y,w,d,count,base,edge,n,style,hollow=false){
   const h=count*2.64;
   // The window panels are the exterior. Recess the opaque core so
   // distant cameras never resolve both surfaces to the same depth.
-  m.box(base,0,y+h/2,0,w-.4,h,d-.4);
+  if(!hollow)m.box(base,0,y+h/2,0,w-.4,h,d-.4);
   for(const s of sides){
     panel(g,0,y+h/2,s*(d/2+.022),w-.26,h,s===1?0:Math.PI,facade(base,edge,count,n,style));
     panel(g,s*(w/2+.022),y+h/2,0,d-.24,h,s*Math.PI/2,facade(base,edge,count,Math.max(3,n-1),style));
     for(const k of sides)m.box(edge,s*(w/2-.04),y+h/2,k*d/2,.31,h+.28,.32);
   }
-  m.box(base,0,y+h,0,w+.18,.22,d+.18);
+  if(!hollow)m.box(base,0,y+h,0,w+.18,.22,d+.18);
   return y+h;
 }
 function stock(f,style,x,y,z,j){
@@ -346,6 +347,64 @@ function hangBell(tower,top){
   }};
 }
 
+// A centre jet lifts the balls. The curved wall deflects them back down
+// the outside. Only the glass, not each individual ball, is a park obstacle.
+function lotteryGlobe(g,y,r){
+  const shell=new T.Mesh(new T.SphereGeometry(r,32,10,0,2*Math.PI,.2*Math.PI,.6*Math.PI),glass);
+  shell.position.y=y;shell.userData.solidGlass=true;g.add(shell);
+  const hoop=new T.Mesh(new T.TorusGeometry(r+.044,.065,5,32),new T.MeshLambertMaterial({color:cream}));
+  hoop.rotation.x=Math.PI/2;hoop.position.y=y;g.add(hoop);
+  const mesh=poolBalls(mobile?46:59),color=new T.Color(),matrix=new T.Matrix4();
+  mesh.position.y=y;mesh.name='Glass lottery drum';g.add(mesh);
+  mesh.boundingSphere=new T.Sphere(new T.Vector3(),r);
+  const balls=Array.from({length:mesh.count},(_,i)=>{
+    mesh.setColorAt(i,color.setHex(poolColors[i%poolColors.length]));
+    const a=i*2.4,d=1+2*(i%5)/5;
+    return {p:new T.Vector3(d*Math.cos(a),4.5*i/mesh.count-2.25,d*Math.sin(a)),
+      v:new T.Vector3(-Math.sin(a),5*Math.sin(7*a),Math.cos(a)),size:.422+.059*Math.cos(i*1.8)};
+  });
+  const n=new T.Vector3();
+  function step(dt){
+    for(let i=0;i<balls.length;i++){
+      const {p,v,size}=balls[i];
+      const jet=Math.max(0,1-(p.x*p.x+p.z*p.z)*.28);
+      v.x+=dt*(-p.z*1.55-p.x*1.23-v.x*.72);
+      v.z+=dt*(p.x*1.55-p.z*1.23-v.z*.72);
+      v.y+=dt*(jet*40-15-v.y*.33);
+      p.addScaledVector(v,dt);
+      for(let j=0;j<i;j++){
+        const b=balls[j],s=size+b.size;
+        if(Math.abs(b.p.y-p.y)>s)continue;
+        const d=p.distanceToSquared(b.p);
+        if(d>=s*s||!d)continue;
+        n.subVectors(p,b.p).normalize();
+        const overlap=(s-Math.sqrt(d))*.5,impulse=Math.max(0,b.v.dot(n)-v.dot(n))*.86;
+        p.addScaledVector(n,overlap);b.p.addScaledVector(n,-overlap);
+        v.addScaledVector(n,impulse);b.v.addScaledVector(n,-impulse);
+      }
+    }
+    for(const {p,v,size} of balls){
+      const bound=r-size-.08;
+      if(p.lengthSq()>bound*bound){
+        n.copy(p).normalize();p.copy(n).multiplyScalar(bound);
+        v.addScaledVector(n,-1.83*Math.max(0,v.dot(n)));
+      }
+      const limit=r*.809-size-.018;
+      if(p.y < -limit){
+        p.y=-limit;v.y=8+size*7;
+        v.x-=p.x*1.8;v.z-=p.z*1.8;
+      }else if(p.y>limit){p.y=limit;v.y=-Math.abs(v.y)*.8;}
+    }
+  }
+  function update(time,dt){
+    for(let left=Math.min(dt,.065);left>0;left-=1/60)step(Math.min(left,1/60));
+    balls.forEach(({p,size},i)=>mesh.setMatrixAt(i,matrix.makeScale(size,size,size).setPosition(p)));
+    mesh.instanceMatrix.needsUpdate=true;
+  }
+  update(0,.05);
+  return {mesh,update};
+}
+
 // Shared podiums keep shopfronts at street scale. Above them the skyline
 // alternates between glass ribbons, setbacks and observation galleries.
 function skyline(g,m,k,base,edge,w,d){
@@ -360,7 +419,6 @@ function skyline(g,m,k,base,edge,w,d){
     drum(metal,y,r*.39,1.59,r*.79);
     drum(sill,y+1.56,r*.79,.91,r);
     drum(champagne,y+2.45,r,.28);
-    if(k!==9)windows(y+2.7,r*.932,2.47,1,22,2);
     drum(sill,y+5.14,r, .53,r*.96);
     drum(edge,y+5.64,r*.96,.98,r*.49);
     drum(glass,y+6.61,r*.51,.51,r*.32);
@@ -372,8 +430,8 @@ function skyline(g,m,k,base,edge,w,d){
     drum(champagne,y+h-.25,.24,.44);
     garland(g,[[0,y+h,0]],0xff7344,2.03);
   }
-  if(k===1||k===9){
-    const h=k===1?29:22;
+  if(k===9){
+    const h=22;
     storeys(g,m,3.77,w,d,2,base,edge,6,0);
     drum(base,9.04,3.68,2,1.57);
     drum(base,11,1.57,h-10,1.18);
@@ -384,30 +442,33 @@ function skyline(g,m,k,base,edge,w,d){
     gallery(h,6.42);
     drum(sill,h+7,1.7,1,.75);
     aerial(h+7.9,4.83);
-    if(k===9)return mouseMill(g,h+2.76,5.98);
+    return mouseMill(g,h+2.76,5.98);
   }else if(k===3){
     // Triangular legs support a pair of pearl-like viewing rooms.
     for(let j=0;j<3;j++){
       const x=Math.sin(j*2*Math.PI/3),z=Math.cos(j*2*Math.PI/3);
       m.rod(base,[4.34*x,3.65,4.34*z],[x,15,z],.85,.73,12);
-      m.rod(sill,[1.61*x,15,1.61*z],[1.61*x,44,1.61*z],.49,.46,12);
+      m.rod(sill,[1.61*x,15,1.61*z],[1.61*x,39.4,1.61*z],.49,.46,12);
     }
     for(let y=21;y<40;y+=3.46)drum(metal,y,1.73,.48);
-    drum(glass,16,.64,28);
+    drum(glass,16,.64,23);
     for(const [y,r] of [[15.2,6.33],[43.07,4.46]]){
       for(let i=-5;i<5;i++){
         const a=i*Math.PI/10,b=a+Math.PI/10;
         const lo=y+r*Math.sin(a),hi=y+r*Math.sin(b);
         const u=Math.max(.1,r*Math.cos(a)),v=Math.max(.1,r*Math.cos(b));
-        if(i===0||i===-1)windows(lo,u,hi-lo,1,23,2,v);
+        if(y>40){
+          if(i<-3||i>=3)drum(i===-4||i===3?champagne:edge,lo,u,hi-lo,v);
+        }else if(i===0||i===-1)windows(lo,u,hi-lo,1,23,2,v);
         else drum(i===1||i===-2?champagne:i>=2?edge:base,lo,u,hi-lo,v);
       }
-      drum(sill,y-.12,r+.14,.25);
+      if(y<40)drum(sill,y-.12,r+.14,.25);
       garland(g,Array.from({length:24},(_,i)=>[r*Math.sin(i*Math.PI/12),y,r*Math.cos(i*Math.PI/12)]),0x92f2ed,1.71);
     }
     drum(edge,47,1.48,5,.64);
     drum(metal,51.91,1.52,1.36,1.08);
     aerial(53.2,5.6);
+    return {globe:lotteryGlobe(g,43.07,4.46)};
   }else if(k===6){
     const top=storeys(g,m,3.77,w,d,17,metal,edge,8,2);
     // Frame a genuine opening with two outward leaning piers and a skybridge.
@@ -426,7 +487,6 @@ function skyline(g,m,k,base,edge,w,d){
     return hangBell(g,top);
   }else if(k===7){
     // One pale flue, with two opposing runs of narrow inset windows.
-    // Keep the roof at the existing height of the night searchlights.
     const foot=3.78,top=72.36,baseR=5.27,capR=3.43;
     const radius=y=>baseR-(baseR-capR)*(y-foot)/(top-foot);
     drum(0xd5dbdb,foot,baseR,top-foot,capR);
@@ -460,9 +520,14 @@ function tower(park,x,z,k,n){
   const colors=[[0xdadbd6,0xb3bec7],[0x98bde0,0x5885b1],[0xebb5b6,0xb97f86],[0xebe5d8,0xbac0c5],[0x8da5b4,0x59748f]];
   const [base,edge]=k===7?[0xd5dbdb,0xb5bfc2]:colors[k%colors.length];
   const w=[11.6,10.6,11.94,10.9][k%4],d=k%2?10.93:9.9;
+  if(k===1){
+    storeys(g,m,3.77,w,d,2,base,edge,6,0,true);
+    m.finish();
+    return {skyDeck:g};
+  }
   streetLevel(g,w-.42,d-.5,3.36,k,base,edge);
   m.box(edge,0,3.57,0,w+.46,.42,d+.52);
-  if([1,2,3,5,6,7,9].includes(k)){
+  if([2,3,5,6,7,9].includes(k)){
     const fixture=skyline(g,m,k,base,edge,w,d);
     m.finish();
     return fixture;
@@ -616,11 +681,13 @@ export function town(park){
   }
   const towers=[[57,131,4],[72,131,6],[109,131,7],[124,131,10],[160,119,6],
     [99,-126,7],[114,-126,11],[129,-126,6],[-56,84,4],[184,68,5]];
-  let bell,mill;
+  let bell,mill,skyDeck,globe;
   towers.forEach(([x,z,n],k)=>{
     const fixture=tower(park,x,z,k,n);
     if(fixture?.pivot)bell=fixture;
     if(fixture?.runners)mill=fixture;
+    if(fixture?.skyDeck)skyDeck=fixture.skyDeck;
+    if(fixture?.globe)globe=fixture.globe;
   });
-  return {bell,mill};
+  return {bell,mill,skyDeck,globe};
 }

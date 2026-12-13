@@ -2,7 +2,7 @@ import * as T from '../vendor/three.module.min.js';
 import { mobile } from './mobile.js?v=31';
 import { lake, clearanceAt } from './track.js?v=13';
 import { coast, shorePoint, ribbon, margin, segments, strata } from './land.js?v=31';
-import { buildReef, oceanLife, escape, sandWalk, snorkeller } from './reef.js?v=32.1';
+import { buildReef, oceanLife, escape, sandWalk, snorkeller } from './reef.js?v=32.9';
 import { hatch } from './passage.js?v=32';
 import { otters } from './otters.js?v=31.4';
 import { Figure,bearRig,polarCoat,swimRing } from './menagerie.js?v=31.4';
@@ -592,7 +592,15 @@ export function buildLagoon(scene,merge) {
       }
       last=next;
     }
-    for(let i=0;i<last.length;i++)rock.tri(0x443542,last[i],[coast.x,plinth-111,coast.z],last[(i+1)%last.length]);
+    // Clip the last rock layer on a level plane, leaving a small flat base.
+    const tip=plinth-111,bottom=tip+11;
+    const base=last.map(([x,y,z])=>{
+      const t=(bottom-tip)/(y-tip);
+      return [coast.x+(x-coast.x)*t,bottom,coast.z+(z-coast.z)*t];
+    });
+    rock.join(0x443542,last,base);
+    const centre=[coast.x,bottom,coast.z];
+    for(let i=0;i<base.length;i++)rock.tri(0x443542,base[i],centre,base[(i+1)%base.length]);
     rock.finish().children.at(-1).name='Tapered bedrock';
   }
   const ice=[mat(0xfff7dc),mat(0x8dd3dd),mat(0xb2eee3)];

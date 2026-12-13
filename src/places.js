@@ -1,7 +1,7 @@
 import * as T from '../vendor/three.module.min.js';
 import { Figure } from './menagerie.js?v=31.4';
 import { sunMural } from './sun-mural.js?v=31.4';
-import { ballPool } from './playroom.js?v=31.4';
+import { ballPool } from './playroom.js?v=32.9';
 import { flightDeck } from './base.js?v=31.4';
 import { grotto } from './grotto.js?v=31.4';
 import { lawn, groundAt, pool } from './land.js?v=31';

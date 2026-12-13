@@ -2,19 +2,19 @@ import { mergeGeometries } from '../vendor/BufferGeometryUtils.js';
 import { mobileRails } from './rail-mesh.js?v=30';
 import { mobile, prepareMobile } from './mobile.js?v=31';
 import { lakeFireworks } from './fireworks.js?v=19';
-import { airship } from './airship.js?v=31.4';
-import { observatory } from './observatory.js?v=31.4';
+import { airship } from './airship.js?v=32.9';
+import { observatory } from './observatory.js?v=32.9';
 import { pool } from './land.js?v=31';
-import { garland,lightShow } from './nightlights.js?v=27';
+import { garland,lightShow } from './nightlights.js?v=32.9';
 import { parkTime,windowLight } from './daylight.js?v=31.4';
 import { makeSplash } from './splash.js?v=13';
 import * as T from '../vendor/three.module.min.js';
 import { clearanceAt, frameAt, jump, lake, loopRun, trackLength, tunnels } from './track.js?v=13';
-import { createExplorers } from './explore.js?v=32.8';
+import { createExplorers } from './explore.js?v=32.9';
 import { seatCats } from './kittens.js?v=31.4';
-import { buildLagoon } from './lagoon.js?v=32.1';
+import { buildLagoon } from './lagoon.js?v=32.9';
 import { loadScenery, paintedRamp } from './scenery.js?v=31.7';
-import { buildParade, mergeStaticScenery } from './parade.js?v=32.8';
+import { buildParade, mergeStaticScenery } from './parade.js?v=32.9';
 
 const { PI, sin, cos } = Math;
 const TAU = PI * 2;
@@ -766,6 +766,12 @@ const grade = `
 export async function buildWorld(boardRide) {
   const scene = new T.Scene();
   const lights=setSky(scene);
+  // The two closed upper rooms share warm indoor light at every hour.
+  // The park camera never sees these lights, or the rooms' contents.
+  const ceiling=new T.HemisphereLight(0xfff5dd,0xd4c8c9,1.92);
+  const spot=new T.DirectionalLight(0xffeedc,1.92);
+  spot.position.set(3,7,4);
+  ceiling.layers.set(3);spot.layers.set(3);scene.add(ceiling,spot);
   const assets = loadScenery();
   const batch = makeBatch(scene);
   const random = randomSource(92063);

@@ -3,10 +3,10 @@ import { mobile } from './mobile.js?v=31';
 import { wordmarkContrast } from './wordmark.js?v=27';
 import { frameAt, jump, pointAt, trackLength } from './track.js?v=13';
 import { Ride } from './ride.js?v=31';
-import { buildWorld } from './world.js?v=32.8';
+import { buildWorld } from './world.js?v=32.9';
 import { createLook, createLookStick, pitchLimit } from './look.js?v=31.9';
 import { createDiorama } from './diorama.js?v=31.9';
-import { hintPanel } from './hints.js?v=32.8';
+import { hintPanel } from './hints.js?v=32.9';
 
 document.addEventListener('contextmenu',event=>event.preventDefault());
 const element = id => document.getElementById(id);
@@ -298,7 +298,7 @@ async function run() {
       label(door,action);
       door.querySelector('path').setAttribute('d',
         action==='Launch'?'M12 2l8 6-8 11L4 8ZM4 8h16M12 2v17q1 3 5 3':
-        action==='Treetop circus'?'M4 12l8-7 8 7M4 20l8-7 8 7':
+        ['Treetop circus','Sky deck','Hat works','Disco'].includes(action)?'M4 12l8-7 8 7M4 20l8-7 8 7':
         action==='Ride down'?'M4 4l8 7 8-7M4 12l8 7 8-7':
         action==='Resume coaster'?'M7 4v16l12-8Z':action==='Slide'?
         'M3 6h4c5 0 4 12 12 12h2M4 10v10m0-5h5M12 4a2 2 0 1 0 4 0 2 2 0 1 0-4 0m2 4 3 5h4':
@@ -333,7 +333,7 @@ async function run() {
     toyLook.update(2);
     toyLook.offset.set(Math.min(.51,.83/aspect),portrait?.01:.11*Math.min(1,aspect/1.68));
   }else if(section){
-    // Fit the tip of the bedrock as well as the waterfront in the side view.
+    // Fit the base of the bedrock as well as the waterfront in the side view.
     const aspect=innerWidth/innerHeight,portrait=aspect<.82;
     toyLook.pan(portrait?1.75:0,-1.45);
     const scale=Math.max(228,185*aspect)/Math.max(227,132.45*aspect);
@@ -439,7 +439,7 @@ async function run() {
     if(!rendered&&destination){
       if(mode==='drive'&&['giant','parade','manatees','penguins','divers','elephant','stone','shops','ruins','king','kelp','whales','wreck','passage','base'].includes(destination))world.explore.visit(destination);
       if(mode==='fly')world.explore.visit(destination);
-      if(mode==='cat'&&['steps','gate','bear','tree','hollow','treetop','slides','pool','shops','clock','sphinx','court','lagoon','pyramid','base','lift','lobby','circus','rabbit','seal','fish','juggler','moon'].includes(destination))cat.visit(destination);
+      if(mode==='cat'&&['steps','gate','bear','tree','hollow','treetop','slides','pool','shops','clock','sphinx','court','lagoon','pyramid','base','lift','lobby','circus','rabbit','seal','fish','juggler','moon','skydeck','panorama','hatworks','hatshop','disco','party','ufo','dairy'].includes(destination))cat.visit(destination);
       updateHud();
     }
     if (lookingAtToy) {
@@ -470,7 +470,10 @@ async function run() {
         }
         world.setDepth(camera.position);
       }
+      const layers=camera.layers.mask;
+      if(mode==='cat'&&cat.indoors)camera.layers.set(3);
       renderer.render(world.scene,camera);
+      camera.layers.mask=layers;
       present();
       return;
     }

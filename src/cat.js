@@ -1,14 +1,16 @@
 import * as T from '../vendor/three.module.min.js';
-import { chutes,inRoom,nearSteps,slideFloor,slidePick,slideRide,slideExit,slideBack } from './playroom.js?v=31.4';
-import { catWalk } from './catwalk.js?v=31';
+import { chutes,inRoom,nearSteps,slideFloor,slidePick,slideRide,slideExit,slideBack } from './playroom.js?v=32.9';
+import { catWalk } from './catwalk.js?v=32.9';
+import { solo } from './clubhouse.js?v=32.9';
+import { dairyVisit } from './dairy.js?v=32.9';
 import { travelFraction,followLag,followDrag } from './motion.js?v=32.8';
 import { joint, coats } from './kittens.js?v=31.4';
 import { playableCat } from './bobtail.js?v=31.4';
 import { swimRing } from './menagerie.js?v=31.4';
-import { kiteRide } from './kite.js?v=31.4';
+import { kiteRide } from './kite.js?v=32.9';
 import { lake } from './track.js?v=13';
 import { pool,poolRadius,lawn,roadSide,beachHeight,outsideDeck } from './land.js?v=31';
-import { stairs,wheelGate,treeHouse,slideSteps,slideX,accessFloor,boarding } from './access.js?v=31.4';
+import { stairs,wheelGate,treeHouse,slideSteps,slideX,accessFloor,boarding } from './access.js?v=32.9';
 
 const {sin,cos,PI,abs,max,min}=Math;
 const {damp,clamp,lerp}=T.MathUtils;
@@ -41,14 +43,76 @@ export function createCat(scene,terrain,car){
   const normal=new T.Vector3();
   const tents=terrain.shops.filter(s=>s.tent);
   const lift=terrain.lift;
+  const dairy=dairyVisit(scene,terrain.saucer,root,mark);
+  const towers=terrain.towers;
+  function nearTower(x=p.x,z=p.z){
+    return towers.find(t=>abs(x-t.x)<16&&abs(z-t.z)<16);
+  }
+  function towerAction(){
+    if(air)return;
+    const t=nearTower();
+    if(!t)return;
+    const d=t.depth(p),a=abs(t.side(p));
+    if(abs(p.y-t.lower)<.24){
+      if(d>4.94&&d<10.48&&a<3.43)return {title:'Enter',path:[t.point(6.29),t.point(3.19)]};
+      if(d>1&&d<=4.94&&a<2.48)return {title:t.label,path:[t.point(2.69),t.point(1.11)]};
+    }else if(abs(p.y-t.upper)<.24){
+      if(t.revolving&&Math.hypot(a,d)<6.96){
+        // Once the floor has turned, walk around the fixed lift core
+        // instead of asking the cat to cross through it.
+        const path=[],angle=Math.atan2(t.side(p),-d);
+        const count=Math.ceil(abs(angle)/.49);
+        for(let i=0;i<count;i++){
+          const u=angle*(1-i/count);
+          path.push(t.point(-3.89*cos(u),3.89*sin(u)));
+        }
+        path.push(t.point(-3.61),t.point(-1.11));
+        return {title:'Ride down',path};
+      }
+      if(d<-1&&d>(t.party?-6.6:-4.99)&&a<2.53){
+        return {title:'Ride down',path:[t.point(-2.66),t.point(-1.11)]};
+      }
+    }
+  }
+  function carryDeck(){
+    const t=nearTower();
+    if(!t?.revolving||air||route.active||abs(p.y-t.upper)>.16)return;
+    const x=p.x-t.x,z=p.z-t.z,r=Math.hypot(x,z);
+    if(r<2.75||r>6.96)return;
+    const a=t.spin*T.MathUtils.smoothstep(r,2.75,3.52);
+    p.x=t.x+x*cos(a)+z*sin(a);p.z=t.z+z*cos(a)-x*sin(a);
+    bearing-=a;yaw-=a;
+    if(aim!==null)aim-=a;
+  }
   const kite=kiteRide(root,terrain);
   function launch(){
     cancel();speed=buffer=rise=0;ledge=null;air=true;
     mark.visible=tube.visible=false;kite.begin();
   }
-  let riding=null,liftOccupied=false;
+  let riding=null,liftOccupied=false,danceReady=true;
   function enterLift(){
-    if(!lift||riding)return;
+    if(riding)return;
+    const t=nearTower();
+    if(!air&&t){
+      const d=t.depth(p),side=t.side(p),up=abs(p.y-t.lower)<.16;
+      if(t.party&&abs(p.y-t.upper)<.15){
+        const r=Math.hypot(side,d-t.dance);
+        if(r>1.46)danceReady=true;
+        if(danceReady&&r<.69){
+          danceReady=false;
+          cancel();speed=rise=buffer=bodyLag=0;ledge=null;
+          riding={dance:solo(t,root,yaw,bearing),t:0};
+          return;
+        }
+      }
+      if((up||abs(p.y-t.upper)<.17)&&abs(side)<.85&&abs(d)<1.42&&d*(up?1:-1)>.8){
+        cancel();speed=buffer=rise=bodyLag=0;ledge=null;
+        looking=dragBearing=false;tilt=0;
+        t.ride=riding={tower:t,t:0,start:p.clone(),up,angle:yaw};
+        return;
+      }
+    }
+    if(!lift)return;
     // The landing is shared by both floors. Stepping out re-arms it,
     // so staying on the platform (or jumping on it) never sends us back.
     if(!lift.contains(p.x,p.z)){liftOccupied=false;return;}
@@ -64,6 +128,23 @@ export function createCat(scene,terrain,car){
   function rideLift(dt){
     const ride=riding;
     ride.t+=dt;
+    if(ride.tower){
+      const {tower:t,start,up}=ride;
+      const center=T.MathUtils.smoothstep(ride.t,0,.61);
+      const move=travelFraction((ride.t-.83)/3.9,.21,.23);
+      ride.leaving=move>=.99;
+      const exit=travelFraction((ride.t-5.04)/1.22,.21,.31);
+      const [x,z]=t.point((up?t.landing:3.47)*exit);
+      const stride=Math.hypot(p.x-lerp(start.x,x,center),p.z-lerp(start.z,z,center));
+      phase+=stride*3.82;
+      p.set(lerp(start.x,x,center),lerp(start.y,up?t.upper:t.lower,move),lerp(start.z,z,center));
+      eyeY=p.y;
+      yaw=bearing=ride.angle+angle(ride.angle,(up?0:PI)-t.angle)*T.MathUtils.smoothstep(ride.t,0,.54);
+      if(exit>=1){
+        safe.copy(p);riding=t.ride=null;cancel();speed=buffer=rise=0;
+      }
+      return stride;
+    }
     const centre=T.MathUtils.smoothstep(ride.t,0,.61);
     const move=T.MathUtils.smootherstep(ride.t,.61,3.26);
     p.set(lerp(ride.start.x,lift.x,centre),lerp(ride.start.y,ride.end,move),lerp(ride.start.z,lift.z,centre));
@@ -82,6 +163,10 @@ export function createCat(scene,terrain,car){
     return null;
   }
   function floor(x,z,exact=false) {
+    if(dairy.inside)return dairy.h;
+    if(riding?.tower)return p.y;
+    const towerFloor=nearTower(x,z)?.floor(x,z,p.y);
+    if(towerFloor!=null)return towerFloor;
     if(lift&&abs(x-lift.x)<9.14&&abs(z-lift.centerZ)<9.14){
       if(riding&&lift.contains(x,z))return p.y;
       if(p.y>=lift.upper-.18&&p.y<lift.upper+6.2)return lift.upper;
@@ -141,6 +226,10 @@ export function createCat(scene,terrain,car){
     route.follow([[slideX+2.46,p.z],[slideX+2.46,s.lane],[slideX-1.89,s.lane]]);
   }
   function visit(which){
+    dairy.reset();
+    if(riding?.tower)riding.tower.ride=null;
+    riding?.dance?.reset();
+    danceReady=true;
     riding=null;liftOccupied=false;kite.reset();
     for(const model of cats)model.root.scale.setScalar(size);
     if(lift)lift.setHeight(lift.lower);
@@ -151,7 +240,16 @@ export function createCat(scene,terrain,car){
     const stop={tree:[treeHouse.lowerX,treeHouse.lowerZ],bear:[72,31],shops:[87.16,103.25],sphinx:[pool.x,pool.z+34],lagoon:[pool.x,pool.z+7.73],pyramid:[-9,-76],base:[-9,-97.9]}[which];
     const tent=terrain.shops.find(d=>d.tent&&d.tent.stop===which);
     const clock=which==='clock'&&terrain.shops.find(d=>d.gallery);
-    if(which==='wheel'||which==='onboard'){
+    const tower=towers.find(t=>t.room===which||t.stop===which);
+    if(which==='ufo'||which==='dairy'){
+      dairy.visit(which);yaw=0;
+    }else if(tower){
+      const top=which===tower.room;
+      const [a,b]=tower.point(top?tower.landing:9.34);
+      p.set(a,top?tower.upper:lawn,b);
+      yaw=-tower.angle;
+      if(top)tower.prepare(true);
+    }else if(which==='wheel'||which==='onboard'){
       const landing=which==='wheel'?wheelGate:stairs;
       const [x,z]=landing.point(0,which==='wheel'?10.7:26.34);
       yaw=PI-landing.angle;
@@ -183,7 +281,19 @@ export function createCat(scene,terrain,car){
     return terrain.wildlife?.catContact(x,y,z,.49,normal);
   }
   function clear(x,z,skipAnimal=false){
+    if(dairy.inside)return dairy.clear(x,z);
     if(onTree()&&deckDistance(x,z)>treeHouse.radius-.57)return false;
+    const t=nearTower();
+    if(t&&p.y>=t.upper-.17&&p.y<t.upper+3.66){
+      const h=t.floor(p.x,p.z,p.y);
+      if(h!=null){
+        if(t.floor(x,z,p.y)==null)return false;
+        if(t.revolving&&(x-t.x)**2+(z-t.z)**2>6.32**2)return false;
+        const a=abs(t.side({x,z})),d=t.depth({x,z});
+        if(t.workshop&&d< -5.03)return false;
+        if(t.party&&(a>2.39||d<t.dance-2.16))return false;
+      }
+    }
     const h=max(flotation(x,z),floor(x,z));
     if(outsideDeck(x,z,.35)||h>p.y+.48)return false;
     const top=accessFloor(x,z,Infinity,true);
@@ -271,7 +381,7 @@ export function createCat(scene,terrain,car){
     let limit=max(ground,floatLevel);
     // Follow a shelf or counter under the centre paw on descent. A roof
     // above the cat must never pull it through a shop ceiling.
-    if((air&&rise<=0)||ledge!=null){
+    if(!dairy.inside&&((air&&rise<=0)||ledge!=null)){
       ledge=terrain.rooftop(p.x,p.y,p.z,null,true);
       if(ledge!=null&&ledge<=p.y+.09)limit=max(limit,ledge);
     }
@@ -281,7 +391,7 @@ export function createCat(scene,terrain,car){
       rise-=22.1*dt;
       const overhead=accessFloor(p.x,p.z,Infinity,true);
       if(rise>0&&overhead!=null&&overhead>p.y+1.08&&overhead<p.y+1.87+rise*dt)rise=0;
-      if(rise>0&&terrain.blocked(p.x,p.y+1.19+rise*dt,p.z,.21,true,collision,false,true))rise=0;
+      if(!dairy.inside&&rise>0&&terrain.blocked(p.x,p.y+1.19+rise*dt,p.z,.21,true,collision,false,true))rise=0;
       p.y+=rise*dt;
     }
     if(!air||p.y<=limit){
@@ -297,6 +407,7 @@ export function createCat(scene,terrain,car){
   }
   function update(dt,camera,pedal,steer,pivot){
     clock+=dt;
+    dairy.update(dt);
     if(kite.active){
       if(kite.update(dt,camera,cat,steer)){
         yaw=kite.yaw;bearing=yaw+kite.orbit;looking=abs(kite.orbit)>.001;
@@ -341,13 +452,32 @@ export function createCat(scene,terrain,car){
       bearing+=coast-rest;
       coast=abs(rest)<.0003?0:rest;
     }
-    if(!riding)separate();
+    if(!riding){carryDeck();separate();}
     const count=max(1,Math.ceil(dt/.011));
     const startYaw=yaw;
     let moved=0;
-    if(riding)rideLift(dt);
+    if(riding?.dairy){
+      riding.t+=dt;
+      const heading=riding.dairy(riding.t,cat);
+      if(heading==null)return;
+      yaw=bearing=heading;
+      safe.copy(p);riding=null;cancel();tilt=0;eyeY=p.y;arm=4.2;
+    }else if(riding?.dance){
+      riding.t+=dt;
+      if(!riding.dance.play(riding.t,cat,camera,mark))return;
+      riding.dance.reset();
+      safe.copy(p);riding=null;cancel();tilt=0;arm=1.96;
+    }else if(riding)moved=rideLift(dt)||0;
     else for(let i=0;i<count;i++){
       moved+=step(dt/count,pedal,steer,pivot);
+      if(!air&&!swimming){
+        const event=dairy.start(camera,yaw);
+        if(event){
+          cancel();looking=dragBearing=false;
+          speed=buffer=rise=bodyLag=lag=0;ledge=null;
+          riding={dairy:event,t:0};return;
+        }
+      }
       enterLift();
       if(riding)break;
     }
@@ -420,7 +550,9 @@ export function createCat(scene,terrain,car){
     dx=sin(bearing);dz=-cos(bearing);
     eyeY=damp(eyeY,p.y,air?7:16,dt);
     // Include the extra follow distance in the wall probe.
-    const full=4.2+lag;
+    const trip=riding?.tower?riding:null;
+    const cabin=trip?T.MathUtils.smoothstep(trip.t,0,.51)*(1-T.MathUtils.smoothstep(trip.t,5.24,6.26)):0;
+    const full=lerp(4.2+lag,1.14,cabin);
     let reach=full;
     // Orbit overhead on the way down. Looking up, stop the boom above
     // the lawn and let just the gaze continue into the sky.
@@ -431,10 +563,15 @@ export function createCat(scene,terrain,car){
       T.MathUtils.smoothstep(-tilt,.26,1.36):0;
     const boom=clamp(tilt,-.225,1.355)*(1-overhead),span=cos(boom)*(1-overhead);
     const eye=max(eyeY+2.09+sin(boom)*3.7-cameraLean*.89,swimming?surface(p.x,p.z)+1.74:-Infinity);
+    const building=nearTower(),landing=building&&abs(p.y-building.upper)<3.47;
+    const blockDoor=building&&!riding&&(landing||abs(p.y-building.lower)<3.14);
     for(let d=.46;d<full+.23;d+=.23){
       const sample=min(d,full);
       const x=p.x-sample*dx*span,z=p.z-sample*dz*span,y=lerp(p.y+.85,eye,sample/full);
-      if(floor(x,z)>y-.14||terrain.blocked(x,y,z,.165,true,null,false,true)){
+      if(blockDoor&&abs(building.depth({x,z}))<1.78&&abs(building.side({x,z}))<1.64){
+        reach=max(.38,sample-.18);break;
+      }
+      if(floor(x,z)>y-.14||(dairy.inside?dairy.wall(x,z):terrain.blocked(x,y,z,.165,true,null,false,true))){
         reach=max(.35,sample-.25);break;
       }
     }
@@ -447,9 +584,9 @@ export function createCat(scene,terrain,car){
     const close=1-T.MathUtils.smoothstep(arm,.42,2.56);
     if(close>0){
       const q=camera.position;
-      const lift=p.y+1.18+close*1.57;
+      const lift=p.y+1.18+close*(1-cabin)*(building ? .52 : 1.57);
       for(let y=q.y+.09;y<lift;y+=.09){
-        if(terrain.blocked(q.x,y,q.z,.16,true,null,false,true))break;
+        if(!dairy.inside&&terrain.blocked(q.x,y,q.z,.16,true,null,false,true))break;
         q.y=y;
       }
     }
@@ -459,10 +596,17 @@ export function createCat(scene,terrain,car){
     const horizon=eyeY+1.21+cameraLean*.89;
     const targetY=lerp(p.y+.7,horizon,focus);
     const pitch=Math.atan2(targetY-camera.position.y+sin(boom)*3.7*focus,arm+lag+1.58*focus+.77*close);
-    const elevation=clamp(pitch-tilt,-1.51,1.51);
+    const showStage=landing&&building.party&&!trip?Math.max(0,cos(bearing+building.angle)):0;
+    const elevation=clamp(pitch-tilt+.16*showStage,-1.51,1.51);
     camera.lookAt(camera.position.x+dx*cos(elevation),camera.position.y+sin(elevation),camera.position.z+dz*cos(elevation));
   }
+  root.traverse(n=>n.layers.enable(3));
   return {position:p,change,visit,update,
+    get indoors(){
+      if(dairy.inside)return true;
+      const t=nearTower();
+      return t&&!t.revolving&&p.y>t.upper-4&&p.y<t.upper+3.82&&t.floor(p.x,p.z,t.upper)!=null;
+    },
     get gliding(){return kite.active;},
     pick(camera,x,y){
       if(sliding||riding||kite.active)return;
@@ -474,6 +618,8 @@ export function createCat(scene,terrain,car){
     },
     get door(){
       if(sliding||riding||kite.active)return null;
+      const action=towerAction();
+      if(action)return action.title;
       if(!air&&kite.ready)return 'Launch';
       const stop=liftStop();
       if(stop)return stop==='tree'?'Ride down':'Treetop circus';
@@ -484,6 +630,11 @@ export function createCat(scene,terrain,car){
     },
     cross(){
       if(sliding||riding||kite.active)return;
+      const action=towerAction();
+      if(action){
+        if(action.title==='Ride down')danceReady=false;
+        cancel();speed=0;route.follow(action.path);return;
+      }
       if(!air&&kite.ready)return launch();
       const stop=liftStop();
       if(stop)return visit(stop);
@@ -493,6 +644,7 @@ export function createCat(scene,terrain,car){
       if(d){cancel();speed=0;route.through(d);}
     },
     pan(dx,dy){
+      if(riding)return;
       if(kite.active)return kite.pan(dx,dy);
       if(!joystick){cancel();speed=0;}
       looking=true;dragBearing=false;
@@ -500,12 +652,12 @@ export function createCat(scene,terrain,car){
       tilt=clamp(tilt-dy,-1.72,1.45);
     },
     flick(velocity){
-      if(kite.active)return;
+      if(kite.active||riding)return;
       // A quick release adds up to 21 degrees, independent of frame rate.
       coast=Math.sign(velocity)*min(.37,max(0,abs(velocity)-.72)*.061);
     },
     get kiteSteering(){return kite.flying;},
-    reverseView(){faceView();cancel();speed=0;aim=yaw+PI;tilt=0;},
+    reverseView(){if(riding)return;faceView();cancel();speed=0;aim=yaw+PI;tilt=0;},
     get bearing(){return bearing;},
     pad(input){
       if(riding||sliding||kite.active)return;

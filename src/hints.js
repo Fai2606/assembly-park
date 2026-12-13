@@ -76,7 +76,7 @@ export function dragGuide(pad){
     wheel(turn,reach,touch){
       pad.classList.add('steering');
       const size=.3+reach*(touch?.38:.62);
-      pad.style.transform='rotate('+(turn*100)+'deg) scale('+size+')';
+      pad.style.transform='rotate('+(turn*180)+'deg) scale('+size+')';
     },
     end(){pad.hidden=true;}
   };

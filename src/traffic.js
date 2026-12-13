@@ -1,4 +1,4 @@
-import { bearCoats,cabin,caterpillars,comet,driver,isetta,seat } from './garage.js?v=31.4';
+import { bearCoats,cabin,caterpillars,comet,driver,isetta,seat } from './garage.js?v=32.9';
 import * as T from '../vendor/three.module.min.js';
 import { Figure,balancingElephant,balancingBear,polarCoat } from './menagerie.js?v=31.4';
 import { roadPoint, lawn, segments, da, landHeight } from './land.js?v=31';

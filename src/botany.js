@@ -4,7 +4,7 @@ import { mergeGeometries } from '../vendor/BufferGeometryUtils.js';
 import { Figure } from './menagerie.js?v=31.4';
 import { groundAt,margin } from './land.js?v=31';
 import { clearanceAt } from './track.js?v=13';
-import { nearRoad } from './avenues.js?v=31.4';
+import { nearRoad } from './avenues.js?v=32.9';
 
 const {PI,sin,cos}=Math;
 const greens=[0x1e7755,0x44a456,0x91c044,0x0d825e],blue=[0x428e81,0x67b5a1,0x276b65];
