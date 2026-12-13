@@ -244,11 +244,12 @@ function pinna(m,c,s,x,y,z,dx,h,zTip,r) {
 // Accessories use the host's local coordinates so that a turn, bow or
 // tumble carries the cloth along with the joint it dresses.
 const paradeBlue=0x174ab3,paradeRed=0xda223e;
-function partyCap(head,y,z,r,stripe=paradeBlue){
-  const tip=[0,y+2.66*r,z-.32*r];
-  const edge=i=>[r*Math.sin(i*Math.PI/5),y,z+r*Math.cos(i*Math.PI/5)];
+function partyCap(head,y,z,r,stripe=paradeBlue,tilt=0){
+  const point=(x,h,d)=>[x,y+h*Math.cos(tilt)-d*Math.sin(tilt),z+h*Math.sin(tilt)+d*Math.cos(tilt)];
+  const tip=point(0,2.66*r,-.32*r);
+  const edge=i=>point(r*Math.sin(i*Math.PI/5),0,r*Math.cos(i*Math.PI/5));
   for(let i=0;i<10;i++)head.tri(i%2?chalk:stripe,edge(i),edge(i+1),tip);
-  head.rod(stripe,[0,y-.17*r,z],[0,y+.08*r,z],1.07*r,r,10);
+  head.rod(stripe,point(0,-.17*r,0),point(0,.08*r,0),1.07*r,r,10);
   head.block(gold,0,tip[1],tip[2],r*.57,r*.57,r*.57,.54);
 }
 function frill(m,y,z,r,ink=paradeBlue){
@@ -349,7 +350,7 @@ function dairy(m,move) {
     hoof(m,chalk,s*.245,.563,.894,.153,true,s*.066);
   }
   const head=move.watch([0,.992,1],1,null,true);
-  if(move.cap)partyCap(head,.218,.083,.105,move.cap);
+  if(move.cap)partyCap(head,.253,.095,.105,move.cap,.09);
   const nose=0xe69b82;
   head.outline(chalk,[[-.136,-.117,.122,.343],[.079,-.156,.246,.432],[.239,-.18,.21,.39],
     [.464,-.26,.063,.253],[.552,-.276,-.043,.296,nose],[.622,-.246,-.077,.23,nose]],.29,nose);
@@ -403,9 +404,10 @@ function pig(m,move) {
 function bison(m,move) {
   const umber=0x72503a, dark=0x51392a;
   m.outline(umber,[[-1.266,.674,1.078,.323],[-.976,.496,1.238,.627],[-.434,.438,1.367,.734],
-    [.168,.367,1.632,.873],[.506,.31,1.687,.911,dark],[.904,.448,1.436,.848,dark],[1.018,.524,1.091,.604,dark]]);
+    [.168,.367,1.632,.873],[.506,.31,1.687,.911,dark],[.797,.448,1.436,.848,dark],[.965,.524,1.091,.604,dark]]);
   const head=move.watch([0,.857,.937]);
-  if(move.cap)partyCap(head,1.217,1.011,.174,move.cap);
+  // Sit forward of the shoulder hump and follow the brow between the horns.
+  if(move.cap)partyCap(head,1.107,1.189,.144,move.cap,.68);
   head.outline(dark,[[.755,.587,1.246,.555],[1.06,.399,1.211,.704],[1.279,.338,.968,.531],[1.488,.321,.638,.381],[1.536,.342,.609,.358,ink]]);
   head.form(dark,0,0,1.09,[[.132,.045,.023],[.523,.348,.388]],.41);
   for(const s of sides) {
@@ -950,8 +952,8 @@ function saurian(m,move) {
   }
   const nape=[0,3.126,.747];
   for(let i=0;i<lower.length;i++)m.tri(shale,nape,lower[i],lower[(i+1)%lower.length]);
-  // Offset rows of ridged scutes taper into the heavy tail.
-  for(const [y,z,r] of [[.37,-2.76,.157],[.55,-2.26,.26],[.79,-1.86,.36],
+  // Stop the plates before the tail narrows below the depth of their roots.
+  for(const [y,z,r] of [[.79,-1.86,.36],
     [1.122,-1.44,.55],[1.625,-1.075,.68],[2.049,-.734,.81],[2.452,-.357,.74],[2.723,.026,.54],[2.94,.375,.315]]){
     for(const s of [-1,0,1]){
       const h=r*(s?.62:1),rise=h*.84;
@@ -1099,7 +1101,7 @@ const cast={ leopard,camel,kangaroo,saurian,crocodile:(m,j)=>reptile(m,j,true),k
 
 export function makeCast(animations,dynamic) {
   let serial=0;
-  return function animal(parent,name,at,size,heading,mode='watch') {
+  function animal(parent,name,at,size,heading,mode='watch') {
     const g=group(parent,...at);
     g.name=name;
     g.scale.setScalar(size);
@@ -1191,5 +1193,9 @@ export function makeCast(animations,dynamic) {
     });
     if(name==='elephant') animations.push((t,dt,visitor,d,passenger)=>g.userData.animateTrunk(t,dt,passenger,d));
     return g;
-  };
+  }
+  // Keep the hats and animation phases of subsequent animals stable
+  // when we leave a place in a herd empty.
+  animal.skip=()=>{serial++;};
+  return animal;
 }

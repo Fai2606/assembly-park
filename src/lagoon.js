@@ -1,11 +1,11 @@
 import * as T from '../vendor/three.module.min.js';
-import { mobile } from './mobile.js?v=29';
-import { nearLiner } from './liner.js?v=27';
+import { mobile } from './mobile.js?v=31';
+import { nearLiner } from './liner.js?v=31';
 import { lake, clearanceAt } from './track.js?v=13';
-import { coast, shorePoint, ribbon, margin, segments, strata } from './land.js?v=25';
-import { buildReef, oceanLife, escape } from './reef.js?v=27';
-import { otters } from './otters.js?v=27';
-import { Figure,bearRig,polarCoat,swimRing } from './menagerie.js?v=27';
+import { coast, shorePoint, ribbon, margin, segments, strata } from './land.js?v=31';
+import { buildReef, oceanLife, escape } from './reef.js?v=31';
+import { otters } from './otters.js?v=31';
+import { Figure,bearRig,polarCoat,swimRing } from './menagerie.js?v=31';
 
 const {sin,cos,PI,atan2}=Math, tau=PI*2;
 const vec=(...p)=>new T.Vector3(...p);
@@ -503,11 +503,11 @@ export function buildLagoon(scene,merge) {
   const mist={value:new T.Color(0x55d7d4)};
   const water=new T.ShaderMaterial({
     side:T.DoubleSide, transparent:true,depthWrite:false,
-    uniforms:{mist,depth:{value:0},night:{value:0}},
+    uniforms:{mist,depth:{value:0},cover:{value:0},night:{value:0}},
     vertexShader:`varying vec3 place;
       void main(){vec4 p=modelMatrix*vec4(position,1.);
         place=p.xyz;gl_Position=projectionMatrix*viewMatrix*p;}`,
-    fragmentShader:`varying vec3 place;uniform float depth,night;uniform vec3 mist;
+    fragmentShader:`varying vec3 place;uniform float depth,cover,night;uniform vec3 mist;
       void main(){
         vec2 p=place.xz;
         float edge=clamp(length((p-vec2(72.,6.))/vec2(41.5,36.)),0.,1.);
@@ -515,7 +515,12 @@ export function buildLagoon(scene,merge) {
         c=mix(c,vec3(.45,.94,.91),depth*.63);
         c*=mix(vec3(1.),vec3(.34,.46,.73),night);
         c=mix(c,mist,depth*smoothstep(31.,112.,distance(place,cameraPosition)));
-        gl_FragColor=vec4(c,mix(.74,1.,depth));
+        // A clear view overhead, with more colour at grazing angles.
+        // Keep the familiar top surface from the island and toy camera.
+        vec3 ray=place-cameraPosition;
+        float up=clamp(ray.y/max(length(ray),.001),0.,1.);
+        float alpha=ray.y>0. ? mix(.44,.14,smoothstep(0.,.77,up)) : .74;
+        gl_FragColor=vec4(c,mix(alpha,1.,cover));
         #include <colorspace_fragment>
       }`,
   });
@@ -670,7 +675,11 @@ export function buildLagoon(scene,merge) {
   }),224);
   root.add(bubbles);
   const bubble=new T.Object3D();
-  return {root,sites,night:water.uniforms.night,dive(blend,tint){water.uniforms.depth.value=blend;mist.value.copy(tint);},
+  return {root,sites,night:water.uniforms.night,dive(blend,tint,cover){
+    water.uniforms.depth.value=blend;
+    water.uniforms.cover.value=cover;
+    mist.value.copy(tint);
+  },
     update(t,dt,visitor,sub,bird,overview) {
       sway(t);
       visitSites(t,sub);

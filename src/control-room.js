@@ -1,6 +1,6 @@
 import * as T from '../vendor/three.module.min.js';
 import { toCreasedNormals } from '../vendor/BufferGeometryUtils.js';
-import { Figure, bearRig } from './menagerie.js?v=27';
+import { Figure, bearRig } from './menagerie.js?v=31';
 import { garland } from './nightlights.js?v=27';
 
 const {PI,sin,cos}=Math;

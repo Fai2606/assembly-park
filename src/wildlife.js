@@ -1,6 +1,6 @@
 import * as T from '../vendor/three.module.min.js';
-import { nearRoad } from './avenues.js?v=27';
-import { margin,roadOffset } from './land.js?v=25';
+import { nearRoad } from './avenues.js?v=31';
+import { margin,roadSide } from './land.js?v=31';
 
 const {sin,cos,PI,hypot}=Math;
 const up=new T.Vector3(0,1,0),tau=2*PI;
@@ -204,7 +204,7 @@ export function wildlife(park,dynamic,shadow,liftedCows=[],plants=[]) {
     }
     p.copy(next);
     const ground=terrain.groundAt(p.x,p.z)??a.shade.position.y;
-    const base=ground+(Math.abs(margin(p.x,p.z,false)-roadOffset)<5?.085:0);
+    const base=ground+(Math.abs(roadSide(p.x,p.z))<5?.085:0);
     a.shade.position.set(p.x,base,p.z);
     a.shade.scale.setScalar(Math.max(.55,1-(p.y-h-base)*.105));
     if(p.y<=base+h&&v.y<0){

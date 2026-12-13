@@ -1,9 +1,9 @@
-import { gates,nearRoad } from './avenues.js?v=27';
+import { gates,nearRoad } from './avenues.js?v=31';
 import { garland } from './nightlights.js?v=27';
 import * as T from '../vendor/three.module.min.js';
-import { Figure } from './menagerie.js?v=27';
-import { controlRoom } from './control-room.js?v=27';
-import { da,segments,roadPoint,hillRoof,bridge,tunnel,lawn,groundAt } from './land.js?v=25';
+import { Figure } from './menagerie.js?v=31';
+import { controlRoom } from './control-room.js?v=31';
+import { da,segments,roadPoint,hillRoof,bridge,tunnel,lawn,groundAt } from './land.js?v=31';
 
 const {sin,cos,PI}=Math;
 const white=0xfffbed,sea=0x197c88,steel=0x395577,brass=0xffb840,red=0xf26041;
@@ -145,8 +145,13 @@ export function skyline(park,x,z,kind,size,angle=0){
     disk(0,6,1,sea);disk(1,5,3,glass);disk(4,6,.6,white);
     for(let i=0;i<3;i++){
       const a=i*2*PI/3;
-      f.rod(white,[4.6*sin(a),.2,4.6*cos(a)],[1.54*sin(a),18,1.54*cos(a)],1,.68,8);
-      f.rod(red,[1.54*sin(a),18,1.54*cos(a)],[4*sin(a),30,4*cos(a)],.68,1);
+      // The two slopes meet on a single horizontal octagon. Separate
+      // capped rods left a sawtooth seam where the colours changed.
+      const ring=(d,y,r)=>Array.from({length:8},(_,j)=>
+        [d*sin(a)+r*cos(j*PI/4),y,d*cos(a)+r*sin(j*PI/4)]);
+      const waist=ring(1.54,18,.68);
+      f.join(white,ring(4.6,.2,1),waist);
+      f.join(red,waist,ring(4,30,1));
     }
     disk(0,1.4,31,sea);disk(25,2.5,.66,brass);
     disk(28,3,3,white,11);disk(31,11,.68,red);

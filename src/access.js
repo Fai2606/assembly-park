@@ -1,8 +1,8 @@
 import * as T from '../vendor/three.module.min.js';
-import { Figure } from './menagerie.js?v=27';
+import { Figure } from './menagerie.js?v=31';
 import { garland } from './nightlights.js?v=27';
 import { treeSpiral } from './track.js?v=13';
-import { lawn } from './land.js?v=25';
+import { lawn } from './land.js?v=31';
 
 const {sin,cos,PI}=Math;
 const navy=0x304968, gold=0xf1b13e, cream=0xffefca, teal=0x228581, red=0xcc5143;
@@ -42,7 +42,7 @@ function makeFlight(x,z,angle,height,flights,count,run,gap,top,width) {
 export const stairs=makeFlight(4.65,88.92,0,15.655,3,18,.387,2.15,.69,4.14);
 export const wheelGate=makeFlight(-8-21.35*sin(-.09),131-21.35*cos(-.09),PI-.09,.24,1,16,.49,0,5.89,5.36);
 
-export const slideSteps=makeFlight(211,37,-PI/2,lawn+6,1,18,.5,0,3,5);
+export const slideSteps=makeFlight(204,37,-PI/2,lawn+14,1,40,.4,0,3,5);
 
 export function accessFloor(x,z,y,exact=false) {
   for(const a of [stairs,wheelGate,slideSteps]){

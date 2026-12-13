@@ -1,8 +1,8 @@
 import * as T from '../vendor/three.module.min.js';
-import { Figure } from './menagerie.js?v=27';
+import { Figure } from './menagerie.js?v=31';
 import { garland } from './nightlights.js?v=27';
 import { treeSpiral } from './track.js?v=13';
-import { lawn } from './land.js?v=25';
+import { lawn,outsideDeck } from './land.js?v=31';
 
 const {sin,cos,PI}=Math;
 const {lerp,smoothstep,smootherstep}=T.MathUtils;
@@ -162,9 +162,9 @@ export function hollow(tree,trunk,dynamic){
 }
 
 function circusKite(root){
-  const sail=new T.Group();sail.name='Starlight kite';root.add(sail);
+  const sail=new T.Group();sail.name='Scalloped circus kite';root.add(sail);
   const f=new Figure(sail);
-  // Curved ribs and a bowed trailing edge. The stars face the chase camera.
+  // Curved ribs with a scalloped, gold-edged hem.
   function panel(i,t){
     const u=i/24,v=Math.abs(u),billow=sin(i*PI/6)**2;
     return [u*(.94+1.58*t),2.3+.42*(1-u*u)+.24*sin(t*PI)+.086*billow-.24*v*t,
@@ -178,13 +178,9 @@ function circusKite(root){
     }
     const hem=j=>{const [x,y,z]=panel(j,1);return [x,y-.27-.163*sin(j*PI/6)**2,z-.04];};
     const a=panel(i,1),b=panel(i+1,1);
-    quad(f,blue,a,b,hem(i+1),hem(i));
+    quad(f,Math.floor(i/6)%2?red:cream,a,b,hem(i+1),hem(i));
     f.rod(gold,a,b,.023,.023,5);
     f.rod(gold,hem(i),hem(i+1),.022,.022,5);
-    if(i%6===3||i%6===-3){
-      const [x,y,z]=panel(i,1);
-      star(f,gold,x,y-.219,z-.091,.156);
-    }
   }
   const ribbons=[];
   for(const s of [-1,1]){
@@ -207,47 +203,87 @@ export function kiteRide(root,terrain){
   const {lower,upper}=terrain.launchers;
   const from=new T.Vector3(),eye=from.clone(),focus=from.clone(),behind=from.clone();
   const ray=new T.Raycaster(),toy=new T.Sphere(new T.Vector3(cx,lawn+2.37,cz-1.18),2.17);
-  const fire=1.02,caught=1.99,shoot=3.24,settle=shoot+7.4;
-  let elapsed=-1,heading=0,steering=0,orbit=0,tilt=0,drift=0;
+  const fire=1.02,caught=1.99,shoot=3.24,duration=12,settle=shoot+duration;
+  let elapsed=-1,heading=0,steering=0,orbit=0,tilt=0,course=0;
   const {clamp,damp}=T.MathUtils;
   function reset(){
     elapsed=-1;sail.visible=false;
     lower.scale.y=upper.scale.y=1;
     upper.rotation.x=PI;
   }
-  // The first two seconds follow the shaft and clear the top coil. The
-  // descent joins that arc with matching speed and a soft touchdown.
+  // Clear the launch window first. The sail then banks into a new course
+  // and holds that heading when released. The camera has its own orbit.
+  const contact=new T.Vector3();
   function airborne(t,dt,turn){
-    const free=smoothstep(t,1.28,1.99),u=clamp((t-2)/5.4,0,1);
-    const flare=smoothstep(u,.84,1);
-    const z=t<=2?22*t:44+u*(118.8+u*(-38.61-8.86*u));
+    const free=smoothstep(t,1.22,1.75),u=clamp((t-2)/(duration-2),0,1);
+    const flare=smoothstep(u,.89,1);
     const h=t<=2?upperY+43.5*t-5.55*t*t:
-      (1-u)**2*(94.2*(1+2*u)+115.02*u*Math.exp(-4*u));
-    // Bank into the turn. Soften input towards the edges of the clear
-    // landing meadow, before the shops and the glasshouse come into reach.
-    const edge=turn>0?smoothstep(-drift,13,22):smoothstep(drift,2,7);
-    steering=damp(steering,turn*(1-edge)*free*(1-flare),6.5,dt);
-    drift=clamp(drift-13*steering*dt,-22,7);
-    p.set(cx+drift,lawn+h,cz+axisZ+z);
-    return {flare,free};
+      (1-u)**2*(94.2*(1+2*u)+21.3*(duration-2)*u*Math.exp(-7*u));
+    const start=Math.max(0,t-dt);
+    if(t<=1.22)p.set(cx,lawn+h,cz+axisZ+22*t);
+    else{
+      const span=t-Math.max(1.22,start);
+      if(start<1.22)p.set(cx,lawn+h,cz+axisZ+22*1.22);
+      steering=damp(steering,turn*free*(1-flare),12,span);
+      course+=steering*1.68*span;
+      const speed=6.1+15.9*Math.exp(-Math.max(0,t-2)*1.25);
+      const distance=speed*(1-flare)*span;
+      // A branch can interrupt the descent. Bound the catch-up speed
+      // and collision work even if we spend several frames above it.
+      const deltaY=Math.max(-18*span,lawn+h-p.y);
+      // Sweep in short steps so a low frame rate can't skip a thin roof.
+      const count=Math.max(1,Math.ceil(Math.hypot(distance,deltaY)/.32));
+      for(let i=0;i<count;i++){
+        let dx=-sin(course)*distance/count,dz=cos(course)*distance/count;
+        const y=p.y+deltaY/count;
+        if(terrain.blocked(p.x+dx,p.y+.64,p.z+dz,.61,true,contact,false,true)){
+          const into=Math.min(0,dx*contact.x+dz*contact.z);
+          dx-=contact.x*into;dz-=contact.z*into;
+        }
+        if(!outsideDeck(p.x+dx,p.z+dz,.6)&&
+          !terrain.blocked(p.x+dx,p.y+.64,p.z+dz,.6,true,null,false,true)){
+          p.x+=dx;p.z+=dz;
+        }
+        if(y<p.y){
+          const roof=terrain.rooftop(p.x,p.y,p.z,null,true);
+          const ground=Math.max(roof??-Infinity,terrain.groundAt(p.x,p.z)??-Infinity);
+          if(y<=ground){p.y=ground;return {free,flare:1,landed:true};}
+          if(terrain.blocked(p.x,y+.52,p.z,.49,true,contact,false,true)){
+            // Skim off inclined roofs or the spiral rail. Use the clearer
+            // side when we meet a horizontal beam directly from above.
+            const step=8*span/count;
+            const away=Math.hypot(contact.x,contact.z)>.12?Math.atan2(contact.x,contact.z):-course;
+            for(let j=0;j<8;j++){
+              const a=away+Math.PI/4*(j%2?-(j+1)/2:j/2);
+              const u=p.x+step*sin(a),v=p.z+step*cos(a);
+              if(outsideDeck(u,v,.6)||terrain.blocked(u,p.y+.52,v,.49,true,null,false,true))continue;
+              p.x=u;p.z=v;break;
+            }
+            continue;
+          }
+        }
+        p.y=y;
+      }
+    }
+    return {flare,free,landed:false};
   }
   return {
     reset,
     get active(){return elapsed>=0;},
-    get flying(){return elapsed>shoot+1.28;},
-    get yaw(){return PI+.74*steering;},
+    get flying(){return elapsed>shoot+1.22;},
+    get yaw(){return PI+course;},
     get orbit(){return orbit;},
     pan(dx,dy){
       if(elapsed<shoot+.68)return;
       orbit+=dx;
-      tilt=clamp(tilt+dy,-.48,.63);
+      tilt=clamp(tilt-dy,-1.99,1.3);
     },
     get ready(){return elapsed<0&&Math.abs(p.y-lawn)<.4&&Math.hypot(p.x-cx,p.z-cz)<6.56;},
     picked(camera,x,y){
       ray.setFromCamera({x,y},camera);return ray.ray.intersectsSphere(toy);
     },
     begin(){
-      elapsed=steering=orbit=tilt=drift=0;
+      elapsed=steering=orbit=tilt=course=0;
       from.copy(p);heading=Math.atan2(sin(root.rotation.y),cos(root.rotation.y));
     },
     update(dt,camera,cat,turn){
@@ -260,7 +296,7 @@ export function kiteRide(root,terrain){
       const pop=start=>1-.16*sin(PI*clamp((elapsed-start)/.24,0,1));
       lower.scale.y=pop(fire-.12);
       upper.scale.y=pop(caught-.06)*pop(shoot-.08);
-      let free=0,flare=0;
+      let free=0,flare=0,landed=false;
       if(elapsed<fire){
         p.set(cx,lawn+2.64,cz+axisZ).lerp(from,1-smootherstep(elapsed,0,.695));
         p.y+=3.78*sin(load*PI);
@@ -271,23 +307,23 @@ export function kiteRide(root,terrain){
         const a=upper.rotation.x;
         p.set(cx,lawn+upperY+1.37*cos(a)-.49,cz+axisZ+1.37*sin(a));
       }else{
-        ({free,flare}=airborne(t,dt,turn));
+        ({free,flare,landed}=airborne(t,dt,turn));
       }
       const stretch=1-.92*smoothstep(elapsed,.615,.792)+.92*smoothstep(elapsed,fire+.022,fire+.07)
         -.92*smoothstep(elapsed,caught-.12,caught-.037)+.92*smoothstep(t,.046,.087);
       cat.root.scale.setScalar(.76*stretch);
-      const wind=smoothstep(t,1.51,2.36)*(1-smoothstep(t,6.91,7.39));
+      const wind=smoothstep(t,1.51,2.36)*(1-smoothstep(t,duration-.61,duration-.01));
       const bank=.38*steering+.052*sin(2.8*t)*wind;
-      root.rotation.y=heading*(1-load)-.74*steering;
-      cat.body.position.y=.65;
+      root.rotation.y=heading*(1-load)-course;
+      cat.body.position.y=cat.height;
       cat.body.rotation.set(-1.12*load*(1-wind)*(1-flare)+.12*wind,0,-bank);
       cat.head.rotation.set(-.135*wind,.17*sin(3*t),0);
       cat.tail.rotation.set(-.97+.17*cos(t*5),0,.27*sin(5*t));
       for(const {hip,front} of cat.legs){
-        hip.rotation.x=(-.68*front-.34*wind)*(1-flare);hip.scale.y=.77+.23*flare;
+        hip.rotation.x=(-.68*front-.34*wind)*(1-flare);hip.scale.y=(.77+.23*flare)*(cat.height-.031)/.619;
       }
       sail.visible=wind>.001;
-      sail.scale.setScalar(.65*wind);sail.position.y=.58*(1-.65*wind);
+      sail.scale.setScalar(.5*wind);sail.position.y=cat.height*.76-.275*wind;
       sail.rotation.set(.21+.045*cos(4*t),0,-bank);
       ribbons.forEach((r,i)=>r.rotation.x=.46*sin(9*t+i*2));
 
@@ -313,7 +349,7 @@ export function kiteRide(root,terrain){
       focus.y=lerp(focus.y,p.y+1.22,rotate);
       focus.z+=rotate*.46;
       if(follow>0){
-        const view=.74*steering+orbit,reach=lerp(5.77,4.2,flare),pitch=lerp(.49,.215,flare)+tilt;
+        const view=course+orbit,reach=lerp(5.77,4.2,flare),pitch=clamp(lerp(.49,.215,flare)+tilt,-1.5,1.5);
         behind.set(sin(view)*cos(pitch),sin(pitch),-cos(view)*cos(pitch));
         const anchor=p.y+1.17;
         let arm=reach;
@@ -330,7 +366,7 @@ export function kiteRide(root,terrain){
         focus.lerp(eye.set(p.x,anchor,p.z),follow);
       }
       camera.up.set(0,1,0);camera.lookAt(focus);
-      if(elapsed<settle)return false;
+      if(!landed&&elapsed<settle)return false;
       reset();return true;
     }
   };

@@ -1,7 +1,7 @@
 import * as T from '../vendor/three.module.min.js';
-import { Figure } from './menagerie.js?v=27';
+import { Figure } from './menagerie.js?v=31';
 import { garland } from './nightlights.js?v=27';
-import { da,tunnel,bridge,landHeight,roadPoint,streetPlan } from './land.js?v=25';
+import { da,tunnel,bridge,landHeight,roadPoint,streetPlan } from './land.js?v=31';
 import { rounded } from './streets.js?v=17';
 
 const {hypot}=Math;
@@ -224,9 +224,9 @@ export function avenues(park,night){
   const circuit=[[47,144],[47,108],[145,108],[145,144]];
   const museum=[[86,-137],[86,-115],[182,-115],[145,-137]];
   return [
-    [lane(streets[0],1.65),14,8.3],
-    [lane(streets[0],-1.65).reverse(),13,8.86],
-    [lane(rounded(express,true),1.66),9,8.12],
+    [lane(streets[0],1.65),12,8.3],
+    [lane(streets[0],-1.65).reverse(),12,8.86],
+    [lane(rounded(express,true),1.66),8,8.12],
     [lane(rounded(circuit,true),1.66),5,6.2],
     [lane(rounded(museum,true),1.66),5,7.1]
   ];

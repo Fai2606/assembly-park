@@ -1,6 +1,6 @@
 import * as T from '../vendor/three.module.min.js';
-import { Figure } from './menagerie.js?v=27';
-import { pool } from './land.js?v=25';
+import { Figure } from './menagerie.js?v=31';
+import { pool } from './land.js?v=31';
 
 const {sin,cos,PI}=Math;
 const pale=0xffdf91,stone=0xcead73,lapis=0x174653,mint=0x66dcba;

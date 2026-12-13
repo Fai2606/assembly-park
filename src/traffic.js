@@ -1,12 +1,12 @@
-import { streamliner,comet,isetta } from './garage.js?v=27';
+import { bearCoats,cabin,caterpillars,comet,driver,isetta } from './garage.js?v=31';
 import * as T from '../vendor/three.module.min.js';
-import { Figure,balancingElephant,balancingBear,polarCoat } from './menagerie.js?v=27';
-import { roadPoint, lawn, segments, da, landHeight } from './land.js?v=25';
+import { Figure,balancingElephant,balancingBear,polarCoat } from './menagerie.js?v=31';
+import { roadPoint, lawn, segments, da, landHeight } from './land.js?v=31';
 
 const {sin,cos,PI}=Math;
 const {damp,clamp}=T.MathUtils;
 const sides=[-1,1];
-const tyre=0x243049,ice=0xfff6da,glass=0x29607c,gold=0xffbf39,chrome=0xcfe6de;
+const tyre=0x243049,ice=0xfff6da,gold=0xffbf39,chrome=0xcfe6de;
 const colors=[0xe84e37,0x347eca,0x079987,0xffd241,0x207687,0xef7355,0xd24268];
 function group(parent,x=0,y=0,z=0) {
   const g=new T.Group();g.position.set(x,y,z);parent.add(g);return g;
@@ -41,25 +41,20 @@ function driftFlash(){
   return flash;
 }
 
-function streetCar(fleet,k,size) {
-  const car=group(fleet);
+function streetCar(k) {
+  const car=new T.Group();
   car.name=['Coupe','Estate','Shuttle'][k%3];
-  car.scale.setScalar(size);
   const m=new Figure(car),paint=colors[k%colors.length],bus=k%3===2;
   const h=bus?1.38:k%3===1?1.14:1.02;
   const front=bus?-.95:-.544,rear=k%3?1:.709;
   const d=rear-front,z=(front+rear)/2;
   m.block(tyre,0,.27,0,.96,.22,1.86,.28);
   m.form(paint,0,0,0,[[.243,.963,2.09],[.37,1.101,2.23],[.588,1.108,2.226],[.687,1.04,2.048]],.179);
-  m.form(glass,0,.667,z,[[0,1.036,d],[h-.67,.918,d-.24,.076]],.127);
+  cabin(m,[[.687,1.036,d,z],[h-.051,.918,d-.24,z+.076]],.127,ice,ice,bus?3:k%3?2:1);
+  car.userData.seat={size:h-.762,z:bus?-.334:k%3?-.084:.059};
   m.block(k%3?ice:paint,0,h,z+.052,.996,.112,d-.116,.26);
   for(const s of sides) {
     m.box(ice,s*.551,.576,0,.022,.058,1.81);
-    const count=bus?3:k%3?2:1;
-    for(let j=0;j<=count;j++){
-      const a=front+.083+(d-.166)*j/count;
-      m.rod(ice,[s*.509,.658,a],[s*.435,h,a+.187-.22*j/count],.04,.035,5);
-    }
     for(const offset of [-.70,.70]){
       m.rod(tyre,[s*.406,.238,offset],[s*.576,.238,offset],.238,.238,12);
       m.rod(ice,[s*.572,.238,offset],[s*.59,.238,offset],.142,.142,12);
@@ -101,10 +96,9 @@ function circusBall(car,chassis,style){
   const point=(i,j)=>[r*sin(i*PI/16),r*cos(i*PI/16)*cos(j*PI/12),r*cos(i*PI/16)*sin(j*PI/12)];
   for(let i=-8;i<8;i++)for(let j=0;j<24;j++){
     const c=i< -6||i>=6?gold:colors[Math.floor(j/2)%4];
-    m.tri(c,point(i,j),point(i+1,j),point(i+1,j+1));
-    m.tri(c,point(i,j),point(i+1,j+1),point(i,j+1));
+    if(i<7)m.tri(c,point(i,j),point(i+1,j),point(i+1,j+1));
+    if(i> -8)m.tri(c,point(i,j),point(i+1,j+1),point(i,j+1));
   }
-  for(const s of sides)m.rod(stripe,[s*1.28,0,0],[s*1.33,0,0],.274,.245,12);
   m.finish();
   const balance=act(group(chassis,0,r,0),r,coat,trim,stripe);
   car.userData.roll=d=>{ball.rotation.x=d/r;balance(d);};
@@ -235,9 +229,71 @@ function paradeFloat(fleet,kind){
 
 // Both the promenade and short neighbourhood circuits are parameterised
 // by distance. New positions are also the collision centres for this tick.
+// Copies of each glazing profile are drawn together, as are the bears.
+// Only the fur batch takes instance colours. Use the same transforms as
+// the moving car, including a spin or jump after a collision.
+function fleetInteriors(scene,fleet,vehicles){
+  const batch=(mesh,count,name)=>{
+    const copies=new T.InstancedMesh(mesh.geometry,mesh.material,count);
+    copies.name=name;copies.frustumCulled=false;
+    copies.instanceMatrix.setUsage(T.DynamicDrawUsage);
+    fleet.add(copies);
+    return copies;
+  };
+  const [fur,uniform]=driver().children;
+  const coats=batch(fur,vehicles.length,'Drivers'),details=batch(uniform,vehicles.length,'Driver details');
+  const windows=new Map(),seat=new T.Object3D(),matrix=new T.Matrix4();
+  vehicles.forEach((car,i)=>{
+    const pane=car.getObjectByName('Cabin glass');
+    if(!windows.has(car.name)){
+      const copies=batch(pane,vehicles.filter(v=>v.name===car.name).length,car.name+' windows');
+      windows.set(car.name,copies);
+    }
+    car.remove(pane);
+    const {size,z}=car.userData.seat;
+    seat.position.set(0,.704,z);seat.scale.set(Math.max(.395,size),size,size);
+    seat.updateMatrix();
+    car.userData.seat={local:seat.matrix.clone(),color:new T.Color(bearCoats[i%bearCoats.length])};
+  });
+  const before=scene.onBeforeRender,frustum=new T.Frustum(),bounds=new T.Sphere();
+  scene.onBeforeRender=function(renderer,world,camera){
+    before.call(this,renderer,world,camera);
+    if(!fleet.visible)return;
+    frustum.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
+    const px=renderer.domElement.height*.5*camera.projectionMatrix.elements[5];
+    let count=0;
+    for(const panes of windows.values())panes.count=0;
+    for(const car of vehicles){
+      bounds.center.copy(car.position);bounds.radius=2.6;
+      if(!frustum.intersectsSphere(bounds))continue;
+      const pane=windows.get(car.name);
+      pane.setMatrixAt(pane.count++,car.matrix);
+      const {local,color}=car.userData.seat;
+      const dist=camera.isOrthographicCamera?1:car.position.distanceTo(camera.position);
+      if(px*local.elements[5]<2*dist)continue;
+      matrix.multiplyMatrices(car.matrix,local);
+      coats.setMatrixAt(count,matrix);details.setMatrixAt(count,matrix);
+      coats.setColorAt(count++,color);
+    }
+    coats.count=details.count=count;
+    if(count)coats.instanceColor.needsUpdate=true;
+    for(const copies of [coats,details,...windows.values()])if(copies.count)copies.instanceMatrix.needsUpdate=true;
+  };
+}
+
 export function buildTraffic(scene,blocks) {
   const fleet=group(scene);fleet.name='Street traffic';
   const cars=[];
+  // Paint and body repeat independently. Estates also have two luggage colours.
+  const models=new Map(),vehicles=[];
+  function roadCar(k,size){
+    const key=[k%3,k%colors.length,k%3===1 && k%2===1].join('/');
+    if(!models.has(key))models.set(key,streetCar(k));
+    const car=models.get(key).clone();
+    vehicles.push(car);car.scale.setScalar(size);
+    fleet.add(car);
+    return car;
+  }
   const next=new T.Vector3(),dir=new T.Vector3(),near=new T.Vector3();
   function route(points,count,pace,size,seed,floats=[]) {
     const curve=new T.CatmullRomCurve3(points,true);
@@ -246,7 +302,7 @@ export function buildTraffic(scene,blocks) {
     const line=[];
     for(let j=0;j<count;j++){
       const kind=floats[j];
-      const object=kind==null?streetCar(fleet,cars.length,size):paradeFloat(fleet,kind);
+      const object=kind==null?roadCar(cars.length,size):paradeFloat(fleet,kind);
       const performer=performers[kind];
       const length=kind==null?size*1.075:performer?(performer.act===balancingBear?1.33:2.68):[2.62,2.49,2.34][kind];
       const width=kind==null?size*.53:performer?1.33:1.14;
@@ -276,8 +332,9 @@ export function buildTraffic(scene,blocks) {
     const pts=Array.from({length:segments},(_,i)=>new T.Vector3(...roadPoint(s*i*da,s*2.18,.089)));
     const floats=s===1?{1:1,3:'black',5:0,7:'silver',9:2,11:'brown'}:
       {0:2,2:'mauve',4:1,6:'white',8:0,10:'smoke'};
-    route(pts,13,s===1?8.7:9.55,1.19,s+35,floats);
+    route(pts,12,s===1?8.7:9.55,1.19,s+35,floats);
   }
+  fleetInteriors(scene,fleet,vehicles);
   // Keep the lane coordinate reserved while the knocked vehicle is off
   // its spline. Try both shoulders and shorten the throw near barriers.
   function knock(v,hitSpeed,yaw,x,z,clear){
@@ -411,23 +468,23 @@ export function buildTraffic(scene,blocks) {
 // while the fins deploy, the two jets telescope out and the wheels tuck in.
 export function makeRover(scene){
   const car=group(scene);car.name='Meadow roadster';
-  const bodies=Array.from({length:4},()=>group(car));
+  const bodies=['Diver','Comet','Isetta'].map(name=>{
+    const body=group(car);body.name=name;
+    return body;
+  });
   const m=new Figure(bodies[0]);
   const red=0xe93f58,blue=0x1c60b9,gold=0xffe047;
   const glass=0x305e85,ice=0xfffbee,tyre=0x1c3455;
   m.form(tyre,0,0,0,[[.19,1.02,1.92],[.35,1.72,2.55],[.61,1.73,2.54]],.35);
   m.outline(blue,[[-1.45,.52,.76,.815],[-1.33,.367,.91,1.42],[-.83,.289,1.012,1.717],
     [.585,.287,1.06,1.796],[1.236,.37,.91,1.541],[1.382,.525,.801,1.035]],.306);
-  m.form(gold,0,.844,.082,[[0,1.68,2.28],[.16,1.54,2.057],[.218,1.46,1.895]],.296);
-  m.form(glass,0,1.024,.091,[[0,1.463,1.91],[.336,1.368,1.604],[.572,1.087,1.311]],.284);
+  m.form(gold,0,.921,.082,[[0,1.626,2.17],[.083,1.54,2.057],[.127,1.476,1.935]],.284);
+  cabin(m,[[1.048,1.463,1.91,.091],[1.36,1.368,1.604,.091],[1.558,1.131,1.349,.109]],.284,gold,ice);
   m.form(ice,0,1.558,.117,[[0,1.251,1.511],[.099,1.154,1.43],[.179,.781,1.134]],.283);
   for(const s of sides) {
-    m.rod(ice,[.717*s,1.033,.045],[.555*s,1.618,.037],.041);
     for(const k of sides) {
-      m.rod(gold,[s*.556,1.02,.132+k*.922],[s*.39,1.598,.109+k*.646],.052);
-      m.rod(ice,[s*.48,1.04,.123+k*.937],[s*.33,1.541,.117+k*.697],.018);
-      m.rod(tyre,[.577*s,.753,k*1.188],[.589*s,.753,k*1.324],.161,.158,14);
-      m.rod(k>0?red:ice,[.589*s,.753,k*1.32],[.589*s,.753,k*1.352],.113,.111,14);
+      m.rod(tyre,[.52*s,.738,k*1.129],[.52*s,.738,k*1.41],.161,.158,14);
+      m.rod(k>0?red:ice,[.52*s,.738,k*1.406],[.52*s,.738,k*1.438],.113,.111,14);
     }
     m.rod(tyre,[s*.786,.704,-.046],[s*.903,.704,-.046],.22,.22,16);
     m.rod(ice,[s*.903,.704,-.046],[s*.925,.704,-.046],.172,.169,16);
@@ -458,8 +515,12 @@ export function makeRover(scene){
   port.rod(0x8ddada,[-.122,.013,.099],[-.047,.115,.099],.017);
   port.finish();
   m.finish();
-  streamliner(bodies[1]);comet(bodies[2]);isetta(bodies[3]);
-  const exhaust=group(bodies[2]);
+  comet(bodies[1]);isetta(bodies[2]);
+  const tracks=caterpillars(bodies[1]),pilot=driver();
+  car.add(pilot);
+  pilot.children[0].material=pilot.children[0].material.clone();
+  const seats=[[.493,1.069,-.147],[.503,1.193,-.086],[.508,1.229,-.146]];
+  const exhaust=group(bodies[1]);
   exhaust.name='Rocket exhaust';
   const fire=new T.ConeGeometry(1,1,11).rotateX(PI/2).translate(0,0,.5);
   const plumes=[];
@@ -474,12 +535,43 @@ export function makeRover(scene){
   }
   let heat=0;
   let skin=0;
+  // A single set of articulated parts. Repaint its vertex colours only
+  // when switching models, even if the car is already underwater.
+  const trim=[
+    [blue,red,gold,ice,tyre,glass],
+    [0xfff4da,0xd04a37,0xd04a37,0xfff4da,0x354558,0x31536a],
+    [0xb9c3cb,0x879aa6,0x879aa6,0xeaf1f1,0x3c5b70,0x31536a]
+  ].map(row=>row.map(c=>new T.Color(c)));
+  const parts=[],slots=new Map(trim[0].map((c,i)=>[c.getHex(),i]));
+  function divePart(figure){
+    const geometry=figure.finish().children.at(-1).geometry;
+    const colors=geometry.attributes.color;
+    const swatches=new Uint8Array(colors.count);
+    const color=new T.Color();
+    for(let i=0;i<colors.count;i++){
+      color.fromBufferAttribute(colors,i);
+      swatches[i]=slots.get(color.getHex());
+    }
+    parts.push({geometry,swatches});
+  }
   function choose(index){
     skin=index;
+    for(const {geometry,swatches} of parts){
+      // Mobile packing replaces the float attribute with normalised bytes.
+      const colors=geometry.attributes.color;
+      for(let i=0;i<swatches.length;i++){
+        const {r,g,b}=trim[skin][swatches[i]];
+        colors.setXYZ(i,r,g,b);
+      }
+      colors.needsUpdate=true;
+    }
     bodies.forEach((body,i)=>{body.visible=i===skin;});
-    car.userData.style=['Diver','Silver Streamliner','Comet','Isetta'][skin];
+    car.userData.style=bodies[skin].name;
+    const [size,y,z]=seats[skin];
+    pilot.position.set(0,y,z);pilot.scale.setScalar(size);
+    pilot.children[0].material.color.setHex(bearCoats[skin]);
+    for(const {wheel} of wheels)wheel.visible=skin!==1;
   }
-  choose(0);
   const wheels=[],fins=[],jets=[];
   const artwork=driftFlash();
   let flashTime=0;
@@ -501,27 +593,28 @@ export function makeRover(scene){
     const f=new Figure(fin);
     f.form(blue,s*.431,0,.05,[[-.063,.963,.679],[.01,1.09,.844],[.082,.879,.577]],.39);
     f.block(ice,.883*s,.011,.087,.074,.134,.519,.24);
-    f.block(red,.987*s,.073,.053,.153,.361,.577,.36);f.finish();
+    f.block(red,.987*s,.073,.053,.153,.361,.577,.36);divePart(f);
     fins.push(fin);
     const pod=group(car,s*.477,.697,.99);
     const j=new Figure(pod);
     j.rod(gold,[0,0,-.32],[0,0,.033],.202,.312,20);
     j.rod(tyre,[0,0,.041],[0,0,.11],.312,.29,20);
     j.rod(blue,[0,0,.105],[0,0,.124],.249,.249,18);
-    j.rod(ice,[0,0,.126],[0,0,.248],.094,.066,12);j.finish();
+    j.rod(ice,[0,0,.126],[0,0,.248],.094,.066,12);divePart(j);
     const rotor=group(pod,0,0,.151),prop=new Figure(rotor);
     for(let i=0;i<3;i++){
       const a=i*PI*2/3;
       prop.rod(gold,[0,0,0],[.183*sin(a),.183*cos(a),.017],.034,.059,6);
     }
-    prop.finish();jets.push({pod,rotor,s});
+    divePart(prop);jets.push({pod,rotor,s});
   }
   const scope=group(car,0,1.85,0);
   const pole=new Figure(scope);
   pole.rod(blue,[0,0,0],[0,.525,0],.076,.076,12);
   pole.rod(ice,[0,.23,0],[0,.29,0],.081,.081,12);
   pole.rod(red,[0,.518,.071],[0,.518,-.228],.122,.128,12);
-  pole.rod(glass,[0,.518,-.225],[0,.518,-.24],.095,.095,10);pole.finish();
+  pole.rod(glass,[0,.518,-.225],[0,.518,-.24],.095,.095,10);divePart(pole);
+  choose(0);
   const wake=new T.InstancedMesh(new T.SphereGeometry(1,7,5),
     new T.MeshBasicMaterial({color:0xb6fff8,transparent:true,depthWrite:false,opacity:.61}),24);
   car.add(wake);wake.frustumCulled=false;
@@ -529,7 +622,9 @@ export function makeRover(scene){
   let clock=0;
   function animate(dt,amount,steer,speed,drift=0) {
     flashTime=drift?flashTime+dt:0;
-    exhaust.visible=skin===2 && amount<.012 && speed>.31;
+    pilot.rotation.y=steer*.16;
+    if(skin===1)tracks(dt,amount,speed,steer);
+    exhaust.visible=skin===1 && amount<.012 && speed>.31;
     if(exhaust.visible){
       heat+=dt;
       plumes.forEach((jet,i)=>{
@@ -540,8 +635,8 @@ export function makeRover(scene){
       });
     }
     for(const {wheel,s,front,flash} of wheels){
-      wheel.position.x=s*T.MathUtils.lerp(skin===3?(front?.815:.361):.816,.727,amount);
-      wheel.position.z=(front?-1:1)*(skin===3?.751:.838);
+      wheel.position.x=s*T.MathUtils.lerp(skin===2?(front?.815:.361):.816,.727,amount);
+      wheel.position.z=(front?-1:1)*(skin===2?.751:.838);
       wheel.position.y=.376+.15*amount;
       wheel.rotation.order='YXZ';
       wheel.rotation.x-=speed*dt/.376*(1-amount*.87);
@@ -565,8 +660,8 @@ export function makeRover(scene){
       rotor.rotation.z+=s*dt*(4+speed*1.4);
     }
     scope.visible=skin===0||amount>.05;
-    scope.position.y=[1.855,1.675,1.685,1.865][skin];
-    scope.position.z=skin===2?.091:0;
+    scope.position.y=[1.855,1.715,1.865][skin];
+    scope.position.z=skin===1?.091:0;
     scope.scale.y=.52+.69*amount;
     wake.visible=amount>.95 && car.position.y< -12;
     if(wake.visible){
@@ -581,5 +676,5 @@ export function makeRover(scene){
     }
   }
   animate(0,0,0,0);
-  return {car,animate,choose};
+  return {car,animate,choose,carCount:bodies.length};
 }

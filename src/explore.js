@@ -1,13 +1,13 @@
 import * as T from '../vendor/three.module.min.js';
-import {coast,margin,lawn,beachHeight,landHeight,tunnelHeight,outsideDeck,roadPoint,roadOffset,da} from './land.js?v=25';
-import { dragGuide } from './hints.js?v=27';
-import { createCat } from './cat.js?v=29';
+import {coast,margin,lawn,beachHeight,landHeight,tunnelHeight,outsideDeck,roadPoint,roadSide,da} from './land.js?v=31';
+import { dragGuide } from './hints.js?v=31';
+import { createCat } from './cat.js?v=31';
 import { travelFraction,followLag } from './motion.js?v=27';
-import { makeRover } from './traffic.js?v=27';
-import { liner } from './liner.js?v=27';
-import { Figure } from './menagerie.js?v=27';
+import { makeRover } from './traffic.js?v=31';
+import { liner } from './liner.js?v=31';
+import { Figure } from './menagerie.js?v=31';
 import { animalPerches,wingTrails } from './flight.js?v=25';
-import { treeHouse } from './access.js?v=27';
+import { treeHouse } from './access.js?v=31';
 import { jump, lake, pointAt, trackLength } from './track.js?v=13';
 
 const {sin,cos,PI}=Math;
@@ -183,7 +183,7 @@ export function mapPark(park,groundAt,supports,shells=[],traffic) {
   // Round the bumper ends and give the bonnet a lower profile. The four
   // overlapping volumes turn with the car and fit inside its silhouette.
   const body=[[.63,.66,.724],[.18,.79,.849],[-.47,.78,.84],[-.72,.63,.668]];
-  const shops=park.children.filter(g=>g.userData.shop).map(g=>({x:g.position.x,y:g.position.y,z:g.position.z,angle:g.rotation.y,name:g.userData.shop,tent:g.userData.tent}));
+  const shops=park.children.filter(g=>g.userData.shop).map(g=>({x:g.position.x,y:g.position.y,z:g.position.z,angle:g.rotation.y,name:g.userData.shop,tent:g.userData.tent,gallery:g.userData.gallery}));
   const terrain={shops,rooftop,blocked:contact,driveable,groundAt,hitsCar,addReef,overlapsAnimal,freeCar};
   terrain.lift=park.children.find(g=>g.userData.lift)?.userData.lift;
   function overlapsAnimal(x,z,a,out){
@@ -418,7 +418,7 @@ function makeBird(scene,kind){
 }
 
 export function createExplorers(scene,terrain,canvas,boardRide,zeppelin) {
-  const {car,animate,choose}=makeRover(scene);
+  const {car,animate,choose,carCount}=makeRover(scene);
   const cat=createCat(scene,terrain,car);
   const aviary=[0,1,2,3].map(i=>makeBird(scene,i));
   const perches=animalPerches(scene),trails=wingTrails(scene);
@@ -427,7 +427,7 @@ export function createExplorers(scene,terrain,canvas,boardRide,zeppelin) {
   function cycle(view){
     if(view==='cat')cat.change();
     else if(view==='drive'){
-      choose(lastCar=(lastCar+1)%4);
+      choose(lastCar=(lastCar+1)%carCount);
       animate(0,sub,steer,speed);
     }else if(view==='fly'){
       const old=bird;
@@ -456,7 +456,7 @@ export function createExplorers(scene,terrain,canvas,boardRide,zeppelin) {
     return m;
   }
   const keys=new Set();
-  let carOrbit=0,carTilt=0,backTime=0,carTurn=0,birdTurn=0;
+  let carFront=false,carOrbit=0,carTilt=0,backTime=0,carTurn=0,birdTurn=0;
   const driftDuration=.46,dashDuration=.6;
   let driftWeight=0,lag=0,hopIn=0,hopOut=0;
   let dashTime=0,driftTime=0,driftSign=1;
@@ -471,7 +471,9 @@ export function createExplorers(scene,terrain,canvas,boardRide,zeppelin) {
   let perchY=null;
   let rollAge=1,rollSign=1,rush=0,bounce=0;
   let flightLooking=false,orbit=0,tilt=0,hopPhase=0,hopHeight=0,stride=0;
+  let climbRelease=null;
   function levelOff(){
+    climbRelease=null;
     rollAge=1;rush=bounce=0;
     trails.clear();
   }
@@ -481,7 +483,7 @@ export function createExplorers(scene,terrain,canvas,boardRide,zeppelin) {
     if(which==='drive') {
       diving=launchDive=false;sub=heave=slope=0;
       animate(0,0,0,0);carShadow.visible=true;
-      carOrbit=carTilt=backTime=carTurn=0;
+      carFront=false;carOrbit=carTilt=backTime=carTurn=0;
       crestReady=false;airTime=airSpeed=clearance=0;
       cooldown=0;yaw=spawn.a;
       speed=kick=steer=0;
@@ -518,6 +520,9 @@ export function createExplorers(scene,terrain,canvas,boardRide,zeppelin) {
     hoverSphere(false);
   }
   function letGo(){
+    if(gesture?.glide&&gesture.moved&&vertical>0&&pitch>0&&!perched&&!autoLand&&!bounce){
+      climbRelease={from:pitch,time:0};
+    }
     if(gesture?.touch&&mode==='drive'&&!kick){speed*=.18;heave*=.21;steer=0;}
     horizontal=vertical=0;
     gesture=null;pointer=throttle=0;guide.end();
@@ -532,11 +537,7 @@ export function createExplorers(scene,terrain,canvas,boardRide,zeppelin) {
     horizontal=vertical=0;
     keys.clear();
   }
-  function stick(e) {
-    const rect=canvas.getBoundingClientRect();
-    horizontal=clamp((e.clientX-rect.left)/rect.width*2-1,-1,1);
-    vertical=clamp(1-(e.clientY-rect.top)/rect.height*2,-1,1);
-  }
+
   function beat(){
     autoLand=false;hopGoal=null;hopBack=0;
     if(perched){
@@ -563,12 +564,14 @@ export function createExplorers(scene,terrain,canvas,boardRide,zeppelin) {
       turnSpeed=0;reverse=0;
     }
   }
-  function faceDriveView(){
-    if(!carOrbit)return;
-    const p=car.position;
-    if(!diving&&terrain.hitsCar(p.x,p.z,yaw+carOrbit,normal))return;
-    carTurn+=carOrbit;yaw+=carOrbit;carOrbit=0;
-    steer=0;
+  function faceDriveView(front){
+    if(!carOrbit&&carFront===front)return true;
+    const p=car.position,delta=carOrbit+(Number(front)-Number(carFront))*PI;
+    if(!diving&&terrain.hitsCar(p.x,p.z,yaw+delta,normal))return false;
+    if(carFront!==front)speed=driftTime=0;
+    carTurn=Math.atan2(sin(carTurn+delta),cos(carTurn+delta));
+    yaw+=delta;carOrbit=steer=0;carFront=front;
+    return true;
   }
   function lookAround(dx,dy){
     if(mode==='cat')cat.pan(dx,dy);
@@ -578,7 +581,7 @@ export function createExplorers(scene,terrain,canvas,boardRide,zeppelin) {
         const wrap=Math.sign(carOrbit)*2*PI;
         carOrbit-=wrap;followYaw-=wrap;
       }
-      carTilt=clamp(carTilt+dy,-.84,.91);
+      carTilt=clamp(carTilt+dy,-1.68,2.42);
     }
     else if(mode==='fly'){
       flightLooking=true;
@@ -587,7 +590,7 @@ export function createExplorers(scene,terrain,canvas,boardRide,zeppelin) {
         const wrap=Math.sign(orbit)*2*PI;
         orbit-=wrap;followYaw-=wrap;
       }
-      tilt=clamp(tilt+dy*.69,-.97,.76);
+      tilt=clamp(tilt+dy,-1.95,2.32);
     }
   }
   function atSphere(){
@@ -633,9 +636,11 @@ export function createExplorers(scene,terrain,canvas,boardRide,zeppelin) {
     }
     scroll(delta);
   },{passive:false});
-  const catDragSpeed=1.1,catDragRange=.7;
+  const catDragSpeed=1.1;
   function dragPad(dx,dy){
-    const distance=Math.hypot(dx,dy),radius=mode==='cat'?51*catDragRange:51;
+    const distance=Math.hypot(dx,dy),radius=mode==='cat'?32:44;
+    if(mode==='cat'&&!cat.gliding)guide.stretch(dx,dy,82,radius);
+    else guide.stretch(dx,dy,radius,radius);
     const force=clamp((distance-7)/(radius-7),0,1);
     const ux=dx/(distance||1),uy=-dy/(distance||1);
     if(mode==='cat'){
@@ -662,10 +667,9 @@ export function createExplorers(scene,terrain,canvas,boardRide,zeppelin) {
     const ground=mode==='fly'&&perched;
     const touch=event.pointerType==='touch'&&mode!=='fly';
     const pan=event.pointerType!=='touch'&&event.button===2;
-    const relative=!pan&&(mode==='cat'?cat.looking:mode==='drive'?!!carOrbit:flightLooking);
     const glide=mode==='fly'&&!ground&&!pan;
     if(ground&&!pan){hopGoal=null;hopBack=0;}
-    gesture={x,y,relative,lastX:x,lastY:y,pan,touch,ground,glide,moved:false,at:performance.now(),
+    gesture={x,y,lastX:x,lastY:y,pan,touch,ground,glide,moved:false,at:performance.now(),
       sample:event.timeStamp,velocity:0};
     if(mode==='cat')cat.halt();
     if(mode==='drive'){
@@ -675,21 +679,8 @@ export function createExplorers(scene,terrain,canvas,boardRide,zeppelin) {
     if(!pan)guide.start(gesture,mode==='cat'?cat.position:mode==='drive'?car.position:bird.position);
     if(touch){dragPad(0,0);return;}
     if(pan){horizontal=vertical=0;canvas.classList.add('panning');return;}
-    if(ground||glide){horizontal=vertical=0;return;}
-    stick(event);
-    if(relative)horizontal=0;
-    if(mode==='cat'){
-      // Keep a neutral strip just above the cat. Sample it once so stairs,
-      // camera tilt and the walking animation cannot change the throttle.
-      const chest=cat.position.clone();
-      chest.y+=.55;
-      const rest=viewCamera?clamp(chest.project(viewCamera).y+.11,-.24,0):-.16;
-      gesture.rest=clamp(vertical,rest,0);
-    }
-    if(mode==='drive'){
-      throttle=1;
-      if(!kick&&!diving&&Math.abs(speed)<1.88)speed=throttle*3.7;
-    }
+    horizontal=vertical=0;
+    if(mode==='drive'&&diving)throttle=1;
   });
   canvas.addEventListener('pointermove',e=>{
     if(e.pointerType==='mouse'){
@@ -703,7 +694,6 @@ export function createExplorers(scene,terrain,canvas,boardRide,zeppelin) {
     if(e.pointerId!==pointer||!gesture)return;
     const g=gesture,dx=e.clientX-g.x,dy=e.clientY-g.y;
     if(Math.hypot(dx,dy)>(g.touch?7:4))g.moved=true;
-    if(!g.pan)guide.stretch(dx,dy);
     if(g.touch){dragPad(dx,dy);return;}
     // With left held, the secondary button changes arrive as pointermove.
     // A quick right click can still jump or drift during a continuous drag.
@@ -724,7 +714,7 @@ export function createExplorers(scene,terrain,canvas,boardRide,zeppelin) {
         const dt=Math.max(1,e.timeStamp-g.sample)*.001;
         g.velocity=damp(g.velocity,angle/dt,21,dt);
         g.sample=e.timeStamp;
-        lookAround(angle,(e.clientY-g.lastY)*1.55/Math.max(380,canvas.clientHeight));
+        lookAround(angle,(e.clientY-g.lastY)*3.45/Math.max(370,canvas.clientHeight));
         g.lastX=e.clientX;g.lastY=e.clientY;
       }
       return;
@@ -734,11 +724,31 @@ export function createExplorers(scene,terrain,canvas,boardRide,zeppelin) {
       if(g.glide)autoLand=false;
       const span=Math.min(138,canvas.clientHeight*.21);
       // A longer throw in flight gives small course corrections more room.
-      horizontal=clamp(dx/(span*(g.ground?1.16:1.32)),-1,1);
-      vertical=clamp(-dy/(span*(g.ground?.66:1.16)),-1,1);
+      const rx=span*(g.ground?1.16:1.32),ry=span*(g.ground?.66:1.16);
+      guide.stretch(dx,dy,rx,ry);
+      horizontal=clamp(dx/rx,-1,1);
+      vertical=clamp(-dy/ry,-1,1);
+    }else if(mode==='cat'&&cat.gliding){
+      const span=clamp(canvas.clientWidth*.09,62,96);
+      guide.stretch(dx,dy,span,span);
+      horizontal=clamp(dx/span,-1,1);
+    }else if(mode==='drive'&&diving){
+      const span=clamp(canvas.clientHeight*.2,96,170);
+      guide.stretch(dx,dy,span,span);
+      horizontal=clamp(dx/span,-1,1);
+      vertical=clamp(-dy/span,-1,1);
+      throttle=1;
     }else{
-      stick(e);
-      if(g.relative)horizontal=clamp(dx/(mode==='cat'&&cat.gliding?136:canvas.clientWidth/2),-1,1);
+      // The press is neutral anywhere on screen. Leave a small dead band
+      // between directions so a sideways correction can't flip the model.
+      const reach=clamp(canvas.clientHeight*.115,84,120);
+      const lock=clamp(canvas.clientWidth*.23,146,360);
+      guide.stretch(dx,dy,lock,reach);
+      if(dy>7)g.toward=true;
+      else if(dy<-7)g.toward=false;
+      horizontal=clamp(dx/lock,-1,1)*(g.toward?-1:1);
+      vertical=clamp((Math.abs(dy)-7)/(reach-7),0,1);
+      if(mode==='drive'&&g.moved)throttle=Math.max(vertical,Math.abs(horizontal));
     }
   });
   canvas.addEventListener('pointerup',e=>{
@@ -881,9 +891,8 @@ export function createExplorers(scene,terrain,canvas,boardRide,zeppelin) {
     driftTime=Math.max(0,driftTime-dt);
     if(backTime>0){rise=0;backTime=Math.max(0,backTime-dt);}
     if(pedal>0&&!gesture?.pan){
-      faceDriveView();
       // Don't launch down the old heading if a wall prevents the turn.
-      if(carOrbit&&!kick){speed=0;pedal=0;}
+      if(!faceDriveView(!!gesture?.toward)&&!kick){speed=0;pedal=0;}
       carTilt=damp(carTilt,0,5.5,dt);
     }
     // Keep the neutral zone for lane corrections. Add leverage through
@@ -902,7 +911,7 @@ export function createExplorers(scene,terrain,canvas,boardRide,zeppelin) {
     if(!diving) {
       const ax=sin(yaw)*.84,az=-cos(yaw)*.84;
       const front=beachHeight(p.x+ax,p.z+az),back=beachHeight(p.x-ax,p.z-az);
-      const roadDist=Math.abs(margin(p.x,p.z,false)-roadOffset);
+      const roadDist=Math.abs(roadSide(p.x,p.z));
       const bed=(front+back)*.5+.079*(1-T.MathUtils.smoothstep(roadDist,4.9,5.65));
       // Unload the suspension at a crest. Require a real climb first, so
       // bridge joints, reversing, steering in place and sand never trigger it.
@@ -1065,7 +1074,12 @@ export function createExplorers(scene,terrain,canvas,boardRide,zeppelin) {
       const cruise=water?12:descend?lerp(3.8,12,low):12;
       const distance=(cruise+Math.max(boost*9.4,rush*14.5))*dt;
       const desired=launch>0?.71:autoLand&&descend?(water?-.42:-1.18):rise*(.78+.28*Math.abs(rise));
-      if(!bounce)pitch=damp(pitch,desired,7.5,dt);
+      if(launch||autoLand||bounce||rise||steering||pitch<=0)climbRelease=null;
+      if(climbRelease){
+        // Carry the climb into a five-second glide with zero slope at level.
+        climbRelease.time=Math.min(5,climbRelease.time+dt);
+        pitch=climbRelease.from*(1-climbRelease.time/5)**2;
+      }else if(!bounce)pitch=damp(pitch,desired,7.5,dt);
       const advance=launch>.66 ? .14 : autoLand&&animal ? .095 : cos(pitch);
       stepVector.set(dx*advance,sin(pitch),dz*advance).multiplyScalar(distance);
       // Glide along surfaces instead of forcing a U-turn at each tree or rail.
@@ -1178,15 +1192,17 @@ export function createExplorers(scene,terrain,canvas,boardRide,zeppelin) {
   }
   function chase(camera,dt,driving) {
     const p=driving?car.position:bird.position;
-    const targetYaw=driving?yaw+carOrbit:heading+orbit;
+    const targetYaw=driving?yaw+carOrbit-(carFront?PI:0):heading+orbit;
     const beach=driving && diving && p.y>-15 && -margin(p.x,p.z,true)<18;
     const deck=terrain.controlDeck;
     const atWindow=!driving&&perched&&Math.abs(p.y-deck.y)<1.2&&Math.hypot(p.x-deck.x,p.z-deck.z)<13;
     const power=terrain.generatorDeck;
     const atGenerator=!driving&&perched&&Math.abs(p.y-power.y)<1.2&&Math.hypot(p.x-power.x,p.z-power.z)<8;
     const inTent=atWindow||atGenerator||(!driving&&perched&&observatory.inside(p));
-    const targetPitch=driving?clamp((beach?-.85:slope*.79-.39+.17*sub)+carTilt,-1.27,.65):
-      clamp((perched?(inTent?-.13:-.28):pitch*.73-.39)+tilt,-1.16,.63);
+    const offset=driving?.115+.08*sub:inTent?.26:perched?.044:.135;
+    const basePitch=driving?(beach?-.85:slope*(carFront?-.79:.79)-.39+.17*sub):
+      (perched?(inTent?-.13:-.28):pitch*.73-.39);
+    const targetPitch=clamp(basePitch+(driving?carTilt:tilt),-1.51-offset,1.51-offset);
     const narrow=camera.aspect<.9;
     const targetLength=driving?(narrow?7.65:6.68)+sub*.98:perched?4.24:(narrow?6.66:5.4)+boost*.38+rush*.48;
     const anchor=driving?1.1:inTent?.97:birdScale*(perched?.39:.19);
@@ -1204,14 +1220,14 @@ export function createExplorers(scene,terrain,canvas,boardRide,zeppelin) {
     // camera steady while clearing a row of pillars, then eases it down.
     // The arm stops at the lawn. The gaze can continue upward without
     // an automatic camera lift reversing the user's vertical drag.
-    const grounded=!driving&&perched;
-    const boomPitch=grounded?Math.min(followPitch,-.038):followPitch;
+    const grounded=driving?!diving:perched;
+    const boomPitch=clamp(followPitch,-1.5,grounded?-.038:1.5);
     const baseLimit=probeArm(boomPitch,ax,az,targetLength+lag);
     let targetLift=0;
-    if(baseLimit<3.8+lift&&!(grounded&&flightLooking)) {
+    if(baseLimit<3.8+lift&&!(driving?carTilt:flightLooking)) {
       let best=baseLimit;
       for(let i=1;i<=4;i++) {
-        const delta=Math.min(boomPitch+1.32,i*.31);
+        const delta=Math.min(boomPitch+1.5,i*.31);
         const reach=probeArm(boomPitch-delta,ax,az,targetLength+lag);
         if(reach>best+.53){targetLift=delta;best=reach;}
         if(best>=targetLength||delta<i*.31)break;
@@ -1219,15 +1235,15 @@ export function createExplorers(scene,terrain,canvas,boardRide,zeppelin) {
     }
     lift=damp(lift,targetLift,targetLift>lift?9:3.6,dt);
     if(lift<.002)lift=0;
-    let angle=Math.max(-1.32,boomPitch-lift);
+    let angle=Math.max(-1.5,boomPitch-lift);
     let limit=lift?probeArm(angle,ax,az,targetLength+lag):baseLimit;
     // A wall may close in faster than the spring can retract. Move up
     // immediately on that frame, before the camera reaches the vehicle.
     if(driving&&limit<3.18&&targetLift>lift){
-      lift=targetLift;angle=followPitch-lift;
+      lift=targetLift;angle=boomPitch-lift;
       limit=probeArm(angle,ax,az,targetLength);
     }
-    if(driving&&!diving&&limit<2.7){
+    if(driving&&!diving&&limit<2.7&&!carTilt){
       const overhead=probeArm(-1.5,ax,az,targetLength);
       if(overhead>limit){angle=-1.5;limit=overhead;}
     }
@@ -1237,7 +1253,7 @@ export function createExplorers(scene,terrain,canvas,boardRide,zeppelin) {
     if(!diving&&driving&&margin(camera.position.x,camera.position.z,true)>0){
       camera.position.y=Math.max(camera.position.y,landHeight(camera.position.x,camera.position.z)+.64);
     }
-    const elevation=angle+followPitch-boomPitch+(driving?.115+.08*sub:inTent?.26:perched?.044:.135);
+    const elevation=clamp(angle+followPitch-boomPitch+offset,-1.51,1.51);
     look.set(ax*cos(elevation),sin(elevation),az*cos(elevation)).add(camera.position);
     camera.up.set(0,1,0);
     camera.lookAt(look);
@@ -1297,7 +1313,7 @@ export function createExplorers(scene,terrain,canvas,boardRide,zeppelin) {
     }else if(place==='parade'){
       const float=floats[paradeIndex++%floats.length].position;
       const a=Math.atan2(float.z-coast.z,float.x-coast.x);
-      const s=Math.sign(margin(float.x,float.z,false)-roadOffset);
+      const s=Math.sign(roadSide(float.x,float.z));
       // Face the oncoming float from our own lane, leaving both lanes clear.
       for(const distance of [.117,.093,.148,.179,.216,.246,.279]){
         const angle=a+s*distance;
@@ -1425,13 +1441,11 @@ export function createExplorers(scene,terrain,canvas,boardRide,zeppelin) {
       const driving=mode==='drive';
       const lateral=axis('ArrowRight','ArrowLeft');
       if(mode==='cat'){
-        const walking=gesture&&!gesture.touch&&!gesture.pan&&
-          (gesture.moved||performance.now()-gesture.at>205);
-        // Full speed at 35% of the distance from neutral to the top.
-        const pull=walking?clamp((vertical-gesture.rest-.025)/((1-gesture.rest)*.5*catDragRange-.025),0,1):0;
+        const walking=gesture&&!gesture.touch&&!gesture.pan&&gesture.moved;
+        const pull=walking?vertical:0;
         const pace=keys.has('ArrowUp')||keys.has('KeyW')?1:catDragSpeed*pull*(.55+.45*pull);
-        const turn=lateral||axis('KeyD','KeyA')||(walking?mouseSteer(horizontal):0);
-        cat.update(dt,camera,pace,turn,Boolean(turn));
+        const turn=lateral||axis('KeyD','KeyA')||(walking?(cat.gliding?deadzone(horizontal):mouseSteer(horizontal)):0);
+        cat.update(dt,camera,pace,turn,Boolean(turn),!!(walking&&gesture.toward));
         guide.advance(dt,cat.position);
         return;
       }

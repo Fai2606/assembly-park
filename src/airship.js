@@ -1,6 +1,6 @@
 import * as T from '../vendor/three.module.min.js';
-import { circusAnimal } from './control-room.js?v=27';
-import { Figure } from './menagerie.js?v=27';
+import { circusAnimal } from './control-room.js?v=31';
+import { Figure } from './menagerie.js?v=31';
 import { garland } from './nightlights.js?v=27';
 
 const {PI,cos,sin}=Math;

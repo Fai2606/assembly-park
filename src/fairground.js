@@ -1,11 +1,12 @@
 import * as T from '../vendor/three.module.min.js';
-import { Figure } from './menagerie.js?v=27';
-import { armillary } from './observatory.js?v=27';
-import { catHead,coats } from './kittens.js?v=27';
+import { mobile } from './mobile.js?v=31';
+import { Figure } from './menagerie.js?v=31';
+import { armillary } from './observatory.js?v=31';
+import { catHead,coats } from './kittens.js?v=31';
 import { garland } from './nightlights.js?v=27';
-import { lawn } from './land.js?v=25';
-import { chutes,playroom } from './playroom.js?v=27';
-import { slideSteps,treeHouse } from './access.js?v=27';
+import { lawn } from './land.js?v=31';
+import { chutes,playroom,slideExtension } from './playroom.js?v=31';
+import { slideSteps,treeHouse } from './access.js?v=31';
 
 const {sin,cos,PI}=Math;
 const white=0xfff9e9,blue=0x1665b9,navy=0x163c6b,pink=0xf78fa1,rose=0xb85064,
@@ -25,9 +26,13 @@ function quad(f,color,a,b,c,d){
 }
 function arch(f,color,x,y,z,r,s,angle=PI/2){
   const point=(a,d)=>[x+d*sin(a),y+d*cos(a),z];
-  for(let i=0;i<32;i++){
-    const a=angle*(i/16-1),b=angle*((i+1)/16-1);
-    quad(f,color,point(a,r),point(b,r),point(b,s),point(a,s));
+  // Filled fanlights only need one triangle per step. Keep the broad
+  // entrance and marquee arches round when seen from the street.
+  const steps=mobile && !r ? 12 : 32;
+  for(let i=0;i<steps;i++){
+    const a=angle*(2*i/steps-1),b=angle*(2*(i+1)/steps-1);
+    if(r)quad(f,color,point(a,r),point(b,r),point(b,s),point(a,s));
+    else f.tri(color,point(b,s),point(a,s),[x,y,z]);
   }
 }
 function marquee(g,f){
@@ -70,53 +75,57 @@ function marquee(g,f){
 
 // The blue flume has separate transparent skylights. The silver flume
 // uses the same moving frame, but only the lower half of its cross-section.
-function flume(g,f,{curve,closed,radius}){
+function flume(g,f,{curve,closed,radius,hub,depth}){
   const x=curve.points[0].x,y=curve.points[0].y;
-  const segments=closed?32:16;
+  const half=mobile?8:12,segments=closed?half*2:half;
+  const steps=mobile?76:100;
   for(let j=0;j<32;j++){
     const point=(k,r)=>[x+cos(k*PI/16)*r,y+sin(k*PI/16)*r,3.12];
     quad(f,rose,point(j,1.45),point(j+1,1.45),point(j+1,1.77),point(j,1.77));
   }
-  const pos=[],shell=[],glass=[],rings=[];
+  // One mast inside each coil. Spokes meet the underside instead of
+  // running through the lower lap on their way down to the lawn.
+  f.rod(white,[hub,0,depth],[hub,y-1.5,depth],.38,.28,12);
+  f.rod(blue,[hub,0,depth],[hub,.49,depth],.68,.59,12);
+  f.rod(gold,[hub,y-1.72,depth],[hub,y-1.46,depth],.42,.42,12);
+  f.rod(closed?blue:red,[hub,y-1.46,depth],[hub,y-.54,depth],.54,.04,12);
+  const pos=[],shell=[],glass=[];
+  const left=half*1.25,rightEdge=half*1.75;
+  const edges=closed?[left,rightEdge]:[0,half];
+  const start=Math.round(steps*.075),end=steps-start;
+  const pane=i=>closed&&i>start&&i<=end&&(i-start)%((end-start)/4)!==0;
   let last;
-  for(let i=0;i<=36;i++){
-    const t=i/36,centre=curve.getPointAt(t),v=curve.getTangentAt(t);
+  for(let i=0;i<=steps;i++){
+    const t=i/steps,centre=curve.getPointAt(t),v=curve.getTangentAt(t);
     const right=new T.Vector3(v.z,0,-v.x).normalize();
     const up=v.clone().cross(right);
+    const point=(j,r)=>centre.clone().addScaledVector(right,r*cos(PI*(j/half-1)))
+      .addScaledVector(up,r*sin(PI*(j/half-1))).toArray();
     const ring=[];
-    rings.push(ring);
     for(let j=0;j<=segments;j++){
-      const a=PI*(j/16-1);
-      const p=centre.clone().addScaledVector(right,radius*cos(a)).addScaledVector(up,radius*sin(a)).toArray();
-      ring.push(p);
-      const k=pos.length/3;
+      const p=point(j,radius),k=pos.length/3;
       pos.push(...p);
+      ring.push(p);
       if(i>0&&j>0){
-        const window=closed&&j>19&&j<=29&&i>6&&i<=24&&i!==16;
+        const window=pane(i)&&j>left&&j<=rightEdge;
         const n=segments+1;
         (window?glass:shell).push(k-n-1,k-1,k,k-n-1,k,k-n);
-        if(i===36||closed&&[6,15,16,24].includes(i)&&j>19&&j<=29)f.rod(white,ring[j-1],p,.043);
+        if(i===steps||closed&&pane(i)!==pane(i+1)&&j>left&&j<=rightEdge)
+          f.rod(white,ring[j-1],p,.047,.047,6);
       }
-      if(last&&(closed?((j===19||j===29)&&i>6&&i<=24):j===0||j===16))
-        f.rod(closed?white:0xe9f3fc,last[j],p,closed?.052:.103);
     }
-    last=ring;
-  }
-  // Follow the swept underside, including the shift on steep bends.
-  // An open saddle shares its upper rim with the tube. No post or cap
-  // extends through the shell into the rider's field of view.
-  for(const i of [7,22]){
-    const color=0xffe1d5;
-    const rim=[];
-    for(let j=6;j<10;j++)rim.push(rings[i-1][j]);
-    rim.push(rings[i-1][10],rings[i][10]);
-    for(let j=10;j>6;j--)rim.push(rings[i+1][j]);
-    rim.push(rings[i+1][6],rings[i][6]);
-    const [x,,z]=rings[i][8],y=Math.min(...rim.map(p=>p[1]),rings[i][8][1])-.15;
-    const base=rim.map(([u,,v])=>[u,y,v]);
-    f.join(color,rim,base);
-    for(let j=0;j<base.length;j++)f.tri(color,base[j],base[(j+1)%base.length],[x,y,z]);
-    f.rod(color,[x,0,z],[x,y,z],.27,.27,12);
+    // Continuous rolled lips use the same samples as the flume.
+    const rim=edges.map(j=>[point(j-.16,radius),point(j,radius+.074),point(j+.16,radius)]);
+    if(last&&(!closed||i>start&&i<=end))
+      for(let k=0;k<2;k++)f.join(white,last[k],rim[k]);
+    last=rim;
+    if(i%Math.round(steps/10)===Math.round(steps*.05)){
+      const [u,h,z]=ring[half/2];
+      if(h>1&&Math.abs(z-depth)<3.65){
+        f.rod(gold,[hub,h-.86,depth],[u,h-.16,z],.19,.125,8);
+        f.rod(white,[u,h-.28,z],[u,h-.044,z],.32,.17,8);
+      }
+    }
   }
   function section(index,settings){
     const geo=new T.BufferGeometry();
@@ -129,25 +138,29 @@ function flume(g,f,{curve,closed,radius}){
 }
 
 function slidePark(g,animations){
-  const f=new Figure(g),trim=new Figure(g),stairs=new Figure(g);
-  playroom(g,f,animations);
+  const upper=new T.Group();
+  upper.position.y=slideExtension;g.add(upper);
+  const f=new Figure(upper),trim=new Figure(upper),stairs=new Figure(g);
+  const foot=226-slideSteps.x,landing=foot-slideSteps.landings[0].end;
+  const height=slideSteps.height-lawn;
+  playroom(upper,f,animations);
   for(const s of sides){
     const face=s===1?3.013:-7.013;
     for(let j=-19;j<=19;j++){
       const u=Math.abs(j*.8);
       const h=s===1&&(u<2.6||u>9&&u<12.6)?5.78:9.6;
-      trim.box(0xd5788c,j*.8,h*.5,face,.031,h,.022);
+      trim.box(0xd5788c,j*.8,(h-slideExtension)/2,face,.031,h+slideExtension,.022);
     }
-    for(let j=1;j<12;j++){
+    for(let j=1-Math.round(slideExtension/.8);j<12;j++){
       if(s<0||j<8)trim.box(0xd5788c,0,.8*j,face,32,.032,.02);
       else for(const sign of sides){
         trim.box(0xd5788c,sign*5.84,.8*j,face,6.8,.032,.02);
         trim.box(0xd5788c,sign*14.27,.8*j,face,3.46,.032,.02);
       }
       trim.box(0xd5788c,s*16.01,.8*j,-2,.02,.032,10);
-      trim.box(0xd5788c,s*16.01,4.8,-7+j*10/12,.02,9.6,.032);
+      if(j>0)trim.box(0xd5788c,s*16.01,4.8-slideExtension/2,-7+j*10/12,.02,9.6+slideExtension,.032);
     }
-    for(const y of [2.4,5.6,8]){
+    for(const y of [-6,-3,-.3,2.4,5.6,8]){
       for(const z of [-5.34,-2,.5]){
         trim.box(white,s*16.04,y,z,.1,1.17,1.3);
         trim.box(navy,s*16.1,y,z,.04,.92,1.09);
@@ -167,8 +180,8 @@ function slidePark(g,animations){
     for(let j=0;j<13;j++)trim.box(white,s*16,10.34,j*.8-6.8,.075,1,.075);
     // Candy-striped gate towers either side of the raised glass doors.
     const x=4*s;
-    f.rod(pink,[x,0,3.64],[x,10.85,3.64],1.17,1.17,20);
-    for(const h of [1,2.95,5.8,7.9,9.6,10.6])
+    f.rod(pink,[x,-slideExtension,3.64],[x,10.85,3.64],1.17,1.17,20);
+    for(const h of [-7.24,-5.18,-3.12,-1.06,1,2.95,5.8,7.9,9.6,10.6])
       trim.rod(h===5.8?lemon:white,[x,h,3.64],[x,h+.16,3.64],1.23,1.23,20);
     trim.rod(blue,[x,10.85,3.64],[x,12.72,3.64],1.29,.075,20);
     trim.rod(lemon,[x,12.62,3.64],[x,12.98,3.64],.17);
@@ -181,9 +194,13 @@ function slidePark(g,animations){
         trim.tri(k%2?white:j?blue:red,[u,12.44,z],edge(k*PI/6),edge((k+1)*PI/6));
       }
     }
-    for(const [za,zb,ha,hb] of [[15,6,.18,6.18],[6,3,6.18,6.18]]){
+    for(const [za,zb,ha,hb] of [[foot,landing,.18,height+.18],[landing,3,height+.18,height+.18]]){
       for(const h of [0,.78])stairs.rod(h?gold:blue,[2.53*s,ha+h,za],[2.53*s,hb+h,zb],h?.064:.19);
-      for(let k=0;k<6;k++)stairs.rod(blue,[2.53*s,ha+(hb-ha)*k/6,za+(zb-za)*k/6],[2.53*s,ha+(hb-ha)*k/6+.75,za+(zb-za)*k/6],.065);
+      const posts=Math.ceil((za-zb)/1.45);
+      for(let k=0;k<posts;k++){
+        const h=ha+(hb-ha)*k/posts,z=za+(zb-za)*k/posts;
+        stairs.rod(blue,[2.53*s,h,z],[2.53*s,h+.78,z],.065);
+      }
     }
   }
   // A stepped roof behind the arch supports the marquee from every angle.
@@ -197,20 +214,22 @@ function slidePark(g,animations){
   for(const s of sides)trim.box(navy,s*2.52,7.58,3.28,.189,3.3,.27);
   trim.box(navy,0,9.17,3.28,5.24,.16,.27);
   for(const {start,end,y} of slideSteps.steps){
-    const h=y-lawn,z=15-(start+end)/2;
+    const h=y-lawn,z=foot-(start+end)/2;
     stairs.box(blue,0,h/2,z,5,h,end-start);
-    stairs.box(white,0,h-.048,z,5,.102,end-start+.04);
+    stairs.box(white,0,h-.048,z,5,.102,end-start);
   }
   stairs.finish().children.at(-1).userData.stairDeck=true;
-  marquee(g,trim);
-  for(const chute of chutes)flume(g,f,chute);
+  marquee(upper,trim);
+  const supports=new Figure(g);
+  for(const chute of chutes)flume(g,supports,chute);
+  supports.finish();
   f.finish();
   trim.finish().children.at(-1).userData.pavement=true;
 }
 
 // A little mechanical theatre in each tent. Keep the aisle clear to the
 // apron of the stage and cull the moving pieces with the shop interiors.
-function sideShow(g,r,act,animations){
+function sideShow(g,r,act,animations,shows){
   const stage=new T.Group();
   stage.name=['Balancing seal','Hat trick','Flying fish','Juggling cat','Sleepy moon','Treetop observatory'][act];
   const pad=r*.38;
@@ -227,10 +246,22 @@ function sideShow(g,r,act,animations){
     podium.tri(i%2?red:white,at(i,.59),at(i+1,.59),at(i+.5,.13));
   }
   podium.finish();
+  // Copies of the same act perform in sync. Only their stages and scales
+  // differ. Share the meshes and animate once if any copy is in view.
+  let show=shows.get(act);
+  if(!show){
+    show=buildAct(act);
+    shows.set(act,show);
+    animations.push(show.update);
+  }
+  const cast=show.cast();
+  cast.position.y=.78;
+  cast.scale.setScalar(Math.min(1.54,pad*.67));
+  stage.add(cast);
+}
+
+function buildAct(act){
   const actRoot=new T.Group();
-  stage.add(actRoot);
-  actRoot.position.y=.78;
-  actRoot.scale.setScalar(Math.min(1.54,pad*.67));
   actRoot.userData.interior=true;
   const ink=0x182633,mint=0x29bda9;
   function part(parent,x=0,y=0,z=0){
@@ -454,10 +485,32 @@ function sideShow(g,r,act,animations){
   }
   if(act!==5)player.finish();
   actRoot.traverse(o=>o.userData.airborne=true);
-  animations.push(t=>{if(actRoot.visible)perform(t);});
+  const copies=[];
+  function cast(){
+    const root=copies.length ? actRoot.clone() : actRoot;
+    const joints=[];
+    root.traverse(o=>{if(o.isGroup && o!==root)joints.push(o);});
+    copies.push({root,joints});
+    return root;
+  }
+  function update(t){
+    if(!copies.some(copy=>copy.root.visible))return;
+    perform(t);
+    for(let i=1;i<copies.length;i++){
+      const {root,joints}=copies[i];
+      if(!root.visible)continue;
+      for(let j=0;j<joints.length;j++){
+        const source=copies[0].joints[j],target=joints[j];
+        target.position.copy(source.position);
+        target.quaternion.copy(source.quaternion);
+        target.scale.copy(source.scale);
+      }
+    }
+  }
+  return {cast,update};
 }
 
-function tent(g,r,h,kind,act,stop,animations){
+function tent(g,r,h,kind,act,stop,animations,shows=new Map()){
   const x=0,z=0;
   const f=new Figure(g);
   const hue=[red,blue,gold,0x138579,red,navy][kind],n=kind?16:24;
@@ -543,7 +596,7 @@ function tent(g,r,h,kind,act,stop,animations){
     const a=p(i,h+.25,r*1.055),b=p(i+1,h+.25,r*1.055);
     f.tri(i%2?gold:navy,a,b,p(i+.5,h+r*.43,r*(kind===4?.958:1.03)));
   }
-  sideShow(g,r,act,animations);
+  sideShow(g,r,act,animations,shows);
   if(act===5){
     // Line the cornice and the high, narrow gold collar of the observatory.
     for(let j=0;j<2*n;j++)bulbs.push(p(j*.5,h+.106,r*1.077));
@@ -626,6 +679,7 @@ export function buildFairground(park,animations){
     layout.push([-91+x*cos(yaw)+z*sin(yaw),76+z*cos(yaw)-x*sin(yaw),yaw+s*.89,
       s<0?3.54:3.91,s<0?7.68:6.31,s<0?1:2,s<0?1:4,s<0?'blue':'gold']);
   }
+  const shows=new Map();
   for(const [x,z,a,...params] of layout)
-    tent(building(park,'Big Top',x,z,a),...params,animations);
+    tent(building(park,'Big Top',x,z,a),...params,animations,shows);
 }

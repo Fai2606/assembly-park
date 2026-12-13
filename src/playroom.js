@@ -1,6 +1,7 @@
 import * as T from '../vendor/three.module.min.js';
-import { Figure } from './menagerie.js?v=27';
-import { lawn } from './land.js?v=25';
+import { Figure } from './menagerie.js?v=31';
+import { slideSteps } from './access.js?v=31';
+import { lawn } from './land.js?v=31';
 import { garland } from './nightlights.js?v=27';
 
 const {sin,cos,abs,PI}=Math;
@@ -10,22 +11,29 @@ const white=0xfff9ea,blue=0x1463bd,navy=0x163c6b,rose=0xe66a86,
 
 // Local +Z faces the stairs. The handrails, openings, cat and chase
 // camera all use the same centreline, including both curved run-outs.
-const deck=lawn+6;
-function chute(closed,points){
+const deck=slideSteps.height;
+export const slideExtension=deck-lawn-6;
+function chute(closed,x){
+  // Mirrored spirals leave a clear central stairway. Their straight leads
+  // run tangent to the outer edge, well above and below the second pass.
+  const radius=closed?1.33:1,top=deck-lawn+radius;
+  const bend=Math.sign(x)*3.2,hub=x-bend,depth=9.56;
+  const points=[[x,top,1.8],[x,top,3.69],[x,top-.32,5.73],[x,top-.98,7.89]];
+  for(let i=0;i<=40;i++){
+    const a=i*PI/10;
+    points.push([hub+bend*cos(a),lerp(top-1.48,radius+1.62,i/40),depth+abs(bend)*sin(a)]);
+  }
+  points.push([x,radius+1.12,11.27],[x,radius+.4,13.54],[x,radius+.105,15.35],[x,radius+.08,16.61]);
   const curve=new T.CatmullRomCurve3(points.map(p=>new T.Vector3(...p)));
-  return {curve,closed,radius:closed?1.33:1,length:curve.getLength(),lane:37+points[0][0]};
+  curve.arcLengthDivisions=512;
+  return {curve,closed,radius,length:curve.getLength(),lane:37+x,hub,depth};
 }
-export const chutes=[
-  chute(false,[[-11,7,1.8],[-11,7,4.41],[-11.36,5.89,6.48],
-    [-12.56,2.11,9.86],[-12.36,1.22,11.32],[-11.83,1.09,13.39]]),
-  chute(true,[[10.8,7.33,1.8],[10.8,7.31,4.7],[11.6,6.2,7.1],
-    [13.23,3.12,10.2],[12.61,1.77,12.7],[11.16,1.41,14.72]])
-];
+export const chutes=[chute(false,-11),chute(true,10.8)];
 export function inRoom(p){
   return p.y>=deck-.3&&p.x>222.9&&p.x<233&&abs(p.z-37)<16;
 }
 export function nearSteps(p){
-  return p.x>=206&&p.x<=222.9&&abs(p.z-37)<(p.x<211?4:2.56);
+  return p.x>=slideSteps.x-5&&p.x<=222.9&&abs(p.z-37)<(p.x<slideSteps.x?4:2.56);
 }
 export function slideFloor(x,z,y){
   return x>=222.94&&x<233&&abs(z-37)<16&&y>deck-1.05?deck:null;
@@ -36,7 +44,7 @@ export function slidePick(camera,x,y,p){
   const {origin,direction}=ray.ray;
   if(abs(direction.x)<.001)return null;
   const d=(222.88-origin.x)/direction.x;
-  if(d<0||d>30)return null;
+  if(d<0||d>36)return null;
   const hit=ray.ray.at(d,new T.Vector3());
   if(hit.y<deck-.42||hit.y>deck+3.7)return null;
   if(nearSteps(p)&&abs(hit.z-37)<3)return 'entry';
@@ -66,12 +74,14 @@ export function slideRide(s,root,camera){
     const yaw=Math.atan2(dir.x,dir.z),diff=yaw-heading;
     root.rotation.y=heading+Math.atan2(sin(diff),cos(diff))*blend;
     model.body.rotation.x=-Math.asin(dir.y)*blend;
-    model.body.position.y=.65-.18*blend;
+    model.body.position.y=lerp(model.height,.47,blend);
     model.head.rotation.x=-.14*blend;
     model.tail.rotation.x=-.69;
     for(const {hip} of model.legs)hip.rotation.x=-.84;
     const out=smoothstep(d,s.length-.54,s.length+2.35);
-    const eye=along(s,d-2.74-1.46*out,1.59+.5*out);
+    // Keep the lens inside the tube on each bend and ease back on exit.
+    const follow=lerp(2.74,2.34,smoothstep(d,4,8)*(1-smoothstep(d,s.length-8,s.length-4)));
+    const eye=along(s,d-follow-1.46*out,1.59+.5*out);
     const aim=along(s,d+1.43,1.04);
     // Keep the rider in shot even on the steepest bend of the silver chute.
     const subject=at.clone();subject.y+=.68;
@@ -85,7 +95,7 @@ export function slideRide(s,root,camera){
 
 export function playroom(g,f,animations){
   // Hollow upper storey. Leave three independent walk-through openings.
-  f.box(pink,0,2.89,-2,32,5.78,10);
+  f.box(pink,0,2.89-slideExtension/2,-2,32,5.78+slideExtension,10);
   f.box(rose,0,7.68,-6.86,32,3.84,.28);
   f.box(pink,0,9.42,-2,32,.36,10);
   for(const s of [-1,1]){
@@ -103,7 +113,7 @@ export function playroom(g,f,animations){
   for(const [i,chute] of chutes.entries()){
     const x=chute.lane-37;
     // Close the wall above the round mouth and give the rim a lining.
-    const y=chute.curve.points[0].y;
+    const y=chute.curve.points[0].y-slideExtension;
     for(let j=0;j<24;j++){
       const edge=k=>[x+1.426*cos(k*PI/24),y+1.426*sin(k*PI/24),3.01];
       const a=edge(j),b=edge(j+1);
