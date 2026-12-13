@@ -1,5 +1,5 @@
 import * as T from '../vendor/three.module.min.js';
-import { Figure } from './menagerie.js?v=17';
+import { Figure } from './menagerie.js?v=25';
 import { lake } from './track.js?v=13';
 
 const {sin,cos}=Math;

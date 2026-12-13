@@ -1,4 +1,4 @@
-import { Figure } from './menagerie.js?v=17';
+import { Figure } from './menagerie.js?v=25';
 
 // Body shells share the same axles, propellers and dive planes.
 const glass=0x31536a,steel=0x879aa6,bright=0xe8eeeb,tin=0xbdc8cc,ruby=0xc4553f,

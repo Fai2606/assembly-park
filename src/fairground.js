@@ -1,9 +1,11 @@
 import * as T from '../vendor/three.module.min.js';
-import { Figure } from './menagerie.js?v=17';
+import { Figure } from './menagerie.js?v=25';
+import { armillary } from './observatory.js?v=25';
+import { catHead,coats } from './kittens.js?v=25';
 import { garland } from './nightlights.js?v=13';
-import { lawn } from './land.js?v=17';
-import { chutes,playroom } from './playroom.js?v=24';
-import { slideSteps,treeHouse } from './access.js?v=24';
+import { lawn } from './land.js?v=25';
+import { chutes,playroom } from './playroom.js?v=25';
+import { slideSteps,treeHouse } from './access.js?v=25';
 
 const {sin,cos,PI}=Math;
 const white=0xfff9e9,blue=0x1665b9,navy=0x163c6b,pink=0xf78fa1,rose=0xb85064,
@@ -210,7 +212,7 @@ function slidePark(g,animations){
 // apron of the stage and cull the moving pieces with the shop interiors.
 function sideShow(g,r,act,animations){
   const stage=new T.Group();
-  stage.name=['Balancing seal','Hat trick','Flying fish','Juggling cat','Sleepy moon','The flying owl'][act];
+  stage.name=['Balancing seal','Hat trick','Flying fish','Juggling cat','Sleepy moon','Treetop observatory'][act];
   const pad=r*.38;
   stage.position.z=-r*.51;
   g.add(stage);
@@ -244,13 +246,6 @@ function sideShow(g,r,act,animations){
       last=ring;
     }
   }
-  function face(f,y,z){
-    for(const s of sides){
-      oval(f,ink,s*.209,y,z,.058,.078,.054);
-      oval(f,white,s*.209+.018,y+.021,z+.047,.019);
-      oval(f,pink,s*.328,y-.119,z-.064,.072,.035,.049);
-    }
-  }
   function diamond(f,x,y,z,s){
     for(let j=0;j<8;j++){
       const point=i=>[x+s*(i%2?.34:1)*sin(i*PI/4),y+s*(i%2?.34:1)*cos(i*PI/4),z];
@@ -259,18 +254,46 @@ function sideShow(g,r,act,animations){
   }
   // Lined backdrop, scalloped pelmet and the starry proscenium.
   const scene=new Figure(actRoot);
-  const background=[navy,0x276466,0x125886,navy,0x174664,0x16659a][act];
-  for(let j=0;j<22;j++){
-    const at=(i,y)=>[2.12*sin((i-11)*.11),y,.47-1.68*cos((i-11)*.11)];
-    quad(scene,background,at(j,-.12),at(j+1,-.12),at(j+1,3.1),at(j,3.1));
-    scene.tri(j%2?red:gold,at(j,3.11),at(j+1,3.11),at(j+.5,2.87));
-    const [x,y,z]=at(j+.5,.32+2.29*(.5+.5*sin(j*2.4)));
-    diamond(scene,x*.962,y,z+.064,.052+.077*(1+sin(j*1.08))*.5);
-  }
-  for(const s of sides){
-    scene.rod(red,[s*1.83,-.34,0],[s*1.97,1.17,0],.33,.18);
-    scene.rod(red,[s*1.97,1.17,0],[s*1.79,3.07,0],.18,.45);
-    oval(scene,gold,s*1.96,1.17,.024,.24,.11,.24);
+  const background=[navy,0x276466,0x125886,navy,0x174664,0x0b2147][act];
+  if(act===5){
+    // Continue the projection screen to the eaves. Keep the projector
+    // clear of both the drum and the moving hoops from side angles.
+    const at=(i,y,d=5.21)=>[d*sin(i*.059),y,2.914-d*cos(i*.059)];
+    // The tent's gold cornice is capped. Give its underside a night sky.
+    for(let j=0;j<48;j++){
+      const rim=i=>[5.38*sin(PI*i/24),4.84,2.914+5.38*cos(PI*i/24)];
+      scene.tri(j%2?0x102950:background,rim(j),rim(j+1),[0,4.79,2.914]);
+    }
+    for(let j=-26;j<26;j++){
+      quad(scene,background,at(j,-.42),at(j+1,-.42),at(j+1,5.14),at(j,5.14));
+      quad(scene,navy,at(j,-.42,5.19),at(j+1,-.42,5.19),at(j+1,.13,5.19),at(j,.13,5.19));
+      scene.rod(gold,at(j,.13,5.17),at(j+1,.13,5.17),.022,.022,5);
+      scene.tri(j%2?0xb12640:gold,at(j,4.87,5.16),at(j+1,4.87,5.16),at(j+.5,4.64,5.16));
+      const [x,y,z]=at(j+.5,2.48+2.03*sin(j*4.03),5.115);
+      diamond(scene,x,y,z,.032+.052*(1+cos(j*3.1))*.5);
+    }
+    for(const s of sides){
+      for(let k=0;k<3;k++){
+        const x=s*(4.74+k*.18),z=1.43+k*.66;
+        const tone=[0xac1836,red,0x941733][k];
+        scene.rod(tone,[x,-.42,z],[x,1.56,z],.48,.25,12);
+        scene.rod(tone,[x,1.56,z],[x-s*.45,5.1,z],.25,.74,12);
+        oval(scene,gold,x,1.56,z,.33,.13,.33);
+      }
+    }
+  }else{
+    for(let j=0;j<22;j++){
+      const at=(i,y)=>[2.12*sin((i-11)*.11),y,.47-1.68*cos((i-11)*.11)];
+      quad(scene,background,at(j,-.12),at(j+1,-.12),at(j+1,3.1),at(j,3.1));
+      scene.tri(j%2?red:gold,at(j,3.11),at(j+1,3.11),at(j+.5,2.87));
+      const [x,y,z]=at(j+.5,.32+2.29*(.5+.5*sin(j*2.4)));
+      diamond(scene,x*.962,y,z+.064,.052+.077*(1+sin(j*1.08))*.5);
+    }
+    for(const s of sides){
+      scene.rod(red,[s*1.83,-.34,0],[s*1.97,1.17,0],.33,.18);
+      scene.rod(red,[s*1.97,1.17,0],[s*1.79,3.07,0],.18,.45);
+      oval(scene,gold,s*1.96,1.17,.024,.24,.11,.24);
+    }
   }
   scene.finish();
   const player=part(actRoot),p=player.parent;
@@ -296,21 +319,58 @@ function sideShow(g,r,act,animations){
     perform=t=>{p.rotation.z=.106*sin(2*t);ball.parent.rotation.z=t*2.1;ball.parent.position.y=2.22+.19*Math.max(0,sin(3*t));};
   }else if(act===1){
     const hat=part(actRoot);
-    hat.rod(ink,[0,.02,0],[0,.83,0],.52,.64,20);
-    hat.rod(red,[0,.51,0],[0,.79,0],.611,.643,20);
-    hat.rod(ink,[0,.79,0],[0,.88,0],.89,.89,24);
-    diamond(hat,0,.66,.652,.135);hat.finish();
-    oval(player,white,0,.29,0,.35,.43,.32);
-    oval(player,white,0,.83,0,.52,.497,.468);
-    face(player,.85,.421);oval(player,rose,0,.745,.466,.055,.04,.051);
-    for(const s of sides){
-      oval(player,white,s*.227,1.58,0,.15,.524,.134);
-      oval(player,pink,s*.227,1.58,.077,.094,.41,.061);
-      oval(player,white,s*.327,.31,.355,.136,.139,.195);
-      oval(player,red,s*.091,.34,.297,.114,.095,.074);
+    // Revolve an open crown and brim. Nothing spans the rabbit's path.
+    const ring=(y,r)=>Array.from({length:32},(_,i)=>[r*sin(i*PI/16),y,r*cos(i*PI/16)]);
+    let edge=ring(.02,.52);
+    for(const [y,r,tint=ink] of [[.51,.608],[.79,.64,red],[.79,.89],[.88,.89],
+      [.88,.574],[.125,.49,0x0c1624],[.125,0,0x0c1624]]){
+      const next=ring(y,r);
+      hat.join(tint,edge,next);edge=next;
     }
-    perform=t=>{const jump=T.MathUtils.smoothstep(cos(1.39*t),-.79,.06);
-      p.position.y=.06+.59*jump;p.scale.y=.31+.69*jump;p.rotation.y=.53*sin(2.4*t);};
+    diamond(hat,0,.66,.652,.135);hat.finish();
+    const fur=0xd8c9b3,earPink=0xd9988f;
+    player.form(fur,0,0,0,[[.13,.61,.58,-.078],[.34,.73,.66,-.078],
+      [.66,.59,.49,-.038],[.83,.39,.36,.012]],.47);
+    oval(player,white,0,.56,.133,.186,.254,.119);
+    const head=part(p,0,.91,.006);
+    head.outline(fur,[[-.267,-.084,.108,.215],[-.144,-.218,.244,.488],
+      [.038,-.227,.266,.56],[.207,-.194,.196,.453],[.33,-.161,.062,.261],
+      [.397,-.111,-.022,.124]],.45);
+    head.tri(0x9a615b,[-.054,-.032,.41],[.054,-.032,.41],[0,-.082,.425]);
+    head.rod(0x69443e,[0,-.076,.423],[0,-.135,.401],.006);
+    const ears=[];
+    for(const s of sides){
+      player.rod(fur,[s*.205,.657,.063],[s*.196,.429,.257],.097,.063);
+      oval(player,white,s*.196,.407,.302,.07,.064,.113);
+      oval(head,white,s*.081,-.111,.326,.093,.075,.083);
+      oval(head,ink,s*.234,.064,.154,.037,.045,.044);
+      oval(head,white,s*.254,.08,.183,.009);
+      for(let j=-1;j<=1;j++)
+        head.rod(0xd6c8ae,[s*.131,-.108+j*.018,.378],[s*(.396-.028*j*j),-.116+j*.088,.317],.005,.0015,4);
+      // Narrow leaf-shaped ears with inset rather than overlapping lining.
+      const ear=part(head.parent,s*.119,.16,-.113);
+      let last;
+      for(const [y,w,z] of [[0,.045,0],[.19,.082,-.055],[.468,.106,-.11],
+        [.66,.074,-.122],[.753,.027,-.116],[.767,.004,-.111]]){
+        const row=[[-1,0],[-.68,.36],[0,.14],[.68,.36],[1,0],[0,-.55]]
+          .map(([x,d])=>[w*x,y,z+d*w]);
+        if(last)for(let k=0;k<6;k++){
+          const j=(k+1)%6;
+          quad(ear,(k===1||k===2)&&y<.76?earPink:fur,last[k],row[k],row[j],last[j]);
+        }
+        last=row;
+      }
+      ears.push(ear.finish());
+    }
+    head.finish();
+    perform=t=>{
+      const rise=T.MathUtils.smoothstep(cos(1.39*t),-.82,.12);
+      p.position.y=.045+.651*rise;
+      p.rotation.y=.31*sin(1.63*t);
+      head.parent.rotation.set(.32*(1-rise)+.045*sin(5*t),.34*sin(2.1*t),0,'YXZ');
+      ears[0].rotation.z=.18+.12*Math.pow(Math.max(0,cos(4*t)),9);
+      ears[1].rotation.z=-.27-.065*sin(3*t);
+    };
   }else if(act===2){
     const shoal=[];
     for(let i=0;i<3;i++){
@@ -332,61 +392,47 @@ function sideShow(g,r,act,animations){
       fish.rotation.set(-.47*cos(a*2),PI/2+a,0,'YXZ');
     });
   }else if(act===3){
-    oval(player,red,0,.48,0,.39,.48,.31);
-    oval(player,white,0,1.09,0,.543,.426,.46);
+    const [,fur,patch,dark]=coats[2];
+    const {head,eyes}=catHead(p,2,1.18,.167);
+    head.scale.setScalar(1.19);
+    const cap=new Figure(head);
+    cap.rod(blue,[0,.162,-.071],[.043,.448,-.123],.103,.012);
+    oval(cap,lemon,.043,.448,-.123,.046);
+    cap.finish();
+    player.form(dark,0,0,0,[[.01,.54,.6,-.154],[.31,.626,.59,-.146],
+      [.56,.481,.475,-.044,0,fur],[.815,.49,.403,.032,0,patch],
+      [1.046,.337,.304,.089,0,fur]],.44);
+    player.rod(red,[0,.922,.066],[0,1.004,.087],.236,.211,12);
+    player.tri(red,[-.167,.953,.246],[.167,.953,.246],[0,.744,.294]);
+    const tail=[[0,.157,-.398],[.341,.118,-.421],[.548,.097,-.227],
+      [.656,.096,.063],[.802,.121,.237],[.944,.195,.241]];
+    for(let i=1;i<tail.length;i++)
+      player.rod([dark,dark,patch,dark,fur][i-1],tail[i-1],tail[i],.094-i*.005,.089-i*.005,8);
+    const paws=[];
     for(const s of sides){
-      player.rod(s<0?ink:0xb98459,[s*.34,1.31,0],[s*.43,1.74,0],.198,.028);
-      player.rod(white,[s*.3,.38,0],[s*.79,.64,.29],.136,.093);
-      oval(player,white,s*.762,.666,.29,.16,.129,.142);
+      oval(player,s<0?patch:dark,s*.224,.244,-.015,.167,.222,.24);
+      player.block(fur,s*.228,.083,.176,.182,.146,.319,.45);
+      const arm=part(p,s*.183,.796,.106);
+      arm.rod(s<0?dark:fur,[0,0,0],[s*.167,-.203,.109],.101,.074,8);
+      arm.rod(s<0?fur:patch,[s*.167,-.203,.109],[s*.437,.047,.334],.079,.055,8);
+      oval(arm,fur,s*.446,.062,.364,.083,.068,.107);
+      paws.push(arm.finish());
     }
-    face(player,1.129,.401);
-    oval(player,ink,0,1.025,.46,.058,.039,.034);
-    player.rod(blue,[0,1.48,0],[.098,1.89,0],.209,.014);
-    oval(player,lemon,.098,1.89,0,.084);
     const balls=[red,lemon,mint].map(color=>{
-      const f=part(actRoot);oval(f,color,0,0,0,.157);f.finish();return f.parent;
+      const f=part(actRoot);oval(f,color,0,0,0,.131);f.finish();return f.parent;
     });
-    perform=t=>{p.rotation.z=.099*sin(t*5);balls.forEach((o,j)=>{
-      const a=(t*.8+j/3)%1;
-      o.position.set(.87*sin(2*PI*a),.827+1.77*Math.pow(Math.abs(cos(2*PI*a)),.82),.48);
-    });};
-  }else if(act===5){
-    // A goggled owl banks its biplane above two banks of clouds.
-    for(const s of sides)for(let i=0;i<4;i++)
-      oval(player,white,s*(.31+.39*i),.16,.32,.38,.18+.12*sin(i*2+s),.29);
-    const plane=part(p,0,1.27,0);
-    oval(plane,red,0,0,0,.4,.37,.88);
-    oval(plane,gold,0,.03,.73,.32,.31,.19);
-    for(const y of [-.14,.43]){
-      plane.block(red,0,y,0,2.8,.116,.71,.47);
-      for(const s of sides)plane.block(white,1.13*s,y,.007,.184,.124,.718,.24);
-    }
-    for(const s of sides){
-      plane.rod(gold,[s*.84,-.15,.16],[s*1.01,.43,.21],.032);
-      plane.rod(gold,[s*1.01,.43,.21],[s*1.22,-.15,.16],.032);
-      plane.rod(navy,[s*.16,-.144,0],[s*.31,-.37,0],.052);
-      plane.rod(ink,[s*.253,-.379,0],[s*.38,-.379,0],.124,.124,12);
-    }
-    oval(plane,0x93634b,0,.84,0,.496,.491,.39);
-    for(const s of sides){
-      plane.rod(0x93634b,[s*.278,1.076,0],[s*.442,1.376,-.062],.19,.016);
-      oval(plane,white,.213*s,.854,.277,.246,.257,.107);
-      oval(plane,gold,.21*s,.872,.353,.211,.211,.089);
-      oval(plane,navy,.21*s,.872,.394,.174,.174,.072);
-      oval(plane,white,.21*s-.045,.93,.455,.045);
-    }
-    plane.rod(lemon,[0,.754,.346],[0,.56,.477],.102,.014);
-    oval(plane,mint,0,.533,0,.49,.106,.4);
-    plane.finish();
-    const prop=part(plane.parent,0,.03,.945);
-    for(const s of sides)oval(prop,navy,0,s*.29,0,.08,.293,.041);
-    oval(prop,lemon,0,0,.045,.106);
-    prop.finish();
     perform=t=>{
-      plane.parent.position.set(.36*sin(t*1.49),1.28+.241*cos(t*2.98),.03);
-      plane.parent.rotation.set(-.09+.082*sin(t*2.98),.27*cos(t*1.49),-.29*sin(t*1.49));
-      prop.parent.rotation.z=t*13;
+      const beat=t*1.56;
+      head.rotation.set(-.17+.076*cos(beat*PI*3),.32*sin(beat*PI),0);
+      eyes.scale.y=.12+.88*T.MathUtils.smoothstep(Math.abs(t%3.63-1),0,.094);
+      paws.forEach((arm,i)=>arm.rotation.x=.17*cos(PI*(3*beat+i)));
+      balls.forEach((o,j)=>{
+        const a=beat+2*j/3,b=a%1,s=Math.floor(a)%2?1:-1;
+        o.position.set(.629*s*(1-2*b),.998+6.2*b*(1-b),.473);
+      });
     };
+  }else if(act===5){
+    perform=armillary(p);
   }else{
     for(let j=0;j<5;j++)oval(player,white,(j-2)*.36,.38,.09,.42,.4+.105*cos(j*2),.38);
     const moon=part(p,0,1.56,0);
@@ -400,7 +446,7 @@ function sideShow(g,r,act,animations){
     moon.finish();
     perform=t=>{moon.parent.position.y=1.67+.14*sin(t*1.67);moon.parent.rotation.z=.2*sin(t*1.45);};
   }
-  player.finish();
+  if(act!==5)player.finish();
   actRoot.traverse(o=>o.userData.airborne=true);
   animations.push(t=>{if(actRoot.visible)perform(t);});
 }
@@ -418,7 +464,7 @@ function tent(g,r,h,kind,act,stop,animations){
   // A nearly flush floor, with an actual opening through the wall.
   const floor=new Figure(g);
   floor.rod(navy,[0,-.16,0],[0,.124,0],r,r,2*n);
-  floor.rod(white,[0,.124,0],[0,.137,0],r*.96,r*.96,2*n);
+  floor.rod(act===5?0x445780:white,[0,.124,0],[0,.137,0],r*.96,r*.96,2*n);
   floor.finish().children.at(-1).userData.pavement=true;
   const bulbs=[];
   for(let i=0;i<n;i++){
@@ -427,7 +473,7 @@ function tent(g,r,h,kind,act,stop,animations){
     quad(f,navy,p(i,0,r*.978),p(i+1,0,r*.978),p(i+1,.49,r*.978),p(i,.49,r*.978));
     quad(f,color,p(i,.48,r*.97),p(i+1,.48,r*.97),p(i+1,h,r*.97),p(i,h,r*.97));
     f.tri(i%2?navy:gold,p(i,h,r*1.03),p(i+1,h,r*1.03),p(i+.5,h-r*.15,r*1.025));
-    bulbs.push(p(i+.5,h+.1,r*1.052));
+    if(act!==5)bulbs.push(p(i+.5,h+.1,r*1.052));
     if(i%2===0){
       const a=2*PI*(i+.5)/n;
       const left=p(i+.5,1.27,r*.97);
@@ -492,7 +538,13 @@ function tent(g,r,h,kind,act,stop,animations){
     f.tri(i%2?gold:navy,a,b,p(i+.5,h+r*.43,r*(kind===4?.958:1.03)));
   }
   sideShow(g,r,act,animations);
-  garland(g,bulbs,[0xffedbc,0xfff9e2],1.32,1.74);
+  if(act===5){
+    // Line the cornice and the high, narrow gold collar of the observatory.
+    for(let j=0;j<2*n;j++)bulbs.push(p(j*.5,h+.106,r*1.077));
+    for(let j=0;j<12;j++)bulbs.push(p(j*2,h+.2+r*1.28,r*.268));
+    bulbs.push([0,peak+3.51,0]);
+  }
+  garland(g,bulbs,[0xffedbc,0xfff9e2],act===5?2.85:1.32,1.74);
   f.finish();
 }
 function treetopCircus(park,animations){
@@ -512,9 +564,9 @@ function treetopCircus(park,animations){
     rail.rod(navy,at(j,.135),at(j,1.02),.057);
     rail.rod(gold,at(j,1.04),at(j+1,1.04),.071);
     rail.rod(white,at(j,.58),at(j+1,.58),.036);
-    if(j%2===0)bulbs.push(at(j,1.13));
+    bulbs.push(at(j,1.16));
   }
-  garland(top,bulbs,0xfff7c6,1.63);
+  garland(top,bulbs,0xfff7c6,2.48,1.18);
   deck.finish().children.at(-1).userData.pavement=true;
   rail.finish();
 

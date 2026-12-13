@@ -1,7 +1,7 @@
 import * as T from '../vendor/three.module.min.js';
-import { Figure } from './menagerie.js?v=17';
+import { Figure } from './menagerie.js?v=25';
 import { garland } from './nightlights.js?v=13';
-import { da,tunnel,bridge,landHeight,roadPoint,streetPlan } from './land.js?v=17';
+import { da,tunnel,bridge,landHeight,roadPoint,streetPlan } from './land.js?v=25';
 import { rounded } from './streets.js?v=17';
 
 const {hypot}=Math;
@@ -78,7 +78,7 @@ function streetLights(park,night){
     let side=1;
     for(let i=8;i<edges.length-2;i++){
       const center=edges[i](0,0);
-      if(junctions.some(([x,z])=>hypot(x-center[0],z-center[2])<10))continue;
+      if(junctions.some(([x,z])=>hypot(x-center[0],z-center[2])<13))continue;
       const base=edges[i](side*4.39,0);
       if(nearRoad(base[0],base[2],.28))continue;
       if(post(base,center,false)){i+=14;side*=-1;}
@@ -103,51 +103,115 @@ function streetLights(park,night){
   pools.name='Street light pools';park.add(pools);
 }
 
-export function avenues(park,night){
-  streetLights(park,night);
-  const group=new T.Group();group.name='Park avenues';park.add(group);
-  for(const [k,path] of streets.entries()){
-    const points=sample(path),edges=lanes(points,!k);
-    const last=edges.length-1;
-    // Flare both kerbs into a tangent at each intersection. Independent
-    // widths keep the short junctions from overlapping in the middle.
-    const length=[0];
-    for(let i=1;i<=last;i++)length.push(length[i-1]+hypot(points[i][0]-points[i-1][0],points[i][1]-points[i-1][1]));
-    const r=Math.min(8.6,(length[last]-9)*.46);
-    const flare=(i)=>{
-      if(k<6)return 0;
-      const d=Math.min(length[i]-3.35,length[last]-length[i]-3.92);
-      if(d>=r)return 0;
-      return r-Math.sqrt(Math.max(0,r*r-(r-Math.max(0,d))**2));
-    };
-    const edge=(i,w,h)=>edges[i](w+Math.sign(w)*Math.max(0,(Math.abs(w)-2.44)/1.22)*flare(i),h);
-    const f=new Figure(group);
+// Find the two ends of each kerb return on the sampled road edges. Trim
+// only the markings on the side with an entrance. The opposite verge
+// stays continuous, including on bends and at four-way crossings.
+function streetSurfaces(group){
+  const roads=streets.map((path,k)=>{
+    const points=sample(path),edges=lanes(points,!k),length=[0];
+    for(let i=1;i<points.length;i++){
+      const [x,z]=points[i-1];
+      length.push(length[i-1]+hypot(x-points[i][0],z-points[i][1]));
+    }
+    return {edges,points,length,skip:{1:new Set(),'-1':new Set()}};
+  });
+  const joints=new Figure(group),asphalt=0x666e76,white=0xfff9e3;
+  const nearest=(points,x,z)=>{
+    let best=Infinity,index=0;
+    for(let i=0;i<points.length;i++){
+      const d=(points[i][0]-x)**2+(points[i][1]-z)**2;
+      if(d<best){index=i;best=d;}
+    }
+    return index;
+  };
+  const line=(f,a,b,c,d)=>{
+    f.tri(white,a,b,c);f.tri(white,c,b,d);
+  };
+  function mouth(k,end,main){
+    const {points,edges,length,skip}=roads[k],last=edges.length-1;
+    const [x,z]=points[end?last:0],coast=main==null;
+    const skew=end&&(k===1||k===2||k===4);
+    const reach=Math.min(coast?11.6:skew?(k===2?17:12):9.5,length[last]*.46);
+    const start=length.findIndex(v=>v>=(end?length[last]-reach:reach));
+    const [sx,sz]=points[start],ux=sx-x,uz=sz-z;
+    const target=roads[main],count=coast?512:target.points.length-1;
+    const wrap=i=>(i+count)%count;
+    const centre=coast?gates[k-6][0]:nearest(target.points,x,z);
+    const mainEdge=(i,w,h)=>coast?roadPoint(i*da,-w,h):target.edges[wrap(i)](w,h);
+    const [px,,pz]=mainEdge(centre,0,0),[nx,,nz]=mainEdge(centre,1,0);
+    const bank=coast?1:Math.sign((nx-px)*ux+(nz-pz)*uz)||1;
+    const [tx,,tz]=mainEdge(centre+1,0,0);
+    const cuts=[];
+    for(const side of [-1,1]){
+      for(let i=end?start+1:1;i<=(end?last:start);i++)skip[side].add(i);
+      const [ex,,ez]=edges[start](side,0);
+      const dir=Math.sign((ex-sx)*(tx-px)+(ez-sz)*(tz-pz))||1;
+      let at=centre;
+      if(coast)at+=dir*5;
+      else while(Math.abs(at-centre)<count/2){
+        const [a,,b]=mainEdge(at,0,0);
+        if(hypot(a-x,b-z)>(skew?reach:9.2))break;
+        at+=dir;
+      }
+      cuts.push(at);
+      // Cubic tangents follow the branch and receiving pavement. Use the
+      // exact same curve for the white stripe and its asphalt shoulder.
+      function curve(w,h){
+        const a=edges[start](side*w,h),b=edges[start+(end?1:-1)](side*w,h);
+        const d=mainEdge(at,bank*(coast?4.52+(w-3.24)*1.62:w),h);
+        const c=mainEdge(at-dir,bank*(coast?4.52+(w-3.24)*1.62:w),h);
+        const tangent=(p,q)=>{
+          const scale=.394*hypot(a[0]-d[0],a[2]-d[2])/hypot(q[0]-p[0],q[2]-p[2]);
+          for(const i of [0,2])q[i]=p[i]+(q[i]-p[i])*scale;
+        };
+        tangent(a,b);tangent(d,c);
+        return j=>{
+          const t=j/20,s=1-t;
+          const bez=i=>s*s*s*a[i]+3*s*t*(s*b[i]+t*c[i])+t*t*t*d[i];
+          const u=bez(0),v=bez(2);
+          return [u,landHeight(u,v)+h,v];
+        };
+      }
+      const edge=curve(3.66,.078),l=curve(3.18,.101),r=curve(3.30,.101);
+      const hub=[x,landHeight(x,z)+.078,z];
+      // Complete both shoulders to the centrelines, even on skew junctions.
+      joints.tri(asphalt,hub,edges[start](0,.078),edge(0));
+      for(let j=1;j<=20;j++){
+        joints.tri(asphalt,hub,edge(j-1),edge(j));
+        line(joints,l(j-1),r(j-1),l(j),r(j));
+      }
+      joints.tri(asphalt,hub,edge(20),mainEdge(at,0,.078));
+    }
+    if(!coast)for(let i=Math.min(...cuts);i<Math.max(...cuts);i++)target.skip[bank].add(wrap(i)+1);
+  }
+  for(let k=1;k<roads.length;k++){
+    mouth(k,false,k===3||k===4?1:k===5?2:0);
+    mouth(k,true,k<6?0:null);
+  }
+  joints.finish().children.at(-1).userData.pavement=true;
+  for(const [k,{points,edges,length,skip}] of roads.entries()){
+    const f=new Figure(group),h=.055+k*.0014;
     for(let i=1;i<edges.length;i++){
-      const band=(c,l,r,h)=>{
-        const a=edge(i-1,l,h),b=edge(i-1,r,h),u=edge(i,l,h),v=edge(i,r,h);
+      const band=(c,l,r,y)=>{
+        const a=edges[i-1](l,y),b=edges[i-1](r,y),u=edges[i](l,y),v=edges[i](r,y);
         f.tri(c,a,b,u);f.tri(c,u,b,v);
       };
+      for(let n=-3;n<3;n++)band(asphalt,n*1.22,(n+1)*1.22,h);
+      for(const s of [-1,1])if(!skip[s].has(i))band(white,s*3.18,s*3.30,.101);
       const [x,z]=points[i],d=Math.min(...junctions.map(([u,v])=>hypot(x-u,z-v)));
-      const h=k<6?.059+k*.002:.071;
-      for(let n=-3;n<3;n++)band(0x666e76,n*1.22,(n+1)*1.22,h);
-      if(k>=6){
-        const end=length[last]-length[i];
-        if(length[i]>3.9&&end>4.7)for(const s of [-1,1]){
-          const p=edges[i-1](s*(3.29+flare(i-1)),h+.026),q=edges[i](s*(3.29+flare(i)),h+.026);
-          const a=edges[i-1](s*(3.16+flare(i-1)),h+.026),b=edges[i](s*(3.16+flare(i)),h+.026);
-          f.tri(0xfff9e3,p,a,q);f.tri(0xfff9e3,q,a,b);
-        }
-        if(Math.min(length[i],end)>6&&Math.floor(length[i]/2)%2===0)band(0xfff9db,-.088,.088,h+.026);
-        continue;
-      }
-      if(d<4.7)continue;
-      if((i%6)<3)band(0xfff9db,-.088,.088,h+.033);
-      const mouth=gates.some(([,a,b])=>hypot(x-a,z-b)<12);
-      if(!mouth)for(const s of [-1,1])band(0xfff8da,s*3.19,s*3.29,h+.027);
-      if(!mouth&&d>5.7&&d<7.5)for(let j=-4;j<=4;j++)band(0xfffdee,j*.65-.19,j*.65+.19,h+.036);
+      if(d<5.4||(k>=6&&length.at(-1)-length[i]<6))continue;
+      if(k<6&&d>10.2&&d<12.2&&![1,-1].some(s=>skip[s].has(i))&&!gates.some(([,a,b])=>hypot(x-a,z-b)<14)){
+        for(let j=-4;j<=4;j++)band(white,j*.65-.19,j*.65+.19,.102);
+      }else if(d>8&&length[i]%5.1<2.64)band(white,-.088,.088,.10);
     }
     f.finish().children.at(-1).userData.pavement=true;
   }
+}
+
+export function avenues(park,night){
+  streetLights(park,night);
+  const group=new T.Group();group.name='Park avenues';park.add(group);
+  streetSurfaces(group);
   // Traffic follows long through routes. The express service uses both
   // the market street and the coast between the east and south exits.
   const lane=(path,side)=>lanes(sample(path),true).slice(0,-1).map(at=>new T.Vector3(...at(side,.094)));

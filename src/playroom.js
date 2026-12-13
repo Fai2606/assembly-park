@@ -1,6 +1,6 @@
 import * as T from '../vendor/three.module.min.js';
-import { Figure } from './menagerie.js?v=17';
-import { lawn } from './land.js?v=17';
+import { Figure } from './menagerie.js?v=25';
+import { lawn } from './land.js?v=25';
 import { garland } from './nightlights.js?v=13';
 
 const {sin,cos,abs,PI}=Math;
@@ -156,12 +156,23 @@ export function playroom(g,f,animations){
     m.finish().children[0].userData.airborne=true;
     panel.userData.movingDoor=true;doors.push(panel);
   }
+  const update=ballPool(g,8.49,3.39,6,-2.48);
+  animations.push((time,dt,v)=>{
+    const d=Math.hypot(v.x-223,v.z-37);
+    doors.forEach((panel,i)=>panel.position.x=(i?1:-1)*(1.23+2.37*(1-smoothstep(d,3,7))));
+    const x=v.z-37,z=226-v.x;
+    const inside=abs(v.y-deck)<1.88&&abs(x)<9.2&&abs(z+2.48)<4;
+    update(dt,x,z,inside);
+  });
+}
+
+export function ballPool(g,width,depth,y,z0=0){
   const bumper=new Figure(g);
   for(let j=0;j<48;j++){
     const at=k=>{
       const a=k*PI/24;
       const round=v=>Math.sign(v)*Math.sqrt(abs(v));
-      return [8.49*round(sin(a)),6.115,-2.48+3.39*round(cos(a))];
+      return [width*round(sin(a)),y+.115,z0+depth*round(cos(a))];
     };
     bumper.rod([blue,aqua,white,rose,gold,white][j%6],at(j),at(j+1),.169,.169,9);
   }
@@ -169,9 +180,9 @@ export function playroom(g,f,animations){
   // Balls keep their positions between visits. A local contact grid lets
   // a nudge travel through the pile without checking every possible pair.
   const balls=[];
-  for(let j=0;j<11;j++)for(let i=0;i<28;i++){
-    const x=i*.568-7.8+j%2*.28,z=-5.18+j*.525;
-    if((x/8.14)**4+((z+2.51)/3.02)**4>1)continue;
+  for(let j=0;j<Math.floor((depth-.38)*2/.525);j++)for(let i=0;i<Math.floor((width-.4)*2/.568);i++){
+    const x=i*.568-width+.69+j%2*.28,z=z0-depth+.69+j*.525;
+    if((x/(width-.35))**4+((z-z0)/(depth-.37))**4>1)continue;
     balls.push({x:x+.048*sin(i*2.7+j),z:z+.056*cos(i*7-j*2.2),
       vx:0,vz:0,size:.263+.029*cos(i*2+j*3.82)});
   }
@@ -183,21 +194,24 @@ export function playroom(g,f,animations){
   });
   g.add(batch);
   batch.frustumCulled=false;
-  const cells=new Int16Array(32*16),next=new Int16Array(balls.length);
+  const cells=new Int16Array(32*24),next=new Int16Array(balls.length);
   const neighbours=[-33,-32,-31,-1,0,1,31,32,33];
-  function simulate(step,x,z,inside){
+  function nudge(a,x,z,step){
+    const dx=a.x-x,dz=a.z-z,d=Math.hypot(dx,dz);
+    if(d>=.54+a.size)return;
+    const impulse=Math.min(5,42*(.54+a.size-d))*Math.min(1,step*28)/Math.max(.01,d);
+    a.vx+=dx*impulse;a.vz+=dz*impulse;
+  }
+  function simulate(step,x,z,inside,players){
     cells.fill(-1);
     const drag=Math.exp(-4.3*step);
     for(let i=0;i<balls.length;i++){
-      const a=balls[i],dx=a.x-x,dz=a.z-z;
-      const d=Math.hypot(dx,dz);
-      if(inside&&d<.54+a.size){
-        const impulse=Math.min(5,42*(.54+a.size-d))*Math.min(1,step*28)/Math.max(.01,d);
-        a.vx+=dx*impulse;a.vz+=dz*impulse;
-      }
+      const a=balls[i];
+      if(inside)nudge(a,x,z,step);
+      if(players)for(const p of players)if(p.y<.53)nudge(a,p.x,p.z,step);
       a.vx*=drag;a.vz*=drag;
       a.x+=a.vx*step;a.z+=a.vz*step;
-      const cell=16+Math.floor(a.x/.64)+32*(8+Math.floor((a.z+2.48)/.64));
+      const cell=16+Math.floor(a.x/.64)+32*(12+Math.floor((a.z-z0)/.64));
       for(const offset of neighbours)for(let j=cells[cell+offset];j>=0;j=next[j]){
         const b=balls[j],u=a.x-b.x,v=a.z-b.z,r=a.size+b.size;
         if(u*u+v*v>=r*r)continue;
@@ -212,15 +226,15 @@ export function playroom(g,f,animations){
     // The bumper is a rounded rectangle with a fourth-power profile.
     let moving=false;
     for(const b of balls){
-      const rx=8.49-.17-b.size,rz=3.39-.17-b.size;
-      const u=b.x/rx,v=(b.z+2.48)/rz,d=u**4+v**4;
+      const rx=width-.17-b.size,rz=depth-.17-b.size;
+      const u=b.x/rx,v=(b.z-z0)/rz,d=u**4+v**4;
       if(d>1){
         const a=u**3/rx,c=v**3/rz;
         const n=Math.hypot(a,c),nx=a/n,nz=c/n;
         const hit=1.46*Math.max(0,b.vx*nx+b.vz*nz);
         b.vx-=nx*hit;b.vz-=nz*hit;
         const k=d**(-.25);
-        b.x*=k;b.z=(b.z+2.48)*k-2.48;
+        b.x*=k;b.z=(b.z-z0)*k+z0;
       }
       if(b.vx*b.vx+b.vz*b.vz<.0009)b.vx=b.vz=0;
       else moving=true;
@@ -228,19 +242,15 @@ export function playroom(g,f,animations){
     return moving;
   }
   let active=true,previousX,previousZ;
-  animations.push((time,dt,v)=>{
-    const d=Math.hypot(v.x-223,v.z-37);
-    doors.forEach((panel,i)=>panel.position.x=(i?1:-1)*(1.23+2.37*(1-smoothstep(d,3,7))));
-    const x=v.z-37,z=226-v.x;
-    const inside=abs(v.y-deck)<1.88&&abs(x)<9.2&&abs(z+2.48)<4;
-    if(!active&&(!inside||x===previousX&&z===previousZ))return;
+  return (dt,x,z,inside,players)=>{
+    if(!players&&!active&&(!inside||x===previousX&&z===previousZ))return;
     previousX=x;previousZ=z;
     const steps=Math.max(1,Math.ceil(dt*90));
-    for(let j=0;j<steps;j++)active=simulate(dt/steps,x,z,inside);
+    for(let j=0;j<steps;j++)active=simulate(dt/steps,x,z,inside,players);
     balls.forEach((b,i)=>{
-      dummy.position.set(b.x,6.01+b.size,b.z);
+      dummy.position.set(b.x,y+.01+b.size,b.z);
       dummy.scale.setScalar(b.size);dummy.updateMatrix();batch.setMatrixAt(i,dummy.matrix);
     });
     batch.instanceMatrix.needsUpdate=true;
-  });
+  };
 }

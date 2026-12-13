@@ -1,8 +1,9 @@
-import { gates,nearRoad } from './avenues.js?v=17';
+import { gates,nearRoad } from './avenues.js?v=25';
 import { garland } from './nightlights.js?v=13';
 import * as T from '../vendor/three.module.min.js';
-import { Figure } from './menagerie.js?v=17';
-import { da,segments,roadPoint,hillRoof,bridge,tunnel,lawn,groundAt } from './land.js?v=17';
+import { Figure } from './menagerie.js?v=25';
+import { controlRoom } from './control-room.js?v=25';
+import { da,segments,roadPoint,hillRoof,bridge,tunnel,lawn,groundAt } from './land.js?v=25';
 
 const {sin,cos,PI}=Math;
 const white=0xfffbed,sea=0x197c88,steel=0x395577,brass=0xffb840,red=0xf26041;
@@ -148,13 +149,11 @@ export function skyline(park,x,z,kind,size,angle=0){
       f.rod(red,[1.54*sin(a),18,1.54*cos(a)],[4*sin(a),30,4*cos(a)],.68,1);
     }
     disk(0,1.4,31,sea);disk(25,2.5,.66,brass);
-    disk(28,3,3,white,11);disk(31,11,.68,red);disk(31.68,8,2.8,glass,10);
-    for(let i=0;i<24;i++) {
-      const a=i*PI/12;
-      f.rod(mint,[8*sin(a),31.6,8*cos(a)],[10*sin(a),34.5,10*cos(a)],.12);
-    }
-    disk(34.48,11.7,.46,white);disk(34.94,10,2.2,brass,3.5);
-    disk(37,3.5,1,white,1);disk(38,.33,10,red,.085);disk(44,1.12,.9,white);disk(48,.56,.83,brass,.15);
+    disk(28,3,3,white,11);disk(31,11,.68,red);
+    const y=35.94;
+    disk(y,11.7,.46,white);disk(y+.46,10,2.2,0xe62d42,3.5);
+    disk(y+2.66,3.5,1,white,1);disk(y+3.66,.33,10,red,.085);
+    disk(y+9.66,1.12,.9,white);disk(y+13.66,.56,.83,brass,.15);
   } else if(kind===1){
     // Setbacks, fluted ribs, lantern and spire.
     for(const [level,w,h] of [[0,16,14],[14,12.6,13],[27,9.4,12],[39,6.1,6],[45,3,4]]){
@@ -194,7 +193,7 @@ export function waterfront(park) {
   causeway(park);
   // The lookout at the bridge is a landmark for approaching drivers.
   const [x,,z]=at(411,-23,0);
-  skyline(park,x,z,0,1.16);
+  const tower=skyline(park,x,z,0,1.16);
   // Clusters of cypress and umbrella pines trace the changing elevation.
   for(const [j,side] of [[46,-25],[108,-21],[121,-26],[157,-11],[210,-11],[254,-24],[278,-10],[340,7.5],[373,-8],[461,-9],[146,-21]]){
     for(let n=0;n<7;n++){
@@ -228,4 +227,5 @@ export function waterfront(park) {
       f.finish();
     }
   }
+  return controlRoom(tower);
 }

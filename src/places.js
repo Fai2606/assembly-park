@@ -1,8 +1,9 @@
 import * as T from '../vendor/three.module.min.js';
-import { Figure } from './menagerie.js?v=17';
-import { flightDeck } from './base.js?v=17';
-import { grotto } from './grotto.js?v=17';
-import { lawn, groundAt, pool } from './land.js?v=17';
+import { Figure } from './menagerie.js?v=25';
+import { ballPool } from './playroom.js?v=25';
+import { flightDeck } from './base.js?v=25';
+import { grotto } from './grotto.js?v=25';
+import { lawn, groundAt, pool } from './land.js?v=25';
 import { lake } from './track.js?v=13';
 
 const {sin,cos,PI}=Math;
@@ -50,6 +51,108 @@ function glyph(f,x,y,z,r,k){
   }else{
     line(-.4,-.31,-.4,.57);line(.4,-.31,.4,.57);line(0,0,0,.72);
   }
+}
+function littleSphinx(room,index){
+  const model=group(room,'Little sphinx',0,0,0),m=new Figure(model);
+  const stripe=index?teal:lapis;
+  m.outline(stone,[[-.678,.085,.383,.293],[-.512,.069,.482,.504],[.06,.116,.483,.426],[.395,.074,.534,.395]],.44);
+  for(const s of sides){
+    m.block(limestone,s*.221,.201,-.423,.256,.368,.465,.48);
+    m.block(limestone,s*.169,.11,.439,.223,.206,.617,.39);
+    for(let i=-1;i<=1;i++)m.block(stone,s*.169+i*.066,.082,.746,.064,.141,.119,.43);
+  }
+  m.rod(ochre,[0,.278,-.605],[.306,.153,-.787],.049,.023);
+  m.form(stripe,0,.389,.225,Array.from({length:10},(_,j)=>{
+    const r=j/9;
+    return [r*.636,.793-.545*r*r,.32+.107*sin(r*PI),.038*r,0,j%2?stripe:gold];
+  }),.38);
+  m.form(limestone,0,.526,.391,[[0,.223,.244],[.148,.337,.29],[.346,.333,.307],[.429,.251,.226]],.42);
+  m.block(stone,0,.724,.543,.061,.133,.065,.33);
+  m.box(granite,0,.628,.538,.117,.014,.015);
+  m.rod(stripe,[0,.354,.483],[0,.562,.50],.048,.06,8);
+  m.block(gold,0,.946,.513,.082,.123,.091,.32);
+  for(const s of sides)m.block(lapis,s*.089,.789,.548,.066,.025,.022,.34);
+  m.finish().children[0].userData.airborne=true;
+  return model;
+}
+function tumblingCourt(g,dynamic,animations){
+  const z0=-15.65,room=group(g,'Sphinx play court',0,.071,z0);
+  dynamic.add(room);
+  const shell=group(g,'Court entrance',0,.071,z0);
+  const rail=new Figure(shell),trim=new Figure(shell);
+  rail.box(lapis,0,2.87,5.86,9.95,5.94,.16);
+  rail.box(teal,0,5.78,0,10,.16,11.86);
+  for(const s of sides){
+    rail.box(lapis,s*4.829,2.87,.06,.17,5.94,11.89);
+    rail.box(stone,s*3.955,2.93,-6.02,3.49,6.16,1.14);
+    for(let j=0;j<4;j++){
+      rail.box(teal,s*4.69,2.74,-4.56+3.1*j,.16,5.6,.28);
+      trim.box(gold,s*4.596,2.74,-4.56+3.1*j,.06,4.93,.11);
+    }
+    rail.box(lapis,s*2.42,2.18,-6.69,.61,4.4,.45);
+    for(let j=0;j<4;j++)glyph(rail,s*2.42,.61+.93*j,-6.935,.59,j);
+    for(let j=0;j<6;j++)trim.box(j%2?gold:light,s*2.083,.41+.52*j,-6.69,.082,.255,.414);
+    for(let j=0;j<4;j++)rail.block(j%2?gold:teal,s*(1.15+.747*j),3.37-.12*j,5.69,.686,1.2-.23*j,.18);
+  }
+  rail.box(stone,0,5.07,-6.04,7.4,2.12,1.12);
+  rail.box(lapis,0,4.18,-6.7,6.04,.68,.52);
+  rail.box(ochre,0,4.59,-6.75,6.31,.18,.58);
+  trim.rod(gold,[0,4.19,-6.94],[0,4.19,-7.08],.358,.32,16);
+  for(let j=0;j<12;j++){
+    const a=j*PI/6;
+    trim.rod(j%2?light:gold,[.84*sin(a),3.2+.84*cos(a),5.673],
+      [1.03*sin(a),3.2+1.03*cos(a),5.673],.057,.024,6);
+  }
+  trim.rod(gold,[0,3.2,5.77],[0,3.2,5.625],.69,.67,24);
+  finish(rail);finish(trim,lamp,true);
+  const play=ballPool(room,4.39,4.91,0);
+  const runners=[0,1].map(i=>({
+    model:littleSphinx(room,i),p:new T.Vector3(),v:new T.Vector3(),cool:0,flight:0,spin:0,angle:i*2.18
+  }));
+  const positions=runners.map(r=>r.p);
+  animations.push((t,dt,visitor,distance,passenger,cat)=>{
+    const x=visitor.x-pool.x,z=visitor.z-pool.z-z0;
+    room.visible=Math.abs(x)<25&&Math.abs(z)<31;
+    if(!room.visible)return;
+    const inside=cat&&Math.abs(cat.y-lawn)<1.24&&Math.abs(x)<5&&Math.abs(z)<5.92;
+    for(const [i,r] of runners.entries()){
+      const {model,p,v}=r;
+      r.angle+=dt*(1.35+.34*sin(2*t+i*PI));
+      const tx=2.91*sin(r.angle),tz=3.42*cos(r.angle);
+      if(!r.ready){p.set(tx,0,tz);r.ready=true;}
+      const dx=p.x-x,dz=p.z-z,d=Math.hypot(dx,dz);
+      r.cool-=dt;
+      if(inside&&d<.96&&r.cool<=0&&p.y<.35){
+        const a=Math.atan2(dx,dz);
+        v.set(6.8*sin(a),8.21,6.8*cos(a));
+        r.flight=1;r.cool=1.52;r.spin=0;
+      }
+      if(r.flight){
+        const steps=Math.max(1,Math.ceil(dt*90)),h=dt/steps;
+        for(let j=0;j<steps;j++){
+          v.y-=20*h;
+          p.addScaledVector(v,h);
+          for(const axis of ['x','z']){
+            const limit=axis==='x'?3.7:4.34;
+            if(Math.abs(p[axis])>limit){
+              p[axis]=Math.sign(p[axis])*limit;v[axis]*=-.63;
+            }
+          }
+          if(p.y<0){
+            p.y=0;v.multiplyScalar(.47);v.y*=-.65;
+            if(++r.flight>2){r.flight=0;break;}
+          }
+        }
+        r.spin=Math.min(2*PI,r.spin+dt*7.72);
+        model.rotation.set(0,Math.atan2(v.x,v.z),r.spin,'YXZ');
+      }else{
+        p.x=T.MathUtils.damp(p.x,tx,6,dt);p.z=T.MathUtils.damp(p.z,tz,6,dt);
+        model.rotation.set(.06*sin(t*9+i),Math.atan2(tx-p.x,tz-p.z),.07*cos(t*7+i),'YXZ');
+      }
+      model.position.copy(p);model.position.y+=.058+.107*Math.abs(sin(8.5*t+i));
+    }
+    play(dt,x,z,inside,positions);
+  });
 }
 function sphinx(park,dynamic,animations){
   const g=group(park,'Sphinx',pool.x,lawn,pool.z),f=new Figure(g);
@@ -106,8 +209,10 @@ function sphinx(park,dynamic,animations){
     [7.6,13.1,9.31],[10.06,13.12,8.92],[12.4,12.86,9.76],
     [14.8,12.09,9.46],[16.11,10.21,8.51]],.35);
   for(const s of sides){
-    f.block(stone,6.7*s,23.18,12.51,1.82,4.3,2.24,.48);
-    f.rod(ochre,[6.77*s,21.61,13.44],[6.77*s,21.61,14.03],.72,.58,10);
+    // Keep the temple and the earring in front of the striped headdress.
+    f.form(stone,6.21*s,21.41,13.78,[[0,1.07,1.42],[.41,1.65,1.94],
+      [2.85,1.99,2.18],[3.65,1.71,1.95],[3.94,1.07,1.48]],.46);
+    f.rod(ochre,[6.42*s,21.76,14.31],[6.42*s,21.76,14.99],.63,.51,14);
     // A level lid over an uncarved stone eye, with no pinched inner brow.
     f.form(stone,s*2.99,24.08,15.77,[[0,2.04,.84],[.46,3.53,1.28],[1.41,3.69,1.26],[1.62,3.31,1.13]],.46);
     f.form(limestone,s*2.99,24.43,16.24,[[0,2.13,.37],[.31,2.95,.79],[1.17,2.8,.87]],.52);
@@ -132,8 +237,8 @@ function sphinx(park,dynamic,animations){
   }
   f.finish();
   grotto(g,dynamic,animations);
+  tumblingCourt(g,dynamic,animations);
 }
-// A little capstone keeper. His hands clear the rim before he leans over it.
 function cyclops(g,seat,dynamic) {
   const keeper=group(g,'Capstone keeper',0,seat,0);
   dynamic.add(keeper);
@@ -156,7 +261,8 @@ function cyclops(g,seat,dynamic) {
     bib.rod(j%2?blue:gold,[x*1.06,.27,z*1.06],[x*.77,1.75,z*.77],.337,.258);
   }
   bib.finish();
-  const head=group(keeper,'Cyclops',0,4.46,.1);
+  const head=group(keeper,'Cyclops',0,4.05,.1);
+  head.scale.setScalar(.86);
   oval(head,jade,0,0,0,3.07,3,2.57);
   oval(head,jade,0,-1.35,.48,2.41,1.84,2.03);
   const details=new Figure(head);
@@ -180,7 +286,8 @@ function cyclops(g,seat,dynamic) {
   }
   details.finish();
   // The lids blink independently of the jaw, horn and head turn.
-  const eye=group(head,'Golden eye',0,.42,2.12);
+  const eye=group(head,'Golden eye',0,.42,2.26);
+  eye.scale.set(.9,.9,.53);
   oval(eye,shade,0,.04,-.16,2,1.79,.99);
   oval(eye,ivory,0,0,0,1.8,1.61,1);
   const pupil=group(eye,'Gaze',0,0,0);

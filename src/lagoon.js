@@ -1,9 +1,9 @@
 import * as T from '../vendor/three.module.min.js';
 import { lake, clearanceAt } from './track.js?v=13';
-import { coast, shorePoint, ribbon, margin, segments, strata } from './land.js?v=17';
-import { buildReef, oceanLife, escape } from './reef.js?v=24';
-import { otters } from './otters.js?v=17';
-import { Figure,bearRig,polarCoat,swimRing } from './menagerie.js?v=24';
+import { coast, shorePoint, ribbon, margin, segments, strata } from './land.js?v=25';
+import { buildReef, oceanLife, escape } from './reef.js?v=25';
+import { otters } from './otters.js?v=25';
+import { Figure,bearRig,polarCoat,swimRing } from './menagerie.js?v=25';
 
 const {sin,cos,PI,atan2}=Math, tau=PI*2;
 const vec=(...p)=>new T.Vector3(...p);
@@ -158,10 +158,10 @@ function floatingBear(parent){
   const {neck,arms,legs}=bearRig(float,-1.205,coat,trim,ball);
   swimRing(float,.947,.947,.332,0xe8364e);
   let ox=0,oz=0;
-  return (t,dt,p)=>{
+  return (t,dt,p,bird)=>{
     const x=72+4.23*sin(.157*t),z=22.7+1.65*cos(.214*t);
     const dx=x-p.x,dz=z-p.z,d=Math.hypot(dx,dz);
-    const push=Math.max(0,5.7-Math.hypot(d,p.y-lake.level))/Math.max(d,.1);
+    const push=bird?0:Math.max(0,5.7-Math.hypot(d,p.y-lake.level))/Math.max(d,.1);
     ox=T.MathUtils.damp(ox,push*dx,2.2,dt);
     oz=T.MathUtils.damp(oz,push*dz,2.2,dt);
     float.position.set(x+ox,lake.level+.085+.091*sin(2.2*t),z+oz);
@@ -199,8 +199,9 @@ function snout(head,color,profile){
 }
 
 function nessie(parent,merge) {
-  const beast=add(parent,new T.Group(),62,lake.level-3.89,-8);
+  const beast=add(parent,new T.Group(),67,lake.level-3.89,-5);
   beast.name='Nessie';
+  beast.rotation.y=.94;
   const jade=mat(0x279e82);
   beast.add(lakeSerpent());
   const head=add(beast,new T.Group(),0,20,8);
@@ -209,11 +210,17 @@ function nessie(parent,merge) {
   snout(head,0x31ac89,[[-1.72,0,0,0],[-1.39,.11,1.16,1.17],[-.43,.22,1.79,1.77],
     [.62,.24,1.89,1.81],[1.49,.14,1.75,1.59],[2.6,-.24,1.42,1.11],
     [3.98,-.32,1.216,.917],[4.55,-.37,.795,.701],[4.82,-.4,0,0]]);
-  snout(head,0xffdf92,[[.26,-1.03,0,0],[1.12,-1.16,1,.432],[2.14,-1.22,1.324,.41],
+  // Hinge the lower jaw behind the cheek. Both lips turn with the head.
+  const jaw=add(head,new T.Group(),0,-1,.89),chin=add(jaw,new T.Group(),0,1,-.89);
+  jaw.name='Yawning jaw';
+  snout(chin,0xffdf92,[[.26,-1.03,0,0],[1.12,-1.16,1,.432],[2.14,-1.22,1.324,.41],
     [3.82,-1.21,1.144,.378],[4.51,-1.14,.786,.28],[4.76,-1.067,0,0]]);
-  const dot=new T.SphereGeometry(1,14,10),black=mat(0x192e30);
+  const dot=new T.SphereGeometry(1,14,10),black=mat(0x192e30),eyes=[];
+  const mouth=mat(0x6a2733);
+  const inside=shape(chin,dot,mouth,[0,-.976,2.83],[1.09,.198,1.715]);
+  const tongue=shape(chin,dot,mat(0xeb8086),[0,-.837,3.28],[.762,.135,1.092]);
   for(const s of [-1,1]){
-    shape(head,dot,black,[s*1.733,.56,1.25],[.142,.211,.213]);
+    eyes.push(shape(head,dot,black,[s*1.733,.56,1.25],[.142,.211,.213]));
     shape(head,dot,black,[s*.652,.387,4.16],[.112,.094,.151]);
     for(const front of [true,false]){
       // Put the socket inside the ribs so the blade stays attached as it turns.
@@ -238,7 +245,14 @@ function nessie(parent,merge) {
       const dip=.29+(front?.48:.35)*sin(a);
       joint.rotation.set(.12-.46*sin(a-.36),s*sweep,-s*dip,'YZX');
     }
+    const phase=(t+20.4)%29;
+    const open=T.MathUtils.smoothstep(phase,0,1.43)*(1-T.MathUtils.smoothstep(phase,2.33,3.68));
+    const stretch=T.MathUtils.smoothstep(phase,0,1.91)*(1-T.MathUtils.smoothstep(phase,2.37,4.26));
+    jaw.rotation.x=.51*open;
+    inside.visible=tongue.visible=open>.03;
+    for(const eye of eyes)eye.scale.y=.211*(1-.91*stretch);
     watch(dt,visitor,.23+.119*cos(t*.91),.25+.44*sin(t*.72),.067*sin(t));
+    head.rotation.x-=.324*stretch;
   };
 }
 
@@ -279,10 +293,11 @@ function manta(root,x,y,z,size,phase) {
     f.finish();wings.push({wing,s});
   }
   m.finish();ray.scale.setScalar(size);
-  return (t,dt,p)=>{
+  return (t,dt,p,clearWhales)=>{
     const a=t*.26+phase;
     ray.position.set(x+7*cos(a),y+1.3*sin(a*2.4),z+5*sin(a));
     escape(ray.position,off,p,11,dt,3*phase);ray.position.add(off);
+    clearWhales(ray.position,y,4*size,1.84*size);
     ray.rotation.set(-.06*cos(a),Math.atan2(-7*sin(a),5*cos(a)),.135,'YXZ');
     for(const {wing,s} of wings)wing.rotation.z=s*.446*sin(t*1.74+phase);
   };
@@ -301,11 +316,12 @@ function jelly(root,x,y,z,size,k){
   }
   m.finish();
   const off=vec();
-  return (t,dt,p)=>{
+  return (t,dt,p,clearWhales)=>{
     const a=t*1.65+k;
     pod.scale.set(size*(1+.123*cos(a)),size*(1-.13*cos(a)),size*(1+.123*cos(a)));
     pod.position.set(x+.8*cos(a*.29),y+1.38*sin(a*.5),z+.86*sin(a*.52));
     escape(pod.position,off,p,6,dt,k);pod.position.add(off);
+    clearWhales(pod.position,y,size*1.82,size*3.95);
     pod.rotation.z=.12*sin(a*.48);
   };
 }
@@ -544,7 +560,7 @@ export function buildLagoon(scene,merge) {
   // Concentrate the reef in outcrops, leaving lanes of uninterrupted sand.
   const beds=[],patches=[];
   function clear(px,pz){
-    return margin(px,pz,false)<-14&&Math.hypot(px-89,pz+31)>29&&
+    return margin(px,pz,false)<-14&&Math.hypot(px-89,pz+31)>38&&
       !(Math.abs(px-23)<26&&pz>-36&&pz<25)&&Math.hypot(px-127,pz-72)>31;
   }
   for(const [a,b] of [[56,26],[85,29],[-18,55],[70,-62],[174,-50],[129,10],
@@ -602,7 +618,7 @@ export function buildLagoon(scene,merge) {
   }
   merge(habitat);
   const sites=buildReef(root);
-  const moveLife=oceanLife(root);
+  const {moveLife,clearWhales}=oceanLife(root);
   const swim=swimmer(root),monster=nessie(root,merge),raft=otters(root),bear=floatingBear(root);
   const drifters=[
     manta(root,88,-42,-8,1.79,0),
@@ -637,7 +653,7 @@ export function buildLagoon(scene,merge) {
       return [61+169*r*cos(a),-19-i*19%33,177*r*sin(a),a+1.4];
     })
   ].entries()){
-    if(clearanceAt(cx,cy,cz)<10 || (Math.hypot(cx-89,cz+31)<31 && cy<-31)
+    if(clearanceAt(cx,cy,cz)<10 || (Math.hypot(cx-89,cz+31)<42 && cy<-31)
         || (Math.abs(cx-23)<25 && Math.abs(cz+11)<20 && cy<-30))continue;
     const batch=batches[k%4];
     for(let i=0;i<10;i++){
@@ -653,13 +669,13 @@ export function buildLagoon(scene,merge) {
   root.add(bubbles);
   const bubble=new T.Object3D();
   return {root,sites,night:water.uniforms.night,dive(blend,tint){water.uniforms.depth.value=blend;mist.value.copy(tint);},
-    update(t,dt,visitor,sub) {
+    update(t,dt,visitor,sub,bird) {
       sway(t);
       swim(t,dt,visitor);monster(t,dt,visitor);
       const intruder=sub??visitor;
-      raft(t,dt,intruder);bear(t,dt,intruder);
+      raft(t,dt,intruder);bear(t,dt,intruder,bird);
       moveLife(t,dt,intruder);
-      for(const drift of drifters)drift(t,dt,intruder);
+      for(const drift of drifters)drift(t,dt,intruder,clearWhales);
       for(const {batch,index,k,i,off,angle,x,y,z} of schools){
         const a=t*.63+k+i*.071;
         const yaw=angle+PI*.5*(1-cos(a));
@@ -667,6 +683,7 @@ export function buildLagoon(scene,merge) {
           z+cos(angle)*4*sin(a)-sin(angle)*1.6*cos(a));
         escape(base,off,intruder,10.8,dt,i+k);
         pose.position.copy(base).add(off);
+        clearWhales(pose.position,y,1.52,1.1);
         const turn=Math.min(1,off.length()*.48);
         pose.rotation.set(-.07*cos(a*2)-off.y*.092,
           yaw+atan2(sin(atan2(off.x,off.z)-yaw),cos(atan2(off.x,off.z)-yaw))*turn+.14*cos(4*t+i),0,'YXZ');

@@ -1,17 +1,18 @@
 import { mergeGeometries } from '../vendor/BufferGeometryUtils.js';
 import { lakeFireworks } from './fireworks.js?v=19';
-import { airship } from './airship.js?v=17';
-import { pool } from './land.js?v=17';
+import { airship } from './airship.js?v=25';
+import { observatory } from './observatory.js?v=25';
+import { pool } from './land.js?v=25';
 import { garland,lightShow } from './nightlights.js?v=13';
-import { parkTime,windowLight } from './daylight.js?v=24';
+import { parkTime,windowLight } from './daylight.js?v=25';
 import { makeSplash } from './splash.js?v=13';
 import * as T from '../vendor/three.module.min.js';
 import { clearanceAt, frameAt, jump, lake, loopRun, trackLength, tunnels } from './track.js?v=13';
-import { createExplorers } from './explore.js?v=24';
-import { seatCats } from './kittens.js?v=24';
-import { buildLagoon } from './lagoon.js?v=24';
-import { loadScenery, paintedRamp } from './scenery.js?v=13';
-import { buildParade, mergeStaticScenery } from './parade.js?v=24';
+import { createExplorers } from './explore.js?v=25';
+import { seatCats } from './kittens.js?v=25';
+import { buildLagoon } from './lagoon.js?v=25';
+import { loadScenery, paintedRamp } from './scenery.js?v=25';
+import { buildParade, mergeStaticScenery } from './parade.js?v=25';
 
 const { PI, sin, cos } = Math;
 const TAU = PI * 2;
@@ -327,7 +328,7 @@ function makeTrack(scene, batch) {
       const p=point.clone().addScaledVector(right,sign*1.208).addScaledVector(up,.15);
       string.push([p.x,p.y,p.z,i*.092]);
     });
-    garland(scene,string,sign>0?[0xffdc54,0xff5971,0xffefac]:[0x2aded9,0x56baff,0xb3fff1],3.51,2.2);
+    garland(scene,string,sign>0?[0xffdc54,0xff5971,0xffefac]:[0x2aded9,0x56baff,0xb3fff1],3.01,2.2);
   }
   const sampledRail = (side, below, radius, surface) => {
     const points = frames.map(({ point, right, up }) => point.clone().addScaledVector(right, side).addScaledVector(up, below));
@@ -426,7 +427,9 @@ function createTunnel(scene, batch, tunnel, dark) {
     specular:0x405e83,shininess:31,side:T.DoubleSide});
   const glass=new T.MeshPhongMaterial({color:0x94deff,specular:0xbde5ff,
     shininess:44,transparent:true,opacity:.24,depthWrite:false,side:T.DoubleSide});
-  const tunnelMats=[enamel,glass];
+  const yellow=enamel.clone();
+  yellow.color.set(0xffe34b);
+  const tunnelMats=[enamel,yellow,glass];
   const lights=[.18,.62].map(t=>[Math.round(t*slices),Math.round((t+.2)*slices)]);
   const panelVertices = [];
   const uv = [];
@@ -473,14 +476,15 @@ function createTunnel(scene, batch, tunnel, dark) {
     }
   }
   const geometry = new T.BufferGeometry();
-  // The clear roof panels use the exact same edges as the enamel.
-  // Keep both materials in the collision mesh, with just two draw calls.
-  const glazing=[];
+  // Four yellow bands between blue ends, measured along the track.
+  // Share the same mesh boundaries and normals across stripes and windows.
+  const stripes=[[],[]],glazing=[];
   for(let slice=0;slice<slices;slice++){
     const pane=lights.some(([a,b])=>slice>=a&&slice<b);
+    const stripe=stripes[Math.floor((slice+.5)*9/slices)%2];
     for(let facet=0;facet<panelCount;facet++){
       const a=slice*(panelCount+1)+facet,b=a+panelCount+1;
-      const faces=pane&&facet>=3&&facet<13?glazing:indices;
+      const faces=pane&&facet>=3&&facet<13?glazing:stripe;
       faces.push(a,b,a+1,b,b+1,a+1);
     }
   }
@@ -490,9 +494,10 @@ function createTunnel(scene, batch, tunnel, dark) {
     for(const side of [3,13])for(let i=a;i<b;i++)
       strut(batch,rings[i][side],rings[i+1][side],.14,materials.white);
   }
-  geometry.addGroup(0,indices.length,0);
-  geometry.addGroup(indices.length,glazing.length,1);
-  indices.push(...glazing);
+  for(const [materialIndex,faces] of [...stripes,glazing].entries()){
+    geometry.addGroup(indices.length,faces.length,materialIndex);
+    indices.push(...faces);
+  }
   geometry.setAttribute('position', new T.Float32BufferAttribute(panelVertices, 3));
   geometry.setAttribute('uv', new T.Float32BufferAttribute(uv, 2));
   geometry.setIndex(indices);
@@ -650,32 +655,29 @@ function makeStation(scene) {
 
 const paintedSphere = new T.SphereGeometry(1, 48, 32);
 
-function stripedSphere(scene, paint, position, size, index, tilt, ringed) {
+function paintedBall(scene, paint, position, size, index, tilt) {
   const unit = new T.Group();
   unit.position.copy(position);
   unit.rotation.set(tilt * .65, index * .54, tilt);
-  unit.name='Striped planet';
+  unit.name=index===2?'Checker ball':'Striped planet';
   unit.scale.setScalar(size*.86);
   scene.add(unit);
   const shell = mesh(unit, paintedSphere, paint[index % paint.length], v(0, 0, 0));
-  if (ringed) {
-    ring(unit, 1.28, .065, index % 2 ? materials.iron : materials.glass, v(0, 0, 0), [1.04, -.27, .31]);
-  }
   return { unit, shell };
 }
 
 function populateAir(scene, assets, random) {
   const floats = [];
   const spheres = [
-    [-39, 58, 19, 5.5, 2, -.32, true], [43, 72, -21, 4.2, 1, -.31, false],
-    [48, 71, -101, 6.2, 3, .47, false], [81, 37, -117, 5.2, 0, .55, false],
-    [169, 62, -42, 4.1, 2, -.68, true],
-    [118, 54, 64, 4.6, 3, -.28, true],
-    [-34, 36, 77, 4.2, 0, .41, false],
+    [-39, 58, 19, 5.5, 2, -.32], [43, 72, -21, 4.2, 1, -.31],
+    [48, 71, -101, 6.2, 3, .47], [81, 37, -117, 5.2, 0, .55],
+    [169, 62, -42, 4.1, 2, -.68],
+    [118, 54, 64, 4.6, 3, -.28],
+    [-34, 36, 77, 4.2, 0, .41],
   ];
-  for (const [x, y, z, size, color, tilt, ringed] of spheres) {
-    if (clearanceAt(x, y, z) < size * (ringed ? 1.38 : 1) + 3.5) continue;
-    const { unit, shell } = stripedSphere(scene, assets.paint, v(x, y, z), size, color, tilt, ringed);
+  for (const [x, y, z, size, color, tilt] of spheres) {
+    if (clearanceAt(x, y, z) < size + 3.5) continue;
+    const { unit, shell } = paintedBall(scene, assets.paint, v(x, y, z), size, color, tilt);
     floats.push({ object: unit, shell, y, angle: tilt, amplitude: .48 + random() * .70, period: 7 + random() * 6, phase: random() * TAU });
   }
   horizonClouds(scene, random);
@@ -785,8 +787,11 @@ export async function buildWorld(boardRide) {
   const overviewBounds = new T.Box3().setFromObject(park ?? scene);
   scene.attach(terrace);
   overviewBounds.union(new T.Box3().setFromObject(lagoon.root));
-  const explore = createExplorers(scene,terrain,document.getElementById('roam'),boardRide);
+  const zeppelin=airship(park);
+  terrain.observatory=observatory(scene);
+  const explore = createExplorers(scene,terrain,document.getElementById('roam'),boardRide,zeppelin);
   terrain.addReef(lagoon.sites);
+  terrain.addReef(lagoon.root.getObjectByName('Nessie'),true);
   const trainSplash=makeSplash(scene,true),carSplash=makeSplash(scene);
   const wheelSeat = scene.getObjectByName('Wheel camera');
   const cart = makeCart(scene, materials.sulfur, materials.blue);
@@ -799,10 +804,9 @@ export async function buildWorld(boardRide) {
   const daylight = scene.fog.color.clone();
   const cyan = new T.Color(0x55d7d4),deepSea=new T.Color(0x2587ac);
   const seawater = new T.Color();
-  const flyShip=airship(park);
   const show=lightShow(scene,illumination);
   const tickClock=parkTime(scene,lights,daylight,lagoon.night,illumination);
-  tickClock();
+  terrain.observatory.update(tickClock());
   const graded = new Set();
   scene.traverse(node => {
     const materials = Array.isArray(node.material) ? node.material : [node.material];
@@ -874,19 +878,19 @@ export async function buildWorld(boardRide) {
       lagoon.dive(blend,seawater);
     },
     update(frame, time, dt, distance = 0, mode = 'toy',step=dt) {
-      flyShip(time);
-      tickClock();
+      zeppelin.update(time);
+      terrain.observatory.update(tickClock());
       if(lights.sky.night.value<.68)nightStart=null;
       else nightStart??=time;
       const nightAge=nightStart===null?-1:time-nightStart;
       fireworks(nightAge,lights.sky.night.value);
       const phase=nightAge<6?-1:((nightAge-6)%60)/1.27;
       lights.sky.meteor.value=phase;
-      lights.meteor.visible=phase>=0&&phase<1;
+      lights.meteor.visible=phase>=0&&phase<1&&terrain.observatory.active!=='shower';
       const car=explore.carPosition;
       trainSplash(frame.point,dt,mode==='onboard'?frame:null);
       carSplash(car,dt);
-      traffic.update(dt,car,mode==='fly'||explore.landed?explore.birdPosition:null,mode==='cat'?explore.cat.position:null);
+      traffic.update(dt,car,explore.blocksTraffic?explore.birdPosition:null,mode==='cat'?explore.cat.position:null);
       cart.position.copy(frame.point);
       frameMatrix(cart.quaternion, frame);
       for (const [index, car] of trailing.entries()) {
@@ -904,7 +908,8 @@ export async function buildWorld(boardRide) {
       else if(mode==='wheel') wheelSeat.getWorldPosition(visitor);
       animateParade(time,dt,visitor,distance,passenger,step,car,mode==='cat'?explore.cat.position:null,mode);
       show(time);
-      lagoon.update(time,dt,visitor,explore.diving ? explore.carPosition : null);
+      lagoon.update(time,dt,visitor,explore.diving ? explore.carPosition : null,mode==='fly');
+      explore.syncPerch();
       for (const { object, shell, y, angle, amplitude, period, phase } of floats) {
         const motion = time * TAU / period + phase;
         object.position.y = y + sin(motion) * amplitude;

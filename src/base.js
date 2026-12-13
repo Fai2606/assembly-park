@@ -1,5 +1,5 @@
 import * as T from '../vendor/three.module.min.js';
-import { Figure } from './menagerie.js?v=17';
+import { Figure } from './menagerie.js?v=25';
 
 const {PI,sin,cos}=Math;
 const deep=0x14293d,slate=0x244657,teal=0x30706e,frost=0xd8e8db,pearl=0xfff4d4,
@@ -144,12 +144,120 @@ function instruments(room,i){
   bake(f,soft,true);bake(led,lit);
 }
 
+// The lift replaces the aft console. Its well is open all the way through
+// the ceiling, with the same sill at both landings.
+function laboratory(room,parent){
+  const deck=7.42,front=-4.56,z=-6.65;
+  const walls=new Figure(room),trim=new Figure(room);
+  for(const s of [-1,1]){
+    walls.box(deep,s*5.625,deck-.22,-6.905,7.25,.44,4.69);
+    walls.box(slate,s*2.1,6.93,-6.95,.2,13.86,4.78);
+    for(const v of [-8.91,-4.66]){
+      walls.box(frost,s*1.91,6.93,v,.15,13.86,.19);
+      trim.box(aqua,s*1.91,6.93,v+.106,.076,13.86,.036);
+    }
+    for(let i=0;i<15;i++)trim.box(i%5?aqua:honey,s*1.985,.4+i*.884,-6.61,.05,.069,2.92);
+  }
+  walls.box(deep,0,deck-.22,2.345,18.5,.44,13.81);
+  walls.box(deep,0,6.94,-9.27,4.4,13.88,.17);
+  for(const [y,sign] of [[.09,1],[deck,-1]]){
+    for(const s of [-1,1])for(let i=0;i<2;i++){
+      const h=y+2.68+.54*i;
+      trim.rod(i?honey:aqua,[s*.62,h,-9.154],[0,h+.35*sign,-9.154],.074);
+      trim.rod(aqua,[s*.52,y+.023,front+.91+i*.43],[0,y+.023,front+.59+i*.43],.04);
+    }
+  }
+  const platform=part(room,0,.09,z);
+  platform.name='Observatory lift';
+  const plate=new Figure(platform),inlay=new Figure(platform);
+  plate.box(teal,0,-.14,0,3.96,.28,4.14);
+  plate.rod(slate,[0,0,0],[0,.012,0],1.738,1.738,32);
+  hoop(inlay,aqua,1.665,.012,.036);hoop(inlay,honey,1.47,.012,.019);
+  for(let i=0;i<12;i++){
+    const a=i*PI/6;
+    inlay.rod(pearl,[1.16*sin(a),.016,1.16*cos(a)],[1.31*sin(a),.016,1.31*cos(a)],.033);
+  }
+  bake(plate);bake(inlay,lit);
+  parent.userData.lift={
+    x:parent.position.x,z:parent.position.z+z,centerZ:parent.position.z,
+    lower:parent.position.y+.09,upper:parent.position.y+deck,
+    setHeight(y){platform.position.y=y-parent.position.y;},
+    contains(x,z){return Math.abs(x-parent.position.x)<2&&z>parent.position.z-9.19&&z<parent.position.z+front;}
+  };
+  // A wraparound star field and illuminated ribs frame the specimen gallery.
+  const lab=part(room,0,deck,0);
+  lab.name='Xenobiology lab';
+  walls.box(deep,0,14.01,0,18.5,.36,18.5);
+  for(let i=0;i<4;i++){
+    const a=i*PI/2,x=sin(a),v=cos(a);
+    const across=i%2===1;
+    const panel=(f,c,u,y,r,w,h,d)=>f.box(c,x*r+v*u,deck+y,v*r-x*u,across?d:w,h,across?w:d);
+    for(const s of [-1,1]){
+      const width=i===2?7.22:9.25;
+      panel(walls,deep,s*(9.25-width/2),3.25,9.14,width,6.5,.22);
+      for(const h of [.32,5.9]){
+        panel(walls,teal,s*(9.25-width/2),h,8.87,width,.67,.39);
+        panel(trim,aqua,s*(9.25-width/2),h,8.662,width,.08,.046);
+      }
+      for(const u of [2.43,5.49,8.55])panel(walls,slate,s*u,3.12,8.91,.14,5.23,.3);
+    }
+    for(let j=0;j<88;j++){
+      const u=8.9*sin(j*7.133+a),y=3.12+2.27*cos(j*2.237+a);
+      if(i===2&&Math.abs(u)<2.24)continue;
+      const r=j%7?.043:.095;
+      panel(trim,j%4?0x9bdded:pearl,u,y,8.99,r,r,.034);
+    }
+    for(const s of [-1,1])panel(trim,aqua,3.14*s,6.34,2.73,.15,.052,4.98);
+  }
+  bake(walls,soft,true);bake(trim,lit);
+  // Different suspended marine organisms in three transparent culture tanks.
+  const cases=new Figure(lab),bulbs=new Figure(lab),life=[];
+  const glass=new T.MeshPhongMaterial({color:0x79e9ee,opacity:.16,transparent:true,depthWrite:false,shininess:82});
+  for(const [k,x,z,r,h,tint] of [[0,0,3.6,1.95,4.78,0x76ffe1],[1,-5.72,.83,1.17,3.52,0xff8fa9],[2,5.72,.83,1.17,3.52,0xffec78]]){
+    for(const y of [0,h+.64]){
+      cases.rod(slate,[x,y,z],[x,y+.58,z],r+.33,r+.19,28);
+      cases.rod(frost,[x,y+.39,z],[x,y+.51,z],r+.25,r+.24,28);
+      bulbs.rod(tint,[x,y+.2,z],[x,y+.27,z],r+.3,r+.29,28);
+    }
+    const tank=new T.Mesh(new T.CylinderGeometry(r,r,h+.06,28,1,true),glass);
+    tank.position.set(x,.61+h/2,z);lab.add(tank);
+    // The low plinth and frame are solid. Glass also stops the camera.
+    tank.userData.solidGlass=true;
+    for(const s of [-1,1])cases.rod(teal,[x+s*r,.56,z],[x+s*r,h+.66,z],.092);
+    const specimen=part(lab,x,0,z),jelly=new Figure(specimen);
+    specimen.scale.setScalar(r*.56);
+    let bottom=-.062;
+    for(const [y,v,b,c] of [[.04,.98,1,tint],[.17,1,.93,pearl],[.25,.93,.83,tint],[.57,.83,.59,tint],[.79,.59,.26,tint],[.88,.26,.02,pearl]]){
+      jelly.rod(c,[0,bottom,0],[0,y,0],v,b,18);
+      bottom=y;
+    }
+    for(let j=0;j<10;j++){
+      const a=j*PI/5;
+      let from=[.8*sin(a),0,.8*cos(a)];
+      for(let i=1;i<=6;i++){
+        const d=.79-.056*i+.13*sin(i*1.46+a),to=[d*sin(a),-i*(.206+.067*sin(a*3)),d*cos(a)];
+        jelly.rod(j%2?tint:pearl,from,to,.066-i*.006,.06-i*.006,6);from=to;
+      }
+    }
+    bake(jelly,lit);
+    life.push(t=>{
+      specimen.position.y=h*.59+.29*sin(t*1.27+k*2);
+      specimen.rotation.y=t*(k===1?-.38:.26);
+      specimen.scale.y=r*(.56+.047*sin(t*2.54+k*4));
+    });
+  }
+  bake(cases,soft,true);bake(bulbs,lit);
+  const scientist=pilot(lab,-1);
+  return (t,x,z)=>{for(const drift of life)drift(t);scientist(t,x,z);};
+}
+
 export function flightDeck(parent,dynamic,animations){
   const room=part(parent);room.name='Orbital observatory';dynamic.add(room);
-  for(let i=1;i<8;i++)instruments(room,i);
+  for(let i=1;i<8;i++)if(i!==4)instruments(room,i);
+  const lab=laboratory(room,parent);
   const base=new Figure(room),lights=new Figure(room);
-  base.box(deep,0,7.2,0,18.5,.44,18.5);
   for(let j=0;j<8;j++){
+    if(j===4)continue;
     const a=j*PI/4;
     base.rod(slate,[2.41*sin(a),6.81,2.41*cos(a)],[8.42*sin(a),6.81,8.42*cos(a)],.21);
   }
@@ -159,7 +267,7 @@ export function flightDeck(parent,dynamic,animations){
     base.rod(c,[0,y,0],[0,y+h,0],r,u,36);
   }
   for(const [r,y,c] of [[2.54,.088,aqua],[2.72,.09,teal],[2.157,1.612,honey],[1.68,1.813,aqua],
-    [1.28,1.814,aqua],[2.43,6.535,aqua],[1.18,6.539,pearl],[5.41,6.52,0x75c4c1]])hoop(lights,c,r,y);
+    [1.28,1.814,aqua],[2.43,6.535,aqua],[1.18,6.539,pearl]])hoop(lights,c,r,y);
   for(let j=0;j<48;j++){
     const a=j*PI/24,x=sin(a),z=cos(a);
     lights.rod(j%6?teal:honey,[x*2.92,.092,z*2.92],[x*3.17,.092,z*3.17],.034);
@@ -189,6 +297,7 @@ export function flightDeck(parent,dynamic,animations){
     const x=visitor.x-parent.position.x,z=visitor.z-parent.position.z;
     room.visible=Math.abs(x)<22&&Math.abs(z)<38;
     if(!room.visible)return;
+    lab(t,x,z);
     globe.rotation.set(.125,t*.157,-.321,'YXZ');
     globe.position.y=3.97+.136*sin(t*1.36);
     moons.rotation.y=t*.93;

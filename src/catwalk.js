@@ -1,5 +1,5 @@
 import * as T from '../vendor/three.module.min.js';
-import { lawn } from './land.js?v=17';
+import { lawn } from './land.js?v=25';
 
 const {sin,cos,abs,hypot,atan2}=Math;
 // Project each storefront into its own coordinates. Positive depth points

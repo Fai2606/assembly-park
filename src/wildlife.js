@@ -1,6 +1,6 @@
 import * as T from '../vendor/three.module.min.js';
-import { nearRoad } from './avenues.js?v=17';
-import { margin,roadOffset } from './land.js?v=17';
+import { nearRoad } from './avenues.js?v=25';
+import { margin,roadOffset } from './land.js?v=25';
 
 const {sin,cos,PI,hypot}=Math;
 const up=new T.Vector3(0,1,0),tau=2*PI;
@@ -8,7 +8,7 @@ const up=new T.Vector3(0,1,0),tau=2*PI;
 // Measure without the world yaw, contact shadows, or the car's antenna.
 // Grazers use mobile body colliders. Keep the static triangle map for
 // the taller exhibits and articulated figures that stay on their stands.
-export function wildlife(park,dynamic,shadow,liftedCows=[]) {
+export function wildlife(park,dynamic,shadow,liftedCows=[],plants=[]) {
   const small=[],jumpers=[],walkers=[],zebras=[];
   const bounds=new T.Box3(),local=new T.Box3(),inverse=new T.Matrix4(),matrix=new T.Matrix4();
   const normal=new T.Vector3(),turn=new T.Quaternion(),next=new T.Vector3();
@@ -218,6 +218,10 @@ export function wildlife(park,dynamic,shadow,liftedCows=[]) {
     const {g,size}=a,from=g.position;
     const reach=size*(run?3.45:1.47+.54*cos(a.phase));
     const yaw=g.rotation.y+(run?0:1.09*sin(++a.trips*2.4+a.phase));
+    // The visitor can brush through leaves. Grazers allow space to turn
+    // their whole body before committing to the outward and return path.
+    const room=(a.length+a.width)*size+.32;
+    const beds=plants.filter(b=>(from.x-b.x)**2+(from.z-b.z)**2<(reach+room+b.size)**2);
     let best=0,dir=yaw;
     for(const offset of [0,.41,-.41,.87,-.87,1.44,-1.44,2.1,-2.1,PI]){
       const angle=yaw+offset;
@@ -226,6 +230,7 @@ export function wildlife(park,dynamic,shadow,liftedCows=[]) {
         const x=from.x+sin(angle)*i,z=from.z+cos(angle)*i;
         const floor=terrain.groundAt(x,z);
         if(floor===null||nearRoad(x,z,size*1.3)||margin(x,z,true)<size||margin(x,z,false)>-size*1.5||
+          beds.some(b=>(x-b.x)**2+(z-b.z)**2<(room+b.size)**2)||
           terrain.blocked(x,floor+size,z,size*.86,true)||
           walkers.some(b=>b!==a&&(
             hypot(b.g.position.x-x,b.g.position.z-z)<(b.size+size)*1.04||
@@ -315,9 +320,11 @@ export function wildlife(park,dynamic,shadow,liftedCows=[]) {
   // actually cuts the line home. Use the same terrain triangles as the car.
   function routeHome(a){
     const {home,g,h,r}=a,start=g.position;
+    const beds=plants.filter(b=>Math.hypot(b.x-home.x,b.z-home.z)<48+b.size);
     const pass=(x,z)=>{
       const y=terrain.groundAt(x,z);
       return y!==null&&margin(x,z,true)>r&&margin(x,z,false)<-r&&
+        !beds.some(b=>(x-b.x)**2+(z-b.z)**2<(r+b.size+.24)**2)&&
         !terrain.blocked(x,y+Math.max(h,.54),z,r*.81,true,null,false);
     };
     const clear=p=>{

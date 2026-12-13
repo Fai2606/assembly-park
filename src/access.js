@@ -1,8 +1,8 @@
 import * as T from '../vendor/three.module.min.js';
-import { Figure } from './menagerie.js?v=17';
+import { Figure } from './menagerie.js?v=25';
 import { garland } from './nightlights.js?v=13';
 import { treeSpiral } from './track.js?v=13';
-import { lawn } from './land.js?v=17';
+import { lawn } from './land.js?v=25';
 
 const {sin,cos,PI}=Math;
 const navy=0x304968, gold=0xf1b13e, cream=0xffefca, teal=0x228581, red=0xcc5143;

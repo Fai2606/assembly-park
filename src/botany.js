@@ -1,8 +1,9 @@
 import * as T from '../vendor/three.module.min.js';
-import { Figure } from './menagerie.js?v=17';
-import { groundAt,margin } from './land.js?v=17';
+import { mergeGeometries } from '../vendor/BufferGeometryUtils.js';
+import { Figure } from './menagerie.js?v=25';
+import { groundAt,margin } from './land.js?v=25';
 import { clearanceAt } from './track.js?v=13';
-import { nearRoad } from './avenues.js?v=17';
+import { nearRoad } from './avenues.js?v=25';
 
 const {PI,sin,cos}=Math;
 const greens=[0x1e7755,0x44a456,0x91c044,0x0d825e],blue=[0x428e81,0x67b5a1,0x276b65];
@@ -187,7 +188,7 @@ export function orchard(tree,r,seed){
     for(let j=0;j<4;j++){
       const b=a+(j-1.5)*.91;
       const u=x+.92*s*sin(b),v=y-.24*s+.18*s*sin(seed+i+j*7),w=z+.92*s*cos(b);
-      for(const dir of [-1,1]){
+      if(kind!==1&&kind!==2)for(const dir of [-1,1]){
         const p=[u,v,w],q=[u+.29*sin(b+dir),v+.14,w+.29*cos(b+dir)];
         const tip=[u+.46*sin(b+dir*.54),v+.27,w+.46*cos(b+dir*.54)];
         foliage.tri(palette[3],p,q,tip);
@@ -245,4 +246,130 @@ export function plantGarden(park,reserved,planted,supports){
   for(let j=0;j<24;j++)grow(4,72+47*sin(j*1.6),6+43*cos(j*1.6),.65+.22*(j%4),j);
   for(const [x,z] of [[-49,40],[130,76],[59,89],[22,102],[163,-26],[162,81],[111,14],[-41,-32],[69,-60],[2,19]])
     grow(2,x,z,1.13,x*.21);
+}
+
+// Each tuft has its own release time and flight path. The stem and rosette
+// stay rooted while the seeds float away, even if the visitor changes view.
+export function dandelions(park,spawn,reserved,planted,supports,night){
+  const garden=new T.Group();
+  garden.name='Dandelion meadow';
+  park.add(garden);
+  const plants=new Figure(garden),beds=[],up=new T.Vector3(0,1,0);
+  const seeds=[],point=new T.Vector3();
+  function plant(x,z){
+    const y=groundAt(x,z);
+    if(y==null||margin(x,z,true)<1.6||nearRoad(x,z,1.65)||
+       Math.hypot((x+32)/78,(z+105)/65)<1)return;
+    point.set(x,y+.64,z);
+    if(reserved.some(box=>box.distanceToPoint(point)<1.28)||
+       planted.some(p=>Math.hypot(p.x-x,p.z-z)<p.size+1.34)||
+       supports.some(p=>Math.hypot(p.x-x,p.z-z)<2)||
+       beds.some(p=>Math.hypot(p.x-x,p.z-z)<8))return;
+    const bed={x,y,z,first:seeds.length,inside:false,released:null};
+    const angle=x*1.7+z;
+    for(let j=0;j<3;j++){
+      const a=angle+j*2.4,bx=x+.54*sin(a),bz=z+.54*cos(a);
+      const by=groundAt(bx,bz),size=1+.19*sin(a*1.73);
+      if(by==null)continue;
+      const root=[bx,by-.02,bz];
+      for(let k=0;k<6;k++)
+        blade(plants,root,a+k*1.047,.62*size,.14+.09*sin(a+k),.09,.105,greens[k%3]);
+      const elbow=[bx+.09*sin(a),by+.64*size,bz+.09*cos(a)];
+      const tip=[bx+.28*sin(a),by+1.24*size,bz+.28*cos(a)];
+      plants.rod(0x619843,root,elbow,.037,.029,6);
+      plants.rod(0x8abb49,elbow,tip,.029,.023,6);
+      plants.rod(0xd1c449,tip,[tip[0],tip[1]+.066,tip[2]],.055,.077,7);
+      for(let k=0;k<22;k++){
+        const t=k*2.39996+a,h=1-2*(k+.5)/22,r=Math.sqrt(1-h*h);
+        const dir=new T.Vector3(r*cos(t),h,r*sin(t));
+        seeds.push({
+          origin:new T.Vector3(...tip).addScaledVector(dir,.218*size),
+          tilt:new T.Quaternion().setFromUnitVectors(up,dir),
+          size:.098*size,angle:t,delay:j*.13+.19*(1-h),
+          drift:.72+.41*cos(5*t),life:4.9+1.16*sin(3*t)
+        });
+      }
+    }
+    bed.end=seeds.length;
+    beds.push(bed);
+    planted.push({x,z,size:1.36});
+  }
+  // A clump beside the first lake path, then loose groups across open turf.
+  const {x,z,a}=spawn;
+  for(const side of [-1,1])
+    plant(x+sin(a)*10.8+side*cos(a)*1.17,z-cos(a)*10.8+side*sin(a)*1.17);
+  for(let i=0;i<640&&beds.length<48;i++){
+    const r=165*Math.sqrt((i*.618034)%1),u=i*1.937;
+    plant(61+r*cos(u),1+r*sin(u));
+  }
+  plants.finish();
+  const tuft=mergeGeometries([new T.IcosahedronGeometry(1),
+    new T.CylinderGeometry(.079,.036,2.22,3,1,true).translate(0,-1.11,0).toNonIndexed()]);
+  const fluff=new T.MeshLambertMaterial({color:0xfffbed,emissive:0xffefad,emissiveIntensity:0});
+  const puffs=new T.InstancedMesh(tuft,fluff,seeds.length);
+  fluff.userData.afterDark=.48;
+  puffs.userData.airborne=true;
+  puffs.instanceMatrix.setUsage(T.DynamicDrawUsage);
+  // Share the moving seed transforms with a soft, camera-facing night halo.
+  const halos=new T.InstancedMesh(new T.PlaneGeometry(1,1),new T.ShaderMaterial({
+    transparent:true,depthWrite:false,blending:T.AdditiveBlending,uniforms:{night},
+    vertexShader:`
+      varying vec2 offset;
+      void main(){
+        vec4 centre=modelViewMatrix*instanceMatrix[3];
+        offset=position.xy*2.;
+        centre.xy+=offset*length(instanceMatrix[0].xyz)*3.5;
+        gl_Position=projectionMatrix*centre;
+      }`,
+    fragmentShader:`
+      varying vec2 offset;
+      uniform float night;
+      void main(){
+        float glow=pow(max(0.,1.-dot(offset,offset)),3.);
+        gl_FragColor=vec4(1.,.88,.48,.09*night*glow);
+      }`
+  }),seeds.length);
+  halos.instanceMatrix=puffs.instanceMatrix;
+  halos.frustumCulled=puffs.frustumCulled=false;
+  garden.add(puffs,halos);
+  const pose=new T.Object3D(),upright=new T.Quaternion();
+  const {smoothstep}=T.MathUtils;
+  function place(bed,age,motion){
+    for(let i=bed.first;i<bed.end;i++){
+      const seed=seeds[i],{angle,life,origin,delay}=seed;
+      pose.position.copy(origin);
+      pose.quaternion.copy(seed.tilt);
+      let scale=seed.size;
+      if(age!=null&&age<20){
+        const t=Math.max(0,age-delay),s=1-Math.exp(-1.6*t);
+        scale*=1-smoothstep(t,life-1.27,life);
+        if(motion){
+          pose.position.x+=s*seed.drift*cos(angle)+.36*t+.24*(sin(angle+t*2)-sin(angle));
+          pose.position.z+=s*seed.drift*sin(angle)+.29*(cos(angle+t*1.65)-cos(angle));
+          pose.position.y+=s*(.38+.22*sin(angle))+t*(.94+.3*sin(angle*7));
+          pose.quaternion.slerp(upright,s);
+        }
+      }else if(age!=null)scale*=smoothstep(age-delay,20,20.95);
+      pose.scale.setScalar(scale);
+      pose.updateMatrix();
+      puffs.setMatrixAt(i,pose.matrix);
+    }
+    puffs.instanceMatrix.needsUpdate=true;
+  }
+  for(const bed of beds)place(bed,null,false);
+  return (walker,driving,motion,now=performance.now()*.001)=>{
+    halos.visible=night.value>.001;
+    for(const bed of beds){
+      const close=walker&&Math.abs(walker.y-bed.y)<2.8&&
+        (walker.x-bed.x)**2+(walker.z-bed.z)**2<(driving?3.15:2.27)**2;
+      if(close&&!bed.inside&&bed.released==null)bed.released=now;
+      bed.inside=close;
+      if(bed.released==null)continue;
+      const age=now-bed.released;
+      if(age>=21.6)bed.released=null;
+      const bare=age>=7&&age<20;
+      if(!bare||!bed.bare)place(bed,bed.released==null?null:age,motion);
+      bed.bare=bare;
+    }
+  };
 }
