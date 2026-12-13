@@ -218,8 +218,8 @@ export function createCat(scene,terrain,car){
     const following=route.active;
     const target=route.next();
     if(following&&!target)speed=0;
-    if(target||joystick||aim!==null){
-      const diff=angle(yaw,target?.heading??joystick?.heading??aim);
+    if(target||aim!==null){
+      const diff=angle(yaw,target?.heading??aim);
       yaw+=clamp(target?damp(0,diff,17,dt):diff,-dt*7.7,dt*7.7);
       turn=0;
       if(aim!==null&&abs(diff)<.01)aim=null;
@@ -229,7 +229,7 @@ export function createCat(scene,terrain,car){
         const aligned=1-T.MathUtils.smoothstep(abs(diff),.045,.29);
         const braking=Math.sqrt(target.distance/(pace*.083));
         speed=min(speed+dt*pace/.13,pace*aligned,pace*braking);
-      }else speed=joystick&&abs(diff)<.15?pace*joystick.force:0;
+      }else speed=0;
     }
     const dashing=!!dash;
     let run=0;
@@ -242,9 +242,10 @@ export function createCat(scene,terrain,car){
       speed=0;
     }else if(back>0){
       run=-min(back,pace*.83*dt);back+=run;speed=0;
-    }else if(!target&&!joystick&&aim===null)speed=damp(speed,pedal*pace,air?3.6:swimming?6.5:pedal?13:25,dt);
-    turn=damp(turn,pivot||pedal&&!run?steer:0,17,dt);
-    yaw+=dt*turn*(swimming?1.96:2.86)*(pivot?1:clamp(speed/2,0,1));
+    }else if(joystick)speed=damp(speed,joystick.force*pace,16,dt);
+    else if(!target&&aim===null)speed=damp(speed,pedal*pace,air?3.6:swimming?6.5:pedal?13:25,dt);
+    turn=damp(turn,joystick ? joystick.steer*.58 : pivot||pedal&&!run?steer:0,17,dt);
+    yaw+=dt*turn*(swimming?1.96:2.86)*(pivot||joystick?1:clamp(speed/2,0,1));
     const length=target?min(target.distance,speed*dt):run+speed*dt;
     const dx=sin(yaw)*length,dz=-cos(yaw)*length;
     const x=p.x,z=p.z;
@@ -392,13 +393,18 @@ export function createCat(scene,terrain,car){
     mark.rotation.x=-PI/2;mark.position.y=floor(p.x,p.z)-p.y+.027;
     mark.scale.set(.29,.50,1);mark.material.opacity=.21/(1+max(0,-mark.position.y));
     // No attraction tracking. Only player steering changes the camera bearing.
-    if(!joystick&&!looking)bearing+=angle(bearing,yaw)*(1-Math.exp(-14*dt));
+    if(!looking)bearing+=angle(bearing,yaw)*(1-Math.exp(-(joystick?8:14)*dt));
+    // The eye can tilt freely. Walking brings the path back into view and
+    // keeps the chase camera level even when the cat climbs a steep bank.
+    const walking=joystick && !looking && (joystick.steer || joystick.force);
+    if(walking)tilt=damp(tilt,.055,8,dt);
+    const cameraLean=walking?clamp(lean,-.28,.28):lean;
     dx=sin(bearing);dz=-cos(bearing);
     eyeY=damp(eyeY,p.y,air?7:16,dt);
     // Include the extra follow distance in the wall probe.
     const full=4.2+lag;
     let reach=full;
-    const eye=max(eyeY+2.09+tilt*3.7-lean*.89,swimming?surface(p.x,p.z)+1.74:-Infinity);
+    const eye=max(eyeY+2.09+tilt*3.7-cameraLean*.89,swimming?surface(p.x,p.z)+1.74:-Infinity);
     for(let d=.46;d<full+.23;d+=.23){
       const sample=min(d,full);
       const x=p.x-sample*dx,z=p.z-sample*dz,y=lerp(p.y+.85,eye,sample/full);
@@ -424,8 +430,9 @@ export function createCat(scene,terrain,car){
     camera.up.set(0,1,0);
     const focus=arm/4.2;
     // Leave space between the entrance marquees and the top controls.
-    const horizon=eyeY+1.21+lean*.89-tilt*2.19;
-    camera.lookAt(p.x+dx*(1.58*focus+.77*close),lerp(p.y+.7,horizon,focus),p.z+dz*(1.58*focus+.77*close));
+    const horizon=eyeY+1.21+cameraLean*.89-tilt*2.19;
+    const targetY=lerp(p.y+.7,horizon,focus);
+    camera.lookAt(p.x+dx*(1.58*focus+.77*close),walking?min(camera.position.y-.12*distance,targetY):targetY,p.z+dz*(1.58*focus+.77*close));
   }
   return {position:p,change,visit,update,
     get gliding(){return kite.active;},
@@ -472,13 +479,13 @@ export function createCat(scene,terrain,car){
     get looking(){return kite.active||looking;},
     get kiteSteering(){return kite.flying;},
     reverseView(){faceView();cancel();speed=0;aim=yaw+PI;tilt=0;},
-    pad(x,y,force){
-      if(kite.active){joystick={steer:x};return;}
-      route.stop();back=turn=coast=0;aim=null;
-      if(x||y)faceView();
-      joystick={heading:x||y?bearing+Math.atan2(x,y):yaw,force};
+    pad(steer,force){
+      if(kite.active){joystick={steer,force:0};return;}
+      route.stop();back=coast=0;aim=null;
+      if(steer||force)faceView();
+      joystick={steer,force};
     },
-    releasePad(){if(joystick){joystick=null;speed=0;}},
+    releasePad(){if(joystick){joystick=null;speed=turn=0;}},
     halt(){cancel();speed=0;},
     active(on){cancel();root.visible=on;if(on&&!cat.root.visible)change();speed=turn=buffer=lag=0;},
     scroll(delta){

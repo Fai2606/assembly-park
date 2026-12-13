@@ -1,4 +1,5 @@
 import * as T from '../vendor/three.module.min.js';
+import { mobile } from './mobile.js?v=29';
 import { nearLiner } from './liner.js?v=27';
 import { lake, clearanceAt } from './track.js?v=13';
 import { coast, shorePoint, ribbon, margin, segments, strata } from './land.js?v=25';
@@ -670,7 +671,7 @@ export function buildLagoon(scene,merge) {
   root.add(bubbles);
   const bubble=new T.Object3D();
   return {root,sites,night:water.uniforms.night,dive(blend,tint){water.uniforms.depth.value=blend;mist.value.copy(tint);},
-    update(t,dt,visitor,sub,bird) {
+    update(t,dt,visitor,sub,bird,overview) {
       sway(t);
       visitSites(t,sub);
       swim(t,dt,visitor);monster(t,dt,visitor);
@@ -678,7 +679,11 @@ export function buildLagoon(scene,merge) {
       raft(t,dt,intruder);bear(t,dt,intruder,bird);
       moveLife(t,dt,intruder);
       for(const drift of drifters)drift(t,dt,intruder,clearWhales);
+      // Keep nearby schools in a dense prefix of each instance buffer.
+      if(mobile)for(const batch of batches)batch.count=0;
       for(const {batch,index,k,i,off,angle,x,y,z} of schools){
+        if(mobile && (overview ? y < -17 :
+          (x-visitor.x)**2+(y-visitor.y)**2+(z-visitor.z)**2 > 70*70))continue;
         const a=t*.63+k+i*.071;
         const yaw=angle+PI*.5*(1-cos(a));
         base.set(x+sin(angle)*4*sin(a)+cos(angle)*1.6*cos(a),y+.65*sin(a*2+i),
@@ -691,7 +696,7 @@ export function buildLagoon(scene,merge) {
           yaw+atan2(sin(atan2(off.x,off.z)-yaw),cos(atan2(off.x,off.z)-yaw))*turn+.14*cos(4*t+i),0,'YXZ');
         pose.scale.setScalar(.83+.29*cos(i*4.7));
         pose.updateMatrix();
-        batch.setMatrixAt(index,pose.matrix);
+        batch.setMatrixAt(mobile ? batch.count++ : index,pose.matrix);
       }
       for(const batch of batches)batch.instanceMatrix.needsUpdate=true;
       for(let i=0;i<bubbles.count;i++){

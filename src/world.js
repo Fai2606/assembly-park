@@ -1,4 +1,5 @@
 import { mergeGeometries } from '../vendor/BufferGeometryUtils.js';
+import { mobile, prepareMobile } from './mobile.js?v=29';
 import { lakeFireworks } from './fireworks.js?v=19';
 import { airship } from './airship.js?v=27';
 import { observatory } from './observatory.js?v=27';
@@ -8,11 +9,11 @@ import { parkTime,windowLight } from './daylight.js?v=27';
 import { makeSplash } from './splash.js?v=13';
 import * as T from '../vendor/three.module.min.js';
 import { clearanceAt, frameAt, jump, lake, loopRun, trackLength, tunnels } from './track.js?v=13';
-import { createExplorers } from './explore.js?v=28';
+import { createExplorers } from './explore.js?v=29';
 import { seatCats } from './kittens.js?v=27';
-import { buildLagoon } from './lagoon.js?v=27';
+import { buildLagoon } from './lagoon.js?v=29';
 import { loadScenery, paintedRamp } from './scenery.js?v=25';
-import { buildParade, mergeStaticScenery } from './parade.js?v=28';
+import { buildParade, mergeStaticScenery } from './parade.js?v=29';
 
 const { PI, sin, cos } = Math;
 const TAU = PI * 2;
@@ -20,7 +21,7 @@ const Y = new T.Vector3(0, 1, 0);
 const v = (x, y, z) => new T.Vector3(x, y, z);
 const sphere = new T.SphereGeometry(1, 16, 12);
 const cube = new T.BoxGeometry(1, 1, 1);
-const cylinder = new T.CylinderGeometry(1, 1, 1, 12);
+const cylinder = new T.CylinderGeometry(1, 1, 1, mobile ? 7 : 12);
 const matrix = new T.Matrix4();
 const dummy = new T.Object3D();
 const zeroRotation = new T.Quaternion();
@@ -177,7 +178,7 @@ function setSky(scene) {
   const key = new T.DirectionalLight(0xfff5e4, 1.82);
   key.target.position.set(54, 18, 0);
   key.position.set(-48, 215, 81);
-  key.castShadow = true;
+  key.castShadow = !mobile;
   Object.assign(key.shadow.camera, {left:-229, right:229, top:229, bottom:-229, near:5, far:450});
   key.shadow.camera.updateProjectionMatrix();
   key.shadow.mapSize.set(2048,2048);
@@ -194,7 +195,7 @@ function setSky(scene) {
 }
 
 function horizonClouds(scene, random) {
-  const puff = new T.SphereGeometry(1, 14, 10);
+  const puff = new T.SphereGeometry(1, mobile ? 9 : 14, mobile ? 6 : 10);
   const milk = new T.MeshLambertMaterial({ color: 0xfffefe, emissive: 0x929fba, emissiveIntensity: .52 });
   const base = new T.MeshLambertMaterial({ color: 0xe0eefc, emissive: 0x95afc6, emissiveIntensity: .48 });
   // The big lobes overlap the base and each other, even from the sides.
@@ -222,7 +223,7 @@ function horizonClouds(scene, random) {
 }
 
 function cloudBank(scene,random){
-  const puff=new T.SphereGeometry(1,14,10);
+  const puff=new T.SphereGeometry(1,mobile?9:14,mobile?6:10);
   const clouds=[];
   // Actual park coordinates, independent of camera, zoom and aspect.
   // Leave the airship's flight path and the tops of the rides clear.
@@ -334,7 +335,7 @@ function makeTrack(scene, batch) {
     const points = frames.map(({ point, right, up }) => point.clone().addScaledVector(right, side).addScaledVector(up, below));
     const path = new T.CatmullRomCurve3(points, false);
     path.arcLengthDivisions = railSegments * 2;
-    mesh(scene, new T.TubeGeometry(path, railSegments, radius, 8, false), surface, v(0, 0, 0));
+    mesh(scene, new T.TubeGeometry(path, mobile ? Math.ceil(railLength * .85) : railSegments, radius, mobile ? 6 : 8, false), surface, v(0, 0, 0));
   };
   sampledRail(-1.03, .04, .158, materials.rail);
   sampledRail(1.03, .04, .158, materials.rail);
@@ -774,7 +775,7 @@ export async function buildWorld(boardRide) {
   batch.flush();
   const park = scene.getObjectByName('Parade scenery');
   // Bake the static midday shadow map once. Moving parts keep their contact shadows.
-  park.traverse(node => {
+  if (!mobile) park.traverse(node => {
     if (!node.isMesh || node.material.transparent) return;
     if (node.userData.airborne) return;
     node.castShadow = true;
@@ -856,6 +857,7 @@ export async function buildWorld(boardRide) {
     }
   });
   const fireworks=lakeFireworks(park,lake,randomSource(2659));
+  if (mobile) prepareMobile(scene, park);
   let nightStart=null;
   return {
     scene,
@@ -908,7 +910,7 @@ export async function buildWorld(boardRide) {
       else if(mode==='wheel') wheelSeat.getWorldPosition(visitor);
       animateParade(time,dt,visitor,distance,passenger,step,car,mode==='cat'?explore.cat.position:null,mode);
       show(time);
-      lagoon.update(time,dt,visitor,mode==='drive'&&explore.diving ? explore.carPosition : null,mode==='fly');
+      lagoon.update(time,dt,visitor,mode==='drive'&&explore.diving ? explore.carPosition : null,mode==='fly',mode==='toy');
       explore.syncPerch();
       for (const { object, shell, y, angle, amplitude, period, phase } of floats) {
         const motion = time * TAU / period + phase;

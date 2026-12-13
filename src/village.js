@@ -1,4 +1,5 @@
 import * as T from '../vendor/three.module.min.js';
+import { mobile } from './mobile.js?v=29';
 import { mouseMill } from './clockwork.js?v=27';
 import { Figure } from './menagerie.js?v=27';
 import { garland } from './nightlights.js?v=27';
@@ -30,9 +31,13 @@ function panel(g,x,y,z,w,h,angle,material){
 }
 function painted(key,w,h,draw,windows=false){
   if(atlas.has(key))return atlas.get(key);
-  const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;
-  draw(canvas.getContext('2d'));
-  const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;
+  const scale=mobile ? (windows ? .35 : .5) : 1;
+  const canvas=document.createElement('canvas');
+  canvas.width=Math.round(w*scale);canvas.height=Math.round(h*scale);
+  const ctx=canvas.getContext('2d');
+  ctx.scale(canvas.width/w,canvas.height/h);
+  draw(ctx);
+  const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace;map.anisotropy=mobile?1:4;
   const m=windows?new T.MeshLambertMaterial({map}):new T.MeshBasicMaterial({map});
   m.userData.windows=windows;atlas.set(key,m);return m;
 }

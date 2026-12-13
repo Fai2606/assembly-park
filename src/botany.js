@@ -1,4 +1,5 @@
 import * as T from '../vendor/three.module.min.js';
+import { mobile } from './mobile.js?v=29';
 import { mergeGeometries } from '../vendor/BufferGeometryUtils.js';
 import { Figure } from './menagerie.js?v=27';
 import { groundAt,margin } from './land.js?v=25';
@@ -279,8 +280,9 @@ export function dandelions(park,spawn,reserved,planted,supports,night){
       plants.rod(0x619843,root,elbow,.037,.029,6);
       plants.rod(0x8abb49,elbow,tip,.029,.023,6);
       plants.rod(0xd1c449,tip,[tip[0],tip[1]+.066,tip[2]],.055,.077,7);
-      for(let k=0;k<22;k++){
-        const t=k*2.39996+a,h=1-2*(k+.5)/22,r=Math.sqrt(1-h*h);
+      const count=mobile?14:22;
+      for(let k=0;k<count;k++){
+        const t=k*2.39996+a,h=1-2*(k+.5)/count,r=Math.sqrt(1-h*h);
         const dir=new T.Vector3(r*cos(t),h,r*sin(t));
         seeds.push({
           origin:new T.Vector3(...tip).addScaledVector(dir,.218*size),
@@ -303,7 +305,7 @@ export function dandelions(park,spawn,reserved,planted,supports,night){
     plant(61+r*cos(u),1+r*sin(u));
   }
   plants.finish();
-  const tuft=mergeGeometries([new T.IcosahedronGeometry(1),
+  const tuft=mergeGeometries([mobile?new T.OctahedronGeometry(1):new T.IcosahedronGeometry(1),
     new T.CylinderGeometry(.079,.036,2.22,3,1,true).translate(0,-1.11,0).toNonIndexed()]);
   const fluff=new T.MeshLambertMaterial({color:0xfffbed,emissive:0xffefad,emissiveIntensity:0});
   const puffs=new T.InstancedMesh(tuft,fluff,seeds.length);

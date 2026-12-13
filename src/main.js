@@ -1,8 +1,9 @@
 import * as T from '../vendor/three.module.min.js';
+import { mobile } from './mobile.js?v=29';
 import { wordmarkContrast } from './wordmark.js?v=27';
 import { frameAt, jump, pointAt, trackLength } from './track.js?v=13';
 import { Ride } from './ride.js?v=24';
-import { buildWorld } from './world.js?v=28';
+import { buildWorld } from './world.js?v=29';
 import { createLook, pitchLimit } from './look.js?v=26';
 import { createDiorama } from './diorama.js?v=23';
 import { hintPanel } from './hints.js?v=27';
@@ -39,20 +40,25 @@ async function run() {
     .then(()=>{fontReady=true;});
   // Give the loader a paint before building the scene on the main thread.
   await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-  const renderer = new T.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+  const renderer = new T.WebGLRenderer({ antialias: !mobile, powerPreference: mobile ? 'default' : 'high-performance' });
   renderer.toneMapping = T.NoToneMapping;
-  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.enabled = !mobile;
   renderer.shadowMap.type = T.PCFShadowMap;
   renderer.shadowMap.autoUpdate = false;
-  renderer.shadowMap.needsUpdate = true;
+  renderer.shadowMap.needsUpdate = !mobile;
+  let lost = false;
   viewport.append(renderer.domElement);
   renderer.domElement.addEventListener('webglcontextlost', event => {
     event.preventDefault();
     fallback.firstChild.textContent = 'The 3D connection was interrupted. ';
-    cut();
+    lost = true;
     fallback.hidden = false;
   });
-  renderer.domElement.addEventListener('webglcontextrestored', () => { fallback.hidden = true; });
+  renderer.domElement.addEventListener('webglcontextrestored', () => {
+    lost = false;
+    renderer.shadowMap.needsUpdate = !mobile;
+    fallback.hidden = true;
+  });
 
   const world = await buildWorld(boardRide);
   const model = new Ride(reduce.matches);
@@ -84,14 +90,21 @@ async function run() {
   let measuredTime = 0;
   let measuredFrames = 0;
 
+  let bufferWidth, bufferHeight, pixelRatio;
   function resize() {
     const width = viewport.clientWidth;
     const height = viewport.clientHeight;
-    camera.aspect = width / Math.max(1, height);
+    if (!width || !height) return;
+    camera.aspect = width / height;
     baseFov = camera.aspect < .85 ? 78 : 65;
-    const resolutionLimit = Math.sqrt(2450000 / Math.max(1, width * height));
-    renderer.setPixelRatio(renderScale * Math.min(devicePixelRatio, camera.aspect < .85 ? 1.55 : 1.65, resolutionLimit));
-    renderer.setSize(width, height, false);
+    const limit = Math.sqrt((mobile ? 500000 : 2450000) / (width * height));
+    const ratio = renderScale * Math.min(devicePixelRatio, mobile ? 1.15 : camera.aspect < .85 ? 1.55 : 1.65, limit);
+    if (width === bufferWidth && height === bufferHeight && ratio === pixelRatio) return;
+    bufferWidth = width;
+    bufferHeight = height;
+    pixelRatio = ratio;
+    // Resize the back buffer once, even when the browser chrome changes height.
+    renderer.setDrawingBufferSize(width, height, ratio);
     camera.updateProjectionMatrix();
   }
   new ResizeObserver(resize).observe(viewport);
@@ -203,16 +216,21 @@ async function run() {
     if(id==='lift-off'||id==='flap')world.explore.flap();
     updateHud();
   });
-  let eyeX,eyeY;
+  let eyeX,eyeY,eyePointer=null;
   around.addEventListener('pointerdown',event=>{
+    if(eyePointer!==null)return;
     around.setPointerCapture(event.pointerId);
+    eyePointer=event.pointerId;
     eyeX=event.clientX;eyeY=event.clientY;
   });
   around.addEventListener('pointermove',event=>{
-    if(!around.hasPointerCapture(event.pointerId))return;
-    world.explore.lookAround((event.clientX-eyeX)*.016,(event.clientY-eyeY)*.006);
+    if(eyePointer!==event.pointerId)return;
+    world.explore.lookAround(clamp(event.clientX-eyeX,-45,45)*.012,clamp(event.clientY-eyeY,-45,45)*.004);
     eyeX=event.clientX;eyeY=event.clientY;
   });
+  for(const type of ['pointerup','pointercancel','lostpointercapture']){
+    around.addEventListener(type,event=>{if(eyePointer===event.pointerId)eyePointer=null;});
+  }
   const platform=()=>mode==='cat'&&cat.grounded?cat.ride:null;
   const wheelWait=()=>world.wheelSeat.userData.boardingIn;
   const ready=ride=>ride==='wheel'?wheelWait()===0:ride==='onboard'&&model.atStation;
@@ -337,9 +355,10 @@ async function run() {
     preloader.remove();
     for (const button of [views,...modes]) button.disabled = false;
   }
-  const updateLogo=wordmarkContrast(renderer,document.querySelector('.park-logo'));
+  // The mobile logo follows the day/night palette without GPU readback.
+  const updateLogo=mobile ? null : wordmarkContrast(renderer,document.querySelector('.park-logo'));
   function present() {
-    if(!opening.isConnected)updateLogo(elapsed);
+    if(!opening.isConnected)updateLogo?.(elapsed);
     // Present a full WebGL frame behind the curtain first. A slow shader
     // compile or webfont download must never consume the opening shot.
     if (!rendered) {
@@ -379,10 +398,10 @@ async function run() {
 
   function render(time) {
     const frameTime = Math.max(0, (time - previousTime) / 1000);
+    if (lost || document.hidden || (mobile && frameTime < .031)) return;
     const dt = Math.min(frameTime, .12);
     previousTime = time;
-    if (document.hidden) return;
-    if (rendered) {
+    if (rendered && !mobile) {
       measuredTime += Math.min(frameTime, .25);
       measuredFrames++;
       if (measuredTime >= 1.35) {
