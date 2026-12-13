@@ -1,7 +1,7 @@
 import * as T from '../vendor/three.module.min.js';
 import {coast,margin,lawn,beachHeight,landHeight,tunnelHeight,outsideDeck,roadPoint,roadOffset,da} from './land.js?v=25';
 import { dragGuide } from './hints.js?v=27';
-import { createCat } from './cat.js?v=27';
+import { createCat } from './cat.js?v=28';
 import { travelFraction,followLag } from './motion.js?v=27';
 import { makeRover } from './traffic.js?v=27';
 import { liner } from './liner.js?v=27';

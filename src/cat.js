@@ -3,6 +3,7 @@ import { chutes,inRoom,nearSteps,slideFloor,slidePick,slideRide } from './playro
 import { catWalk } from './catwalk.js?v=27';
 import { travelFraction,followLag } from './motion.js?v=27';
 import { joint, coats, kitten } from './kittens.js?v=27';
+import { bobtail } from './bobtail.js?v=28';
 import { swimRing } from './menagerie.js?v=27';
 import { kiteRide } from './kite.js?v=27';
 import { lake } from './track.js?v=13';
@@ -15,6 +16,8 @@ export function createCat(scene,terrain,car){
   const root=joint(scene),p=root.position;
   root.name='Park cats';root.visible=false;
   const cats=coats.map((_,k)=>kitten(root,k));
+  const shortTail=bobtail(root);
+  cats.push(shortTail);
   for(const cat of cats)cat.root.visible=false;
   const mark=new T.Mesh(new T.CircleGeometry(1,24),new T.MeshBasicMaterial({
     color:0x45334b,transparent:true,depthWrite:false,side:T.DoubleSide
@@ -109,7 +112,7 @@ export function createCat(scene,terrain,car){
   function cancel(){
     route.stop();aim=null;joystick=null;turn=back=coast=0;dash=null;
   }
-  function change(){
+  function change(coat){
     cat.root.scale.setScalar(size);
     if(!bag.length){
       bag=cats.slice();
@@ -117,7 +120,13 @@ export function createCat(scene,terrain,car){
         const j=Math.floor(Math.random()*(i+1));
         [bag[i],bag[j]]=[bag[j],bag[i]];
       }
-      if(cat.root.visible&&bag.at(-1)===cat)[bag[0],bag[4]]=[bag[4],bag[0]];
+      const last=bag.length-1;
+      if(cat.root.visible&&bag[last]===cat)[bag[0],bag[last]]=[bag[last],bag[0]];
+      // A direct visit counts as the first draw of the same shuffled cycle.
+      if(coat==='bobtail'){
+        const i=bag.indexOf(shortTail);
+        [bag[i],bag[last]]=[bag[last],bag[i]];
+      }
     }
     cat.root.visible=false;cat=bag.pop();cat.root.visible=true;
   }
