@@ -1,8 +1,8 @@
 import * as T from '../vendor/three.module.min.js';
 import {coast,margin,lawn,beachHeight,landHeight,tunnelHeight,outsideDeck,roadPoint,roadSide,da} from './land.js?v=31';
 import { dragGuide } from './hints.js?v=32.4';
-import { createCat } from './cat.js?v=32.5';
-import { travelFraction,followLag } from './motion.js?v=32.5';
+import { createCat } from './cat.js?v=32.6';
+import { travelFraction,followLag } from './motion.js?v=32.6';
 import { hatch, sample, hall, obstructs, waterline, dock, dry, coil, landing, end } from './passage.js?v=32';
 import { underground, tidalShaft } from './abyss.js?v=32.1';
 import { makeRover } from './traffic.js?v=32.1';
