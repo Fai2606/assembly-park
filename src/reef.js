@@ -1,7 +1,7 @@
 import * as T from '../vendor/three.module.min.js';
 import { kitten,coats } from './kittens.js?v=31.4';
 import { Figure,elephant } from './menagerie.js?v=31.4';
-import { colossi } from './places.js?v=32.1';
+import { colossi } from './places.js?v=32.9';
 import { lake } from './track.js?v=13';
 import { hatch } from './passage.js?v=32';
 const {cos,sin,PI,atan2,hypot}=Math, tau=2*PI;

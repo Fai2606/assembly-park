@@ -1,5 +1,5 @@
 import * as T from '../vendor/three.module.min.js';
-import { circusHead } from './control-room.js?v=31.4';
+import { circusHead } from './control-room.js?v=32.9';
 import { Figure } from './menagerie.js?v=31.4';
 
 // Body shells share the same axles, propellers and dive planes.

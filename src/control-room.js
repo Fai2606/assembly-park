@@ -1,7 +1,7 @@
 import * as T from '../vendor/three.module.min.js';
 import { toCreasedNormals } from '../vendor/BufferGeometryUtils.js';
 import { Figure, bearRig } from './menagerie.js?v=31.4';
-import { garland } from './nightlights.js?v=27';
+import { garland } from './nightlights.js?v=32.9';
 
 const {PI,sin,cos}=Math;
 const red=0xd9223e,gold=0xffd045,navy=0x142e53,blue=0x1265ae,ivory=0xfff8e8,

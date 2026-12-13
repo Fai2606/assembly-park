@@ -1,8 +1,8 @@
 import * as T from '../vendor/three.module.min.js';
 import { Figure } from './menagerie.js?v=31.4';
-import { slideSteps,slideX } from './access.js?v=31.4';
+import { slideSteps,slideX } from './access.js?v=32.9';
 import { lawn } from './land.js?v=31';
-import { garland } from './nightlights.js?v=27';
+import { garland } from './nightlights.js?v=32.9';
 
 const {sin,cos,abs,PI}=Math;
 const {clamp,lerp,smoothstep}=T.MathUtils;
@@ -230,6 +230,14 @@ export function playroom(g,f,animations){
   });
 }
 
+const ballGeometry=new T.SphereGeometry(1,12,8),ballFinish=new T.MeshLambertMaterial();
+export const poolColors=[blue,rose,white,aqua,gold,0x87d8f3,red];
+export function poolBalls(count){
+  const batch=new T.InstancedMesh(ballGeometry,ballFinish,count);
+  batch.userData.airborne=true;
+  batch.instanceMatrix.setUsage(T.DynamicDrawUsage);
+  return batch;
+}
 export function ballPool(g,width,depth,y,z0=0){
   const bumper=new Figure(g);
   for(let j=0;j<48;j++){
@@ -250,11 +258,11 @@ export function ballPool(g,width,depth,y,z0=0){
     balls.push({x:x+.048*sin(i*2.7+j),z:z+.056*cos(i*7-j*2.2),
       vx:0,vz:0,size:.263+.029*cos(i*2+j*3.82)});
   }
-  const batch=new T.InstancedMesh(new T.SphereGeometry(1,12,8),new T.MeshLambertMaterial(),balls.length);
+  const batch=poolBalls(balls.length);
   batch.name='Ball pool';batch.userData.airborne=batch.userData.interior=true;
   const dummy=new T.Object3D(),tint=new T.Color();
   balls.forEach((b,i)=>{
-    batch.setColorAt(i,tint.setHex([blue,rose,white,aqua,gold,0x87d8f3,red][Math.floor(371.4+338.3*sin(i*12.12))%7]));
+    batch.setColorAt(i,tint.setHex(poolColors[Math.floor(371.4+338.3*sin(i*12.12))%7]));
   });
   g.add(batch);
   batch.frustumCulled=false;

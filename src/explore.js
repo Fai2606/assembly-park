@@ -1,14 +1,14 @@
 import * as T from '../vendor/three.module.min.js';
 import {coast,margin,lawn,beachHeight,landHeight,tunnelHeight,outsideDeck,roadPoint,roadSide,da} from './land.js?v=31';
-import { dragGuide } from './hints.js?v=32.8';
-import { createCat } from './cat.js?v=32.8';
+import { dragGuide } from './hints.js?v=32.9';
+import { createCat } from './cat.js?v=32.9';
 import { travelFraction,followLag } from './motion.js?v=32.8';
 import { hatch, sample, hall, obstructs, waterline, dock, dry, coil, landing, end } from './passage.js?v=32';
-import { underground, tidalShaft } from './abyss.js?v=32.1';
-import { makeRover } from './traffic.js?v=32.1';
+import { underground, tidalShaft } from './abyss.js?v=32.9';
+import { makeRover } from './traffic.js?v=32.9';
 import { Figure } from './menagerie.js?v=31.4';
 import { animalPerches,wingTrails } from './flight.js?v=25';
-import { treeHouse } from './access.js?v=31.4';
+import { treeHouse } from './access.js?v=32.9';
 import { jump, lake, pointAt, trackLength } from './track.js?v=13';
 
 const {sin,cos,PI}=Math;
@@ -90,7 +90,8 @@ export function mapPark(park,groundAt,supports,shells=[],traffic,dynamic=new Set
   proxy(0,14.99,45,7.56,.64,18.5);
   // Leave the space under the elevated wheel open except for its real feet.
   proxy(-8,47,129,45,42,8);
-  proxy(94,36,-40,9.4,3,9.4,post);
+  proxy(94,36.49,-40,14.16,3.74,14.16,post);
+  proxy(94,41.38,-40,6.61,3.02,6.61,post);
   // Keep both tunnel mouths open. Their walls use the rendered panels.
   for(const geometry of shells){
     geometry.computeBoundingBox();
@@ -482,7 +483,7 @@ export function createExplorers(scene,terrain,canvas,boardRide,zeppelin,surface)
     return m;
   }
   const keys=new Set();
-  let carOrbit=0,carTilt=0,backTime=0,birdTurn=0;
+  let carOrbit=0,carTilt=0,backTime=0,birdTurn=0,lastWheelSide=1;
   let rebound=null;
   const driftDuration=.46,dashDuration=.6,reverseDuration=.6;
   let driftWeight=0,lag=0,hopIn=0,hopOut=0;
@@ -514,7 +515,7 @@ export function createExplorers(scene,terrain,canvas,boardRide,zeppelin,surface)
       if(car.parent!==scene)scene.add(car,carShadow);
       diving=launchDive=false;sub=heave=slope=0;
       animate(0,0,0,0);carShadow.visible=true;
-      carOrbit=carTilt=backTime=0;
+      carOrbit=carTilt=backTime=0;lastWheelSide=1;
       crestReady=false;airTime=airSpeed=clearance=0;
       cooldown=0;rebound=null;yaw=spawn.a;
       speed=kick=steer=0;
@@ -709,13 +710,20 @@ export function createExplorers(scene,terrain,canvas,boardRide,zeppelin,surface)
       throttle=g.touch?clamp((distance-7)/(span-7),0,1):1;
       return;
     }
-    // Project onto the rim beyond full reach. The whole right half turns
-    // right, including below centre, with no jump across the bottom.
-    const radius=Math.max(span,distance),turn=dx/radius;
-    guide.wheel(turn,distance/radius,g.touch);
-    horizontal=g.touch?turn:turn*(.2+.8*Math.abs(turn));
+    // Twelve o'clock is straight. Each semicircle ends at full lock at
+    // six. Keep the chosen side through small wobbles across that seam.
+    const dead=g.touch?7:4;
+    if(distance<=dead||(!dx&&dy<0))g.wheelSide=0;
+    else if(!g.wheelSide||Math.abs(dx)>dy*.12){
+      g.wheelSide=Math.sign(dx)||lastWheelSide;
+      if(dy>0||Math.abs(dx)>dead)lastWheelSide=g.wheelSide;
+    }
+    const side=g.wheelSide;
+    const angle=side*Math.atan2(Math.max(0,side*dx),-dy);
+    horizontal=angle/PI*T.MathUtils.smoothstep(distance,dead,16);
+    guide.wheel(horizontal,Math.min(1,distance/span),g.touch);
     vertical=0;
-    throttle=lerp(.6,1,Math.max(0,-dy/radius));
+    throttle=lerp(.6,1,Math.max(0,-dy/Math.max(span,distance)));
   }
   function refreshDrivePad(){
     if(gesture&&!gesture.pan)drivePad(gesture);

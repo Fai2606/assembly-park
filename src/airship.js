@@ -1,7 +1,7 @@
 import * as T from '../vendor/three.module.min.js';
-import { circusAnimal } from './control-room.js?v=31.4';
+import { circusAnimal } from './control-room.js?v=32.9';
 import { Figure } from './menagerie.js?v=31.4';
-import { garland } from './nightlights.js?v=27';
+import { garland } from './nightlights.js?v=32.9';
 
 const {PI,cos,sin}=Math;
 const navy=0x254657,green=0x275c9b,red=0xe94457,cream=0xfff7e1,gold=0xffdb35;

@@ -21,6 +21,7 @@ export function catWalk(scene,p,shops,floor){
     color:0xfff095,transparent:true,depthWrite:false,side:T.DoubleSide
   }));
   marker.rotation.x=-Math.PI/2;
+  marker.layers.enable(3);
   scene.add(marker);
   const queue=[];
   let stuck=0;

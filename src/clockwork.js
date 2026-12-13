@@ -292,9 +292,11 @@ function movement(casework){
   const drop=trainLevels[0]-2.16;
   pivot.name='Gallery pendulum';
   bob.box(0xffc85c,0,-drop/2,0,.16,drop,.11);
-  bob.rod(0xb36d33,[0,-drop,-.12],[0,-drop,.04],.86,.86,32);
-  bob.rod(gold,[0,-drop,.04],[0,-drop,.15],.86,.75,32);
-  bob.rod(0xffe9a4,[0,-drop,.15],[0,-drop,.21],.61,.38,32);
+  bob.rod(0xb36d33,[0,-drop,-.06],[0,-drop,.06],.86,.86,32);
+  for(const s of [-1,1]){
+    bob.rod(gold,[0,-drop,s*.06],[0,-drop,s*.15],.86,.75,32);
+    bob.rod(0xffe9a4,[0,-drop,s*.15],[0,-drop,s*.21],.61,.38,32);
+  }
   bob.finish().children[0].material=metal;
   const pose=new T.Object3D();
   return (time,inside=false)=>{
@@ -317,11 +319,9 @@ function movement(casework){
 
 export function clockGallery(house,dynamic,animations){
   const front=6.15,width=2.32,aisle=4.43,rail=-1.87;
-  const teal=0x164654,night=0x112739,brass=0xe5ae53;
+  const teal=0x164654,brass=0xe5ae53;
+  // Mirror the arcade surround, leaving the rear centre pane uninterrupted.
   const frame=new Figure(house);
-  // A recessed backing behind the pendulum masks the first train at
-  // eye level. Leave the centre of the shaft open all the way to the dial.
-  frame.box(night,0,4.38,-4.46,15.64,8.76,2.94);
   frame.box(teal,0,7.4,5.48,15.64,.2,1.06);
   frame.box(teal,0,6.48,front,15.66,2.04,.48);
   frame.box(cream,0,7.48,front,20.65,.33,1.36);
@@ -337,20 +337,28 @@ export function clockGallery(house,dynamic,animations){
     frame.box(teal,s*5, .58,front,4.83,.91,.49);
     frame.box(brass,s*5,1.08,front,4.83,.1,.6);
     for(const x of [4.2,5.8])frame.box(teal,s*x,3.27,front,.11,4.31,.2);
-    // Low barriers keep the visitor clear of the pendulum.
-    frame.box(teal,s*aisle,.32,1.72,.27,.35,7.46);
-    frame.box(brass,s*aisle,1.16,1.72,.14,.12,7.46);
-    for(let j=0;j<7;j++)frame.box(brass,s*aisle,.79,rail+1.2*j,.112,.7,.112);
   }
   for(let j=-5;j<=5;j++){
     const a=j*PI/11;
     frame.rod(gold,[sin(a)*.49,6.04+cos(a)*.49,6.46],[sin(a),6.04+cos(a),6.46],.036,.08,5);
   }
   frame.rod(gold,[0,6.04,6.39],[0,6.04,6.5],.38,.34,16);
-  frame.box(teal,0,.31,rail,8.8,.32,.26);
-  frame.box(brass,0,1.16,rail,8.85,.12,.14);
-  for(let j=-3;j<=3;j++)frame.box(brass,j*1.11,.79,rail,.112,.74,.112);
-  frame.finish();
+  const rear=frame.finish().children.at(-1).clone();
+  rear.rotation.y=PI;
+  house.add(rear);
+
+  // Low barriers keep the visitor clear of the pendulum.
+  const rails=new Figure(house);
+  for(const s of [-1,1]){
+    rails.box(teal,s*aisle,.32,1.72,.27,.35,7.46);
+    rails.box(brass,s*aisle,1.16,1.72,.14,.12,7.46);
+    for(let j=0;j<7;j++)rails.box(brass,s*aisle,.79,rail+1.2*j,.112,.7,.112);
+  }
+  rails.box(teal,0,.31,rail,8.8,.32,.26);
+  rails.box(brass,0,1.16,rail,8.85,.12,.14);
+  for(let j=-3;j<=3;j++)rails.box(brass,j*1.11,.79,rail,.112,.74,.112);
+  for(const y of [.31,5.36])rails.box(brass,0,y,-front,width*2,.19,.14);
+  rails.finish();
 
   const floor=new Figure(house);
   for(let i=0;i<12;i++)floor.box(i%2?0xa76744:0x9b5e40,0,.11,i-5.33,15.62,.164,.996);
@@ -359,11 +367,12 @@ export function clockGallery(house,dynamic,animations){
 
   const machine=group(house);
   machine.name='Clock movement';
-  machine.userData.interior=true;
+  // The pendulum is visible from outside, even in toy view. Only the
+  // upper shaft and its gear trains need the interior visibility test.
+  dynamic.add(machine);
   const run=movement(machine);
   run(0);
   machine.traverse(n=>n.userData.airborne=true);
-  machine.visible=false;
 
   const glass=new T.MeshPhongMaterial({color:0x8edbee,transparent:true,opacity:.22,
     depthWrite:false,side:T.DoubleSide,shininess:39});
@@ -391,6 +400,7 @@ export function clockGallery(house,dynamic,animations){
   guard.material.opacity=.055;
   guard.userData.solidGlass=guard.userData.interior=true;
 
+  pane(house,0,2.82,-front,15.56,5.32).userData.solidGlass=true;
   const doors=[];
   for(const s of [-1,1]){
     pane(house,s*5,3.28,front,4.82,4.33).userData.solidGlass=true;
@@ -409,11 +419,10 @@ export function clockGallery(house,dynamic,animations){
   const local=new T.Vector3();
   animations.push((time,dt,visitor,distance,passenger,cat)=>{
     const p=cat??visitor;
-    if(!machine.visible&&!opening)return;
     house.worldToLocal(local.copy(p));
-    const inside=Math.abs(local.x)<7.8&&local.z<front&&local.z>rail-1&&local.y<8;
-    if(machine.visible)run(time,inside);
-    const near=machine.visible&&local.y<5.6&&local.y>-.4&&Math.abs(local.x)<aisle&&Math.abs(local.z-front)<4.55;
+    const inside=Math.abs(local.x)<7.8&&local.z<front&&local.z>rail-1&&local.y>-.4&&local.y<8;
+    run(time,inside);
+    const near=local.y<5.6&&local.y>-.4&&Math.abs(local.x)<aisle&&Math.abs(local.z-front)<4.55;
     opening=dt?T.MathUtils.clamp(opening+dt*(near?2.8:-1.8),0,1):Number(near);
     const x=width*.5+T.MathUtils.smoothstep(opening,0,1)*(width+.05);
     doors[0].position.x=-x;

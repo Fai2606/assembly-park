@@ -1,12 +1,12 @@
 import * as T from '../vendor/three.module.min.js';
 import { mobile } from './mobile.js?v=31';
 import { Figure } from './menagerie.js?v=31.4';
-import { armillary } from './observatory.js?v=31.4';
+import { armillary } from './observatory.js?v=32.9';
 import { catHead,coats } from './kittens.js?v=31.4';
-import { garland } from './nightlights.js?v=27';
+import { garland } from './nightlights.js?v=32.9';
 import { lawn } from './land.js?v=31';
-import { chutes,playroom,slideExtension } from './playroom.js?v=31.4';
-import { slideSteps,slideX,treeHouse } from './access.js?v=31.4';
+import { chutes,playroom,slideExtension } from './playroom.js?v=32.9';
+import { slideSteps,slideX,treeHouse } from './access.js?v=32.9';
 
 const {sin,cos,PI}=Math;
 const white=0xfff9e9,blue=0x1665b9,navy=0x163c6b,pink=0xf78fa1,rose=0xb85064,

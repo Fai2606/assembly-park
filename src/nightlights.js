@@ -87,10 +87,10 @@ export function lightShow(scene,night){
   banks.name='Sky lights';
   scene.add(banks);
   const beams=[];
-  // Lido, wheel and station, then three pairs on the stepped, bell and spiral towers.
+  // Lido, wheel and station, then the stepped and bell towers.
   const sites=[
     [183,45,-4.7,6,0],[-8,-3,137,17,1.1],[0,24.15,57,6.35,2.7],
-    [99,30.38,-126,1.33,3.4,true],[114,56.11,-126,4.16,4.7,true],[129,67.82,-126,1.84,5.8,true]
+    [99,30.38,-126,1.33,3.4,true],[114,56.11,-126,4.16,4.7,true]
   ];
   for(const [x,y,z,gap,base,city] of sites){
     for(const s of [-1,1]){

@@ -2,7 +2,7 @@ import * as T from '../vendor/three.module.min.js';
 import { Figure } from './menagerie.js?v=31.4';
 import { mobile, packSurface } from './mobile.js?v=31';
 import { hatch, hall, sample, dock, dry, coil, landing, deck, waterline } from './passage.js?v=32';
-import { operations } from './operations.js?v=32.1';
+import { operations } from './operations.js?v=32.9';
 
 const {PI,sin,cos}=Math, tau=PI*2;
 const shell=0x264361,ink=0x10233e,night=0x091934,steel=0x60849e,brass=0xffb542,
