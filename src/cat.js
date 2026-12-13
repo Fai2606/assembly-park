@@ -1,7 +1,7 @@
 import * as T from '../vendor/three.module.min.js';
 import { chutes,inRoom,nearSteps,slideFloor,slidePick,slideRide,slideExit,slideBack } from './playroom.js?v=31.4';
 import { catWalk } from './catwalk.js?v=31';
-import { travelFraction,followLag,followDrag } from './motion.js?v=32.2';
+import { travelFraction,followLag,followDrag } from './motion.js?v=32.3';
 import { joint, coats } from './kittens.js?v=31.4';
 import { playableCat } from './bobtail.js?v=31.4';
 import { swimRing } from './menagerie.js?v=31.4';
@@ -367,6 +367,13 @@ export function createCat(scene,terrain,car){
         ledge=terrain.rooftop(p.x,p.y,p.z,null,true);
       }
     }else if(!air)safe.copy(p);
+    // Carry a held stick with the view between input events. Keep the
+    // camera still against a wall so a sideways push can clear it.
+    if(joystick&&moved){
+      const pan=followDrag(joystick,dt);
+      bearing+=pan;
+      yaw+=pan;
+    }
     const pivotStride=air?0:abs(yaw-startYaw)*.46;
     let dx=sin(yaw),dz=-cos(yaw),travel=clamp(max(moved,pivotStride)/max(dt,.0001)/5,0,1);
     const floatLevel=flotation(p.x,p.z);
@@ -404,8 +411,7 @@ export function createCat(scene,terrain,car){
     mark.visible=ledge==null&&!swimming&&abs(slope)<.22&&accessFloor(p.x,p.z,p.y)==null;
     mark.rotation.x=-PI/2;mark.position.y=floor(p.x,p.z)-p.y+.027;
     mark.scale.set(.29*cat.girth,.50*cat.length,1);mark.material.opacity=.21/(1+max(0,-mark.position.y));
-    if(joystick)bearing+=followDrag(joystick,angle(bearing,yaw),dt);
-    else if(!looking)bearing+=angle(bearing,yaw)*(1-Math.exp(-14*dt));
+    if(!joystick&&!looking)bearing+=angle(bearing,yaw)*(1-Math.exp(-14*dt));
     // The eye can tilt freely. Walking brings the path back into view and
     // keeps the chase camera level even when the cat climbs a steep bank.
     const walking=joystick?joystick.force&&!joystick.freeLook:!looking&&(pedal||pivot||route.active||dash||back);
