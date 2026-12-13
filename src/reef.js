@@ -1,0 +1,504 @@
+import * as T from '../vendor/three.module.min.js';
+import { kitten,coats } from './kittens.js?v=24';
+import { Figure } from './menagerie.js?v=17';
+import { colossi } from './places.js?v=17';
+import { lake } from './track.js?v=13';
+const {cos,sin,PI,atan2,hypot}=Math, tau=2*PI;
+const sand=0xffdb8c,cream=0xfff5cd,ink=0x24263a,gold=0xffbb28,aqua=0x20caba,blue=0x1a678f;
+const sides=[-1,1];
+function node(parent,name,x=0,y=0,z=0) {
+  const g=new T.Group();g.name=name;g.position.set(x,y,z);parent.add(g);return g;
+}
+function cloth(m,c,a,b,d,e) {m.tri(c,a,b,d);m.tri(c,a,d,e);}
+function groundShade(parent,x,z,w,d){
+  const mesh=new T.Mesh(shadeCircle,shadeInk);
+  mesh.rotation.x=-PI/2;mesh.scale.set(w,d,1);mesh.position.set(x,.053,z);
+  mesh.userData.pavement=true;parent.add(mesh);
+}
+const shadeCircle=new T.CircleGeometry(1,24);
+const shadeInk=new T.MeshBasicMaterial({color:0x364c6b,transparent:true,depthWrite:false,opacity:.18});
+
+function treasure(parent,x,z,turn,size){
+  const g=node(parent,'Doubloon chest',x,0,z);
+  g.rotation.y=turn;g.scale.setScalar(size);
+  const oak=0x90402d,m=new Figure(g);
+  m.block(oak,0,.71,0,3.75,1.49,2.23);
+  for(const h of [.17,1.38])m.box(gold,0,h,0,3.9,.23,2.38);
+  m.block(gold,0,1.21,1.19,.59,.67,.135);
+  m.block(ink,0,1.28,1.269,.164,.248,.08);
+  const lid=node(g,'Lid',0,1.44,-1.08);lid.rotation.x=-1.39;
+  const l=new Figure(lid);
+  l.block(oak,0,.34,1.11,3.76,.84,2.23,.36);
+  l.box(gold,0,-.019,1.11,3.84,.168,2.27);
+  l.box(0x643433,0,-.134,1.11,3.49,.089,1.923);
+  for(const s of sides){
+    m.box(gold,s*1.31,.71,0,.247,1.59,2.34);
+    l.block(gold,s*1.31,.316,1.11,.29,.99,2.33);
+  }
+  for(let i=0;i<36;i++){
+    const a=i*2.4,r=Math.sqrt(i/36);
+    const u=1.42*r*cos(a),v=.83*r*sin(a);
+    const h=1.84-.39*r+.079*sin(i*2);
+    m.rod(i%3?gold:0xffec65,[u,1.38,v],[u,h,v],.24,.212,8);
+    if(i%5===0)m.rod(i%2?0xfb3c51:aqua,[u,h,v],[u+.08,h+.346,v],.199,.072,5);
+    if(i%2===0)m.rod(gold,[2*sin(i),0,2.4+cos(2*i)],[2*sin(i),.14,2.4+cos(2*i)],.26);
+  }
+  m.finish();l.finish();groundShade(g,0,0,2.5,1.68);
+}
+function crashSite(parent){
+  const site=node(parent,'UFO wreck',89,lake.floor,-31);
+  groundShade(site,0,0,24,21);
+  const disc=node(site,'Broken saucer',0,5.3,0);
+  disc.rotation.set(.25,-.79,-.333,'YXZ');
+  const m=new Figure(disc);
+  const steel=0x778c9c,pearl=0xc8dcd7,red=0xc46145,slate=0x34465d,foam=0x74f5dc;
+  const polar=(a,r,h)=>[sin(a)*r,h,cos(a)*r];
+  // Each radial slice is closed at both ends of the torn hull.
+  const section=[[6.3,-4.92,slate],[13,-3.43,steel],[22,-1.58,slate],
+    [23.9,-.68,red],[24,.31,ink],[23.6,.64,pearl],[21,1.49,red],
+    [12.5,4.56,pearl],[10.37,4.97,steel],[6.4,4.96,slate]];
+  for(let j=0;j<48;j++){
+    const a=tau*j/48,b=tau*(j+1)/48;
+    const severed=j<4||j>45;
+    const profile=severed?[[6.3,-4.92,slate],[10,-3.7,steel],[11.3,-1.32,ink],
+      [10.52,1.21,blue],[10.37,4.97,slate],[6.4,4.96,slate]]:section;
+    const end=ang=>profile.map(([r,h])=>polar(ang,r,h));
+    const u=end(a),v=end(b);
+    for(let k=1;k<u.length;k++){
+      const color=k===7&&j%4===1?0xa5bdc1:profile[k][2];
+      cloth(m,color,u[k-1],u[k],v[k],v[k-1]);
+    }
+    if(severed){
+      const r=13.4+3.6*Math.abs(cos(j*2.4));
+      m.rod(steel,polar(a,9,-2.51),polar(a,r,-2.7+sin(j)*1.59),.59,.26);
+      m.rod(j%2?red:slate,polar(a,9,2.77),polar(a,r-2,.3+2.14*cos(j)),.347,.19);
+      if(j%2===0)m.rod(foam,polar(a,10.47,1.42),polar(a,11.17,1.42),.42);
+    }else{
+      if(j===4||j===45){
+        const rim=j===4?u:v;
+        for(let i=1;i<rim.length-1;i++)m.tri(slate,rim[0],rim[i],rim[i+1]);
+        for(let i=0;i<3;i++)m.rod(steel,polar(j===4?a:b,13+3*i,2.3-i*.65),polar(j===4?a:b,13+3*i,-2+i*.25),.23);
+      }
+      if(j%2===0)m.rod(j%6?foam:gold,polar(a,23.62,-.16),polar(a,24.19,-.16),.337,.282,9);
+      if(j%3===0)m.rod(steel,polar(a,12,4.54),polar(a,21.3,1.37),.104);
+    }
+  }
+  m.rod(ink,[0,-5,0],[0,5,0],6.56,6.62,32);
+  for(const [y,y2,r,r2,c] of [[4.96,5.51,10.17,10.24,red],[5.5,6.26,9.86,9.24,slate],
+    [6.25,9.42,9.08,7.68,0x247497],[9.41,11.4,7.71,5.39,0x499daf],[11.39,12.27,5.41,2.81,0x78b5ba],
+    [12.26,12.59,2.87,2.3,pearl]])m.rod(c,[0,y,0],[0,y2,0],r,r2,32);
+  for(let j=0;j<12;j++){
+    const a=tau*j/12;
+    m.rod(steel,polar(a,9.04,6.06),polar(a,7.72,9.48),.178);
+    m.rod(steel,polar(a,7.72,9.48),polar(a,5.41,11.46),.178);
+    m.rod(steel,polar(a,5.41,11.46),polar(a,2.76,12.31),.178);
+  }
+  for(const points of [[[.08,9.92,7.19],[-1.44,8.89,7.99],[-.39,8.51,8.19],[-2.14,6.18,8.92]],
+    [[-.39,8.51,8.19],[1.61,7.22,8.55],[1.77,6.2,8.95]]])
+    for(let i=1;i<points.length;i++)m.rod(slate,points[i-1],points[i],.103);
+  m.rod(slate,[0,12.46,0],[-1.17,15.4,0],.24);
+  m.rod(slate,[-1.17,15.4,0],[-4.28,16.02,.213],.24);
+  m.rod(red,[-4.73,16.08,.23],[-3.98,15.996,.183],.67,.56,10);
+  m.finish();
+  // A sheared-off turbine and a curled section of the outer rim on the sand.
+  const pod=node(site,'Detached ion drive',-7,2.24,17);
+  pod.rotation.set(-.18,-.63,.13);
+  const f=new Figure(pod);
+  for(const [z,z2,r,r2,c] of [[-5,1,2.34,3,steel],[.98,1.52,3.28,3.26,red],[1.51,2.01,2.97,3.1,pearl],
+    [2,2.11,2.69,2.69,ink],[2.1,2.48,1.29,.77,aqua]])f.rod(c,[0,0,z],[0,0,z2],r,r2,16);
+  for(let i=0;i<10;i++){
+    const a=tau*i/10;
+    f.rod(steel,[sin(a),cos(a),2.16],[2.51*sin(a+.25),2.51*cos(a+.25),2.24],.093,.32,6);
+  }
+  f.finish();
+  const panel=node(site,'Rim fragment',-20,1,8);
+  panel.rotation.set(-.35,-.61,-.23);
+  const skin=new Figure(panel);
+  skin.block(pearl,0,0,0,9.7,1.9,4.26,.33);
+  skin.block(red,0,0,1.33,9.91,2.08,.74);
+  skin.finish();
+}
+function guardian(site,x,z,turn){
+  const g=node(site,'Stone sentinel',x,0,z);g.rotation.y=turn;
+  const m=new Figure(g),dark=0x376779,c=0x73a798;
+  m.block(dark,0,1.38,0,8,3,6,.28);
+  m.form(c,0,0,0,[[2.5,6,5],[7,5,5],[15,6,5],[16,4,4]],.4);
+  m.block(dark,0,15,0,6.8,1.6,5.81);
+  m.block(gold,0,14.34,0,6.86,.25,5.86);
+  m.block(dark,0,6.35,2.42,3.04,.57,.88);
+  for(const s of sides){
+    m.block(dark,1.39*s,10.44,2.46,1.77,1,.75);
+    m.block(aqua,1.39*s,10.38,2.861,.77,.288,.096);
+    m.block(c,1.39*s,11.42,2.61,2.6,.926,1.34);
+    m.rod(gold,[s*2.66,9.2,.49],[s*3.3,9.21,.49],1.28,1.04,10);
+  }
+  m.form(c,0,0,2.72,[[7.9,1.6,2.88],[11.87,.824,1.66]],.29);
+  m.finish();groundShade(g,0,0,5,4);
+}
+// Carved limestone, darker recesses and a weathered bronze diadem.
+function seaKing(site){
+  const g=node(site,'King of the tides',0,4.32,-.95);
+  const m=new Figure(g);
+  const jade=0x93b5a5,pale=0xc6cfb6,rock=0x375e64,hair=0x547b74;
+  const beard=0x719087,shadow=0x304949,bronze=0xba9749,rim=0xe5c97e;
+  m.block(rock,0,.41,0,8.35,.86,5.65);
+  m.block(pale,0,.98,0,7.88,.36,5.41);
+  m.block(hair,0,2.19,-.5,5.8,2.21,3.66);
+  for(let j=-6;j<=6;j++){
+    const a=j*.189;
+    m.rod(j%2?hair:rock,[0,3,-2.2],[4.76*sin(a),5.12+4.72*cos(a),-2.2],.42,.54,8);
+  }
+  m.form(jade,0,0,0,[[3.25,3.98,2.57],[4.52,3.22,2.16],[5.26,3.08,2.09],
+    [6.5,4.74,2.61],[7.19,4.86,2.21],[7.81,1.69,1.76],[8.58,1.28,1.29]],.4);
+  m.form(rock,0,0,.55,[[1.29,3.88,1.65],[2.86,4.46,2.71],[3.74,4.45,3.45],[4.63,3.49,2.54,-.5]],.36);
+  m.block(bronze,0,4.58,.14,3.41,.215,2.221);
+  for(const s of sides){
+    // Seated knees, sandalled feet and pleats gathering across the lap.
+    m.block(jade,s*1.37,1.41,2.01,1.014,.54,1.33,.36);
+    m.form(hair,1.32*s,0,1.5,[[1.57,1.27,1.19],[3.23,1.43,1.52,.471],
+      [3.87,1.67,1.88,.319],[4.41,1.26,1.36,.16]],.49);
+    for(let j=-1;j<=1;j++){
+      const x=s*(1.29+.364*j);
+      m.rod(j?rock:beard,[x,3.62,2.623-.155*Math.abs(j)],[x-.15*s,1.62,2.08],.148,.09);
+      m.rod(beard,[0,3.4+.28*j,2.27],[x,3.96+.13*j,2.38],.146,.125);
+    }
+    m.block(jade,s*1.02,6.87,1.12,2.057,1.233,.714,.48);
+    m.rod(pale,[s*.14,7.26,1.39],[s*1.7,7.37,1.02],.097,.178);
+    m.rod(jade,[s*1.97,6.93,0],[s*2.81,5.11,.447],.842,.591,9);
+    const y=s<0?6.21:4.85;
+    m.rod(jade,[s*2.81,5.11,.447],[s*2.83,y,2.018],.632,.404,9);
+    m.rod(bronze,[s*2.823,y-.18*s,1.61],[s*2.829,y-.055*s,1.89],.508,.488,10);
+    m.block(jade,s*2.83,y,2.19,.821,.907,.798,.42);
+    for(let j=-1;j<=1;j++)m.block(pale,s*2.824,y+.214*j,2.537,.686,.198,.247,.32);
+    m.rod(hair,[s*.826,9.44,0],[s*1.407,7.56,-.24],.646,.59,9);
+  }
+  // The upper planes of the face catch the light above recessed lids.
+  m.form(pale,0,0,.498,[[7.73,1.18,1.443,.091],[8.46,1.89,1.844,.083],
+    [8.89,2.114,1.982],[9.93,1.989,1.917],[10.32,1.476,1.57]],.42);
+  for(const s of sides){
+    m.rod(shadow,[s*.195,8.956,1.548],[s*.813,9.043,1.392],.108,.065,7);
+    m.rod(jade,[s*.238,8.927,1.557],[s*.721,8.989,1.51],.048,.056,7);
+    m.rod(pale,[s*.058,9.084,1.467],[s*.862,9.224,1.373],.178,.121,7);
+    m.rod(jade,[s*.347,8.594,1.432],[s*.823,8.784,1.359],.143,.153,7);
+    m.rod(hair,[s*.072,8.384,1.783],[s*.828,8.077,1.591],.145,.088);
+    for(let j=0;j<4;j++){
+      const x=s*(.173+.266*j),h=6.5+.29*j;
+      const a=[x,8.203+.127*j,1.381-.103*j],b=[x+s*.085,7.768+.148*j,1.787-.114*j];
+      const c=[x-s*.051,h+.44,1.842-.103*j],d=[x*.8+s*.153,h,1.78-.118*j];
+      m.rod(j%2?hair:beard,a,b,.29,.238);
+      m.rod(beard,b,c,.241,.172);
+      m.rod(hair,c,d,.178,.041);
+      const u=s*(1.019+.16*j),z=.934-.296*j;
+      m.rod(hair,[s*.747,9.897,z],[u,9.19,z],.297,.336);
+      m.rod(j%2?beard:hair,[u,9.263,z],[u+s*.193,8.28,z+.19],.315,.258);
+      m.rod(hair,[u+s*.193,8.33,z+.19],[u+s*.53,7.58,z-.124],.264,.096);
+    }
+  }
+  m.form(pale,0,0,1.544,[[8.402,.324,.34,.161],[8.521,.467,.465,.114],[9.188,.236,.351]],.32);
+  m.block(shadow,0,8.128,1.696,.71,.069,.137,.3);
+  m.rod(bronze,[0,9.694,.377],[0,10.012,.377],1.465,1.507,16);
+  m.rod(rim,[0,9.686,.377],[0,9.766,.377],1.489,1.49,16);
+  for(let j=-5;j<=5;j++){
+    const a=j*.489,r=1.43;
+    const h=11.36-.938*Math.abs(sin(a))+.15*cos(a*6);
+    m.rod(bronze,[r*sin(a),9.968,.377+r*cos(a)],[1.7*sin(a),h,.377+1.7*cos(a)],.297,.018,5);
+  }
+  m.rod(rim,[0,9.924,1.76],[0,9.924,1.978],.329,.286,6);
+  m.rod(0x239e91,[0,9.924,1.974],[0,9.924,2.1],.221,.167,6);
+  // Flared prongs with spear-shaped finials.
+  const x=-2.81,z=2.347;
+  m.rod(bronze,[x,1.07,z],[x,11.61,z],.116,.11,10);
+  for(const y of [1.46,5.49,6.901,8.22,8.52])m.rod(rim,[x,y,z],[x,y+.147,z],.195,.192,9);
+  for(const j of [-1,0,1]){
+    const u=x+j*.84,y=j?10.32:11.13;
+    if(j){
+      m.rod(bronze,[x,8.446,z],[u,9.203,z],.156,.133);
+      m.rod(bronze,[u,9.17,z],[u,y,z],.133,.103);
+    }
+    m.rod(rim,[u,y-.17,z],[u,y+.193,z],.101,.281,6);
+    m.rod(rim,[u,y+.19,z],[u+j*.07,y+1.111,z],.281,.012,6);
+  }
+  m.finish();
+}
+function sanctum(parent) {
+  const site=node(parent,'Temple of the Sun',23,lake.floor,-11);
+  site.scale.setScalar(1.14);
+  groundShade(site,0,0,29,19);
+  const stone=0xb8cca7,deep=0x64958f;
+  const f=new Figure(site);
+  for(let j=0;j<6;j++)f.box(j%2?stone:deep,0,.38+j*.713,0,37-j*1.7,.77,23-j*1.71);
+  for(const s of sides)for(let j=-3;j<=3;j++){
+    if(j===0&&s>0)continue;
+    const x=j*4.28+(s>0?Math.sign(j)*.89:0),z=s*5.43;
+    const h=j===-2&&s>0?8.6:16.2;
+    f.block(deep,x,4.72,z,3.1,.89,3.1);
+    f.rod(stone,[x,4.9,z],[x,h,z],1.18,.938,12);
+    for(const y of [5,5.6,h-.34,h+.16])f.rod(y===5||y===h+.16?deep:gold,[x,y,z],[x,y+.333,z],1.235,1.235,12);
+    f.box(stone,x,h+.69,z,2.9,.64,2.9);
+  }
+  for(const [y,w,h,c] of [[17.97,30,2,deep],[18.61,31,.52,gold],[19.04,32,.46,stone]])
+    f.box(c,0,y,0,w,h,15.3);
+  for(const s of sides){
+    f.tri(stone,[-15,19,7.45*s],[15,19,7.45*s],[0,25,7.45*s]);
+    cloth(f,deep,[s*16,19,8],[s*16,19,-8],[0,25,-8],[0,25,8]);
+    f.rod(stone,[s*16,19,8],[0,25,8],.41);
+    for(let k=0;k<6;k++)f.box(gold,s*(2+k*2.14),17.9,7.72,.9,.79,.28);
+  }
+  f.rod(gold,[0,21.45,7.43],[0,21.45,7.88],2.1,2.1,16);
+  f.rod(aqua,[0,21.45,7.91],[0,21.45,8.17],1.51,1.51,12);
+  for(const s of sides) {
+    guardian(site,19*s,13,-s*.38);
+    for(let k=0;k<3;k++){
+      const x=12*s,z=17+k*7;
+      f.rod(stone,[x,0,z],[x,6+(k%2)*4,z],1.46,1.23,9);
+      f.rod(deep,[x,5.98+(k%2)*4,z],[x,7.16+(k%2)*4,z],1.93,1.93,9);
+    }
+  }
+  f.finish();seaKing(site);treasure(site,-7,17,.02,1.32);
+}
+export function buildReef(root){
+  const sites=node(root,'Expedition sites');
+  crashSite(sites);sanctum(sites);colossi(sites);
+  return sites;
+}
+
+// Flukes and paired fins pivot independently of a swimmer's world heading.
+function whale(g) {
+  const m=new Figure(g),coat=0x315b86,belly=0xd2ece4;
+  // One hull, including the lip and the two end caps. Separate closed
+  // jaw and body meshes used to put two faces on the same nose plane.
+  // Each station gives z, half-width, keel, lip height and crown.
+  const sections=[
+    [-8,.74,-.75,-.62,.64],[-5,1.58,-1.68,-1.33,1.85],
+    [-1,2.645,-2.53,-1.68,2.67],[3,2.72,-2.84,-1.42,2.72],
+    [5.4,2.69,-2.65,-1.26,2.51],[6.65,2.57,-2.33,-.97,2.1],
+    [8,2.206,-1.66,-.5,1.37],[8.86,1.38,-1.09,-.218,.83],
+    [9.16,.81,-.84,-.165,.574]
+  ];
+  const jawline=0x1e405f;
+  const rings=sections.map(([z,w,lo,lip,hi],i)=>{
+    const chin=lip-lo,gap=i<4?.018:.063;
+    return sides.map(s=>[
+      [s*w*.44,lo,z],[s*w*.81,lo+.32*chin,z],
+      [s*w*.956,lo+.65*chin,z],[s*w*.984,lip,z],
+      [s*w*.985,lip+gap,z],[s*w,lip+.31*(hi-lip),z],
+      [s*w,hi-.345*(hi-lip),z],[s*w*.44,hi,z]
+    ]);
+  });
+  for(let i=0;i<rings.length;i++){
+    const [left,right]=rings[i];
+    const last=i===rings.length-1;
+    for(let j=0;j<left.length-1;j++){
+      const c=j<3?belly:j===3&&i>=5?jawline:coat;
+      if(!i){
+        cloth(m,coat,left[j],left[j+1],right[j+1],right[j]);
+        continue;
+      }
+      if(last)cloth(m,c,left[j],right[j],right[j+1],left[j+1]);
+      const [a,b]=rings[i-1],tone=i===1?coat:c;
+      cloth(m,tone,a[j],left[j],left[j+1],a[j+1]);
+      cloth(m,tone,b[j],b[j+1],right[j+1],right[j]);
+    }
+    if(!i)continue;
+    const [prevL,prevR]=rings[i-1];
+    cloth(m,i===1?coat:belly,prevL[0],prevR[0],right[0],left[0]);
+    cloth(m,coat,prevL[7],left[7],right[7],prevR[7]);
+  }
+  m.tri(coat,[0,1.65,-5.36],[0,3.44,-5.69],[0,2.19,-2.35]);
+  const tail=node(g,'Flukes',0,0,-7.3),l=new Figure(tail);
+  l.outline(coat,[[-5,.05,.52,.88],[-2,-.47,.58,1.3],[.61,-.864,.921,1.92]],.43);
+  const fins=[];
+  for(const s of sides){
+    m.eye(s,2.65,-.111,5.53,.159);
+    cloth(l,coat,[0,.66,-3],[4.86*s,.433,-6.68],[s*.88,.36,-5.9],[0,.227,-5.35]);
+    l.tri(coat,[0,.66,-3],[s*3.16,.67,-4.55],[s*4.86,.433,-6.68]);
+    const fin=node(g,'Flipper',s*2,-.56,2);fins.push({fin,s});
+    const f=new Figure(fin);
+    f.rod(coat,[0,0,0],[s*2,-.51,-1.26],.76,.78);
+    f.rod(coat,[s*2,-.51,-1.26],[s*4,-.97,-4.59],.78,.118);
+    f.finish();
+  }
+  l.finish();m.finish();
+  return t=>{tail.rotation.x=.39*sin(t*1.8);for(const {fin,s} of fins)fin.rotation.z=s*.233*cos(t*1.4);};
+}
+
+function turtle(g){
+  const shell=0x77612c,green=0x81b153;
+  const m=new Figure(g);
+  m.outline(green,[[.64,-.31,.28,.72],[1.53,-.21,.34,.52],[1.85,-.12,.58,.741],[2.23,-.044,.48,.526]],.42);
+  m.form(sand,0,0,0,[[-.469,1.295,2.1],[-.108,2.533,3.238],[.032,2.46,3.216]],.54);
+  m.form(shell,0,0,0,[[-.018,2.44,3.211],[.399,2.24,2.964],[.78,1.144,1.746]],.6);
+  for(let j=-1;j<=1;j++)m.rod(j===0?0xbe8a37:0x95a145,[0,.719,j*.619],[0,.829,j*.619],.327,.327,6);
+  const joints=[];
+  for(const s of sides){
+    m.eye(s,.357,.32,1.971,.061);
+    for(const u of sides){
+      const fin=node(g,'Paddle',s*.887,-.118,u*.912);
+      const f=new Figure(fin),len=u===1?1.73:.78;
+      f.rod(green,[0,0,0],[s*len*.51,.011,-.22],.274,.241);
+      f.rod(green,[s*len*.51,.011,-.22],[s*len,-.176,-.836],.241,.061);
+      f.finish();joints.push({fin,s,u});
+    }
+    for(let j=-1;j<=1;j++){
+      const x=s*(j?.795:1);
+      m.rod(0xbd8d44,[x*.86,.29,j*.831],[x,.57,j*.756],.32,.292,6);
+    }
+  }
+  m.finish();
+  return t=>{for(const {fin,s,u} of joints){fin.rotation.z=s*.56*sin(2.46*t+u*.57);fin.rotation.y=s*.422*cos(2.46*t+u);}};
+}
+
+function grouper(g,k){
+  const c=[0xe5ab34,0x8fc981,0x52b9bc][k%3],stripe=[0xa4433c,0x365e65,0x3c578e][k%3];
+  const m=new Figure(g);
+  m.outline(c,[[-2.6,-.31,.32,.32],[-2,-.67,.71,.567],[-1.71,-.989,.982,.76,stripe],
+    [-1.14,-1.22,1.17,1.01],[-.75,-1.337,1.271,1.19,stripe],[0,-1.25,1.293,1.23],
+    [.39,-1.19,1.23,1.21,stripe],[1,-.91,1.05,1.014],[1.26,-.78,.85,.934,stripe],[1.968,-.31,.27,.49]],.58);
+  m.tri(stripe,[0,1.016,-1.616],[0,1.68,-1.655],[0,1.13,.86]);
+  for(const s of sides){
+    m.rod(cream,[s*.4,.244,1.21],[s*.49,.244,1.21],.199);
+    m.eye(s,.508,.242,1.24,.118);
+    m.tri(stripe,[s*.51,-.031,.26],[s*1.03,-.33,-.82],[s*.41,-.57,.063]);
+  }
+  const tail=node(g,'Caudal fin',0,0,-2.38);
+  const f=new Figure(tail);
+  cloth(f,stripe,[0,.172,0],[0,1.077,-1.11],[0,.016,-.81],[0,-.962,-1.09]);
+  f.tri(c,[0,-.26,0],[0,.247,0],[0,-.951,-1.08]);
+  f.finish();m.finish();
+  return t=>tail.rotation.y=.66*sin(4*t);
+}
+function diver(g,k){
+  // Fit the gear to the same joints used by the walking cat. The open
+  // goggle rims leave the eyes, nose, whiskers and ear markings visible.
+  const {root,body,head,tail,legs}=kitten(g,k%coats.length);
+  root.scale.setScalar(1.79);
+  body.position.y=0;
+  const gear=new Figure(head);
+  const rim=0x15618b;
+  for(const s of sides){
+    const round=(i,r,z)=>[s*.101+r*cos(i*PI/6),.014+.82*r*sin(i*PI/6),z];
+    for(let i=0;i<12;i++){
+      cloth(gear,rim,round(i,.095,.201),round(i+1,.095,.201),round(i+1,.095,.236),round(i,.095,.236));
+      cloth(gear,aqua,round(i,.095,.236),round(i+1,.095,.236),round(i+1,.073,.236),round(i,.073,.236));
+      cloth(gear,rim,round(i,.073,.236),round(i+1,.073,.236),round(i+1,.073,.201),round(i,.073,.201));
+    }
+    gear.rod(cream,round(3,.083,.237),round(4,.083,.237),.006);
+    gear.rod(rim,[s*.187,.016,.219],[s*.241,.031,.065],.018);
+    gear.rod(rim,[s*.241,.031,.065],[s*.198,.045,-.16],.018);
+  }
+  gear.block(rim,0,.023,.215,.049,.045,.036);
+  gear.rod(cream,[-.232,.026,.093],[-.289,.343,-.051],.024);
+  gear.rod(0xe6394d,[-.289,.339,-.05],[-.298,.401,-.078],.026);
+  gear.finish();
+  for(const {hip,front} of legs){
+    if(front>0)continue;
+    const fin=new Figure(hip);
+    fin.block(rim,0,-.58,.031,.143,.107,.18,.34);
+    fin.form(gold,0,0,0,[[-.885,.213,.043,.012],[-.78,.199,.061,.017],[-.606,.113,.095,.038]],.26);
+    fin.finish();
+  }
+  return t=>{
+    tail.rotation.set(-1.17+.115*sin(3*t),0,.185*sin(2.8*t));
+    head.rotation.set(.103+.042*cos(2*t),.169*sin(1.81*t),.043*sin(1.5*t));
+    for(const {hip,sign,front} of legs)
+      hip.rotation.x=front>0?-.57+.52*sin(4*t+sign*1.52):1.15+.29*sin(4*t+sign*1.52);
+  };
+}
+
+// Streamlined swimmers with a white throat, a dark chin strap and
+// swept-back feet. Flippers make a power stroke, then feather to glide.
+function penguin(g){
+  const coat=0x202b40,bib=0xfaf5e8,beak=0xf5a938;
+  const bird=new Figure(g);
+  // Share the belly seam with the back so the white bib stays readable
+  // from the side without a second shell showing through the shoulders.
+  const torso=[[-1.143,.006,.073,.085,.012],[-.865,-.131,.134,.293,-.061],
+    [-.46,-.296,.286,.593,-.011],[.073,-.35,.319,.682,.006],
+    [.349,-.302,.268,.525,.04],[.532,-.128,.232,.37,-.033],
+    [.685,-.101,.409,.477,-.036],[.846,-.06,.407,.436,-.031],[.984,.084,.25,.215,.115]];
+  let previous;
+  for(const [z,lo,hi,w,line] of torso){
+    const r=w*.5;
+    const ring=[[-r*.46,lo],[-r*.88,(lo+line)/2],[-r,line],[-r*.88,(hi+line)/2],
+      [-r*.46,hi],[r*.46,hi],[r*.88,(hi+line)/2],[r,line],[r*.88,(lo+line)/2],[r*.46,lo]]
+      .map(([x,y])=>[x,y,z]);
+    if(previous){
+      for(let j=0;j<10;j++){
+        const k=(j+1)%10;
+        const belly=(j<2||j>6)&&z<.61&&z>-.86;
+        cloth(bird,belly?bib:coat,previous[j],ring[j],ring[k],previous[k]);
+      }
+    }else for(let j=1;j<9;j++)bird.tri(coat,ring[0],ring[j],ring[j+1]);
+    previous=ring;
+  }
+  for(let j=1;j<9;j++)bird.tri(coat,previous[0],previous[j+1],previous[j]);
+  bird.outline(beak,[[.906,.079,.219,.178],[1.005,.082,.205,.173],[1.301,.042,.096,.03]]);
+  const wings=[];
+  for(const s of sides){
+    bird.rod(beak,[.105*s,.064,.53],[.219*s,.064,.619],.1,.094,8);
+    bird.rod(bib,[.167*s,.181,.748],[.219*s,.181,.748],.077,.058,9);
+    bird.eye(s,.226,.188,.772,.029);
+    bird.rod(beak,[.127*s,-.098,-.706],[.164*s,-.131,-1.083],.05,.08,5);
+    const wing=node(g,'Flipper',s*.26,.003,.211);
+    const paddle=new Figure(wing);
+    paddle.form(coat,0,0,0,[[-.73,.048,.063,-.444],[-.415,.064,.245,-.178],
+      [-.142,.083,.254,-.056],[.055,.105,.205]],.28);
+    paddle.finish();wings.push({wing,s});
+  }
+  bird.finish();
+  return t=>{
+    const stroke=sin(6.3*t)*(.54+.46*sin(t*2.04));
+    for(const {wing,s} of wings)wing.rotation.set(.19-.23*stroke,0,s*(1.48+.91*stroke),'ZXY');
+  };
+}
+
+// Each path has a home depth. A nearby sub or coaster pushes swimmers
+// off that path. The offset decays more slowly than the escape stroke.
+export function oceanLife(root){
+  const flows=[];
+  function cruise(name,build,x,y,z,rx,rz,size,rate,k,r){
+    const g=node(root,name);g.scale.setScalar(size);
+    const wag=build(g,k),base=new T.Vector3(),offset=new T.Vector3(),ahead=new T.Vector3();
+    flows.push((t,dt,p)=>{
+      const a=t*rate+k*2.4;
+      base.set(x+rx*cos(a),y+1.24*sin(a*2.69),z+rz*sin(a));
+      ahead.set(-rx*sin(a),.233*cos(a*2.69),rz*cos(a)).normalize();
+      escape(base,offset,p,r,dt,k);
+      g.position.copy(base).add(offset);
+      g.rotation.set(-.12*cos(a*2.69),atan2(ahead.x,ahead.z),.114*sin(a),'YXZ');
+      wag(t+k+.17*offset.length());
+    });
+  }
+  cruise('Blue whale',whale,37,-28,81,40,14,2.38,.146,1,25);
+  cruise('Fin whale',whale,112,-29,-70,53,12,2.76,.103,2,27);
+  cruise('Blue whale',whale,-51,-32,-7,13,51,2.24,.135,5,24);
+  for(const [i,p] of [[109,-28,12],[43,-34,32],[81,-24,-22],[9,-27,38],[131,-35,39],
+    [15,-34,-27],[59,-31,-45],[93,-21,27],[134,-36,-34],[22,-29,102]].entries())
+    cruise('Green turtle',turtle,...p,8,7,1.45+i%3*.39,.24,i,8);
+  for(const [k,p] of [[99,-41,23],[38,-28,-23],[51,-25,21],[61,-30,-38],[8,-33,58],[125,-44,-4],[54,-45,-6],[87,-27,48],[91,-37,-54],[10,-42,-33],[-25,-28,12],[156,-35,44]].entries())
+    cruise('Striped grouper',grouper,...p,10,6,1.79+(k%3)*.36,.32,k,10);
+  for(const [i,p] of [[75,-26,0],[76,-43,-10],[21,-44,12],[57,-29,59],
+    [69,-48,-24],[89,-41,-16],[51,-33,17],[90,-23,27],[98,-28,-2],[49,-38,36],[108,-37,-59]].entries())
+    cruise('Diving cat',diver,...p,5,4,1.25+.153*(i%4),.32+.041*(i%5),i,6);
+  for(const [school,x,y,z] of [[0,106,-17.8,2],[1,42,-19.6,49],[2,101,-32.7,-31]]){
+    for(let i=0;i<6;i++){
+      const k=school*2+i*.104;
+      cruise('Diving penguin',penguin,x,y-1.48*(i%3),z,14+3.24*(i%2),9+3.11*(i%2),1.07+.13*(i%3),.39,k,6.2);
+    }
+  }
+  return (t,dt,p)=>{for(const flow of flows)flow(t,dt,p);};
+}
+export function escape(base,off,p,r,dt,k){
+  const dx=base.x-p.x,dy=base.y-p.y,dz=base.z-p.z;
+  const d=hypot(dx,dy,dz);
+  if(d>=r && off.lengthSq()<1e-6){off.set(0,0,0);return;}
+  const e=Math.max(0,1-d/r);
+  const speed=1-Math.exp(-dt*(e>0?7.7:1.44));
+  const w=e*r*.96,dir=k*2.4;
+  // Scatter in different directions, always away from the approaching body.
+  const n=Math.max(.7,d);
+  const scatter=dx*cos(dir)+dz*sin(dir)<0?-1:1;
+  off.x+=speed*(w*(.66*dx/n+scatter*.74*cos(dir))-off.x);
+  off.y+=speed*(T.MathUtils.clamp(w*(.33*dy/n+.56*sin(dir*5.41)),lake.floor+4-base.y,-14.4-base.y)-off.y);
+  off.z+=speed*(w*(.66*dz/n+scatter*.74*sin(dir))-off.z);
+}

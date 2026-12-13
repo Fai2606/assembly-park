@@ -1,9 +1,10 @@
 import { MathUtils, Vector2 } from '../vendor/three.module.min.js';
+import { overviewScale } from './diorama.js?v=23';
 
 const { clamp, damp, degToRad, lerp } = MathUtils;
 export const pitchLimit = Math.PI / 2 - .06;
 
-export function createLook(viewport, camera, reduced) {
+export function createLook(viewport, camera, reduced, toy=false, onTap=null) {
   const pointers = new Map();
   const center = new Vector2();
   const cursor = new Vector2();
@@ -11,6 +12,12 @@ export function createLook(viewport, camera, reduced) {
   const glanceTarget = new Vector2();
   const angle = new Vector2();
   const aim = new Vector2();
+  const offset = new Vector2();
+  const focus = new Vector2();
+  const pitchBounds = () => toy ?
+    (viewport.clientWidth < viewport.clientHeight*.82 ? [-1.42,.45] : [-.94,.82]) :
+    [-pitchLimit,pitchLimit];
+  const limitPitch = y => clamp(y,...pitchBounds());
   let drag;
   let flick;
   let gap = 0;
@@ -41,8 +48,29 @@ export function createLook(viewport, camera, reduced) {
     drag.last = drag.start;
   }
 
-  function setAhead(amount) {
-    targetAhead = clamp(targetAhead + amount, 0, 1);
+  function setAhead(amount,x,y) {
+    targetAhead = clamp(targetAhead + amount, -1, toy?2:1);
+    if(!toy)return;
+    if(x===undefined){focus.set(0,0);return;}
+    const rect=viewport.getBoundingClientRect();
+    focus.set((x-rect.left)/rect.width-.5,(y-rect.top)/rect.height-.5);
+  }
+
+  function constrainPan(){
+    const portrait=viewport.clientWidth<viewport.clientHeight*.82;
+    const extent=overviewScale(0,portrait)/overviewScale(Math.max(0,ahead),portrait);
+    offset.x=clamp(offset.x,-.52*extent,.52*extent);
+    offset.y=clamp(offset.y,-.53*extent,.53*extent);
+  }
+
+  function applyZoom(next){
+    if(!toy||next===ahead){ahead=next;return;}
+    // Keep the park detail under the cursor or pinch midpoint as zoom eases.
+    const portrait=viewport.clientWidth<viewport.clientHeight*.82;
+    const ratio=overviewScale(ahead,portrait)/overviewScale(next,portrait);
+    offset.sub(focus).multiplyScalar(ratio).add(focus);
+    ahead=next;
+    constrainPan();
   }
 
   function separation() {
@@ -51,11 +79,21 @@ export function createLook(viewport, camera, reduced) {
   }
 
   viewport.addEventListener('pointerdown', event => {
-    if (event.button !== 0 || pointers.size > 1) return;
+    const translate = toy && event.button === 2;
+    if ((!translate && event.button !== 0) || pointers.size > 1) return;
     viewport.setPointerCapture(event.pointerId);
     const point = { x: event.clientX, y: event.clientY, time: event.timeStamp };
     pointers.set(event.pointerId, point);
-    if (pointers.size === 1) beginDrag(point);
+    if (pointers.size === 1) {
+      beginDrag(point);
+      drag.tap=event.isPrimary&&event.button===0;
+      if (translate) {
+        flick=undefined;
+        aim.copy(angle);
+        drag.translate=true;
+        viewport.classList.add('is-dragging');
+      }
+    }
     else {
       drag = undefined;
       flick = undefined;
@@ -63,22 +101,39 @@ export function createLook(viewport, camera, reduced) {
     }
   });
 
+  if(toy)viewport.addEventListener('contextmenu',event=>event.preventDefault());
+
   viewport.addEventListener('pointermove', event => {
     const point = pointers.get(event.pointerId);
     if (!point) {
-      if (event.pointerType !== 'mouse' || pointers.size || reduced.matches || flick) return;
+      if (toy || event.pointerType !== 'mouse' || pointers.size || reduced.matches || flick) return;
       readCursor(event);
       glanceTarget.set(clamp(cursor.x - center.x, -1, 1) * .106,
         clamp(cursor.y - center.y, -1, 1) * .074);
       return;
     }
+    const dx=event.clientX-point.x,dy=event.clientY-point.y;
     point.x = event.clientX;
     point.y = event.clientY;
     point.time = event.timeStamp;
     if (pointers.size === 2) {
       const distance = separation();
-      if (gap > 1 && distance > 1) setAhead(Math.log(distance / gap) * 1.7);
+      if (gap > 1 && distance > 1) {
+        const [a,b]=pointers.values();
+        if(toy){
+          offset.x+=dx/(2*viewport.clientWidth);
+          offset.y+=dy/(2*viewport.clientHeight);
+          constrainPan();
+        }
+        setAhead(Math.log(distance / gap) * (toy?1.2:1.7),(a.x+b.x)/2,(a.y+b.y)/2);
+      }
       gap = distance;
+      return;
+    }
+    if(drag.translate){
+      offset.x+=dx/viewport.clientWidth;
+      offset.y+=dy/viewport.clientHeight;
+      constrainPan();
       return;
     }
     const sample = angular(point.x, point.y, drag);
@@ -100,11 +155,13 @@ export function createLook(viewport, camera, reduced) {
     drag.last = sample;
     drag.time = point.time;
     aim.x = drag.anchor.x + 1.08 * (sample.x - drag.start.x);
-    aim.y = clamp(drag.anchor.y + 1.08 * (sample.y - drag.start.y), -pitchLimit, pitchLimit);
+    aim.y = limitPitch(drag.anchor.y + (toy?1.34:1.08) * (sample.y - drag.start.y));
   });
 
   function release(event) {
     if (!pointers.delete(event.pointerId)) return;
+    const tap=drag?.tap&&!drag.anchor&&event.type==='pointerup'&&
+      Math.hypot(event.clientX-drag.startX,event.clientY-drag.startY)<5;
     if (drag?.anchor && event.type === 'pointerup' && !reduced.matches) {
       const age = event.timeStamp - drag.time;
       const coast = 108 * (1 - clamp((age - 16) / 92, 0, 1));
@@ -113,7 +170,7 @@ export function createLook(viewport, camera, reduced) {
       const yaw = clamp(drag.velocity.x * coast, -limitX, limitX);
       const pitch = clamp(drag.velocity.y * coast, -limitY, limitY);
       if (Math.hypot(yaw, pitch) > .004) {
-        flick = { from: aim.clone(), to: new Vector2(aim.x + yaw, clamp(aim.y + pitch, -pitchLimit, pitchLimit)), time: 0 };
+        flick = { from: aim.clone(), to: new Vector2(aim.x + yaw, limitPitch(aim.y + pitch)), time: 0 };
       }
     }
     if (event.pointerType === 'mouse') {
@@ -125,6 +182,7 @@ export function createLook(viewport, camera, reduced) {
     drag = undefined;
     viewport.classList.remove('is-dragging');
     if (pointers.size === 1) beginDrag(pointers.values().next().value);
+    if(tap)onTap?.();
   }
 
   for (const event of ['pointerup', 'pointercancel', 'lostpointercapture']) viewport.addEventListener(event, release);
@@ -136,10 +194,11 @@ export function createLook(viewport, camera, reduced) {
     if (event.ctrlKey || event.deltaY === 0) return;
     event.preventDefault();
     const units = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? viewport.clientHeight : 1;
-    setAhead(clamp(-event.deltaY * units / 680, -.42, .42));
+    setAhead(clamp(-event.deltaY * units / 680, -.42, .42),event.clientX,event.clientY);
   }, { passive: false });
 
   return {
+    offset,
     get yaw() { return angle.x + glance.x; },
     get pitch() { return angle.y + glance.y; },
     get ahead() { return ahead; },
@@ -148,9 +207,11 @@ export function createLook(viewport, camera, reduced) {
     pan(x, y) {
       flick = undefined;
       aim.x += x;
-      aim.y = clamp(aim.y + y, -pitchLimit, pitchLimit);
+      aim.y = limitPitch(aim.y + y);
     },
     reset() {
+      offset.set(0, 0);
+      focus.set(0, 0);
       aim.set(0, 0);
       angle.set(0, 0);
       glance.set(0, 0);
@@ -169,13 +230,14 @@ export function createLook(viewport, camera, reduced) {
       if (reduced.matches) {
         angle.copy(aim);
         glance.set(0, 0);
-        ahead = targetAhead;
+        applyZoom(targetAhead);
         return;
       }
       const response = drag?.anchor || flick ? 20.4 : 12;
       angle.set(damp(angle.x, aim.x, response, dt), damp(angle.y, aim.y, response, dt));
       glance.set(damp(glance.x, glanceTarget.x, 2.4, dt), damp(glance.y, glanceTarget.y, 2.4, dt));
-      ahead = damp(ahead, targetAhead, 7.4, dt);
+      const next=damp(ahead, targetAhead, 7.4, dt);
+      applyZoom(Math.abs(next-targetAhead)<.00001?targetAhead:next);
     },
   };
 }

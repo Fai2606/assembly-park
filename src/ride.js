@@ -1,8 +1,8 @@
 import { MathUtils } from '../vendor/three.module.min.js';
-import { loopRun, pointAt, tangentAt, trackLength, treeSpiral, zoneAt } from './track.js?v=4';
+import { lake, loopRun, pointAt, tangentAt, trackLength, treeSpiral, zoneAt } from './track.js?v=13';
 
 const dwellSeconds = 3.2;
-const normalRate = 2.5;
+const normalRate = 2;
 export const dispatchDistance = 34;
 export const brakeDistance = 82;
 const dispatchSpeed = 10.5;
@@ -11,6 +11,8 @@ const brakeStart = trackLength - brakeDistance;
 export class Ride {
   distance = 0;
   speed = 0;
+  speedSetting = 10;
+  playback = 1;
   phase = 'ready';
   paused = false;
   stopRequested = false;
@@ -22,8 +24,16 @@ export class Ride {
     this.reducedMotion = reducedMotion;
   }
 
+  get atStation() {
+    return this.phase === 'ready' || this.phase === 'dwell' || this.phase === 'held';
+  }
+
   get travelRate() {
-    return this.reducedMotion ? 1 : normalRate;
+    return this.playback * (this.reducedMotion ? 1 : normalRate);
+  }
+
+  adjustSpeed(step) {
+    this.speedSetting = MathUtils.clamp(this.speedSetting + step, 5, 15);
   }
 
   depart() {
@@ -31,7 +41,7 @@ export class Ride {
     this.stopRequested = false;
     this.paused = false;
     this.speed = 0;
-    this.stationMotion = { elapsed: 0, duration: 2 * dispatchDistance / (dispatchSpeed * this.travelRate), entering: false };
+    this.stationMotion = { elapsed: 0, duration: 2 * dispatchDistance / dispatchSpeed, entering: false };
   }
 
   stationAction() {
@@ -46,6 +56,7 @@ export class Ride {
   }
 
   update(dt) {
+    this.playback = MathUtils.damp(this.playback, this.speedSetting / 10, 4.5, dt);
     if (this.paused || this.phase === 'ready' || this.phase === 'held') return;
     if (this.phase === 'dwell') {
       this.dwell -= dt;
@@ -55,7 +66,7 @@ export class Ride {
 
     if (this.stationMotion) {
       const motion = this.stationMotion;
-      motion.elapsed = Math.min(motion.duration, motion.elapsed + dt);
+      motion.elapsed = Math.min(motion.duration, motion.elapsed + dt * this.travelRate);
       const progress = motion.elapsed / motion.duration;
       const ease = progress ** 2 * (3 - 2 * progress);
       const traveled = progress ** 3 * (2 - progress);
@@ -91,12 +102,16 @@ export class Ride {
       * (1 - MathUtils.smoothstep(this.distance, treeSpiral.end - 13, treeSpiral.end + 14));
     const spiralPace = MathUtils.lerp(13.3, 16, MathUtils.smoothstep(this.distance, treeSpiral.start, treeSpiral.end));
     const cruise = MathUtils.lerp(MathUtils.lerp(liftSpeed, inversionPace, entry * exit), spiralPace, spiralBlend);
-    const targetSpeed = MathUtils.clamp(MathUtils.lerp(cruise, 13.1, approach), 7.8, topSpeed);
+    const swim = MathUtils.smoothstep(this.distance, lake.approach, lake.dive)
+      * (1 - MathUtils.smoothstep(this.distance, lake.surface - 16, lake.surface + 14));
+    const plunge = MathUtils.smoothstep(-pointAt(this.distance).y,27,60);
+    const pace = MathUtils.lerp(cruise, 10.5 + 7.8 * plunge, swim);
+    const targetSpeed = MathUtils.clamp(MathUtils.lerp(pace, 13.1, approach), 7.8, topSpeed);
     this.speed = MathUtils.damp(this.speed, targetSpeed, 1.5, travelTime);
     this.distance += this.speed * travelTime;
     if (this.distance >= brakeStart) {
       this.distance = brakeStart;
-      this.stationMotion = { elapsed: 0, duration: 2 * brakeDistance / (this.speed * this.travelRate), entering: true, speed: this.speed };
+      this.stationMotion = { elapsed: 0, duration: 2 * brakeDistance / this.speed, entering: true, speed: this.speed };
     }
   }
 }

@@ -1,0 +1,248 @@
+import * as T from '../vendor/three.module.min.js';
+import { Figure } from './menagerie.js?v=17';
+import { groundAt,margin } from './land.js?v=17';
+import { clearanceAt } from './track.js?v=13';
+import { nearRoad } from './avenues.js?v=17';
+
+const {PI,sin,cos}=Math;
+const greens=[0x1e7755,0x44a456,0x91c044,0x0d825e],blue=[0x428e81,0x67b5a1,0x276b65];
+const trunk=0x8d5537;
+function blade(f,root,a,reach,rise,bend,w,c,pointed=true){
+  let last;
+  for(let i=0;i<=7;i++){
+    const t=i/7,d=reach*t;
+    const x=root[0]+sin(a)*d,y=root[1]+rise*t+4*t*(1-t)*bend,z=root[2]+cos(a)*d;
+    const b=w*Math.pow(Math.max(0,sin(PI*t)),pointed?.82:.39)*(.63+.62*t);
+    const row=[[x-b*cos(a),y+b*.15,z+b*sin(a)],[x,y-b*.12,z],[x+b*cos(a),y+b*.15,z-b*sin(a)]];
+    if(last)for(let j=0;j<2;j++){
+      const shade=j===0?c:new T.Color(c).multiplyScalar(.83).getHex();
+      f.tri(shade,last[j],row[j],row[j+1]);f.tri(shade,last[j],row[j+1],last[j+1]);
+    }
+    last=row;
+  }
+}
+// The arched roof is tallest over the aisle. Taller fronds lean inward
+// while the low foliage and flower sprays face the glass on both sides.
+export function winterGarden(roof,orchids){
+  const f=new Figure(roof);
+  f.box(0xded7bf,0,1.925,0,4.03,.042,2.21);
+  for(const side of [-1,1]){
+    for(let i=0;i<3;i++){
+      const mid=(i-1)*1.23,z=side*.539;
+      f.block(0x336a69,mid,2.017,z,1.146,.162,.536,.23);
+      f.box(0x95bdad,mid,2.092,z,1.175,.045,.558);
+      f.box(0x5d4737,mid,2.117,z,1.115,.012,.493);
+      const a=i*1.72+side*.84,x=mid+.097*sin(a),height=.36+.12*cos(3*a);
+      const base=[x,2.106,z],crown=[x,2.106+height,z-side*.172];
+      if(!orchids||i===1){
+        f.rod(trunk,base,crown,.049,.032);
+        for(let k=0;k<10;k++){
+          blade(f,crown,a+k*2.4,.268+.126*sin(k),-.135+.086*cos(k*4),.164,.064,greens[k%4]);
+        }
+      }
+      for(let j=-1;j<=1;j++){
+        const start=[mid+j*.332,2.11,z+side*.064];
+        for(let k=0;k<8;k++){
+          const h=.16+.082*cos(a+j+k*2.64);
+          blade(f,start,a+j+k*2.4,.198+.091*sin(k),h,.065,.076,greens[(k+i)%4],false);
+        }
+        if(!orchids&&j!==side)continue;
+        const stem=[start[0]+.074*sin(a+j),2.48+.053*cos(3*j+a),z+side*.082];
+        f.rod(0x347748,start,stem,.014,.009,5);
+        for(let k=0;k<3;k++){
+          const u=stem[0]+(k-1)*.062,v=stem[1]+.054*(1-k*k),w=stem[2]+side*.036;
+          const c=[0xfffbf0,0xff86ae,0xe83557,0xffda41][(i+3+j+side)%4];
+          for(let n=0;n<5;n++){
+            const b=n*PI*.4;
+            f.rod(c,[u,v,w],[u+.051*sin(b),v+.047*cos(b),w+.016*side],.014,.027,5);
+          }
+          f.rod(0xffd65a,[u,v,w],[u,v,w+.033*side],.017,.012,6);
+        }
+      }
+    }
+  }
+  f.finish();
+  roof.children.at(-1).userData.pavement=true;
+}
+
+function agave(f){
+  for(let i=0;i<17;i++){
+    const t=i/17;
+    blade(f,[0,.05,0],i*2.4,1.64-1.3*t,.52+t*1.41,-.15,.28,blue[i%3]);
+  }
+}
+function poker(f){
+  for(let i=0;i<15;i++)blade(f,[0,0,0],i*2.4,.68+.58*cos(i*2),.26+.23*(i%5),.48,.08,greens[i%4]);
+  for(let i=0;i<4;i++){
+    const a=i*2.4,x=sin(a)*.43,z=cos(a)*.43,h=1.2+i*.29;
+    f.rod(0x62992d,[x*.23,0,z*.23],[x,h,z],.045,.032,5);
+    for(let j=0;j<7;j++){
+      const y=h+.112*j;
+      f.rod([0xffec75,0xffd530,0xffc12c,0xff9022,0xf76726,0xe74628,0xd83220][j],
+        [x,y,z],[x,y+.115,z],.146-j*j*.0018,.129-j*j*.0027,9);
+    }
+  }
+}
+function fan(f){
+  f.rod(trunk,[0,0,0],[0,3.13,0],.37,.24,9);
+  for(let i=0;i<8;i++)f.rod(0xad7740,[0,i*.36,0],[0,i*.36+.12,0],.36,.39,9);
+  for(let i=-6;i<=6;i++){
+    const a=i*.226,r=2.83,x=r*sin(a),y=2.85+r*cos(a);
+    f.rod(greens[(i+7)%4],[0,2.67,0],[x,y,0],.168,.083,6);
+    const len=3.08+cos(i)*.35,c=greens[(i+6)%4];
+    const p=(t,u)=>[x+len*sin(a)*t+.092*u,y+len*cos(a)*t-.81*t*t,u];
+    let last=p(0,0);
+    for(let j=1;j<=7;j++){
+      const t=j/7,w=.64*Math.sin(PI*t)**.45;
+      for(const s of [-1,1]){
+        const v=p(t,s*w),b=p((j-1)/7,s*.64*Math.sin(PI*(j-1)/7)**.45);
+        f.tri(c,last,b,v);f.tri(c,last,v,p(t,0));
+      }
+      f.rod(0xa2c541,last,p(t,0),.028,.022,4);last=p(t,0);
+    }
+  }
+}
+function cactus(f){
+  function spire(x,y,h,r){
+    f.rod(0x36795d,[x,y,0],[x,h,0],r,r,10);
+    f.rod(0x398858,[x,h,0],[x,h+r*.78,0],r,r*.52,10);
+    for(let i=0;i<9;i++){
+      const a=i*2*PI/9;
+      f.rod(0x73a949,[x+r*.97*sin(a),y,r*.97*cos(a)],[x+r*.97*sin(a),h,r*.97*cos(a)],r*.068,r*.068,4);
+    }
+  }
+  spire(0,0,5.4,.51);
+  for(const s of [-1,1]){
+    const h=s===1?1.82:2.53;
+    f.rod(0x387a54,[0,h,0],[s*.93,h,0],.38,.38,8);
+    f.rod(0x387a54,[s*.81,h-.018,0],[s*1.26,h+.59,0],.41,.36,8);
+    spire(s*1.26,h+.42,h+1.91,.36);
+    f.rod(0xf66c4e,[s*1.26,h+2.1,0],[s*1.26,h+2.41,0],.119,.237,7);
+  }
+}
+function pricklyPear(f){
+  // Flattened, branching pads with small red fruit.
+  for(const [x,y,z,r,s] of [[0,0,0,.72,0],[-.21,.82,0,.64,-1],[.27,.73,.03,.77,1],
+    [.5,1.65,.07,.53,-1],[-.47,1.57,.01,.47,-1],[.79,1.34,.05,.6,1]]){
+    const side=r*s;
+    f.form(s<0?0x448558:0x358066,x,y,z,[[0,r*.46,.21],[r*.45,r,.33,0,side*.18],
+      [r*1.14,r*.91,.27,0,side*.35],[r*1.42,r*.46,.18,0,side*.387]],.42);
+    for(const sign of [-1,1])for(const h of [.41,.81,1.15]){
+      const a=x+h*side*.31;
+      f.rod(0xffef9e,[a,y+h*r,z+sign*.121],[a,y+h*r,z+sign*.18],.034,.014,5);
+    }
+    if(y>1.2)f.rod(0xe23a54,[x+side*.387,y+r*1.42,z],[x+side*.43,y+r*1.42+.22,z],.077,.122,8);
+  }
+}
+function papyrus(f){
+  for(let i=0;i<8;i++){
+    const a=2.4*i,x=sin(a),z=cos(a),h=1.83+.58*(i%4);
+    f.rod(0x49873e,[x*.47,0,z*.47],[x,h,z],.058,.028,5);
+    for(let j=0;j<11;j++){
+      const b=j*2*PI/11;
+      f.rod(j%2?0xbad744:0x83ad36,[x,h,z],[x+.69*sin(b),h+.31*sin(3*j),z+.69*cos(b)],.095,.026,4);
+    }
+  }
+}
+const species=[['Blue agave',agave,1.7,2],['Torch lily',poker,1.31,3],['Travellers palm',fan,6.5,9],
+  ['Saguaro',cactus,1.76,6],['Papyrus',papyrus,1.9,4],['Prickly pear',pricklyPear,1.49,2.87]];
+// Faceted clusters have darker undersides and scalloped edges. Each
+// fork starts on the trunk rather than at the bottom of the canopy.
+export function orchard(tree,r,seed){
+  const f=new Figure(tree);
+  const kind=Math.abs(Math.floor(seed))%4;
+  const palette=[
+    [0x135346,0x20774a,0x439446,0x7fb74d],
+    [0x235c42,0x3d873d,0x74aa48,0x9dc853],
+    [0x216750,0x358363,0x67a65b,0x8cba55],
+    [0x184e42,0x196858,0x2c8d66,0x68ae65]
+  ][kind];
+  const bark=kind===2?0x795245:0x724434;
+  const h=3.06+.51*r;
+  const polar=(a,d,y)=>[d*sin(a),y,d*cos(a)];
+  tree.rotation.y=seed;
+  for(let j=0;j<6;j++)
+    f.rod(bark,[0,.51,0],polar(j*2.4,.56+.13*sin(j),.05),.21,.064,5);
+  f.rod(bark,[0,0,0],[.12,1.11,-.08],.32,.22,8);
+  f.rod(bark,[.12,1.02,-.08],[-.13,2.29,0],.24,.16,8);
+  f.rod(trunk,[-.13,2.22,0],[.17,h,.06],.17,.1);
+  const foliage=new Figure(tree);
+  for(let i=0;i<9;i++){
+    const a=i*2.4,d=i===8?.05:r*(i<5?.76:.43),s=r*(i<5?.65:.71);
+    const [x,y,z]=polar(a,d,h+(i<5?-.41:i===8?1:.34)*r+.19*cos(i*2.7+seed));
+    const elbow=polar(a-.32,d*.7,y-.77*r);
+    f.rod(bark,[-.06,1.47+.12*i,0],elbow,.12,.086,6);
+    f.rod(trunk,elbow,[x,y,z],.091,.049,6);
+    let prev;
+    for(const [k,[low,scale]] of [[-.74,.26],[-.37,.92],[.09,1],[.59,.73],[.86,.26]].entries()){
+      const ring=[];
+      for(let j=0;j<9;j++){
+        const u=a+j*PI*2/9+k*.16,w=scale*s*(1+.108*sin(4*u+seed));
+        ring.push([x+w*sin(u),y+s*(low+.106*sin(3*u+i)),z+w*cos(u)]);
+      }
+      if(prev)foliage.join(palette[k-1],prev,ring);
+      if(k===0||k===4)for(let j=1;j<8;j++)foliage.tri(palette[k?3:0],ring[0],ring[j],ring[j+1]);
+      prev=ring;
+    }
+    for(let j=0;j<4;j++){
+      const b=a+(j-1.5)*.91;
+      const u=x+.92*s*sin(b),v=y-.24*s+.18*s*sin(seed+i+j*7),w=z+.92*s*cos(b);
+      for(const dir of [-1,1]){
+        const p=[u,v,w],q=[u+.29*sin(b+dir),v+.14,w+.29*cos(b+dir)];
+        const tip=[u+.46*sin(b+dir*.54),v+.27,w+.46*cos(b+dir*.54)];
+        foliage.tri(palette[3],p,q,tip);
+        foliage.tri(palette[2],p,[u+.2*sin(b),v+.04,w+.2*cos(b)],tip);
+      }
+      if(kind===2||kind===1){
+        const p=[u,v+.15,w];
+        for(let n=0;n<5;n++){
+          const angle=n*2*PI/5,size=.154+.04*cos(seed+j);
+          const petal=t=>[u+size*cos(b)*cos(t),v+.15+size*sin(t),w-size*sin(b)*cos(t)];
+          foliage.tri(kind===2?0xfff7df:0xf9aeb3,p,petal(angle-.56),petal(angle+.56));
+        }
+        foliage.rod(0xffdf68,p,[u+.055*sin(b),v+.15,w+.055*cos(b)],.058,.04,5);
+      }else if(j%2){
+        foliage.rod(bark,[u,v+.16,w],[u,v-.06,w],.017);
+        foliage.block(kind===0?0xd94343:0xffdb46,u,v-.112,w,.228,.25,.219,.51);
+      }
+    }
+  }
+  f.finish();
+  foliage.finish().children.at(-1).userData.airborne=true;
+}
+
+export function plantGarden(park,reserved,planted,supports){
+  const p=new T.Vector3();
+  function grow(i,x,z,size,yaw,manual=false){
+    const [name,build,w,h]=species[i],r=size*w,y=groundAt(x,z);
+    if(x< -73&&z< -55&&z> -112||y==null||margin(x,z,true)<r||nearRoad(x,z,r+.54))return;
+    p.set(x,y+r*.5,z);
+    if(!manual&&(reserved.some(b=>b.distanceToPoint(p)<r+.41)||
+      planted.some(b=>Math.hypot(b.x-x,b.z-z)<r+b.size)||
+      supports.some(b=>Math.hypot(b.x-x,b.z-z)<r+.76)||
+      clearanceAt(x,y+size*h*.5,z)<size*h*.62+5))return;
+    const g=new T.Group();g.name=name;g.position.set(x,y-.028,z);
+    g.scale.setScalar(size);g.rotation.y=yaw;park.add(g);
+    const f=new Figure(g);build(f);f.finish();
+    if(i===0||i===1||i===4||size*h<3.9)g.userData.softRadius=r;
+    planted.push({x,z,size:r});
+  }
+  for(const [x,z,k,s] of [[-63,-72,0,1.4],[-29,-69,0,1.15],[11,-76,0,1.72],
+    [-92,-71,3,1.37],[-86,-61,0,1.38],[-62,-123,0,1.1],[-18,-149,3,.87]]){
+    grow(k,x,z,s,.35,true);
+  }
+  for(const [x,z,i,s] of [[-62,-116,3,1.14],[-59,-117,5,1.03],[-31,-75,5,1.1],
+    [-34,-122,3,.88],[-27,-72,5,.84],[12,-83,3,1.07],[14,-81,5,.96],
+    [-15,-63,3,.92],[-18,-64,5,1.08],[-44,-128,5,.85]]){
+    grow(i,x,z,s,x*.24,true);
+  }
+  for(let j=0;j<182;j++){
+    const a=2.39996*j,r=Math.sqrt(j/182),x=64+134*r*cos(a),z=128*r*sin(a);
+    const wet=margin(x,z,true)<14;
+    const i=wet?4:j%8===0?2:j%3?1:0;
+    grow(i,x,z,.69+.45*(1+cos(j*3.1)),a);
+  }
+  for(let j=0;j<24;j++)grow(4,72+47*sin(j*1.6),6+43*cos(j*1.6),.65+.22*(j%4),j);
+  for(const [x,z] of [[-49,40],[130,76],[59,89],[22,102],[163,-26],[162,81],[111,14],[-41,-32],[69,-60],[2,19]])
+    grow(2,x,z,1.13,x*.21);
+}

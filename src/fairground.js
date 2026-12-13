@@ -1,0 +1,573 @@
+import * as T from '../vendor/three.module.min.js';
+import { Figure } from './menagerie.js?v=17';
+import { garland } from './nightlights.js?v=13';
+import { lawn } from './land.js?v=17';
+import { chutes,playroom } from './playroom.js?v=24';
+import { slideSteps,treeHouse } from './access.js?v=24';
+
+const {sin,cos,PI}=Math;
+const white=0xfff9e9,blue=0x1665b9,navy=0x163c6b,pink=0xf78fa1,rose=0xb85064,
+  red=0xd62c43,lemon=0xffdf45,gold=0xf1c34d;
+const sides=[-1,1];
+function building(park,name,x,z,yaw){
+  const group=new T.Group();
+  group.name=name;
+  group.position.set(x,lawn,z);
+  group.rotation.y=yaw;
+  park.add(group);
+  return group;
+}
+function quad(f,color,a,b,c,d){
+  f.tri(color,a,b,c);
+  f.tri(color,c,d,a);
+}
+function arch(f,color,x,y,z,r,s,angle=PI/2){
+  const point=(a,d)=>[x+d*sin(a),y+d*cos(a),z];
+  for(let i=0;i<32;i++){
+    const a=angle*(i/16-1),b=angle*((i+1)/16-1);
+    quad(f,color,point(a,r),point(b,r),point(b,s),point(a,s));
+  }
+}
+function marquee(g,f){
+  const cvs=document.createElement('canvas');
+  cvs.width=1536;cvs.height=224;
+  const ctx=cvs.getContext('2d');
+  ctx.fillStyle='#ffe357';ctx.fillRect(0,0,cvs.width,cvs.height);
+  ctx.fillStyle='#1353a6';ctx.font='900 235px Arial, sans-serif';
+  ctx.textAlign='center';
+  ctx.fillText('SUPER SLIDE!',768,197,1480);
+  const map=new T.CanvasTexture(cvs);
+  map.colorSpace=T.SRGBColorSpace;
+  const pos=[],uv=[],faces=[],bulbs=[];
+  const p=(a,r,z=3.67)=>[sin(a)*r,4.4+r*cos(a),z];
+  for(let i=0;i<=48;i++){
+    const u=i/48,a=(u-.5)*1.58;
+    pos.push(...p(a,10.7),...p(a,13.9));uv.push(u,0,u,1);
+    const j=2*i;
+    if(i<48)faces.push(j,j+2,j+1,j+1,j+2,j+3);
+    if(i%2===0){
+      const tip=p(a,i%4?14.93:15.52,3.45);
+      f.rod(gold,p(a,14,3.45),tip,.046);
+      f.rod(white,tip,p(a,i%4?15.18:15.8,3.45),.11);
+      bulbs.push(tip);
+    }
+    if(i){
+      const b=a-1.58/48;
+      for(const r of [10.46,14.14])quad(f,blue,p(a,r,2.7),p(b,r,2.7),p(b,r,3.64),p(a,r,3.64));
+    }
+  }
+  arch(f,blue,0,4.4,3.64,10.45,14.15,.806);
+  arch(f,blue,0,4.4,2.7,10.45,14.15,.806);
+  const geo=new T.BufferGeometry();
+  geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));
+  geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));geo.setIndex(faces);
+  const sign=new T.Mesh(geo,new T.MeshBasicMaterial({map}));
+  g.add(sign);
+  garland(g,bulbs,[0xffedad,0xfff6dc],1.18,2.4);
+}
+
+// The blue flume has separate transparent skylights. The silver flume
+// uses the same moving frame, but only the lower half of its cross-section.
+function flume(g,f,{curve,closed,radius}){
+  const x=curve.points[0].x,y=curve.points[0].y;
+  const segments=closed?32:16;
+  for(let j=0;j<32;j++){
+    const point=(k,r)=>[x+cos(k*PI/16)*r,y+sin(k*PI/16)*r,3.12];
+    quad(f,rose,point(j,1.45),point(j+1,1.45),point(j+1,1.77),point(j,1.77));
+  }
+  const pos=[],shell=[],glass=[],rings=[];
+  let last;
+  for(let i=0;i<=36;i++){
+    const t=i/36,centre=curve.getPointAt(t),v=curve.getTangentAt(t);
+    const right=new T.Vector3(v.z,0,-v.x).normalize();
+    const up=v.clone().cross(right);
+    const ring=[];
+    rings.push(ring);
+    for(let j=0;j<=segments;j++){
+      const a=PI*(j/16-1);
+      const p=centre.clone().addScaledVector(right,radius*cos(a)).addScaledVector(up,radius*sin(a)).toArray();
+      ring.push(p);
+      const k=pos.length/3;
+      pos.push(...p);
+      if(i>0&&j>0){
+        const window=closed&&j>19&&j<=29&&i>6&&i<=24&&i!==16;
+        const n=segments+1;
+        (window?glass:shell).push(k-n-1,k-1,k,k-n-1,k,k-n);
+        if(i===36||closed&&[6,15,16,24].includes(i)&&j>19&&j<=29)f.rod(white,ring[j-1],p,.043);
+      }
+      if(last&&(closed?((j===19||j===29)&&i>6&&i<=24):j===0||j===16))
+        f.rod(closed?white:0xe9f3fc,last[j],p,closed?.052:.103);
+    }
+    last=ring;
+  }
+  // Follow the swept underside, including the shift on steep bends.
+  // An open saddle shares its upper rim with the tube. No post or cap
+  // extends through the shell into the rider's field of view.
+  for(const i of [7,22]){
+    const color=0xffe1d5;
+    const rim=[];
+    for(let j=6;j<10;j++)rim.push(rings[i-1][j]);
+    rim.push(rings[i-1][10],rings[i][10]);
+    for(let j=10;j>6;j--)rim.push(rings[i+1][j]);
+    rim.push(rings[i+1][6],rings[i][6]);
+    const [x,,z]=rings[i][8],y=Math.min(...rim.map(p=>p[1]),rings[i][8][1])-.15;
+    const base=rim.map(([u,,v])=>[u,y,v]);
+    f.join(color,rim,base);
+    for(let j=0;j<base.length;j++)f.tri(color,base[j],base[(j+1)%base.length],[x,y,z]);
+    f.rod(color,[x,0,z],[x,y,z],.27,.27,12);
+  }
+  function section(index,settings){
+    const geo=new T.BufferGeometry();
+    geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));
+    geo.setIndex(index);geo.computeVertexNormals();
+    g.add(new T.Mesh(geo,new T.MeshPhongMaterial({side:T.DoubleSide,shininess:50,...settings})));
+  }
+  section(shell,{color:closed?0x1263c2:0xb7cbd8,specular:closed?0x799dce:0xffffff});
+  if(closed)section(glass,{color:0x91dbff,transparent:true,opacity:.25,depthWrite:false});
+}
+
+function slidePark(g,animations){
+  const f=new Figure(g),trim=new Figure(g),stairs=new Figure(g);
+  playroom(g,f,animations);
+  for(const s of sides){
+    const face=s===1?3.013:-7.013;
+    for(let j=-19;j<=19;j++){
+      const u=Math.abs(j*.8);
+      const h=s===1&&(u<2.6||u>9&&u<12.6)?5.78:9.6;
+      trim.box(0xd5788c,j*.8,h*.5,face,.031,h,.022);
+    }
+    for(let j=1;j<12;j++){
+      if(s<0||j<8)trim.box(0xd5788c,0,.8*j,face,32,.032,.02);
+      else for(const sign of sides){
+        trim.box(0xd5788c,sign*5.84,.8*j,face,6.8,.032,.02);
+        trim.box(0xd5788c,sign*14.27,.8*j,face,3.46,.032,.02);
+      }
+      trim.box(0xd5788c,s*16.01,.8*j,-2,.02,.032,10);
+      trim.box(0xd5788c,s*16.01,4.8,-7+j*10/12,.02,9.6,.032);
+    }
+    for(const y of [2.4,5.6,8]){
+      for(const z of [-5.34,-2,.5]){
+        trim.box(white,s*16.04,y,z,.1,1.17,1.3);
+        trim.box(navy,s*16.1,y,z,.04,.92,1.09);
+        trim.box(0x80cde4,s*16.13,y+.13,z,.035,.61,1.09);
+      }
+      for(let j=-5;j<=5;j++){
+        const x=j*2.6;
+        if(s>0&&(Math.abs(j)<3||Math.abs(j)===4&&y>4))continue;
+        trim.box(white,x,y,face+s*.04,1.33,1.24,.12);
+        trim.box(navy,x,y,face+s*.12,1.12,1,.05);
+        trim.box(0x71afce,x,y+.13,face+s*.15,1.09,.67,.03);
+      }
+    }
+    for(let j=0;j<40;j++)trim.box(white,-15.6+.8*j,10.34,face,.075,1,.075);
+    trim.box(blue,0,10.85,face,32.1,.105,.12);
+    trim.box(blue,s*16,10.85,-2,.12,.105,10.05);
+    for(let j=0;j<13;j++)trim.box(white,s*16,10.34,j*.8-6.8,.075,1,.075);
+    // Candy-striped gate towers either side of the raised glass doors.
+    const x=4*s;
+    f.rod(pink,[x,0,3.64],[x,10.85,3.64],1.17,1.17,20);
+    for(const h of [1,2.95,5.8,7.9,9.6,10.6])
+      trim.rod(h===5.8?lemon:white,[x,h,3.64],[x,h+.16,3.64],1.23,1.23,20);
+    trim.rod(blue,[x,10.85,3.64],[x,12.72,3.64],1.29,.075,20);
+    trim.rod(lemon,[x,12.62,3.64],[x,12.98,3.64],.17);
+    for(let j=0;j<2;j++){
+      const u=(j?12:7)*s,z=j?-4.5:-1.6;
+      trim.rod(white,[u,9.8,z],[u,12.24,z],.05);
+      trim.rod(white,[u,10.35,z],[u,10.44,z],.87,.87,12);
+      for(let k=0;k<12;k++){
+        const edge=a=>[u+1.67*sin(a),11.76,z+1.67*cos(a)];
+        trim.tri(k%2?white:j?blue:red,[u,12.44,z],edge(k*PI/6),edge((k+1)*PI/6));
+      }
+    }
+    for(const [za,zb,ha,hb] of [[15,6,.18,6.18],[6,3,6.18,6.18]]){
+      for(const h of [0,.78])stairs.rod(h?gold:blue,[2.53*s,ha+h,za],[2.53*s,hb+h,zb],h?.064:.19);
+      for(let k=0;k<6;k++)stairs.rod(blue,[2.53*s,ha+(hb-ha)*k/6,za+(zb-za)*k/6],[2.53*s,ha+(hb-ha)*k/6+.75,za+(zb-za)*k/6],.065);
+    }
+  }
+  // A stepped roof behind the arch supports the marquee from every angle.
+  for(let i=0;i<15;i++){
+    const x=i-7,h=4.65+Math.sqrt(10.07**2-(Math.abs(x)+.25)**2)-9.83;
+    trim.box(pink,x,9.83+h/2,1.36,1,h,3.47);
+  }
+  trim.box(blue,0,9.69,-2,32.46,.36,10.34);
+  for(const [r,c,z] of [[10.1,pink,3.15],[9.45,white,3.19],[9.23,red,3.22],[8.94,0xffb6bd,3.25],[6.12,pink,3.28],[4.87,white,3.31],[4.51,navy,3.32]])
+    if(r>=5.3)arch(trim,c,0,4.65,z,5.22,r,1.07);
+  for(const s of sides)trim.box(navy,s*2.52,7.58,3.28,.189,3.3,.27);
+  trim.box(navy,0,9.17,3.28,5.24,.16,.27);
+  for(const {start,end,y} of slideSteps.steps){
+    const h=y-lawn,z=15-(start+end)/2;
+    stairs.box(blue,0,h/2,z,5,h,end-start);
+    stairs.box(white,0,h-.048,z,5,.102,end-start+.04);
+  }
+  stairs.finish().children.at(-1).userData.stairDeck=true;
+  marquee(g,trim);
+  for(const chute of chutes)flume(g,f,chute);
+  f.finish();
+  trim.finish().children.at(-1).userData.pavement=true;
+}
+
+// A little mechanical theatre in each tent. Keep the aisle clear to the
+// apron of the stage and cull the moving pieces with the shop interiors.
+function sideShow(g,r,act,animations){
+  const stage=new T.Group();
+  stage.name=['Balancing seal','Hat trick','Flying fish','Juggling cat','Sleepy moon','The flying owl'][act];
+  const pad=r*.38;
+  stage.position.z=-r*.51;
+  g.add(stage);
+  const podium=new Figure(stage);
+  const drum=(color,y,d,a,b=a)=>podium.rod(color,[0,y,0],[0,y+d,0],a,b,24);
+  drum(navy,.06,.57,pad,pad*.94);
+  drum(gold,.63,.09,pad*.98);
+  drum(red,.72,.035,pad*.93);
+  drum(white,.755,.02,pad*.74);
+  for(let i=0;i<20;i++){
+    const at=(k,y)=>[pad*sin(k*PI/10),y,pad*cos(k*PI/10)];
+    podium.tri(i%2?red:white,at(i,.59),at(i+1,.59),at(i+.5,.13));
+  }
+  podium.finish();
+  const actRoot=new T.Group();
+  stage.add(actRoot);
+  actRoot.position.y=.78;
+  actRoot.scale.setScalar(Math.min(1.54,pad*.67));
+  actRoot.userData.interior=true;
+  const ink=0x182633,mint=0x29bda9;
+  function part(parent,x=0,y=0,z=0){
+    const p=new T.Group();p.position.set(x,y,z);parent.add(p);
+    return new Figure(p);
+  }
+  function oval(f,c,x,y,z,w,d=w,l=w){
+    let last;
+    for(let j=0;j<=6;j++){
+      const a=PI*j/6;
+      const ring=Array.from({length:12},(_,k)=>[x+w*sin(a)*cos(k*PI/6),y-d*cos(a),z+l*sin(a)*sin(k*PI/6)]);
+      if(last)f.join(c,last,ring);
+      last=ring;
+    }
+  }
+  function face(f,y,z){
+    for(const s of sides){
+      oval(f,ink,s*.209,y,z,.058,.078,.054);
+      oval(f,white,s*.209+.018,y+.021,z+.047,.019);
+      oval(f,pink,s*.328,y-.119,z-.064,.072,.035,.049);
+    }
+  }
+  function diamond(f,x,y,z,s){
+    for(let j=0;j<8;j++){
+      const point=i=>[x+s*(i%2?.34:1)*sin(i*PI/4),y+s*(i%2?.34:1)*cos(i*PI/4),z];
+      f.tri(lemon,[x,y,z+.09*s],point(j),point(j+1));
+    }
+  }
+  // Lined backdrop, scalloped pelmet and the starry proscenium.
+  const scene=new Figure(actRoot);
+  const background=[navy,0x276466,0x125886,navy,0x174664,0x16659a][act];
+  for(let j=0;j<22;j++){
+    const at=(i,y)=>[2.12*sin((i-11)*.11),y,.47-1.68*cos((i-11)*.11)];
+    quad(scene,background,at(j,-.12),at(j+1,-.12),at(j+1,3.1),at(j,3.1));
+    scene.tri(j%2?red:gold,at(j,3.11),at(j+1,3.11),at(j+.5,2.87));
+    const [x,y,z]=at(j+.5,.32+2.29*(.5+.5*sin(j*2.4)));
+    diamond(scene,x*.962,y,z+.064,.052+.077*(1+sin(j*1.08))*.5);
+  }
+  for(const s of sides){
+    scene.rod(red,[s*1.83,-.34,0],[s*1.97,1.17,0],.33,.18);
+    scene.rod(red,[s*1.97,1.17,0],[s*1.79,3.07,0],.18,.45);
+    oval(scene,gold,s*1.96,1.17,.024,.24,.11,.24);
+  }
+  scene.finish();
+  const player=part(actRoot),p=player.parent;
+  let perform;
+  if(act===0){
+    const slate=0x587892;
+    player.form(slate,0,0,0,[[.04,1.08,.95,-.18],[.36,1.24,1,-.17],[.91,.79,.64],[1.25,.62,.54]],.51);
+    oval(player,slate,0,1.32,0,.48,.44,.44);
+    oval(player,0xe2ded2,0,1.484,.313,.285,.204,.242);
+    oval(player,ink,0,1.694,.343,.118,.077,.108);
+    player.rod(red,[0,.88,0],[0,1.084,0],.55,.36,15);
+    for(const s of sides){
+      oval(player,ink,s*.33,1.37,.316,.059);
+      player.rod(slate,[s*.41,.59,0],[s*.93,.1,.46],.19,.112);
+      for(let i=0;i<3;i++)player.rod(white,[s*.15,1.42,.51],[s*.6,1.31+i*.093,.44],.009);
+    }
+    const ball=part(p,0,2.21,.34);
+    for(let j=0;j<8;j++)for(let i=0;i<12;i++){
+      const at=(a,b)=>[.46*cos(a*PI/6)*sin(b*PI/8),-.46*cos(b*PI/8),.46*sin(a*PI/6)*sin(b*PI/8)];
+      quad(ball,[red,white,blue,lemon][i%4],at(i,j),at(i+1,j),at(i+1,j+1),at(i,j+1));
+    }
+    ball.finish();
+    perform=t=>{p.rotation.z=.106*sin(2*t);ball.parent.rotation.z=t*2.1;ball.parent.position.y=2.22+.19*Math.max(0,sin(3*t));};
+  }else if(act===1){
+    const hat=part(actRoot);
+    hat.rod(ink,[0,.02,0],[0,.83,0],.52,.64,20);
+    hat.rod(red,[0,.51,0],[0,.79,0],.611,.643,20);
+    hat.rod(ink,[0,.79,0],[0,.88,0],.89,.89,24);
+    diamond(hat,0,.66,.652,.135);hat.finish();
+    oval(player,white,0,.29,0,.35,.43,.32);
+    oval(player,white,0,.83,0,.52,.497,.468);
+    face(player,.85,.421);oval(player,rose,0,.745,.466,.055,.04,.051);
+    for(const s of sides){
+      oval(player,white,s*.227,1.58,0,.15,.524,.134);
+      oval(player,pink,s*.227,1.58,.077,.094,.41,.061);
+      oval(player,white,s*.327,.31,.355,.136,.139,.195);
+      oval(player,red,s*.091,.34,.297,.114,.095,.074);
+    }
+    perform=t=>{const jump=T.MathUtils.smoothstep(cos(1.39*t),-.79,.06);
+      p.position.y=.06+.59*jump;p.scale.y=.31+.69*jump;p.rotation.y=.53*sin(2.4*t);};
+  }else if(act===2){
+    const shoal=[];
+    for(let i=0;i<3;i++){
+      const fish=part(p),tint=[lemon,mint,red][i];
+      oval(fish,tint,0,0,0,.39,.32,.49);
+      fish.tri(tint,[0,0,-.36],[0,.31,-.79],[0,-.31,-.79]);
+      fish.rod(white,[0,-.285,0],[0,-.26,0],.221,.239);
+      for(const s of sides){
+        oval(fish,white,s*.276,.047,.262,.109);
+        oval(fish,ink,s*.322,.072,.309,.059);
+        fish.tri(tint,[s*.32,.02,0],[s*.61,-.19,-.16],[s*.19,-.14,-.23]);
+      }
+      fish.finish();shoal.push(fish.parent);
+    }
+    for(let j=0;j<5;j++)oval(player,0x56bbdb,(j-2)*.34,.16,0,.33,.23+.06*cos(j*3),.33);
+    perform=t=>shoal.forEach((fish,i)=>{
+      const a=t*1.71+i*2*PI/3;
+      fish.position.set(.91*sin(a),1.37+.64*sin(a*2),.49*cos(a));
+      fish.rotation.set(-.47*cos(a*2),PI/2+a,0,'YXZ');
+    });
+  }else if(act===3){
+    oval(player,red,0,.48,0,.39,.48,.31);
+    oval(player,white,0,1.09,0,.543,.426,.46);
+    for(const s of sides){
+      player.rod(s<0?ink:0xb98459,[s*.34,1.31,0],[s*.43,1.74,0],.198,.028);
+      player.rod(white,[s*.3,.38,0],[s*.79,.64,.29],.136,.093);
+      oval(player,white,s*.762,.666,.29,.16,.129,.142);
+    }
+    face(player,1.129,.401);
+    oval(player,ink,0,1.025,.46,.058,.039,.034);
+    player.rod(blue,[0,1.48,0],[.098,1.89,0],.209,.014);
+    oval(player,lemon,.098,1.89,0,.084);
+    const balls=[red,lemon,mint].map(color=>{
+      const f=part(actRoot);oval(f,color,0,0,0,.157);f.finish();return f.parent;
+    });
+    perform=t=>{p.rotation.z=.099*sin(t*5);balls.forEach((o,j)=>{
+      const a=(t*.8+j/3)%1;
+      o.position.set(.87*sin(2*PI*a),.827+1.77*Math.pow(Math.abs(cos(2*PI*a)),.82),.48);
+    });};
+  }else if(act===5){
+    // A goggled owl banks its biplane above two banks of clouds.
+    for(const s of sides)for(let i=0;i<4;i++)
+      oval(player,white,s*(.31+.39*i),.16,.32,.38,.18+.12*sin(i*2+s),.29);
+    const plane=part(p,0,1.27,0);
+    oval(plane,red,0,0,0,.4,.37,.88);
+    oval(plane,gold,0,.03,.73,.32,.31,.19);
+    for(const y of [-.14,.43]){
+      plane.block(red,0,y,0,2.8,.116,.71,.47);
+      for(const s of sides)plane.block(white,1.13*s,y,.007,.184,.124,.718,.24);
+    }
+    for(const s of sides){
+      plane.rod(gold,[s*.84,-.15,.16],[s*1.01,.43,.21],.032);
+      plane.rod(gold,[s*1.01,.43,.21],[s*1.22,-.15,.16],.032);
+      plane.rod(navy,[s*.16,-.144,0],[s*.31,-.37,0],.052);
+      plane.rod(ink,[s*.253,-.379,0],[s*.38,-.379,0],.124,.124,12);
+    }
+    oval(plane,0x93634b,0,.84,0,.496,.491,.39);
+    for(const s of sides){
+      plane.rod(0x93634b,[s*.278,1.076,0],[s*.442,1.376,-.062],.19,.016);
+      oval(plane,white,.213*s,.854,.277,.246,.257,.107);
+      oval(plane,gold,.21*s,.872,.353,.211,.211,.089);
+      oval(plane,navy,.21*s,.872,.394,.174,.174,.072);
+      oval(plane,white,.21*s-.045,.93,.455,.045);
+    }
+    plane.rod(lemon,[0,.754,.346],[0,.56,.477],.102,.014);
+    oval(plane,mint,0,.533,0,.49,.106,.4);
+    plane.finish();
+    const prop=part(plane.parent,0,.03,.945);
+    for(const s of sides)oval(prop,navy,0,s*.29,0,.08,.293,.041);
+    oval(prop,lemon,0,0,.045,.106);
+    prop.finish();
+    perform=t=>{
+      plane.parent.position.set(.36*sin(t*1.49),1.28+.241*cos(t*2.98),.03);
+      plane.parent.rotation.set(-.09+.082*sin(t*2.98),.27*cos(t*1.49),-.29*sin(t*1.49));
+      prop.parent.rotation.z=t*13;
+    };
+  }else{
+    for(let j=0;j<5;j++)oval(player,white,(j-2)*.36,.38,.09,.42,.4+.105*cos(j*2),.38);
+    const moon=part(p,0,1.56,0);
+    for(let j=0;j<22;j++){
+      const arc=(k,a)=>{const t=PI*(.28+1.44*k/22);return [a*cos(t)+(1-a)*.46,.91*sin(t),0];};
+      quad(moon,lemon,arc(j,.92),arc(j+1,.92),arc(j+1,.34),arc(j,.34));
+    }
+    oval(moon,ink,-.58,.13,.033,.097,.027,.028);
+    oval(moon,pink,-.59,-.012,.03,.086,.04,.038);
+    diamond(moon,.34,.11,0,.42);diamond(moon,.87,.58,0,.134);
+    moon.finish();
+    perform=t=>{moon.parent.position.y=1.67+.14*sin(t*1.67);moon.parent.rotation.z=.2*sin(t*1.45);};
+  }
+  player.finish();
+  actRoot.traverse(o=>o.userData.airborne=true);
+  animations.push(t=>{if(actRoot.visible)perform(t);});
+}
+
+function tent(g,r,h,kind,act,stop,animations){
+  const x=0,z=0;
+  const f=new Figure(g);
+  const hue=[red,blue,gold,0x138579,red,navy][kind],n=kind?16:24;
+  const gap=kind?1:2,angle=gap*PI*2/n;
+  const front=r*.97*cos(angle),width=r*.97*sin(angle);
+  g.userData.shop='Circus';
+  g.userData.tent={front,width,radius:r,stop};
+  const p=(i,y,radius,twist=0)=>[x+radius*sin(i*2*PI/n+twist),y,z+radius*cos(i*2*PI/n+twist)];
+  const drum=(tone,y1,y2,width)=>f.rod(tone,[x,y1,z],[x,y2,z],width,width,2*n);
+  // A nearly flush floor, with an actual opening through the wall.
+  const floor=new Figure(g);
+  floor.rod(navy,[0,-.16,0],[0,.124,0],r,r,2*n);
+  floor.rod(white,[0,.124,0],[0,.137,0],r*.96,r*.96,2*n);
+  floor.finish().children.at(-1).userData.pavement=true;
+  const bulbs=[];
+  for(let i=0;i<n;i++){
+    if(i<gap||i>=n-gap)continue;
+    const color=i%2?white:hue;
+    quad(f,navy,p(i,0,r*.978),p(i+1,0,r*.978),p(i+1,.49,r*.978),p(i,.49,r*.978));
+    quad(f,color,p(i,.48,r*.97),p(i+1,.48,r*.97),p(i+1,h,r*.97),p(i,h,r*.97));
+    f.tri(i%2?navy:gold,p(i,h,r*1.03),p(i+1,h,r*1.03),p(i+.5,h-r*.15,r*1.025));
+    bulbs.push(p(i+.5,h+.1,r*1.052));
+    if(i%2===0){
+      const a=2*PI*(i+.5)/n;
+      const left=p(i+.5,1.27,r*.97);
+      const panel=new T.Group();
+      g.add(panel);panel.position.set(...left);panel.rotation.y=a;
+      const win=new Figure(panel),w=r*.154,b=h*.49;
+      for(const [c,k,d] of [[gold,1.18,.026],[navy,1,.08]]){
+        win.box(c,0,b/2,d,2*w*k,b,.06);
+        arch(win,c,0,b,d+.032,0,w*k);
+      }
+      win.box(white,0,b*.55,.13,.082,b*1.1,.078);
+      win.box(white,0,b,.13,2*w,.084,.078);
+      win.box(gold,0,0,.12,2.56*w,.21,.28);
+      win.finish().children[0].userData.pavement=true;
+    }
+  }
+  drum(gold,h-.035,h+.22,r*1.048);
+  const profile=kind===3?[[1.05,0],[1,.18],[.76,.3],[.62,.5],[.59,.86],[.66,.91],[.59,1.13],[.27,1.41],[.03,2.33]]:
+    kind===4?[[1.02,0],[1,.3],[.8,.59],[.43,.9],[.31,1.26],[.26,1.55],[.13,1.7],[.038,1.98]]:
+    kind===5?[[1.05,0],[.98,.11],[.6,.44],[.47,.63],[.47,1.1],[.55,1.11],[.45,1.39],[.29,1.59],[.037,1.72]]:
+    kind===2?[[1.025,0],[1,.25],[.88,.51],[.68,.75],[.42,.93],[.12,1.02],[.05,1.41]]:
+    [[1.025,0],[1.01,.18],[.93,.39],[.76,.58],[.5,.8],[.331,1.04],[.238,1.28],[.11,1.58],[.035,1.97]];
+  const lift=kind===1?1.55:1;
+  for(let j=1;j<profile.length;j++){
+    const roof=(i,k)=>p(i,h+.2+profile[k][1]*r*lift,r*profile[k][0],kind===1?k*.082:0);
+    for(let i=0;i<n;i++)quad(f,j>profile.length-3?hue:i%2?white:hue,roof(i,j-1),roof(i+1,j-1),roof(i+1,j),roof(i,j));
+    if(j===profile.length-3)drum(gold,roof(0,j)[1]-.11,roof(0,j)[1]+.1,r*profile[j][0]*1.055);
+  }
+  const peak=h+.2+profile.at(-1)[1]*r*lift;
+  f.rod(gold,[x,peak-.2,z],[x,peak+3.17,z],.075);
+  const flag=kind===1?red:blue;
+  f.tri(flag,[x,peak+3.14,z],[x,peak+1.75,z],[x+3.47,peak+2.84,z-.28]);
+  f.rod(gold,[x,peak+3.14,z],[x,peak+3.47,z],.18);
+  const lintel=3.05,w=Math.min(width-.06,2.86);
+  for(let i=0;i<20;i++){
+    const u=i*PI/20,v=(i+1)*PI/20;
+    quad(f,hue,[w*cos(u),lintel+w*sin(u),front],[w*cos(v),lintel+w*sin(v),front],
+      [w*cos(v),h+.05,front],[w*cos(u),h+.05,front]);
+    if(i%2===0)bulbs.push([w*.91*cos(u),lintel+w*.91*sin(u),front+.16]);
+  }
+  for(const s of sides){
+    f.box(navy,s*(width-.084),h/2,front,.34,h,.36);
+    f.rod(hue,[s*(w-.13),0,front+.13],[s*(w-.06),1.65,front+.13],.29,.16);
+    f.rod(hue,[s*(w-.06),1.65,front+.13],[s*(w-.3),lintel+w*.44,front+.13],.16,.52);
+    f.rod(gold,[s*(w-.06),1.57,front+.13],[s*(w-.06),1.72,front+.13],.22);
+  }
+  arch(f,gold,0,lintel,front+.073,w*.8,w*1.03);
+  arch(f,navy,0,lintel,front+.111,w*.84,w*.98);
+  const ring=(k,radius)=>[radius*sin(k*PI/5),lintel+w*.91+radius*cos(k*PI/5),front+.34];
+  for(let j=0;j<10;j++)f.tri(lemon,ring(j,j%2?.32:.72),ring(j+1,j%2?.72:.32),ring(0,0));
+  if(kind===3||kind===5)for(let i=0;i<8;i++){
+    const a=i*PI/4;
+    const y=h+.2+r*(kind===3?.68:.87);
+    const d=r*(kind===3?.61:.47);
+    const disk=(s,c,radius)=>f.rod(c,[sin(a)*(d+s-.07),y,cos(a)*(d+s-.07)],
+      [sin(a)*(d+s),y,cos(a)*(d+s)],radius,radius,12);
+    disk(.062,gold,.16*r);disk(.074,navy,.126*r);
+  }
+  // Stitch a row of gold or blue lozenges into the lower valance.
+  for(let i=0;i<n;i++){
+    const a=p(i,h+.25,r*1.055),b=p(i+1,h+.25,r*1.055);
+    f.tri(i%2?gold:navy,a,b,p(i+.5,h+r*.43,r*(kind===4?.958:1.03)));
+  }
+  sideShow(g,r,act,animations);
+  garland(g,bulbs,[0xffedbc,0xfff9e2],1.32,1.74);
+  f.finish();
+}
+function treetopCircus(park,animations){
+  const {x,y,z,radius:r,lowerX,lowerZ}=treeHouse;
+  const top=building(park,'Big Top',x,z,PI);
+  top.position.y=y;
+  tent(top,8.8,8.3,0,5,'treetop',animations);
+  top.userData.tent.landing=treeHouse.landing;
+  const deck=new Figure(top),rail=new Figure(top);
+  for(const [c,from,to,r1,r2] of [[navy,-4.82,-1.35,r*.6,r-.38],[gold,-1.36,-1.16,r,r],
+    [red,-1.16,-.19,r-.16,r-.16],[gold,-.19,-.08,r,r],[0xd2e6e5,-.08,.083,r-.06,r-.06]])
+    deck.rod(c,[0,from,0],[0,to,0],r1,r2,48);
+  const at=(j,h,d=r-.24)=>[d*sin(j*PI/24),h,d*cos(j*PI/24)];
+  const bulbs=[];
+  for(let j=0;j<48;j++){
+    deck.tri(white,at(j,-.19,r-.14),at(j+.5,-1.14,r-.14),at(j+1,-.19,r-.14));
+    rail.rod(navy,at(j,.135),at(j,1.02),.057);
+    rail.rod(gold,at(j,1.04),at(j+1,1.04),.071);
+    rail.rod(white,at(j,.58),at(j+1,.58),.036);
+    if(j%2===0)bulbs.push(at(j,1.13));
+  }
+  garland(top,bulbs,0xfff7c6,1.63);
+  deck.finish().children.at(-1).userData.pavement=true;
+  rail.finish();
+
+  // Matching up and down arrows on the two lift landings.
+  const bottom=building(park,'Tree lift',lowerX,lowerZ,0);
+  for(const [g,h,d,sign] of [[bottom,0,0,1],[top,.088,treeHouse.landing,-1]]){
+    const pad=new Figure(g);
+    for(const [j,c] of [gold,navy,red].entries())
+      pad.rod(c,[0,h-.08,d],[0,h+.015+j*.008,d],1.64-.175*j,1.64-.175*j,32);
+    for(const s of sides)for(const k of [-.4,.29]){
+      const p=(x,z)=>[s*x,h+.04,d+sign*(k+z)];
+      quad(pad,white,p(0,-.4),p(.78,.07),p(.78,.39),p(0,-.08));
+    }
+    pad.finish().children.at(-1).userData.pavement=true;
+  }
+  const archway=new Figure(bottom),lights=[];
+  for(const s of sides){
+    for(let j=0;j<8;j++)archway.rod(j%2?white:red,[2*s,.42*j,-1.42],[2*s,.42*(j+1),-1.42],.127);
+    archway.rod(gold,[2*s,0,-1.42],[2*s,.3,-1.42],.217);
+  }
+  arch(archway,red,0,3.36,-1.42,1.82,2.14);
+  for(let j=0;j<=12;j++)lights.push([1.97*cos(PI*j/12),3.36+1.97*sin(PI*j/12),-1.33]);
+  garland(bottom,lights,0xfff7cb,1.33);
+  archway.rod(gold,[0,3.97,-1.56],[0,3.97,-1.28],1.038,1.038,32);
+  archway.rod(navy,[0,3.97,-1.29],[0,3.97,-1.24],.92,.92,32);
+  for(const s of sides)for(const j of [3.71,4.2]){
+    const p=(x,y)=>[s*x,j+y,-1.22];
+    quad(archway,white,p(0,.401),p(.53,-.037),p(.53,-.34),p(0,.103));
+  }
+  archway.finish();
+}
+
+export function buildFairground(park,animations){
+  treetopCircus(park,animations);
+  slidePark(building(park,'Slide Park',226,37,-PI/2),animations);
+  const yaw=.66*PI;
+  const layout=[
+    [-91,76,yaw,7.92,6.8,0,0,'circus'],
+    [235,-2,-1.65,5.8,6.51,3,1,'rabbit'],
+    [151,-155,-.26,6.1,7.45,5,2,'fish'],
+    [43,-152,.31,4.81,6.3,4,3,'juggler'],
+    [226,70,-1.83,4.75,6.2,1,4,'moon'],
+    [-71,121,1.81,5.6,6.9,2,0,'seal'],
+    [-83,-38,1.32,4.86,6.6,5,3,'brass'],
+    [199,103,-1.76,4.06,6,4,1,'hat'],
+    [52,169,-2.92,3.94,6.3,3,2,'shoal'],
+    [148,88,-.56,3.88,5.74,2,4,'stars']
+  ];
+  for(const s of [-1,1]){
+    const x=s<0?-11.26:11.66,z=s<0?4.95:4.46;
+    layout.push([-91+x*cos(yaw)+z*sin(yaw),76+z*cos(yaw)-x*sin(yaw),yaw+s*.89,
+      s<0?3.54:3.91,s<0?7.68:6.31,s<0?1:2,s<0?1:4,s<0?'blue':'gold']);
+  }
+  for(const [x,z,a,...params] of layout)
+    tent(building(park,'Big Top',x,z,a),...params,animations);
+}
