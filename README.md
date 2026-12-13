@@ -30,7 +30,7 @@ Phones and tablets automatically use lighter graphics with a 30 fps cap, smaller
 
 Steer through the hull of the [sunken liner](?rev=27&view=drive&stop=ship). Swim into the centre of the [stone circle](?rev=27&view=drive&stop=stone) to wake its guardians, or approach [the sea king](?rev=27&view=drive&stop=king) to see him raise his staff.
 
-Visit the [mouse generators](?rev=27&view=fly&stop=mice) beside the slides. The rooster appears above the [clock](?rev=31&view=toy&stop=clock&hour=11.95) every time the minute hand reaches twelve. The doors close again after 15 seconds. [Walk in at street level](?rev=31&view=cat&coat=bobtail&stop=clock) and look up past the pendulum to see the gears and rotating crowns above you. The glass doors slide open as you approach.
+Visit the [mouse generators](?rev=27&view=fly&stop=mice) beside the slides. A rooster steps out above each face of the [clock tower](?rev=31.8&view=toy&stop=clock&hour=11.95) every time the minute hand reaches twelve. The front and rear doors close together after 15 seconds. [Walk in at street level](?rev=31&view=cat&coat=bobtail&stop=clock) and look up past the pendulum to see the gears and rotating crowns above you. The glass doors slide open as you approach.
 
 Right-drag to look around in Drive, Cat and Bird. On touch screens, hold the eye to reveal the joystick. Push farther from the centre to turn faster, or release to stop looking around. Your next forward drag turns you towards the view. [Walk to a tower entrance](?rev=27&view=cat&stop=lobby), [visit the ringmaster](?rev=27&view=drive&stop=giant), [watch the rotating control room](?rev=27&view=fly&stop=control) or [swim with the manatees](?rev=27&view=drive&stop=manatees).
 
