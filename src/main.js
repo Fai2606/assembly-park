@@ -3,10 +3,10 @@ import { mobile } from './mobile.js?v=31';
 import { wordmarkContrast } from './wordmark.js?v=27';
 import { frameAt, jump, pointAt, trackLength } from './track.js?v=13';
 import { Ride } from './ride.js?v=31';
-import { buildWorld } from './world.js?v=32.3';
+import { buildWorld } from './world.js?v=32.4';
 import { createLook, createLookStick, pitchLimit } from './look.js?v=31.9';
 import { createDiorama } from './diorama.js?v=31.9';
-import { hintPanel } from './hints.js?v=31.5';
+import { hintPanel } from './hints.js?v=32.4';
 
 document.addEventListener('contextmenu',event=>event.preventDefault());
 const element = id => document.getElementById(id);
@@ -271,7 +271,7 @@ async function run() {
     let hint;
     root.classList.toggle('in-observatory',!!world.explore.skyPrompt);
     if(mode==='drive'&&world.explore.inPassage){
-      hint=world.explore.diving?'Tidal current':'Drag to drive · Steer along the curve';
+      hint=world.explore.diving?'Tidal current':'Hold to drive · Steer along the curve';
     }else if(world.explore.skyPrompt){
       const effect=world.explore.skyEvent;
       hint=effect?(effect==='rainbow'?'Rainbow over the park':'Meteor shower')+' · '+world.explore.skyTime+'s':
