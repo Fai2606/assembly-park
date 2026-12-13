@@ -109,15 +109,8 @@ button:focus-visible, .viewport:focus-visible { outline: 3px solid #ffe268; outl
 }
 @media(max-height:430px){#touch-actions{flex-direction:row}}
 #thumbpad {
-  position:fixed;z-index:5;pointer-events:none;width:102px;height:102px;
-  margin:-51px;border:1.5px solid #ffffffa6;border-radius:50%;
-  background:radial-gradient(circle,#ffffff80 0 3px,#1433433d 4px 65%,#12283161 69%);
-  box-shadow:0 2px 10px #001d2a1f;
-}
-#thumbpad i {
-  position:absolute;left:50%;top:50%;width:38px;height:38px;margin:-19px;
-  border-radius:50%;background:#e0fffaab;border:2px solid #fff;
-  box-shadow:0 2px 7px #14233238;
+  position:fixed;z-index:5;pointer-events:none;width:220px;height:220px;
+  margin:-110px;filter:drop-shadow(0 1px 3px #10294770);
 }
 /* Keep the two-line wordmark centred independently of the corner controls. */
 .park-logo {
@@ -128,7 +121,8 @@ button:focus-visible, .viewport:focus-visible { outline: 3px solid #ffe268; outl
   text-shadow:none;
   user-select:none;pointer-events:none;
 }
-.in-observatory .park-logo, .topbar:has(#moon[aria-pressed=true]) .park-logo {color:#fff}
+.in-observatory .park-logo:not([data-ink]), .topbar:has(#moon[aria-pressed=true]) .park-logo:not([data-ink]),
+.park-logo[data-ink="white"] {color:#fff}
 @keyframes reveal-controls {from{opacity:0}to{opacity:1}}
 @media (prefers-reduced-motion:no-preference){
   #ride:not(:has(#opening)) :is(.topbar,#hints){animation:reveal-controls .32s ease-out}
@@ -158,7 +152,7 @@ button:focus-visible, .viewport:focus-visible { outline: 3px solid #ffe268; outl
   width:calc(2*var(--disc) + 6px);border-radius:30px;
   max-width:var(--span);max-height:var(--span);
   touch-action:none;user-select:none;-webkit-touch-callout:none;
-  transition:width .18s ease-out,height .18s ease-out;
+  transform-origin:left center;
 }
 .day-control.adjusting {width:var(--span)}
 .day-control button {
@@ -181,16 +175,17 @@ button:focus-visible, .viewport:focus-visible { outline: 3px solid #ffe268; outl
   position:absolute;top:calc(100% + 6px);left:calc(3px + var(--disc)/2 + (100% - 6px - var(--disc))*var(--phase));
   transform:translateX(-50%);color:white;background:var(--glass);border-radius:14px;
   font:600 13px/1.1 "Helvetica Neue",Arial,sans-serif;white-space:nowrap;
-  padding:6px 10px;pointer-events:none;opacity:0;transition:opacity .15s;
+  padding:6px 10px;pointer-events:none;opacity:0;
 }
 #park-hour::after {content:" ↔"}
 .day-control.adjusting #park-hour,.day-control:has(:focus-visible) #park-hour {opacity:1}
 @media(hover:hover){.day-control:hover #park-hour{opacity:1}}
-@media(prefers-reduced-motion:reduce){.day-control,#park-hour{transition:none}}
-#views {width:calc(var(--disc) + 6px);height:calc(var(--disc) + 6px)}
+#views {width:calc(var(--disc) + 6px);height:calc(var(--disc) + 6px);position:relative;z-index:1}
 #view-list {
   display:flex;position:absolute;top:0;right:calc(100% + 8px);
   gap:3px;width:max-content;border-radius:26px;
+  transform-origin:right center;--fold:translateX(28px) scale(.38,.73);
+  --tuck:translateX(13px) scale(.62);
 }
 #view-list button {width:var(--disc);height:var(--disc);flex:none}
 #view-list {clip-path:inset(0 round 26px)}
@@ -199,8 +194,55 @@ button:focus-visible, .viewport:focus-visible { outline: 3px solid #ffe268; outl
   opacity:0;visibility:hidden;pointer-events:none;
 }
 @media(prefers-reduced-motion:no-preference){
-  #view-list {transition:clip-path .24s cubic-bezier(.2,.75,.25,1),opacity .18s}
-  #view-list[inert] {transition:clip-path .2s ease-in,opacity .14s .06s,visibility 0s .2s}
+  .topbar {
+    --spring:cubic-bezier(.18,1.35,.32,1);
+    --settle:cubic-bezier(.3,0,.18,1);
+  }
+  @supports (transition-timing-function:linear(0,1)){
+    .topbar{--spring:linear(0,.12 5%,.45 13%,.8 22%,.99 31%,1.055 41%,1.047 50%,1.01 64%,.991 75%,1)}
+  }
+  /* Keep the time track anchored. Its yellow disc follows a drag directly. */
+  .day-control {
+    transition:width .39s var(--spring),height .39s var(--spring),scale .31s var(--spring);
+  }
+  .day-control:active:not(.adjusting){scale:.945}
+  .day-control.adjusting {animation:stretch-clock .42s ease-out}
+  @keyframes stretch-clock {
+    0% {scale:.96 .98}
+    38% {scale:1.045 .962}
+    68% {scale:.991 1.018}
+    100% {scale:1}
+  }
+  .day-control:not(.adjusting) .clock-ink{transition:clip-path .32s var(--spring)}
+  #park-hour {scale:.77;transform-origin:left center;transition:opacity .14s,scale .32s var(--spring)}
+  .day-control:is(.adjusting,:hover,:has(:focus-visible)) #park-hour{scale:1}
+  #views {
+    transition:scale .32s var(--spring),background-color .2s,color .2s;
+  }
+  #views:active,#view-list button:active {scale:.88}
+  #views svg {transition:transform .46s var(--spring)}
+  #views[aria-expanded=true] svg {transform:rotate(90deg)}
+  #view-list {
+    transition:transform .48s var(--spring),clip-path .31s var(--settle),opacity .16s;
+  }
+  #view-list[inert] {
+    transform:var(--fold);
+    transition:transform .29s cubic-bezier(.49,-.12,.42,1),clip-path .25s ease-in,
+      opacity .13s .13s,visibility 0s .29s;
+  }
+  /* The icons follow the expanding edge, starting nearest the trigger. */
+  #view-list button {
+    transition:transform .38s var(--spring) var(--delay,30ms),opacity .16s var(--delay,30ms),scale .18s;
+  }
+  #view-list button:nth-child(1){--delay:120ms}
+  #view-list button:nth-child(2){--delay:102ms}
+  #view-list button:nth-child(3){--delay:84ms}
+  #view-list button:nth-child(4){--delay:66ms}
+  #view-list button:nth-child(5){--delay:48ms}
+  #view-list[inert] button {
+    transform:var(--tuck);opacity:0;
+    transition:transform .22s var(--settle),opacity .15s;
+  }
 }
 #view-list svg,#views svg {width:var(--glyph,24px);height:var(--glyph,24px)}
 #view-onboard svg {width:calc(var(--glyph,24px) + 4px);height:calc(var(--glyph,24px) + 4px)}
@@ -211,16 +253,16 @@ button:focus-visible, .viewport:focus-visible { outline: 3px solid #ffe268; outl
 @media(max-width:940px) {
   #view-list {right:0;top:calc(100% + 8px)}
 }
-.hint-row {display:flex;align-items:center;gap:.58em;line-height:1.93;white-space:nowrap}
+.hint-row {display:flex;align-items:center;gap:.52em;line-height:1.93;white-space:nowrap}
 .hint-row svg {
-  width:2.23em;height:1.58em;fill:none;stroke:currentColor;stroke-width:1.75;
+  width:2.23em;height:1.58em;fill:none;stroke:currentColor;stroke-width:1.95;
   stroke-linecap:round;stroke-linejoin:round;flex:none;
   filter:drop-shadow(0 1px 2px #091922bd);
 }
 #hints {
   position:absolute;left:max(var(--edge),env(safe-area-inset-left));
   bottom:max(26px,env(safe-area-inset-bottom));z-index:2;pointer-events:none;
-  font:500 clamp(14px,1.13vw,19px)/2.05 "Helvetica Neue",Helvetica,Arial,sans-serif;
+  font:500 clamp(11.2px,.904vw,15.2px)/2.05 "Helvetica Neue",Helvetica,Arial,sans-serif;
   letter-spacing:-.035em;white-space:pre-line;color:#fff;
   text-shadow:0 1px 3px #091922dd,0 1px 9px #061a30b0;
 }
@@ -228,17 +270,26 @@ button:focus-visible, .viewport:focus-visible { outline: 3px solid #ffe268; outl
   .topbar{inset-inline:12px;top:max(12px,env(safe-area-inset-top))}
   .park-logo{font-size:clamp(27px,8vw,38px)}
   .topbar{--disc:38px;--glyph:21px}
-  #hints{font-size:13px;line-height:1.8;bottom:max(13px,env(safe-area-inset-bottom))}
+  #hints{font-size:10.4px;line-height:1.8;bottom:max(13px,env(safe-area-inset-bottom))}
 }
 @media(max-width:720px),(pointer:coarse) and (max-width:1024px){
   .day-control,#view-list,.day-control button,.clock-ink {flex-direction:column}
   #view-list {
     --reveal-from:0 0 calc(100% - 44px) 0;
+    transform-origin:center top;--fold:translateY(-28px) scale(.73,.38);
+    --tuck:translateY(-13px) scale(.62);
     top:calc(100% + 8px);right:0;align-items:center;max-height:calc(100dvh - 91px);
     overflow-y:auto;scrollbar-width:none;
   }
   #view-list button {height:min(var(--disc),max(30px,calc((100dvh - 119px)/8)))}
+  #view-list button:nth-child(n){--delay:30ms}
+  #view-list button:nth-child(2){--delay:48ms}
+  #view-list button:nth-child(3){--delay:66ms}
+  #view-list button:nth-child(4){--delay:84ms}
+  #view-list button:nth-child(5){--delay:102ms}
+  #view-list button:nth-child(n+6){--delay:120ms}
   .day-control {
+    transform-origin:center top;
     width:calc(var(--disc) + 6px);height:calc(2*var(--disc) + 6px);--span:166px;
   }
   .day-control.adjusting {width:calc(var(--disc) + 6px);height:var(--span)}

@@ -8,8 +8,8 @@
     <title>Assembly Park</title>
     <link rel="preload" href="./assets/eyescream-display-upright.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="icon" href="./assets/favicon.png">
-    <link rel="stylesheet" href="./style.css?v=26">
-    <script type="module" src="./src/main.js?v=26" onerror="document.getElementById('fallback').hidden=false"></script>
+    <link rel="stylesheet" href="./style.css?v=27">
+    <script type="module" src="./src/main.js?v=27" onerror="document.getElementById('fallback').hidden=false"></script>
   </head>
   <body>
     <main id="ride" class="ride" data-mode="welcome" data-view="toy" aria-label="Assembly Park">
@@ -88,12 +88,19 @@
         <button id="dash" type="button" aria-label="Dash" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 6 6 6-6 6m8-12 6 6-6 6"/></svg></button>
         <button id="back" type="button" aria-label="Back" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v15m-7-7 7 7 7-7"/></svg></button>
         <button id="drift" type="button" aria-label="Drifting" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4l8-2 2 7-8 2ZM10 14C6 15 3 18 7 22m8-9c-5 4 4 5 1 9"/></svg></button>
+        <button id="flap" type="button" aria-label="Flap" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19C12 10 8 7 2 5q0 5 3 7l-1 2q2 4 8 5Zm0 0c0-9 4-12 10-14q0 5-3 7l1 2q-2 4-8 5ZM9 6l3-3 3 3"/></svg></button>
         <button id="barrel-roll" type="button" aria-label="Rotation dash" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 0-9 9 6 6 0 1 0-6-6m11-6 4 4 2-5"/></svg></button>
         <button id="lift-off" type="button" aria-label="Fly" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20V4m-6 6 6-6 6 6M3 13l5 4m13-4-5 4"/></svg></button>
         <button id="auto-land" type="button" aria-label="Auto land" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v13m-6-6 6 6 6-6M4 21h16"/></svg></button>
         <button id="leap" type="button" aria-label="Jump" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h7M3 16Q6 4 20 6m-4-4 4 4-4 5"/></svg></button>
       </div>
-      <div id="thumbpad" hidden aria-hidden="true"><i></i></div>
+      <div id="thumbpad" hidden aria-hidden="true">
+        <svg width="220" height="220" viewBox="-110 -110 220 220">
+          <path class="pull" fill="#10294730" stroke="white" stroke-width="2"/>
+          <circle r="5" fill="white"/>
+          <path class="tip" d="M-3 -5 2 0 -3 5" fill="none" stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </div>
       <div id="fallback" class="fallback" role="alert" hidden>
         The 3D ride needs a browser with WebGL 2. <button id="reload" type="button">Try again</button>
       </div>
