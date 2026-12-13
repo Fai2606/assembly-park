@@ -4,6 +4,47 @@ import { overviewScale } from './diorama.js?v=31';
 const { clamp, damp, degToRad, lerp } = MathUtils;
 export const pitchLimit = Math.PI / 2 - .06;
 
+// The eye's hit area stays fixed while the knob shrinks and moves.
+export function createLookStick(button,pan) {
+  const knob=button.querySelector('.look-knob');
+  const radius=28,dead=4;
+  let pointer=null,x,y,yaw=0,pitch=0;
+  function stop(){
+    if(pointer===null)return;
+    pointer=null;
+    yaw=pitch=0;
+    knob.style.translate='';
+    button.classList.remove('looking');
+  }
+  button.addEventListener('pointerdown',event=>{
+    if(pointer!==null||event.button!==0)return;
+    event.preventDefault();
+    button.setPointerCapture(event.pointerId);
+    pointer=event.pointerId;
+    x=event.clientX;y=event.clientY;
+    button.classList.add('looking');
+  });
+  button.addEventListener('pointermove',event=>{
+    if(pointer!==event.pointerId)return;
+    const dx=event.clientX-x,dy=event.clientY-y;
+    const distance=Math.hypot(dx,dy),limit=radius/Math.max(radius,distance);
+    knob.style.translate=dx*limit+'px '+dy*limit+'px';
+    // Fine adjustments near the centre, continuous orbit at the rim.
+    const force=clamp((distance-dead)/(radius-dead),0,1);
+    const gain=force*(.38+.62*force)/Math.max(1,distance);
+    yaw=dx*gain*2.15;
+    pitch=-dy*gain*1.42;
+  });
+  for(const type of ['pointerup','pointercancel','lostpointercapture']){
+    button.addEventListener(type,event=>{if(pointer===event.pointerId)stop();});
+  }
+  window.addEventListener('blur',stop);
+  document.addEventListener('visibilitychange',stop);
+  return {stop,update(dt){
+    if(yaw||pitch)pan(yaw*dt,pitch*dt);
+  }};
+}
+
 export function createLook(viewport, camera, reduced, toy=false, onTap=null) {
   const pointers = new Map();
   const center = new Vector2();

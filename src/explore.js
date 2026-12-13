@@ -1,7 +1,7 @@
 import * as T from '../vendor/three.module.min.js';
 import {coast,margin,lawn,beachHeight,landHeight,tunnelHeight,outsideDeck,roadPoint,roadSide,da} from './land.js?v=31';
 import { dragGuide } from './hints.js?v=31.2';
-import { createCat } from './cat.js?v=31';
+import { createCat } from './cat.js?v=31.3';
 import { travelFraction,followLag } from './motion.js?v=27';
 import { makeRover } from './traffic.js?v=31';
 import { liner } from './liner.js?v=31';
@@ -574,6 +574,9 @@ export function createExplorers(scene,terrain,canvas,boardRide,zeppelin) {
     return true;
   }
   function lookAround(dx,dy){
+    // A second thumb can orbit without redirecting an ongoing drag.
+    // The next movement gesture takes over the new view as usual.
+    if(gesture&&!gesture.pan)gesture.freeLook=true;
     if(mode==='cat')cat.pan(dx,dy);
     else if(mode==='drive'){
       carOrbit+=dx;
@@ -655,7 +658,7 @@ export function createExplorers(scene,terrain,canvas,boardRide,zeppelin) {
       // Independent axes keep slight thumb drift from changing the heading.
       const steer=Math.sign(dx)*T.MathUtils.smoothstep(Math.abs(dx),10,82);
       const pace=clamp((Math.abs(dy)-7)/(radius-7),0,1);
-      cat.pad(steer,pace*(dy>0?-.72:catDragSpeed));
+      cat.pad(steer,pace*(dy>0?-.72:catDragSpeed),gesture.freeLook);
     }
     else {
       const turn=clamp(ux*force*1.41,-1,1);
@@ -896,7 +899,7 @@ export function createExplorers(scene,terrain,canvas,boardRide,zeppelin) {
     dashTime=Math.max(0,dashTime-dt);
     driftTime=Math.max(0,driftTime-dt);
     if(backTime>0){rise=0;backTime=Math.max(0,backTime-dt);}
-    if(pedal>0&&!gesture?.pan){
+    if(pedal>0&&!gesture?.pan&&!gesture?.freeLook){
       // A dash can outlast the drag that aimed it.
       const toward=gesture?!!gesture.toward:boost>0&&carFront&&!carOrbit;
       // Don't launch down the old heading if a wall prevents the turn.
@@ -997,7 +1000,7 @@ export function createExplorers(scene,terrain,canvas,boardRide,zeppelin) {
     let pace=axis('ArrowUp','ArrowDown')||(hopBack>0?-1:drag?deadzone(vertical):0);
     const turn=axis('ArrowRight','ArrowLeft')||(drag?deadzone(horizontal):0);
     hopBack=Math.max(0,hopBack-dt);
-    if(turn||pace){hopGoal=null;faceFlightView();}
+    if(turn||pace){hopGoal=null;if(!gesture?.freeLook)faceFlightView();}
     if(hopGoal){
       const dx=hopGoal.x-p.x,dz=hopGoal.z-p.z;
       const dist=Math.hypot(dx,dz);
@@ -1050,7 +1053,7 @@ export function createExplorers(scene,terrain,canvas,boardRide,zeppelin) {
     if(perched)hop(dt);
     else {
       if(keys.size)autoLand=false;
-      if((gesture?.glide&&gesture.moved)||keys.size)faceFlightView();
+      if((gesture?.glide&&gesture.moved&&!gesture.freeLook)||keys.size)faceFlightView();
       if(autoLand){
         avoidTime=Math.max(0,avoidTime-dt);
         rise=avoidTime>0?(p.y<lawn+8?.31:.105):-1;
@@ -1408,7 +1411,7 @@ export function createExplorers(scene,terrain,canvas,boardRide,zeppelin) {
     get skyTime(){return observatory.remaining;},
     summon(){if(atSphere())observatory.activate();},
     flap(){if(mode==='fly'){terrain.bell.unlock();beat();}},
-    scroll,drift,
+    scroll,
     get birdName(){return bird.name;},
     setMode(next) {
       if(next===mode)return;
