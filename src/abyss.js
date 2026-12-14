@@ -1,12 +1,13 @@
+import {exchange} from './exchange.js?v=38';
 import * as T from '../vendor/three.module.min.js';
-import { Figure } from './menagerie.js?v=31.4';
+import { Figure } from './scenics.js?v=38';
 import { mobile, packSurface } from './mobile.js?v=31';
-import { hatch, hall, sample, dock, dry, coil, landing, deck, waterline } from './passage.js?v=32';
-import { operations } from './operations.js?v=32.9';
+import { hatch, hall, sample, dock, dry, landing, waterline } from './passage.js?v=36.2';
+import { operations } from './operations.js?v=36.2';
 
 const {PI,sin,cos}=Math, tau=PI*2;
-const shell=0x264361,ink=0x10233e,night=0x091934,steel=0x60849e,brass=0xffb542,
-  mint=0x65ffec,cream=0xfff3cf,red=0xe35034,teal=0x147f91,amber=0xffb340;
+const shell=0x365c60,ink=0x13293b,steel=0x83a69f,brass=0xce9051,
+  mint=0xb4e1c4,cream=0xfff0d2,red=0xb32f31,teal=0x26756c,amber=0xffbc6a;
 const sides=[-1,1];
 const glow=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide});
 function quad(f,c,a,b,d,e){f.tri(c,a,b,d);f.tri(c,a,d,e);}
@@ -89,7 +90,8 @@ function siphon(root){
         quad(f,ink,p(a,z),end,[end[0],waterline,z],[a.x,waterline,z]);
       }
       quad(l,j%4===0?mint:cream,p(a,4.4*s,.035),p(b,4.4*s,.035),p(b,4.7*s,.035),p(a,4.7*s,.035));
-      if(j%3===0)f.rod(red,p(a,s*4.86),p(a,s*4.86,1),.1);
+      if(j%3===0)f.rod(red,p(a,s*4.86),p(a,s*4.86,1.096),.088);
+      for(const h of [.45,1.09])f.rod(h>1?cream:brass,p(a,s*4.86,h),p(b,s*4.86,h),h>1?.064:.035);
     }
   }
   finish(f,l);
@@ -117,89 +119,6 @@ function siphon(root){
   return t=>water.material.uniforms.time.value=t;
 }
 
-function* spiral(root){
-  let f=new Figure(root),l=new Figure(root);
-  // A ribbon with shared cross-sections. The same curve sets the grade
-  // for the wheels, including the level joints on both landings.
-  function section(s){
-    const {x,y,z,yaw}=sample(s);
-    return (w,h=0)=>[x+w*cos(yaw),y+h,z+w*sin(yaw)];
-  }
-  function span(s,t,i){
-    const a=section(s),b=section(t);
-    const stripe=(g,c,u,v,h)=>quad(g,c,a(u,h),b(u,h),b(v,h),a(v,h));
-    stripe(f,0x304963,-5,5,0);
-    stripe(f,ink,-5,5,-.71);
-    if(i%3===0)stripe(l,cream,-.087,.087,.028);
-    for(const side of sides){
-      const w=side*5;
-      quad(f,red,a(w),b(w),b(w,-.71),a(w,-.71));
-      stripe(f,i%4<2?cream:red,w*.91,w,.025);
-      stripe(l,amber,w*.85,w*.875,.027);
-      const h=side*4.92;
-      if(i%2===0)f.rod(steel,a(h),a(h,1.28),.086,.086,5);
-      quad(f,ink,a(h,.21),a(h,.49),b(h,.49),b(h,.21));
-      quad(l,mint,a(h,.49),a(h,.58),b(h,.58),b(h,.49));
-      quad(f,ink,a(h,.58),a(h,.62),b(h,.62),b(h,.58));
-      f.rod(brass,a(h,1.23),b(h,1.23),.084,.084,5);
-    }
-  }
-  for(let i=0;i<3;i++)span(dry+i*2,dry+(i+1)*2,i);
-  for(let i=0;i<120;i++){
-    if(i%30===0&&i){
-      finish(f,l);yield;
-      f=new Figure(root);l=new Figure(root);
-    }
-    const step=(landing-coil)/120;
-    span(coil+i*step,coil+(i+1)*step,i);
-    if(i%8===0){
-      const a=section(coil+i*step);
-      f.rod(steel,a(9.4,-4),a(-2,-.57),.31,.27);
-      f.rod(ink,a(9.4,-.67),a(-4.8,-.67),.31);
-    }
-  }
-  for(let i=0;i<15;i++)span(landing+i*2,landing+(i+1)*2,i);
-  finish(f,l);yield;
-  f=new Figure(root);l=new Figure(root);
-  // The shaft is sealed except for the two offset portals.
-  f.box(ink,64,-30,39.5,49,55,1);f.box(ink,64,-30,-9.5,49,55,1);
-  f.box(ink,88.5,-30,15,1,55,48);
-  f.box(night,64,-2.5,15,49,1,49);f.box(night,64,-57,15,49,1,49);
-  const west=(y1,y2,z1,z2)=>f.box(ink,39.8,(y1+y2)/2,(z1+z2)/2,.4,y2-y1,z2-z1);
-  west(-57,-3,-9,-5.9);west(-57,-3,5.9,24.7);west(-57,-3,35.3,39);
-  west(-5,-3,-5.9,5.9);west(-57,-30.8,-5.9,5.9);
-  west(-41,-3,24.7,35.3);west(-57,deck,24.7,35.3);
-  for(let i=0;i<4;i++)for(let j=-3;j<=3;j++){
-    const a=i*PI/2,x=64+23.36*cos(a)+6.9*j*sin(a),z=15+23.36*sin(a)-6.9*j*cos(a);
-    if(i===2&&Math.abs(j)===2)continue;
-    f.rod(shell,[x,-56,z],[x,-3,z],.79,.79,8);
-    for(let k=0;k<5;k++){
-      const y=-54+10.6*k;
-      l.rod(k===0?amber:mint,[x,y,z],[x,y+6.8,z],.835,.835,8);
-    }
-  }
-  const drum=(g,c,y,h,r,u=r)=>g.rod(c,[64,y,15],[64,y+h,15],r,u,32);
-  drum(f,teal,-56,53,5.15);
-  for(let j=0;j<6;j++){
-    const y=-56+9*j;
-    drum(f,shell,y,1.42,7,6.6);drum(f,brass,y+1.44,.38,6.58);
-    drum(l,mint,y+1.89,.28,6.3);drum(f,ink,y+2.17,1.29,6.31,5.2);
-    drum(l,0x39d4dc,y+3.62,4.78,5.3);
-    for(let i=0;i<16;i++){
-      const a=tau*i/16,x=64+5.52*cos(a),z=15+5.52*sin(a);
-      f.rod(teal,[x,y+2.44,z],[x,y+9,z],.285,.285,6);
-    }
-  }
-  // Flood doors and the short throat to the switchboard gallery.
-  f.box(shell,37,-41,30,6.3,.44,11.1);
-  for(const s of sides)f.box(shell,37,-47,s*5.46+30,6.3,12,.35);
-  for(const x of [34.5,37,39.5]){
-    for(const s of sides)l.box(amber,x,-47,30+s*5.12,.27,11.7,.15);
-    l.box(cream,x,-41.33,30,.27,.17,10.3);
-  }
-  finish(f,l);
-}
-
 // Draw to a tiny scissor on the real framebuffer before the normal scene
 // clear. This warms the same colour-space programs and uploads textures
 // without allocating another framebuffer or reading pixels back to JS.
@@ -215,7 +134,8 @@ function prime(renderer,scene,camera){
 
 export function underground(tube,surface){
   const scene=new T.Scene(),root=new T.Group(),factory=new T.Group();
-  scene.add(root,tube.clone());root.position.copy(tube.position);root.add(factory);
+  const throat=tube.clone(),pool=new T.Group(),approach=new T.Group();
+  scene.add(root,throat);root.position.copy(tube.position);root.add(factory,pool,approach);
   const {lights}=surface;
   const key=new T.DirectionalLight(),fill=new T.HemisphereLight(),rim=new T.DirectionalLight();
   const position=new T.Vector3(5,10,4).normalize();
@@ -225,13 +145,13 @@ export function underground(tube,surface){
   const fog=scene.fog=new T.FogExp2(0x0a243f,.014);
   scene.background=fog.color;
   const wet=new T.Color(0x08778e),air=new T.Color(0x121b39),sea=new T.Color(0x2587ac);
-  const flow=siphon(root);
+  const flow=siphon(pool);
   const preview=new T.PerspectiveCamera(95,2.6,.1,125);
   function pack(group){
     if(mobile)group.traverse(o=>{if(o.isMesh)packSurface(o.geometry);});
   }
   pack(root);
-  const build=spiral(factory);
+  const performances=[],build=exchange(factory,performances,approach);
   let ready=false,room,assemble,started=false,last=-1,urgent=false;
   function prepare(renderer,t,s){
     if(!started){
@@ -244,7 +164,7 @@ export function underground(tube,surface){
       if(s<17)return;
       do{ready=build.next().done;}while(!ready&&s>36);
       if(!ready)return;
-      pack(factory);
+      pack(factory);pack(approach);
       if(s<36){
         preview.position.set(hatch.x+44,hatch.y-21,hatch.z);
         preview.lookAt(hatch.x+64,hatch.y-26,hatch.z+15);
@@ -254,7 +174,7 @@ export function underground(tube,surface){
     }
     if(room||s<dry)return;
     urgent=s>landing-54;
-    if(!urgent&&t-last<.21)return;
+    if(!urgent&&t-last<.066)return;
     last=t;
     if(!assemble){
       preview.position.set(hall.x+29,hall.y+6,hall.z);
@@ -271,7 +191,8 @@ export function underground(tube,surface){
       if(step.done)room=step.value;
     }while(!room&&urgent);
   }
-  return {prepare,render(renderer,camera,t,car,shadow,s){
+  return {prepare,render(renderer,camera,t,car,shadow,s,bear){
+    if(bear&&bear.parent!==scene)scene.add(bear);
     if(car.parent!==scene)scene.add(car,shadow);
     // Follow the lens, not the car. They can cross the pool several
     // metres apart, in the opposite order on the return journey.
@@ -287,8 +208,22 @@ export function underground(tube,surface){
     rim.color.copy(lights.rim.color);rim.intensity=lights.rim.intensity*(1-inside);
     fog.color.copy(air).lerp(wet,water).lerp(sea,1-inside);
     fog.density=T.MathUtils.lerp(.0108,.008+water*.037,inside);
-    flow(t);factory.visible=ready&&s>36;
-    room?.update(t,s>landing-45,camera);
-    renderer.render(scene,camera);
+    // The submerged U-bend shares space with the upper galleries. The
+    // enclosed spiral separates the two views on the way in and out.
+    const atHall=s>landing-45;
+    throat.visible=pool.visible=!atHall;
+    if(pool.visible)flow(t);
+    // A short run of road is visible on the parking side of the shutter.
+    // Keep it when the gate closes and the shaft is out of sight.
+    approach.visible=ready&&s>36;
+    factory.visible=approach.visible&&(!atHall||car.position.x>=hall.x+21||camera.position.x>hall.x+34);
+    if(factory.visible)for(const run of performances)run(t);
+    room?.update(t,atHall,camera,bear,car,renderer);
+    // The underground set fits in 180 units. Preserve fine inlays at distance.
+    const {near,far}=camera;
+    camera.near=.16;camera.far=180;camera.updateProjectionMatrix();
+    try{renderer.render(scene,camera);}finally{
+      camera.near=near;camera.far=far;camera.updateProjectionMatrix();
+    }
   }};
 }

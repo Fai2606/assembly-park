@@ -1,8 +1,8 @@
-import { gates,nearRoad } from './avenues.js?v=32.9';
+import { gates,nearRoad } from './avenues.js?v=38';
 import { garland } from './nightlights.js?v=32.9';
 import * as T from '../vendor/three.module.min.js';
-import { Figure } from './menagerie.js?v=31.4';
-import { controlRoom } from './control-room.js?v=32.9';
+import { Figure } from './menagerie.js?v=38';
+import { controlRoom } from './control-room.js?v=38';
 import { da,segments,roadPoint,hillRoof,bridge,tunnel,lawn,groundAt } from './land.js?v=31';
 
 const {sin,cos,PI}=Math;
@@ -155,7 +155,7 @@ export function skyline(park,x,z,kind,size,angle=0){
     }
     disk(0,1.4,31,sea);disk(25,2.5,.66,brass);
     disk(28,3,3,white,11);disk(31,11,.68,red);
-    const y=35.94;
+    const y=37.59;
     disk(y,11.7,.46,white);disk(y+.46,10,2.2,0xe62d42,3.5);
     disk(y+2.66,3.5,1,white,1);disk(y+3.66,.33,10,red,.085);
     disk(y+9.66,1.12,.9,white);disk(y+13.66,.56,.83,brass,.15);

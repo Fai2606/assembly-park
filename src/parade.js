@@ -1,26 +1,27 @@
-import { carousel } from './carousel.js?v=32.9';
+import { carousel } from './carousel.js?v=38';
 import { mobile, packSurface } from './mobile.js?v=31';
-import { clockGallery,roosterClock } from './clockwork.js?v=32.9';
-import { towerLift } from './towers.js?v=32.9';
-import { buildFairground } from './fairground.js?v=32.9';
-import { buildEntrances } from './access.js?v=32.9';
+import { clockGallery,roosterClock } from './clockwork.js?v=38';
+import { towerLift } from './towers.js?v=38';
+import { orchidHouse } from './greenhouse.js?v=38';
+import { buildFairground } from './fairground.js?v=36.2';
+import { buildEntrances } from './access.js?v=38';
 import { garland } from './nightlights.js?v=32.9';
-import { wildlife } from './wildlife.js?v=32.9';
+import { wildlife } from './wildlife.js?v=38';
 import * as T from '../vendor/three.module.min.js';
 import { mergeGeometries } from '../vendor/BufferGeometryUtils.js';
-import { waterfront } from './esplanade.js?v=32.9';
+import { waterfront } from './esplanade.js?v=38';
 import { da,roadPoint } from './land.js?v=31';
 import { lawn,makeGround,groundAt,margin,shorePoint } from './land.js?v=31';
-import { mapPark } from './explore.js?v=32.9';
-import { buildTraffic } from './traffic.js?v=32.9';
-import { town,facade,streetLevel } from './village.js?v=32.9';
-import { avenues,nearRoad } from './avenues.js?v=32.9';
-import { desert } from './places.js?v=32.9';
-import { plantGarden, orchard, orchardSpheres, winterGarden, dandelions } from './botany.js?v=32.9';
-import { Figure, makeCast } from './menagerie.js?v=31.4';
+import { mapPark } from './explore.js?v=38';
+import { buildTraffic } from './traffic.js?v=36.2';
+import { town,facade,streetLevel } from './village.js?v=38';
+import { avenues,nearRoad } from './avenues.js?v=38';
+import { desert } from './places.js?v=38';
+import { plantGarden, orchard, orchardSpheres, winterGarden, dandelions } from './botany.js?v=38';
+import { Figure, makeCast } from './menagerie.js?v=38';
 import { clearanceAt, treeSpiral } from './track.js?v=13';
-import { streetWalker } from './walker.js?v=32.9';
-import { hollow } from './kite.js?v=32.9';
+import { streetWalker } from './walker.js?v=38';
+import { hollow } from './kite.js?v=38';
 
 const { sin, cos, PI } = Math;
 const TAU = PI * 2;
@@ -309,12 +310,11 @@ function pavilion(parent, pos, scale, tilt, type, decorated) {
   return g;
 }
 
-function conservatory(parent, pos, scale, angle, decor, orchids=false) {
-  const g = groupAt(parent, pos, scale, angle);
-  streetLevel(g,4.13,2.32,.744,orchids?1:0);
-  put(g, box, decor.facades[2], [0,1.08,0], [4.02,1.67,2.2]);
+function conservatoryRoof(g,orchids) {
   winterGarden(g,orchids);
-  const canopy = paint(0x9dcfc4, { transparent: true, opacity: .24, depthWrite:false });
+  const canopy = paint(0x9dcfc4, { transparent: true, opacity: orchids?.13:.24, depthWrite:false,
+    side:orchids?T.DoubleSide:T.FrontSide });
+  canopy.forceSinglePass=true;
   const roofShape = new T.CylinderGeometry(1,1,1,mobile?16:36,1,true,0,PI);
   const roof = put(g, roofShape, canopy, [0,1.90,0], [1.10,4.12,1.11]);
   roof.rotation.z = PI/2;
@@ -331,7 +331,6 @@ function conservatory(parent, pos, scale, angle, decor, orchids=false) {
     stroke(g,[[-2.1,1.89+sin(a)*1.136,cos(a)*1.122],[0,1.89+sin(a)*1.136,cos(a)*1.122],
       [2.1,1.89+sin(a)*1.136,cos(a)*1.122]],.014,ivory,1,mobile?5:9);
   }
-  return g;
 }
 
 function grass() {
@@ -994,6 +993,45 @@ function treeFriends(tree,animal) {
   }
 }
 
+// A single moving surface. Adjacent blades share a seam, so the iris
+// stays closed at rest without overlapping triangles fighting for depth.
+function iris(ship){
+  const n=10,r=2.42;
+  const geometry=new T.BufferGeometry(),colors=[];
+  const vertices=new T.BufferAttribute(new Float32Array(n*12*3),3);
+  vertices.setUsage(T.DynamicDrawUsage);
+  for(let i=0;i<n;i++){
+    for(const color of [0x172a44,i%2?0x529fad:0x398597]){
+      const tint=new T.Color(color);
+      for(let j=0;j<6;j++)colors.push(tint.r,tint.g,tint.b);
+    }
+  }
+  geometry.setAttribute('position',vertices);
+  geometry.setAttribute('color',new T.Float32BufferAttribute(colors,3));
+  const blades=put(ship,geometry,new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide}),[0,-2.46,0]);
+  blades.name='Beam iris';
+  let last=-1;
+  function set(open){
+    if(open===last)return;
+    last=open;
+    let k=0;
+    function corner(i,inner){
+      const a=i*TAU/n+(inner ? .47*(1-open) : 0),rad=inner?open*r:r;
+      vertices.setXYZ(k++,sin(a)*rad,0,cos(a)*rad);
+    }
+    function panel(a,b){
+      corner(a,true);corner(b,true);corner(b,false);
+      corner(b,false);corner(a,false);corner(a,true);
+    }
+    for(let i=0;i<n;i++){
+      panel(i,i+.046);panel(i+.046,i+1);
+    }
+    vertices.needsUpdate=true;
+  }
+  set(0);
+  return set;
+}
+
 function saucer(park,animal,animations,dynamic,night) {
   const field=groupAt(park,[94,lawn,-40]);
   field.name='Flying saucer';
@@ -1005,12 +1043,18 @@ function saucer(park,animal,animations,dynamic,night) {
   const lens=lantern.clone();
   lens.emissiveIntensity=0;
   const halos=[];
-  const profile=[[.01,-2.34],[3.39,-2.34],[6.75,-1.54],[9.36,-.38],[9.36,.11],[6.8,1.09],[4.25,1.52],[.02,1.52]];
-  put(ship,new T.LatheGeometry(profile.map(p=>new T.Vector2(...p)),40),ivory,[0,0,0]);
-  put(ship,column,persimmon,[0,-.15,0],[9.44,.66,9.44]);
-  put(ship,column,turquoise,[0,-1.96,0],[5.5,.75,5.5]);
-  put(ship,column,lens,[0,-2.39,0],[3.57,.29,3.57]);
-  put(ship,ball,paint(0x42b5bc),[0,1.27,0],[4.33,3.72,4.33]);
+  const shell=(material,...profile)=>put(ship,new T.LatheGeometry(profile.map(p=>new T.Vector2(...p)),40),material,[0,0,0]);
+  // Open annular profiles leave a real well up through the belly.
+  shell(ivory,[3.39,-2.34],[6.75,-1.54],[9.36,-.38],[9.36,.11],[6.8,1.09],[4.25,1.52],[0,1.52]);
+  shell(persimmon,[9.03,-.48],[9.44,-.48],[9.44,.18],[9.03,.18]);
+  shell(turquoise,[3.44,-2.34],[5.5,-2.34],[5.5,-1.58]);
+  shell(lens,[2.18,-2.4],[2.18,-2.535],[2.42,-2.535],[2.47,-2.33]);
+  shell(ink,[2.43,-2.51],[3.57,-2.51],[3.57,-2.24]);
+  shell(maize,[3.24,-2.53],[3.37,-2.53],[3.37,-2.48]);
+  shell(paint(0x216085),[0,1.09],[2.45,1.09],[2.45,-2.43]);
+  for(const y of [-1.89,-.65,.67])shell(lens,[2.31,y+.09],[2.31,y],[2.46,y]);
+  const dome=new T.SphereGeometry(1,mobile?10:16,mobile?5:7,0,TAU,0,PI/2);
+  put(ship,dome,paint(0x42b5bc),[0,1.27,0],[4.33,3.72,4.33]);
   put(ship,column,maize,[0,1.47,0],[4.56,.47,4.56]);
   put(ship,column,ink,[0,5.36,0],[.12,1.52,.12]);
   put(ship,detailBall,persimmon,[0,6.23,0],[.58,.58,.58]);
@@ -1020,6 +1064,7 @@ function saucer(park,animal,animations,dynamic,night) {
     if(i%2) put(ship,ball,ultramarine,[4.01*cos(a),2.64,4.01*sin(a)],[.54,.62,.54]);
   }
   mergeStaticScenery(ship);
+  saucer.shutter=iris(ship);
   // Two travelling waves, at different speeds, on the rim and underside.
   for(const [n,r,y,rate,size,colors] of [
     [64,9.68,-.15,4.26,4.8,[0x68edff,0xffb858,0xbf92ff,0x6cf6d0]],
@@ -1062,7 +1107,8 @@ function saucer(park,animal,animations,dynamic,night) {
   }
   animal(field,'dairy',[-7.3,0,6.08],2.18,2.32,'onlooker');
   animal(field,'dairy',[7.41,0,6.17],2.63,-2.39,'onlooker');
-  animations.push(t=>{
+  let clearance=0;
+  animations.push((t,dt)=>{
     // All effects use the same dusk threshold, including manual clock changes.
     const power=saucer.ascent?1:T.MathUtils.smoothstep(night.value,.15,.72);
     const lift=saucer.ascent?1:T.MathUtils.smoothstep(night.value,.37,.96);
@@ -1078,6 +1124,10 @@ function saucer(park,animal,animations,dynamic,night) {
     ship.position.y=41.24+sin(t*1.52)*.52;
     ship.rotation.y=t*.48;
     const height=ship.position.y-2.48*ship.scale.y;
+    // The last part of the shot looks straight up through the beam.
+    // Ease the upper cow below that camera, including on a portrait screen.
+    const clear=saucer.ascent?T.MathUtils.smoothstep(saucer.ascent.altitude,25.5,35):0;
+    clearance=dt?T.MathUtils.damp(clearance,clear,clear ? 13 : 2.1,dt):clear;
     saucer.height=height;
     beam.scale.y=height;
     beam.position.y=height/2;
@@ -1090,6 +1140,7 @@ function saucer(park,animal,animations,dynamic,night) {
       const a=t*.87+2.9*i;
       const mix=(ground,air)=>T.MathUtils.lerp(ground,air,lift);
       pivot.position.set(mix(base[0],cos(a)*.82),mix(base[1],26.55-i*14+3.49*sin(a)),mix(base[2],sin(a)*.92));
+      if(i===0)pivot.position.y-=5.35*clearance;
       pivot.rotation.set(.29*sin(a+.35)*lift,mix(i?-.38:.38,1.96+.48*sin(t*(i?-.67:.56))),.25*cos(a)*lift,'YXZ');
       if(saucer.ascent){
         // Keep the cow's long axis tangent to the helix during a pass.
@@ -1278,7 +1329,11 @@ export function buildParade(scene, supports, shells, night) {
   lily([12.7, 14.7, -16.8], 6.6, -.42, 1, 1);
   lily([-7.6, 7.3, -13.4], 3.24, .26, 6);
   lily([-26.7, 9.1, 20.3], 4.6, .86, 2, 1);
-  conservatory(park, [-39.6, -4.6, 10], 4.45, 1.32, decor).name = 'Palm house';
+  const palmHouse=groupAt(park,[-39.6,-4.6,10],4.45,1.32);
+  palmHouse.name='Palm house';
+  streetLevel(palmHouse,4.13,2.32,.744,0);
+  put(palmHouse,box,decor.facades[2],[0,1.08,0],[4.02,1.67,2.2]);
+  conservatoryRoof(palmHouse,false);
   carousel(park,-22,lawn,48,1.4,dynamic,animations);
   exhibit('pig', [-15.69, 10.4, 30.8], 4.5, .04, 5.85, 9.62, fern);
 
@@ -1348,13 +1403,17 @@ export function buildParade(scene, supports, shells, night) {
     put(arch,box,vioStripe,[0,.85,s*1.005],[2.42,.045,.44]).rotation.x=s*.22;
     for(const x of [-1.15,-.31,1.15])put(arch,column,ivory,[x,.44,s*1.166],[.024,.84,.024]);
     for(const x of [-1.25,1.25])put(arch,box,ivory,[x,1.93,s*.86],[.029,2.42,.028]);
-    put(arch,box,maize,[s*1.27,3.14,0],[.085,.15,1.82]);
-    put(arch,box,maize,[0,3.14,s*.863],[2.5,.15,.09]);
   }
-  const vault=new T.CylinderGeometry(.82,.82,2.5,24,1,false,0,PI);
-  put(arch,vault,seaStripe,[0,3.215,0]).rotation.z=PI/2;
-  for(const x of [-1.25,-.62,0,.62,1.25]){
-    put(arch,new T.TorusGeometry(.82,.036,5,20,PI),ivory,[x,3.215,0]).rotation.y=PI/2;
+  // The dance hall projects out over the side awnings and rear wall.
+  const radius=5.46,front=6.58,back=8.94,mid=(front-back)/2;
+  put(danceHall,box,maize,[0,16.48,mid],[2*radius+.49,.8,front+back+.52]);
+  put(danceHall,box,ivory,[0,15.93,mid],[2*radius+.12,.31,front+back+.14]);
+  const vault=new T.CylinderGeometry(radius,radius,front+back,24,1,false,0,PI);
+  vault.rotateZ(PI/2).rotateY(PI/2);
+  put(danceHall,vault,seaStripe,[0,16.88,mid]);
+  const rib=new T.TorusGeometry(radius,.175,5,24,PI);
+  for(let i=0;i<=4;i++){
+    put(danceHall,rib,ivory,[0,16.88,-back+(front+back)*i/4]);
   }
   const {liftedCows,saucer:tractor}=saucer(park,animal,animations,dynamic,night);
   lily([150, 6, 70], 7.97, -.34, 3, 1);
@@ -1363,7 +1422,8 @@ export function buildParade(scene, supports, shells, night) {
   }
 
   // The return ridge looks down on the wheel and the flower market.
-  conservatory(park, [94, -4.7, 56], 5.1, -.56, decor, true).name = 'Orchid house';
+  const greenhouse=orchidHouse(groupAt(park,[94,lawn,56],1,-.56),dynamic,decor.facades[2]);
+  conservatoryRoof(greenhouse.roof,true);
   exhibit('dairy', [67, 4.1, 77], 12.1, -2.06, 16.2, 28.8, turquoise);
   lily([51, 18.5, 52], 4.32, -.79, 2, 1);
   lily([19, 22, 66], 8.08, 1.84, 4);
@@ -1450,7 +1510,7 @@ export function buildParade(scene, supports, shells, night) {
   // Leave the entire jumping circuits open, even between animation frames.
   // Keep the southern herd west of the giant's entire 32-second patrol.
   const kangarooRuns=[[94,70,161],[321,-43,-50],[22,223,-19]];
-  const clearings=[forecourt,...towers.map(t=>t.approach)];
+  const clearings=[forecourt,greenhouse.approach,...towers.map(t=>t.approach)];
   for(const [,x,z] of kangarooRuns){
     // Reserve the full circuit for both herd placement and future walks.
     // The outer lane reaches 8.28 units before allowing for heads and tails.
@@ -1555,6 +1615,7 @@ export function buildParade(scene, supports, shells, night) {
   }
   const terrain=mapPark(park,groundAt,supports,shells,traffic,dynamic);
   terrain.towers=towers;
+  terrain.greenhouse=greenhouse;
   terrain.saucer=tractor;
   terrain.launchers=launchers;
   terrain.bell=bell;
@@ -1579,6 +1640,7 @@ export function buildParade(scene, supports, shells, night) {
   const scatter=dandelions(park,terrain.spawn,reserved,planted,supports,night);
   return {terrain,traffic,spin,animateParade(time,dt,visitor,distance,passenger,step,car,cat,mode){
     bell.update(dt);
+    greenhouse.update(visitor,cat,mode,dt);
     for(const {mesh,origin} of interiors)mesh.visible=mode!=='toy'&&origin.distanceToSquared(visitor)<65*65;
     const walker=mode==='cat'?cat:mode==='drive'?car:null;
     scatter(walker,mode==='drive',dt>0);

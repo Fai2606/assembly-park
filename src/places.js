@@ -1,11 +1,11 @@
 import * as T from '../vendor/three.module.min.js';
-import { Figure } from './menagerie.js?v=31.4';
-import { sunMural } from './sun-mural.js?v=31.4';
-import { ballPool } from './playroom.js?v=32.9';
-import { flightDeck } from './base.js?v=31.4';
-import { grotto } from './grotto.js?v=31.4';
+import { Figure } from './menagerie.js?v=38';
+import { sunMural } from './sun-mural.js?v=38';
+import { ballPool } from './playroom.js?v=32.10';
+import { flightDeck } from './base.js?v=38';
+import { grotto } from './grotto.js?v=38';
 import { lawn, groundAt, pool } from './land.js?v=31';
-import { lake } from './track.js?v=13';
+
 
 const {sin,cos,PI}=Math;
 const sides=[-1,1],gold=0xffd340,sand=0xe6ac59,sun=0xffd586,light=0xffebae,
@@ -413,34 +413,4 @@ export function desert(park,dynamic,animations){
       walk.box((i+j)%3?0xf4d696:0xedc985,j*1.01,.028,i,1,.056,.985);
     finish(walk,null,true);
   }
-}
-
-// Leave open sand between the inward-facing figures.
-export function colossi(sites){
-  const court=group(sites,'The Watchers',127,lake.floor,72);
-  for(let i=0;i<9;i++){
-    const a=(i+.5)*PI*2/9;
-    const g=group(court,'Stone guardian',sin(a)*22,0,cos(a)*22);
-    g.rotation.y=a+PI;
-    const h=i===4?1.38:.73+.26*(1+sin(i*4.07));
-    g.scale.setScalar(h);
-    const m=new Figure(g);
-    const basalt=0x356570,patina=0x51918c,rock=0x689390;
-    m.block(basalt,0,.75,0,7.1,1.9,6.3,.27);
-    m.form(rock,0,1.64,0,[[0,5.67,4],[6,4.66,3.95],[8.5,6.71,4.37],[9.4,4.5,4.14]],.21);
-    m.form(patina,0,9,0,[[0,3.27,4],[1,4.88,5],[6.1,5.39,5.05],[7.84,4.47,4.49]],.24);
-    m.form(rock,0,11.54,2.44,[[0,1.29,2.31],[.71,1.14,2.3],[3.18,.77,1]],.18);
-    m.box(basalt,0,10.82,2.58,2.64,.21,.33);
-    for(const s of sides){
-      m.block(basalt,s*1.24,13.83,2.51,1.31,.28,.16);
-      m.block(rock,s*2.61,12.93,0,.87,3.94,1.17);
-      m.rod(basalt,[s*2.57,8.1,1.37],[s*2.54,4.39,1.98],1.07,.95,7);
-      m.rod(rock,[s*2.56,4.39,1.98],[s*.22,5.68,2.47],.96,.67,7);
-    }
-    if(i%3!==1)m.form(basalt,0,16.32,0,[[0,6.1,5.73],[.92,6.25,5.81],[1.96,4.83,4.97]],.23);
-    if(i===4)for(let j=-2;j<=2;j++)
-      m.rod(rock,[j*.78,17.3,0],[j*1.27,22-.81*Math.abs(j),0],.57,.32,5);
-    m.finish();
-  }
-  return court;
 }

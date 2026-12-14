@@ -1,5 +1,6 @@
 import * as T from '../vendor/three.module.min.js';
-import { Figure } from './menagerie.js?v=31.4';
+import { belfryMap,belfry } from './belfry.js?v=38';
+import { Figure } from './menagerie.js?v=38';
 
 const {PI,cos,sin}=Math;
 const gold=0xffd65b,cream=0xfff4da,red=0xdc2b42,ink=0x142f50,sea=0x198584,pink=0xe99e95;
@@ -164,10 +165,11 @@ function crownGear(parent) {
   mesh.join(0xa05b23,ring(3.31,-.11),ring(3.31,.12));
   mesh.finish();
   const gear=parent.children.at(-1);
+  gear.scale.setScalar(.339);
   gear.material=new T.MeshPhongMaterial({vertexColors:true,side:T.DoubleSide,emissive:0x60351b,shininess:27});
-  gear.position.set(0,12.35,.68);
+  gear.position.set(0,12.35,1.18);
   const upper=gear.clone();
-  upper.position.y=21.35;upper.scale.setScalar(.84);
+  upper.position.y=21.35;upper.scale.setScalar(.298);
   parent.add(upper);
   return time=>{gear.rotation.y=time*.154;upper.rotation.y=-time*.242;};
 }
@@ -175,7 +177,6 @@ function crownGear(parent) {
 // The first train sits well above the 7.5-unit gallery. The 4.2 pitch
 // spacing lets a 36-tooth wheel mesh with a 20-tooth wheel in either axis.
 const trainLevels=[11.9,16.1,20.3,24.5];
-const sideZ=-2.42,shaftZ=[1.9,4.3],shaftX=6.12;
 function towerShaft(parent){
   const f=new Figure(parent),lights=new Figure(parent);
   const teal=0x15505a,iron=0x24394b,gilt=0xd58c38,bronze=0x895433;
@@ -186,37 +187,20 @@ function towerShaft(parent){
     for(const z of [-5.14,5.14]){
       f.box(teal,7.21*s,18.16,z,.62,21.99,.66);
       f.box(gilt,6.93*s,18.16,z,.14,21.99,.28);
-      for(const y of [8.1,15.9,24.9,28.38]){
+      for(const y of [8.1,15.9,26.9,28.38]){
         f.box(iron,0,y,z,15.22,.46,.56);
         f.box(gilt,0,y-.21,z,15.22,.085,.62);
         if(y>9)f.rod(teal,[7.2*s,y-2.7,z],[4.35*s,y,z],.18,.16,6);
         lights.box(0xffcd73,3.1*s,y-.28,z,5.55,.06,.15);
       }
     }
-    for(const z of shaftZ){
-      const x=s*shaftX;
-      f.rod(bronze,[x,8.1,z],[x,28.8,z],.216,.216,10);
-      for(const y of [8.1,12.35,15.9,21.35,24.9,28.38]){
-        f.rod(gilt,[x,y-.34,z],[x,y+.34,z],.346,.346,10);
-        f.rod(0xffd878,[x,y-.1,z],[x,y+.1,z],.391,.391,10);
+    for(let k=0;k<3;k++){
+      const x=s*(2.36+k*1.04),z=5.27;
+      f.rod(gilt,[x,7.5,z],[x,28.7,z],.042);
+      for(const y of [9.24+1.34*k,19.1+1.57*k]){
+        f.rod(bronze,[x,y-1.18,z],[x,y+1.18,z],.24,.24,12);
+        for(const j of [-1,1])f.rod(gilt,[x,y+j*.96,z],[x,y+j*1.08,z],.26,.26,12);
       }
-    }
-    for(const x of [2.9,4.62]){
-      const z=4.87;
-      f.rod(gilt,[x*s,8.1,z],[x*s,28.8,z],.081,.081,7);
-      const y=(s*x>0?12:20)+x*.45;
-      f.rod(gilt,[x*s,y-1.72,z],[x*s,y+1.72,z],.37,.37,12);
-      for(const u of [-1,1])f.rod(bronze,[s*x,y+u*1.39,z],[s*x,y+u*1.61,z],.43,.43,12);
-    }
-    for(const y of [8.1,15.9,24.9,28.38]){
-      f.box(teal,s*5.96,y,0,1.46,.27,10.4);
-      f.box(gilt,s*5.23,y,0,.14,.42,10.5);
-      for(let j=0;j<=8;j++)f.box(gilt,s*5.23,y+.47,1.22*j-4.88,.068,1,.069);
-      f.box(gilt,s*5.23,y+.98,0,.092,.085,9.88);
-    }
-    for(const y of trainLevels){
-      f.rod(bronze,[s*7.72,y,sideZ],[s*6.93,y,sideZ],.24,.24,10);
-      f.rod(gilt,[s*7.57,y,sideZ],[s*7.43,y,sideZ],.49,.49,10);
     }
     for(const x of [4.2,0])if(x||s>0){
       f.box(bronze,x*s,18.3,-5.42,.42,21.77,.3);
@@ -256,13 +240,13 @@ function movement(casework){
     sizes.get(n).push({x,y,z,color,flat,speed:sign*rate/n,phase:sign<0?PI/n:0});
   }
   const shaft=group(casework),spin=towerShaft(shaft);
+  belfry(casework);
   for(const [i,y] of trainLevels.entries()){
     const large=i%2===0;
     wheel(large?36:20,0,y,-4.27,large?-1:1,large?light:bronze);
     for(const s of [-1,1]){
       wheel(large?20:36,4.2*s,y,-4.27,large?1:-1,brass);
-      wheel(large?36:20,7.13*s,y,sideZ,large?-1:1,light,15);
-      sizes.get(large?36:20).at(-1).side=s;
+
     }
     if(large){
       wheel(12,0,y,-3.35,-1,brass,11/3);
@@ -272,10 +256,7 @@ function movement(casework){
       }
     }
   }
-  for(const s of [-1,1])for(const y of [10.1,18.5,26.9]){
-    wheel(20,s*shaftX,y,shaftZ[0],1,brass,15,true);
-    wheel(12,s*shaftX,y,shaftZ[1],-1,light,15,true);
-  }
+  // The first two crowns are now suspended inside the stairwell.
   // The last rotor lies flat, silhouetted against the light well.
   wheel(36,0,27.83,.68,-1,bronze,9,true);
   const batches=[];
@@ -299,7 +280,7 @@ function movement(casework){
   }
   bob.finish().children[0].material=metal;
   const pose=new T.Object3D();
-  return (time,inside=false)=>{
+  return (time,inside=false,p)=>{
     pivot.rotation.z=.236*sin(PI*time);
     shaft.visible=inside;
     if(!inside)return;
@@ -350,9 +331,8 @@ export function clockGallery(house,dynamic,animations){
   // Low barriers keep the visitor clear of the pendulum.
   const rails=new Figure(house);
   for(const s of [-1,1]){
-    rails.box(teal,s*aisle,.32,1.72,.27,.35,7.46);
-    rails.box(brass,s*aisle,1.16,1.72,.14,.12,7.46);
-    for(let j=0;j<7;j++)rails.box(brass,s*aisle,.79,rail+1.2*j,.112,.7,.112);
+    rails.box(teal,s*5.88,.32,rail,2.96,.35,.235);
+    rails.box(brass,s*5.88,1.16,rail,2.96,.12,.116);
   }
   rails.box(teal,0,.31,rail,8.8,.32,.26);
   rails.box(brass,0,1.16,rail,8.85,.12,.14);
@@ -385,13 +365,12 @@ export function clockGallery(house,dynamic,animations){
     parent.add(sheet);
     return sheet;
   }
-  // A single three-sided glass guard keeps a jumping cat clear of the
-  // moving parts. The collision map only needs these six static triangles.
+  // A clear guard separates the lift from the pendulum.
   const shield=new Figure(house);
-  const a=aisle+.15,z=rail-.15;
-  const outline=y=>[[-a,y,front],[-a,y,z],[a,y,z],[a,y,front]];
+  const a=7.62,z=rail-.15;
+  const outline=y=>[[-a,y,z],[a,y,z]];
   const bottom=outline(.16),top=outline(7.4);
-  for(let i=0;i<3;i++){
+  for(let i=0;i<1;i++){
     shield.tri(cream,bottom[i],bottom[i+1],top[i+1]);
     shield.tri(cream,bottom[i],top[i+1],top[i]);
   }
@@ -410,7 +389,6 @@ export function clockGallery(house,dynamic,animations){
     for(const k of [-1,1])rim.box(teal,k*(width-.094)/2,2.8,0,.093,5.26,.127);
     for(const y of [.31,5.36])rim.box(brass,0,y,0,width,.19,.14);
     for(const side of [-1,1])rim.box(gold,-s*.87,2.06,side*.1,.078,1.45,.14);
-    for(const x of [-.43,-.12])rim.rod(0xcce6df,[x,3.39,.012],[x+.65,4.74,.012],.029,.029,4);
     rim.finish();
     leaf.traverse(n=>n.userData.airborne=true);
     doors.push(leaf);
@@ -420,15 +398,15 @@ export function clockGallery(house,dynamic,animations){
   animations.push((time,dt,visitor,distance,passenger,cat)=>{
     const p=cat??visitor;
     house.worldToLocal(local.copy(p));
-    const inside=Math.abs(local.x)<7.8&&local.z<front&&local.z>rail-1&&local.y>-.4&&local.y<8;
-    run(time,inside);
+    const inside=Math.abs(local.x)<8.3&&local.z<front+3&&local.z>rail-1&&local.y>-.5&&local.y<28;
+    run(time,inside,local);
     const near=local.y<5.6&&local.y>-.4&&Math.abs(local.x)<aisle&&Math.abs(local.z-front)<4.55;
     opening=dt?T.MathUtils.clamp(opening+dt*(near?2.8:-1.8),0,1):Number(near);
     const x=width*.5+T.MathUtils.smoothstep(opening,0,1)*(width+.05);
     doors[0].position.x=-x;
     doors[1].position.x=x;
   });
-  return {front,width,aisle,rail};
+  return {front,width,aisle:3.24,rail,...belfryMap(house)};
 }
 
 export function roosterClock(house,dynamic){

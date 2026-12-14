@@ -1,6 +1,7 @@
-import { bearCoats,cabin,caterpillars,comet,driver,isetta,seat } from './garage.js?v=32.9';
+import {cabinBear} from './ursus.js?v=36.2';
+import { bearCoats,cabin,coachwork,caterpillars,clearGlass,comet,driver,isetta,seat,radioDish,parasol,silverWheel } from './garage.js?v=36.2';
 import * as T from '../vendor/three.module.min.js';
-import { Figure,balancingElephant,balancingBear,polarCoat } from './menagerie.js?v=31.4';
+import { Figure,balancingElephant,balancingBear,polarCoat } from './menagerie.js?v=38';
 import { roadPoint, lawn, segments, da, landHeight } from './land.js?v=31';
 
 const {sin,cos,PI}=Math;
@@ -257,7 +258,7 @@ function fleetInteriors(scene,fleet,vehicles){
     fleet.add(copies);
     return copies;
   };
-  const kinds=['Bear','Monkey','Elephant','Lion'];
+  const kinds=['Bear','pig','doe','sheep'];
   const drivers=kinds.map(kind=>batch(driver(kind).children[0],Math.ceil(vehicles.length/kinds.length),kind+' drivers'));
   const windows=new Map(),pose=new T.Object3D(),matrix=new T.Matrix4();
   vehicles.forEach((car,i)=>{
@@ -489,36 +490,37 @@ export function makeRover(scene){
   const m=new Figure(bodies[0]);
   const red=0xe93f58,blue=0x1c60b9,gold=0xffe047;
   const glass=0x305e85,ice=0xfffbee,tyre=0x1c3455;
-  m.form(tyre,0,0,0,[[.19,1.02,1.92],[.35,1.72,2.55],[.61,1.73,2.54]],.35);
-  m.outline(blue,[[-1.45,.52,.76,.815],[-1.33,.367,.91,1.42],[-.83,.289,1.012,1.717],
-    [.585,.287,1.06,1.796],[1.236,.37,.91,1.541],[1.382,.525,.801,1.035]],.306);
-  m.form(gold,0,.921,.082,[[0,1.626,2.17],[.083,1.54,2.057],[.127,1.476,1.935]],.284);
-  cabin(m,[[1.048,1.463,1.91,.091],[1.36,1.368,1.604,.091],[1.558,1.131,1.349,.109]],.284,gold,ice);
-  seat(m,1.057,-.147,.585,.328);
-  m.form(ice,0,1.558,.117,[[0,1.251,1.511],[.099,1.154,1.43],[.179,.781,1.134]],.283);
+  coachwork(m,[
+    [.19,1.02,1.92,0,.35,tyre],[.35,1.72,2.55,0,.35,tyre],
+    [.515,1.77,2.728,-.014,.27,blue],[.817,1.79,2.728,-.014,.27,blue],
+    [.954,1.72,2.46,.012,.29,blue],[.97,1.626,2.17,.035,.284,blue],
+    [1.048,1.463,2.018,.035,.284,gold],[1.048,1.354,1.926,.035,.25,gold],
+    [.975,1.332,1.927,.035,.25,tyre],[.56,1.22,1.93,.035,.25,0x344b64]]);
+  cabin(m,[[1.048,1.463,2.018,.035],[1.44,1.421,1.932,.047],[1.775,1.321,1.82,.071],
+    [1.948,1.212,1.603,.095]],.284,gold,ice,1,true).material=clearGlass;
+  m.form(ice,0,1.948,.095,[[0,1.307,1.718],[.099,1.186,1.571],[.179,.84,1.182]],.283);
   for(const s of sides) {
     for(const k of sides) {
-      m.rod(tyre,[.52*s,.738,k*1.129],[.52*s,.738,k*1.41],.161,.158,14);
+      m.rod(tyre,[.52*s,.738,k*1.316],[.52*s,.738,k*1.41],.161,.158,14);
       m.rod(k>0?red:ice,[.52*s,.738,k*1.406],[.52*s,.738,k*1.438],.113,.111,14);
     }
     for(let j=0;j<5;j++)m.rod(gold,[s*.804,.9,j*.28-.552],[s*.836,.9,j*.28-.552],.031);
     m.rod(tyre,[.657*s,1.113,-.546],[.913*s,1.174,-.51],.023);
     m.block(red,.925*s,1.176,-.504,.154,.113,.127,.31);
     m.box(chrome,.925*s,1.176,-.433,.116,.081,.014);
-    m.block(ice,0,.435,s*1.32,1.216,.112,.152,.377);
+    m.block(ice,0,.435,s*1.344,1.216,.112,.152,.377);
   }
-  for(const [y,z,r,color] of [[1.743,0,.299,blue],[1.803,0,.23,red],[1.866,0,.152,gold]]){
-    m.rod(color,[0,y-.038,z],[0,y+.038,z],r,r,16);
-  }
-  for(let i=-3;i<=3;i++)m.box(tyre,i*.079,.691,-1.429,.046,.163,.062);
-  m.block(tyre,0,.653,1.393,.654,.22,.058,.316);
-  for(let i=-2;i<=2;i++)m.box(chrome,i*.088,.654,1.426,.029,.116,.024);
+  for(let i=-3;i<=3;i++)m.box(tyre,i*.079,.691,-1.387,.046,.163,.062);
+  m.block(tyre,0,.653,1.37,.654,.22,.058,.316);
+  for(let i=-2;i<=2;i++)m.box(chrome,i*.088,.654,1.404,.029,.116,.024);
   m.finish();
   comet(bodies[1]);isetta(bodies[2]);
-  const tracks=caterpillars(bodies[1]),pilot=driver('Bear',true);
-  car.add(pilot);
-  pilot.children[0].material=pilot.children[0].material.clone();
-  const seats=[[.493,1.069,-.147],[.503,1.193,-.086],[.567,1.171,-.146]];
+  const dish=radioDish(car),shade=parasol(car);
+  const tracks=caterpillars(bodies[1]),{bay,pilot,nod}=cabinBear();
+  car.add(bay);
+  // Uniform bear scale, footwell height, longitudinal offset and wheelbase factor.
+  const cabins=[[.90,.56,.15,1.18],[.87,.58,.074,1.18],[.96,.685,.09,1.14]];
+  bodies.forEach((body,i)=>body.scale.z=cabins[i][3]);
   const exhaust=group(bodies[1]);
   exhaust.name='Rocket exhaust';
   const fire=new T.ConeGeometry(1,1,11).rotateX(PI/2).translate(0,0,.5);
@@ -566,10 +568,14 @@ export function makeRover(scene){
     }
     bodies.forEach((body,i)=>{body.visible=i===skin;});
     car.userData.style=bodies[skin].name;
-    const [size,y,z]=seats[skin];
-    pilot.position.set(0,y,z);pilot.scale.setScalar(size);
-    pilot.children[0].material.color.setHex(bearCoats[skin]);
-    for(const {wheel} of wheels)wheel.visible=skin!==1;
+    const [size,y,z]=cabins[skin];
+    bay.position.set(0,y,z);bay.scale.setScalar(size);
+    pilot.userData.coat.setHex(bearCoats[skin]);
+    for(const {wheel,painted,silver} of wheels){
+      wheel.visible=skin!==1;
+      painted.visible=skin===0;
+      silver.visible=skin===2;
+    }
   }
   const wheels=[],fins=[],jets=[];
   const artwork=driftFlash();
@@ -586,7 +592,8 @@ export function makeRover(scene){
       }
       const flash=f>0?artwork.clone():null;
       if(flash)car.add(flash);
-      w.finish();wheels.push({wheel,s,front:f<0,flash});
+      const painted=w.finish().children.at(-1),silver=silverWheel(wheel,s,tyre);
+      wheels.push({wheel,s,front:f<0,flash,painted,silver});
     }
     const fin=group(car,s*.69,.722,.113);
     const f=new Figure(fin);
@@ -607,7 +614,7 @@ export function makeRover(scene){
     }
     divePart(prop);jets.push({pod,rotor,s});
   }
-  const scope=group(car,0,1.85,0);
+  const scope=group(car,0,2.12,0);
   const pole=new Figure(scope);
   pole.rod(blue,[0,0,0],[0,.525,0],.076,.076,12);
   pole.rod(ice,[0,.23,0],[0,.29,0],.081,.081,12);
@@ -618,10 +625,10 @@ export function makeRover(scene){
     new T.MeshBasicMaterial({color:0xb6fff8,transparent:true,depthWrite:false,opacity:.61}),24);
   car.add(wake);wake.frustumCulled=false;
   const bubble=new T.Object3D();
-  let clock=0;
+  let clock=0,breath=0,spin=0;
   function animate(dt,amount,steer,speed,drift=0) {
     flashTime=drift?flashTime+dt:0;
-    pilot.rotation.y=steer*.16;
+    breath+=dt;nod(steer,breath);
     if(skin===1)tracks(dt,amount,speed,steer);
     exhaust.visible=skin===1 && amount<.012 && speed>.31;
     if(exhaust.visible){
@@ -635,7 +642,7 @@ export function makeRover(scene){
     }
     for(const {wheel,s,front,flash} of wheels){
       wheel.position.x=s*T.MathUtils.lerp(skin===2?(front?.815:.361):.816,.727,amount);
-      wheel.position.z=(front?-1:1)*(skin===2?.751:.838);
+      wheel.position.z=(front?-1:1)*(skin===2?.751:.838)*cabins[skin][3];
       wheel.position.y=.376+.15*amount;
       wheel.rotation.order='YXZ';
       wheel.rotation.x-=speed*dt/.376*(1-amount*.87);
@@ -655,19 +662,31 @@ export function makeRover(scene){
     }
     for(const {pod,rotor,s} of jets){
       pod.visible=skin===0||amount>.09;
-      pod.position.z=.987+amount*.466;
+      pod.position.z=.987*cabins[skin][3]+amount*.466;
       rotor.rotation.z+=s*dt*(4+speed*1.4);
     }
-    scope.visible=skin===0||amount>.05;
-    scope.position.y=[1.855,1.715,1.865][skin];
-    scope.position.z=skin===1?.091:0;
-    scope.scale.y=.52+.69*amount;
+    // Stow the roof fitting before the periscope rises through its socket.
+    const deployed=1-T.MathUtils.smoothstep(amount,.04,.42);
+    dish.visible=skin===0&&deployed>0;
+    shade.visible=skin===2&&deployed>0;
+    const rotor=skin===0?dish:shade;
+    const rolling=Math.abs(speed);
+    spin=damp(spin,rolling>.15?Math.min(1.55,.39+rolling*.04):0,9,dt);
+    if(rotor.visible){
+      rotor.scale.setScalar(deployed);
+      rotor.rotation.y+=dt*spin*(skin===0?3.14:1.96);
+    }
+    scope.visible=amount>.42;
+    scope.position.y=[2.12,2.11,2.29][skin];
+    scope.position.z=[.074,.025,-.048][skin];
+    scope.scale.setScalar(T.MathUtils.smoothstep(amount,.42,.96));
+    scope.scale.y*=1.21;
     wake.visible=amount>.95 && car.position.y< -12;
     if(wake.visible){
       clock+=dt*(.54+Math.abs(speed)*.06);
       for(let j=0;j<wake.count;j++){
         const t=(clock+j*.179)%1,s=j%2?1:-1;
-        bubble.position.set(s*(.47+t*.154)+t*.17*sin(j*3),.701+t*t*.8+t*.15*sin(j),1.73+t*(.73+Math.abs(speed)*.138));
+        bubble.position.set(s*(.47+t*.154)+t*.17*sin(j*3),.701+t*t*.8+t*.15*sin(j),1.99+t*(.73+Math.abs(speed)*.138));
         bubble.scale.setScalar(.077*(1-t)*(.58+.43*cos(j*3.72)));
         bubble.updateMatrix();wake.setMatrixAt(j,bubble.matrix);
       }
@@ -675,5 +694,5 @@ export function makeRover(scene){
     }
   }
   animate(0,0,0,0);
-  return {car,animate,choose,carCount:bodies.length};
+  return {car,pilot,animate,choose,carCount:bodies.length};
 }

@@ -1,5 +1,5 @@
 import * as T from '../vendor/three.module.min.js';
-import { Figure } from './menagerie.js?v=31.4';
+import { Figure } from './menagerie.js?v=38';
 import { lake } from './track.js?v=13';
 
 const {sin,cos}=Math;
@@ -11,7 +11,7 @@ function joint(parent,x=0,y=0,z=0){
 
 // Two float on their backs and turn a scallop in their paws. The other
 // three paddle with their chins above the water, steering with their tails.
-function otter(root,[x,z,rx,rz,speed,size,coat],i){
+export function otter(root,[x,z,rx,rz,speed,size,coat],i){
   const back=speed<0;
   const animal=joint(root),body=joint(animal),head=joint(body,0,.32,.87);
   animal.name=back?'Rafting otter':'Swimming otter';

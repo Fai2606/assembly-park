@@ -1,5 +1,5 @@
 import * as T from '../vendor/three.module.min.js';
-import { Figure } from './menagerie.js?v=31.4';
+import { Figure } from './menagerie.js?v=38';
 import { garland } from './nightlights.js?v=32.9';
 
 const red=0xd92f40,white=0xfffdf3,gold=0xffce5b,navy=0x254775,jade=0x158882;

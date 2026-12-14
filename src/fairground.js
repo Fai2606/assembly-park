@@ -1,12 +1,12 @@
 import * as T from '../vendor/three.module.min.js';
 import { mobile } from './mobile.js?v=31';
-import { Figure } from './menagerie.js?v=31.4';
-import { armillary } from './observatory.js?v=32.9';
-import { catHead,coats } from './kittens.js?v=31.4';
+import { Figure } from './menagerie.js?v=38';
+import { armillary } from './observatory.js?v=38';
+import { catHead,coats } from './kittens.js?v=32.10';
 import { garland } from './nightlights.js?v=32.9';
 import { lawn } from './land.js?v=31';
-import { chutes,playroom,slideExtension } from './playroom.js?v=32.9';
-import { slideSteps,slideX,treeHouse } from './access.js?v=32.9';
+import { chutes,playroom,slideExtension } from './playroom.js?v=32.10';
+import { slideSteps,slideX,treeHouse } from './access.js?v=38';
 
 const {sin,cos,PI}=Math;
 const white=0xfff9e9,blue=0x1665b9,navy=0x163c6b,pink=0xf78fa1,rose=0xb85064,
@@ -297,74 +297,30 @@ function sideShow(g,r,act,animations,shows){
   stage.add(cast);
 }
 
-function buildAct(act){
-  const actRoot=new T.Group();
-  actRoot.userData.interior=true;
-  const ink=0x182633,mint=0x29bda9;
-  function part(parent,x=0,y=0,z=0){
-    const p=new T.Group();p.position.set(x,y,z);parent.add(p);
-    return new Figure(p);
+const ink=0x182633,mint=0x29bda9;
+function part(parent,x=0,y=0,z=0){
+  const p=new T.Group();p.position.set(x,y,z);parent.add(p);
+  return new Figure(p);
+}
+function oval(f,c,x,y,z,w,d=w,l=w){
+  let last;
+  const rows=f.smooth?12:6;
+  for(let j=0;j<=rows;j++){
+    const a=PI*j/rows;
+    const ring=Array.from({length:2*rows},(_,k)=>[x+w*sin(a)*cos(k*PI/rows),y-d*cos(a),z+l*sin(a)*sin(k*PI/rows)]);
+    if(last)f.join(c,last,ring);
+    last=ring;
   }
-  function oval(f,c,x,y,z,w,d=w,l=w){
-    let last;
-    const rows=f.smooth?12:6;
-    for(let j=0;j<=rows;j++){
-      const a=PI*j/rows;
-      const ring=Array.from({length:2*rows},(_,k)=>[x+w*sin(a)*cos(k*PI/rows),y-d*cos(a),z+l*sin(a)*sin(k*PI/rows)]);
-      if(last)f.join(c,last,ring);
-      last=ring;
-    }
+}
+function diamond(f,x,y,z,s){
+  for(let j=0;j<8;j++){
+    const point=i=>[x+s*(i%2?.34:1)*sin(i*PI/4),y+s*(i%2?.34:1)*cos(i*PI/4),z];
+    f.tri(lemon,[x,y,z+.09*s],point(j),point(j+1));
   }
-  function diamond(f,x,y,z,s){
-    for(let j=0;j<8;j++){
-      const point=i=>[x+s*(i%2?.34:1)*sin(i*PI/4),y+s*(i%2?.34:1)*cos(i*PI/4),z];
-      f.tri(lemon,[x,y,z+.09*s],point(j),point(j+1));
-    }
-  }
-  // Lined backdrop, scalloped pelmet and the starry proscenium.
-  const scene=new Figure(actRoot);
-  const background=[navy,0x276466,0x125886,navy,0x174664,0x0b2147][act];
-  if(act===5){
-    // Continue the projection screen to the eaves. Keep the projector
-    // clear of both the drum and the moving hoops from side angles.
-    const at=(i,y,d=5.21)=>[d*sin(i*.059),y,2.914-d*cos(i*.059)];
-    // The tent's gold cornice is capped. Give its underside a night sky.
-    for(let j=0;j<48;j++){
-      const rim=i=>[5.38*sin(PI*i/24),4.84,2.914+5.38*cos(PI*i/24)];
-      scene.tri(j%2?0x102950:background,rim(j),rim(j+1),[0,4.79,2.914]);
-    }
-    for(let j=-26;j<26;j++){
-      quad(scene,background,at(j,-.42),at(j+1,-.42),at(j+1,5.14),at(j,5.14));
-      quad(scene,navy,at(j,-.42,5.19),at(j+1,-.42,5.19),at(j+1,.13,5.19),at(j,.13,5.19));
-      scene.rod(gold,at(j,.13,5.17),at(j+1,.13,5.17),.022,.022,5);
-      scene.tri(j%2?0xb12640:gold,at(j,4.87,5.16),at(j+1,4.87,5.16),at(j+.5,4.64,5.16));
-      const [x,y,z]=at(j+.5,2.48+2.03*sin(j*4.03),5.115);
-      diamond(scene,x,y,z,.032+.052*(1+cos(j*3.1))*.5);
-    }
-    for(const s of sides){
-      for(let k=0;k<3;k++){
-        const x=s*(4.74+k*.18),z=1.43+k*.66;
-        const tone=[0xac1836,red,0x941733][k];
-        scene.rod(tone,[x,-.42,z],[x,1.56,z],.48,.25,12);
-        scene.rod(tone,[x,1.56,z],[x-s*.45,5.1,z],.25,.74,12);
-        oval(scene,gold,x,1.56,z,.33,.13,.33);
-      }
-    }
-  }else{
-    for(let j=0;j<22;j++){
-      const at=(i,y)=>[2.12*sin((i-11)*.11),y,.47-1.68*cos((i-11)*.11)];
-      quad(scene,background,at(j,-.12),at(j+1,-.12),at(j+1,3.1),at(j,3.1));
-      scene.tri(j%2?red:gold,at(j,3.11),at(j+1,3.11),at(j+.5,2.87));
-      const [x,y,z]=at(j+.5,.32+2.29*(.5+.5*sin(j*2.4)));
-      diamond(scene,x*.962,y,z+.064,.052+.077*(1+sin(j*1.08))*.5);
-    }
-    for(const s of sides){
-      scene.rod(red,[s*1.83,-.34,0],[s*1.97,1.17,0],.33,.18);
-      scene.rod(red,[s*1.97,1.17,0],[s*1.79,3.07,0],.18,.45);
-      oval(scene,gold,s*1.96,1.17,.024,.24,.11,.24);
-    }
-  }
-  scene.finish();
+}
+
+// The same live acts also join the last curtain call.
+export function circusPlayer(actRoot,act){
   const player=part(actRoot),p=player.parent;
   let perform;
   if(act===0){
@@ -521,6 +477,57 @@ function buildAct(act){
     perform=t=>{moon.parent.position.y=1.67+.14*sin(t*1.67);moon.parent.rotation.z=.2*sin(t*1.45);};
   }
   if(act!==5)player.finish();
+  return perform;
+}
+
+function buildAct(act){
+  const actRoot=new T.Group();
+  actRoot.userData.interior=true;
+  // Lined backdrop, scalloped pelmet and the starry proscenium.
+  const scene=new Figure(actRoot);
+  const background=[navy,0x276466,0x125886,navy,0x174664,0x0b2147][act];
+  if(act===5){
+    // Continue the projection screen to the eaves. Keep the projector
+    // clear of both the drum and the moving hoops from side angles.
+    const at=(i,y,d=5.21)=>[d*sin(i*.059),y,2.914-d*cos(i*.059)];
+    // The tent's gold cornice is capped. Give its underside a night sky.
+    for(let j=0;j<48;j++){
+      const rim=i=>[5.38*sin(PI*i/24),4.84,2.914+5.38*cos(PI*i/24)];
+      scene.tri(j%2?0x102950:background,rim(j),rim(j+1),[0,4.79,2.914]);
+    }
+    for(let j=-26;j<26;j++){
+      quad(scene,background,at(j,-.42),at(j+1,-.42),at(j+1,5.14),at(j,5.14));
+      quad(scene,navy,at(j,-.42,5.19),at(j+1,-.42,5.19),at(j+1,.13,5.19),at(j,.13,5.19));
+      scene.rod(gold,at(j,.13,5.17),at(j+1,.13,5.17),.022,.022,5);
+      scene.tri(j%2?0xb12640:gold,at(j,4.87,5.16),at(j+1,4.87,5.16),at(j+.5,4.64,5.16));
+      const [x,y,z]=at(j+.5,2.48+2.03*sin(j*4.03),5.115);
+      diamond(scene,x,y,z,.032+.052*(1+cos(j*3.1))*.5);
+    }
+    for(const s of sides){
+      for(let k=0;k<3;k++){
+        const x=s*(4.74+k*.18),z=1.43+k*.66;
+        const tone=[0xac1836,red,0x941733][k];
+        scene.rod(tone,[x,-.42,z],[x,1.56,z],.48,.25,12);
+        scene.rod(tone,[x,1.56,z],[x-s*.45,5.1,z],.25,.74,12);
+        oval(scene,gold,x,1.56,z,.33,.13,.33);
+      }
+    }
+  }else{
+    for(let j=0;j<22;j++){
+      const at=(i,y)=>[2.12*sin((i-11)*.11),y,.47-1.68*cos((i-11)*.11)];
+      quad(scene,background,at(j,-.12),at(j+1,-.12),at(j+1,3.1),at(j,3.1));
+      scene.tri(j%2?red:gold,at(j,3.11),at(j+1,3.11),at(j+.5,2.87));
+      const [x,y,z]=at(j+.5,.32+2.29*(.5+.5*sin(j*2.4)));
+      diamond(scene,x*.962,y,z+.064,.052+.077*(1+sin(j*1.08))*.5);
+    }
+    for(const s of sides){
+      scene.rod(red,[s*1.83,-.34,0],[s*1.97,1.17,0],.33,.18);
+      scene.rod(red,[s*1.97,1.17,0],[s*1.79,3.07,0],.18,.45);
+      oval(scene,gold,s*1.96,1.17,.024,.24,.11,.24);
+    }
+  }
+  scene.finish();
+  const perform=circusPlayer(actRoot,act);
   actRoot.traverse(o=>o.userData.airborne=true);
   const copies=[];
   function cast(){

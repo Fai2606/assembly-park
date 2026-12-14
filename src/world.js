@@ -2,19 +2,19 @@ import { mergeGeometries } from '../vendor/BufferGeometryUtils.js';
 import { mobileRails } from './rail-mesh.js?v=30';
 import { mobile, prepareMobile } from './mobile.js?v=31';
 import { lakeFireworks } from './fireworks.js?v=19';
-import { airship } from './airship.js?v=32.9';
-import { observatory } from './observatory.js?v=32.9';
+import { airship } from './airship.js?v=38';
+import { observatory } from './observatory.js?v=38';
 import { pool } from './land.js?v=31';
 import { garland,lightShow } from './nightlights.js?v=32.9';
 import { parkTime,windowLight } from './daylight.js?v=31.4';
 import { makeSplash } from './splash.js?v=13';
 import * as T from '../vendor/three.module.min.js';
 import { clearanceAt, frameAt, jump, lake, loopRun, trackLength, tunnels } from './track.js?v=13';
-import { createExplorers } from './explore.js?v=32.9';
-import { seatCats } from './kittens.js?v=31.4';
-import { buildLagoon } from './lagoon.js?v=32.9';
+import { createExplorers } from './explore.js?v=38';
+import { seatCats } from './kittens.js?v=32.10';
+import { buildLagoon } from './lagoon.js?v=38';
 import { loadScenery, paintedRamp } from './scenery.js?v=31.7';
-import { buildParade, mergeStaticScenery } from './parade.js?v=32.9';
+import { buildParade, mergeStaticScenery } from './parade.js?v=38';
 
 const { PI, sin, cos } = Math;
 const TAU = PI * 2;
@@ -917,7 +917,8 @@ export async function buildWorld(boardRide) {
       const car=explore.carPosition;
       trainSplash(frame.point,dt,mode==='onboard'?frame:null);
       carSplash(car,dt);
-      traffic.update(dt,car,explore.blocksTraffic?explore.birdPosition:null,mode==='cat'?explore.cat.position:null);
+      const onFoot=mode==='cat'?explore.cat.position:null;
+      traffic.update(dt,car,explore.blocksTraffic?explore.birdPosition:null,onFoot);
       cart.position.copy(frame.point);
       frameMatrix(cart.quaternion, frame);
       for (const [index, car] of trailing.entries()) {
@@ -929,14 +930,14 @@ export async function buildWorld(boardRide) {
       passenger.copy(frame.point).addScaledVector(frame.up,2.14);
       // Observe the physical rider. Panning, orbiting and zooming never move the target.
       visitor.copy(passenger);
-      if(mode==='drive') visitor.copy(explore.carPosition).y+=1.12;
+      if(mode==='drive') visitor.copy(car).y+=1.12;
       else if(mode==='cat')visitor.copy(explore.cat.position).y+=.98;
       else if(mode==='fly') visitor.copy(explore.birdPosition);
       else if(mode==='wheel') wheelSeat.getWorldPosition(visitor);
-      animateParade(time,dt,visitor,distance,passenger,step,car,mode==='cat'?explore.cat.position:null,mode);
+      animateParade(time,dt,visitor,distance,passenger,step,car,onFoot,mode);
       show(time);
       const sub=mode==='drive'&&explore.diving?car:null;
-      lagoon.gate.update(step,sub);
+      lagoon.gate.update(step,sub,visitor);
       lagoon.update(time,dt,visitor,sub,mode==='fly',mode==='toy');
       explore.syncPerch();
       for (const { object, shell, y, angle, amplitude, period, phase } of floats) {
