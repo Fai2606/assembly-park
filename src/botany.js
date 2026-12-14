@@ -1,10 +1,10 @@
 import * as T from '../vendor/three.module.min.js';
 import { mobile } from './mobile.js?v=31';
 import { mergeGeometries } from '../vendor/BufferGeometryUtils.js';
-import { Figure } from './menagerie.js?v=31.4';
+import { Figure } from './menagerie.js?v=38';
 import { groundAt,margin } from './land.js?v=31';
 import { clearanceAt } from './track.js?v=13';
-import { nearRoad } from './avenues.js?v=32.9';
+import { nearRoad } from './avenues.js?v=38';
 
 const {PI,sin,cos}=Math;
 const greens=[0x1e7755,0x44a456,0x91c044,0x0d825e],blue=[0x428e81,0x67b5a1,0x276b65];
@@ -27,9 +27,10 @@ function blade(f,root,a,reach,rise,bend,w,c,pointed=true){
 // while the low foliage and flower sprays face the glass on both sides.
 export function winterGarden(roof,orchids){
   const f=new Figure(roof);
-  f.box(0xded7bf,0,1.925,0,4.03,.042,2.21);
+  if(!orchids)f.box(0xded7bf,0,1.925,0,4.03,.042,2.21);
   for(const side of [-1,1]){
     for(let i=0;i<3;i++){
+      if(orchids&&side<0&&i>0)continue; // open stairwell and landing
       const mid=(i-1)*1.23,z=side*.539;
       f.block(0x336a69,mid,2.017,z,1.146,.162,.536,.23);
       f.box(0x95bdad,mid,2.092,z,1.175,.045,.558);
@@ -148,6 +149,7 @@ function papyrus(f){
 }
 const species=[['Blue agave',agave,1.7,2],['Torch lily',poker,1.31,3],['Travellers palm',fan,6.5,9],
   ['Saguaro',cactus,1.76,6],['Papyrus',papyrus,1.9,4],['Prickly pear',pricklyPear,1.49,2.87]];
+export const nurseryPlants={agave,poker,fan,cactus,papyrus,pricklyPear};
 // Faceted clusters have darker undersides and scalloped edges. Each
 // fork starts on the trunk rather than at the bottom of the canopy.
 export function orchard(tree,r,seed,berries){

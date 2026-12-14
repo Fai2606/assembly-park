@@ -1,6 +1,6 @@
 import * as T from '../vendor/three.module.min.js';
-import { Figure } from './menagerie.js?v=31.4';
-import { slideSteps,slideX } from './access.js?v=32.9';
+import { Figure } from './menagerie.js?v=38';
+import { slideSteps,slideX } from './access.js?v=38';
 import { lawn } from './land.js?v=31';
 import { garland } from './nightlights.js?v=32.9';
 
@@ -191,18 +191,7 @@ export function playroom(g,f,animations){
     detail.block([aqua,blue,rose,gold][j%4],s*15.51,7.57,j-5.94,.28,3.1,.94,.29);
   detail.finish().children.at(-1).userData.pavement=true;
   garland(g,bulbs,0xfff4ce,.87,2.1);
-  // A single sheet of glass in each sliding frame. Diagonal streaks
-  // are painted into the tint to keep the view into the pit unobstructed.
-  const tint=document.createElement('canvas');
-  tint.width=tint.height=256;
-  const ctx=tint.getContext('2d');
-  const sky=ctx.createLinearGradient(0,0,0,256);
-  sky.addColorStop(0,'#8dd8ff70');sky.addColorStop(1,'#4cabe634');
-  ctx.fillStyle=sky;ctx.fillRect(0,0,256,256);
-  ctx.transform(1,0,-.76,1,0,0);
-  ctx.fillStyle='#ebfcff49';ctx.fillRect(188,0,18,256);ctx.fillRect(215,0,5,256);
-  const map=new T.CanvasTexture(tint);map.colorSpace=T.SRGBColorSpace;
-  const glass=new T.MeshBasicMaterial({map,transparent:true,depthWrite:false,side:T.DoubleSide});
+  const glass=new T.MeshBasicMaterial({color:0x83c8ef,opacity:.24,transparent:true,depthWrite:false,side:T.DoubleSide});
   glass.forceSinglePass=true;
   const pane=new T.PlaneGeometry(2.2,2.98);
   const doors=[];

@@ -1,5 +1,5 @@
 import * as T from '../vendor/three.module.min.js';
-import { Figure } from './menagerie.js?v=31.4';
+import { Figure } from './menagerie.js?v=38';
 
 const {lerp}=T.MathUtils;
 const {sin,cos,PI}=Math;
@@ -134,7 +134,7 @@ export function seatCats(cart,left,right){
     if(index===1)cat.form(white,0,0,.24,[[1.62,.091,.095],[1.82,.218,.129,-.04],[1.98,.139,.108,-.062]],.39);
     cat.smooth=true;cat.finish();
     const {head,eyes}=catHead(seat,index,2.117,.122);
-    head.scale.set(1.438,1.493,1.32);
+    head.scale.setScalar(1.08);
     const phase=1.74*index+.52*side;
     return t=>{
       head.position.y=2.117+.015*sin(4.7*t+phase);

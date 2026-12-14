@@ -1,12 +1,21 @@
 import * as T from '../vendor/three.module.min.js';
-import { Figure } from './menagerie.js?v=31.4';
+import { Figure,makeCast } from './menagerie.js?v=38';
+import { floorShade } from './midway.js?v=32.10';
+import { visitGroup } from './rooms.js?v=38';
 import { garland } from './nightlights.js?v=32.9';
 import { lawn } from './land.js?v=31';
-import { hatShop, danceParty, danceCenter } from './clubhouse.js?v=32.9';
+import { balcony,balustrade } from './cabaret.js?v=38';
+import { hatShop, hatRoom, nearCarousel, danceParty, danceRoom, onDancer } from './clubhouse.js?v=38';
 
 const {PI,sin,cos,abs}=Math, tau=2*PI;
 const navy=0x193956,teal=0x21777e,blue=0x497db0,cream=0xfff3d6,red=0xd23541,
-  gold=0xffc449,steel=0x608494,pale=0xd0e0e0;
+  gold=0xffc449,steel=0x608494,pale=0xd0e0e0,china=0xe5edf2,silver=0x9db5ca;
+const brass=0xcb945c,bronze=0x704133;
+const liveries={
+  'Sky deck':{trim:0x277578,panel:0x8cc4c1,seat:0xcc5f43},
+  'Hat works':{trim:0x376455,panel:0xe8aa96,seat:0x72987c},
+  'Disco':{trim:0x944c46,panel:0xe5ba77,seat:0x7dab9c}
+};
 const glass=new T.MeshLambertMaterial({color:0x82cff2,transparent:true,opacity:.16,
   side:T.DoubleSide,depthWrite:false});
 glass.forceSinglePass=true;
@@ -39,50 +48,211 @@ function moving(g,dynamic){
   g.traverse(n=>n.userData.airborne=true);
 }
 
-function slidingDoors(g,dynamic,y,z,entry=false){
+// Satin steel. In door space the reflected strips of the light cove
+// travel across the metal as the visitor walks past the landing.
+const stainless=new T.ShaderMaterial({
+  vertexShader:`
+    varying vec2 st;
+    varying vec3 eye;
+    void main(){
+      vec4 p=modelViewMatrix*vec4(position,1.);
+      st=uv;
+      eye=-p.xyz*mat3(normalize(modelViewMatrix[0].xyz),normalize(modelViewMatrix[1].xyz),normalize(modelViewMatrix[2].xyz));
+      gl_Position=projectionMatrix*p;
+    }`,
+  fragmentShader:`
+    varying vec2 st;
+    varying vec3 eye;
+    void main(){
+      vec3 ray=reflect(-normalize(eye),vec3(0.,0.,1.));
+      float x=ray.x+0.032*sin(6.28*st.x);
+      float cove=1.-smoothstep(0.08,0.48,abs(x+.24));
+      float strip=1.-smoothstep(.017,.125,abs(x-.34));
+      float wall=smoothstep(-.35,.39,ray.y);
+      float rail=1.-smoothstep(.005,.09,abs(ray.y+.13));
+      vec3 paint=mix(vec3(.18,.25,.28),vec3(.52,.61,.62),wall);
+      paint+=vec3(.32,.31,.25)*(cove*.83+strip*.71)-vec3(.09,.082,.062)*rail;
+      paint+=.012*sin(st.y*820.)*(1.-smoothstep(.001,.005,fwidth(st.y)));
+      float rim=min(st.x,1.-st.x);
+      paint*=.61+.39*smoothstep(0.,.012,rim);
+      gl_FragColor=vec4(paint,1.);
+      #include <colorspace_fragment>
+    }`
+});
+function steelPanel(parent,x,y,z,w,h){
+  const panel=new T.Mesh(plane,stainless);
+  panel.scale.set(w,h,1);panel.position.set(x,y,z);parent.add(panel);
+}
+
+export function slidingDoors(g,dynamic,y,z,entry=false){
   const width=entry?1.34:1.13,height=entry?2.56:2.53;
   const leaves=[-1,1].map(s=>{
     const leaf=node(g,s*width/2,y,z),f=new Figure(leaf);
     if(entry){
       pane(leaf,0,height/2,0,width-.035,height-.04);
       f.box(gold,-s*.48,1.19,0,.064,.86,.16);
-      f.rod(pale,[-.38,1.46,.008],[.14,2.27,.008],.024);
-      f.rod(pale,[-.19,1.46,.008],[.33,2.27,.008],.013);
     }else{
       f.box(steel,0,height/2,0,width,height,.076);
-      f.box(navy,0,1.38,0,.88,2.08,.09);
-      for(const u of [-.27,0,.27])f.box(gold,u,1.39,0,.032,1.53-abs(u),.108);
+      steelPanel(leaf,0,height/2,.043,width-.029,height-.073);
     }
-    for(const u of [-1,1])f.box(entry?navy:gold,u*(width-.05)/2,height/2,0,.05,height,.117);
-    for(const v of [.074,height-.074])f.box(entry?steel:navy,0,v,0,width,.148,.127);
+    for(const u of [-1,1])f.box(navy,u*(width-.026)/2,height/2,0,.026,height,.093);
+    for(const v of [.031,height-.031])f.box(entry?steel:navy,0,v,0,width,.062,.105);
     f.finish();moving(leaf,dynamic);return leaf;
   });
   let open=0;
   return (active,dt)=>{
-    if(open===Number(active))return;
+    if(open===Number(active))return open;
     open=dt?T.MathUtils.clamp(open+(active?3.8:-2.6)*dt,0,1):Number(active);
     const offset=width*(.5+T.MathUtils.smoothstep(open,0,1));
     leaves[0].position.x=-offset;leaves[1].position.x=offset;
+    return open;
   };
+}
+
+function planter(f,x,y,z,trim){
+  f.rod(navy,[x,y,z],[x,y+.12,z],.33,.35,10);
+  f.rod(trim,[x,y+.11,z],[x,y+.59,z],.31,.435,10);
+  f.rod(china,[x,y+.54,z],[x,y+.64,z],.456,.46,10);
+  f.rod(0x644838,[x,y+.64,z],[x,y+.66,z],.398,.399,10);
+  for(let i=0;i<10;i++){
+    const a=2.4*i,h=.79+.28*(i%4),reach=1.13-h*.42;
+    const leaf=(r,v,u=0)=>[x+r*cos(a)-u*sin(a),y+.65+v,z+r*sin(a)+u*cos(a)];
+    const tip=leaf(reach,.83*h),spine=leaf(.51*reach,.76*h);
+    for(const s of [-1,1]){
+      const edge=leaf(.48*reach,.64*h,s*.154);
+      const tint=s>0?0x55a954:0x237e61;
+      f.tri(tint,leaf(.06,0),edge,spine);f.tri(tint,spine,edge,tip);
+    }
+  }
+}
+
+function reception(f,half,y,front,{seat,trim}){
+  const x=-Math.min(half-1.59,3.95),z=front-1.57,w=half>6?1.72:1.035;
+  // A curved, ribbed desk with a rolled edge and a recessed toe kick.
+  const ring=(r,h)=>Array.from({length:26},(_,i)=>{
+    const a=(i%13)*PI/12,s=i<13?1:-1;
+    return [x+s*(w-.475+r*sin(a)),y+h,z+s*r*cos(a)];
+  });
+  let last=ring(.386,0);
+  for(const [r,h,c] of [[.386,.125,navy],[.46,.174,brass],[.46,1.026,trim],
+    [.498,1.057,brass],[.513,1.106,cream],[.495,1.146,china]]){
+    const next=ring(r,h);f.join(c,last,next);last=next;
+  }
+  for(let i=0;i<last.length;i++)f.tri(cream,[x,y+1.146,z],last[i],last[(i+1)%last.length]);
+  for(const s of [-1,1])for(let j=0;j<=12;j++){
+    const a=j*PI/12;
+    const u=x+s*(w-.475+.46*sin(a)),v=z+.46*cos(a);
+    f.rod(j%2?brass:bronze,[u,y+.19,v],[u,y+1.016,v],.019,.019,5);
+  }
+  const top=y+1.146;
+  // Desk lamp, open ledger, pen and brass service bell.
+  const lamp=x-.58*w;
+  for(const [h,t,r,R,c] of [[0,.056,.178,.158,bronze],[.056,.48,.03,.024,brass],
+    [.48,.51,.264,.264,cream],[.51,.598,.28,.26,seat],[.598,.687,.26,.162,seat],[.687,.728,.052,.037,brass]]){
+    f.rod(c,[lamp,top+h,z],[lamp,top+t,z],r,R,12);
+  }
+  f.block(bronze,x,top+.018,z,.542,.039,.351);
+  for(const u of [-.122,.122])f.block(china,x+u,top+.048,z,.236,.054,.322);
+  f.rod(navy,[x-.173,top+.091,z+.085],[x+.1,top+.091,z-.054],.012);
+  const bell=x+.636*w;
+  for(const [h,t,r,R,c] of [[0,.043,.157,.15,navy],[.043,.104,.139,.119,brass],
+    [.104,.144,.119,.063,brass],[.144,.183,.015,.015,bronze],[.183,.2,.043,.043,brass]]){
+    f.rod(c,[bell,top+h,z],[bell,top+t,z],r,R,12);
+  }
+  if(half>6)planter(f,-half+1,y,front-1.13,seat);
+  planter(f,x-.47,y,z-1.72,trim);
+}
+
+function lounge(f,x,y,z,c){
+  for(const u of [-1,1])for(const s of [-1,1]){
+    f.rod(bronze,[x+s*.349,y,z+u*.357],[x+s*.31,y+.363,z+u*.325],.043,.057,7);
+  }
+  f.block(bronze,x,y+.331,z,.89,.119,.876,.24);
+  f.block(c,x,y+.485,z,.934,.231,.756,.39);
+  f.form(c,x,y,z,[[.334,.181,.916,0,.326],[.599,.247,.972,0,.351],
+    [1.082,.234,.932,0,.431],[1.166,.18,.872,0,.439]],.32);
+  for(const s of [-1,1])f.block(c,x,y+.62,z+.428*s,.89,.34,.176,.42);
+  for(const k of [-1,0,1])for(const j of [0,1]){
+    const u=x+.277+j*.032,v=y+.706+.244*j;
+    f.rod(bronze,[u,v,z+k*.244],[u-.044,v,z+k*.244],.018,.019,7);
+  }
+}
+
+function waitingBay(f,s,half,bottom,front,h,colors){
+  const {trim,panel,seat}=colors;
+  if(s<0)reception(f,half,bottom,front,colors);
+  else{
+    const x=Math.min(half-.986,4.94);
+    lounge(f,x,bottom,front-1.63,seat);
+    if(half>4.8)lounge(f,x,bottom,front-2.82,seat);
+    planter(f,x-.13,bottom,front-4.13,trim);
+    if(half>6)planter(f,half-.95,bottom,front-1.72,trim);
+  }
+  // Curved lacquer wings sweep away from the jambs into the side bays.
+  const point=(i,y,r=0)=>{
+    const t=i/16;
+    return [s*(1.98+(half-2.21)*t),y,front-3.88-1.97*sin(t*PI/2)+r];
+  };
+  for(let i=0;i<16;i++){
+    for(const [lo,hi,tint] of [[bottom,.28,navy],[.28,.41,china],[.41,.86,trim],
+      [.86,1.02,seat],[1.02,1.094,cream],[1.094,h-.89,panel],[h-.89,h-.71,trim],
+      [h-.71,h-.55,cream],[h-.55,h-.28,seat],[h-.28,h,navy]]){
+      f.tri(tint,point(i,lo),point(i+1,lo),point(i,hi));
+      f.tri(tint,point(i+1,lo),point(i+1,hi),point(i,hi));
+    }
+    if(i%4===3)f.rod(cream,point(i,1.09,.036),point(i,h-.87,.036),.027,.027,6);
+  }
+  // Warm opal pendants, repeated on the same axis as the ceiling coffers.
+  const count=half>6?4:2;
+  for(let i=0;i<count;i++){
+    const x=s*(2.925+i*(half-3.555)/(count-1)),z=front-1.89,y=h-.846;
+    f.rod(bronze,[x,y+.217,z],[x,h,z],.021);
+    f.rod(brass,[x,y+.216,z],[x,y+.298,z],.133,.091,12);
+    f.form(cream,x,y,z,[[-.24,.135,.135],[-.195,.326,.326],[-.091,.466,.466],
+      [.082,.472,.472],[.188,.34,.34],[.228,.194,.194]],.586);
+  }
+  for(let i=0;i<5;i++){
+    const x=(i+.5)*half/5;
+    f.box(bronze,x*s,h-.264,front-1.94,.033,.052,3.58);
+    f.box(brass,x*s,h-.268,front-1.94,.012,.058,3.58);
+  }
+  for(let j=0;j<4;j++)f.box(bronze,s*half/2,h-.269,front-.45-j*.928,half,.064,.036);
 }
 
 // All three lifts open towards +Z on the street and -Z upstairs.
 function lobby(g,dynamic,label,front,w,h){
-  const f=new Figure(g),tint=label==='Sky deck'?blue:teal;
+  const f=new Figure(g),bays=new Figure(g),colors=liveries[label],{trim,panel}=colors;
   const bottom=lawn-g.position.y+.085;
   const paving=new Figure(g);
-  paving.box(0xefe2bd,0,bottom-.06,0,w,.12,front*2+.12);
-  for(let i=-2;i<=2;i++){
-    const x=i*1.7;
-    paving.box(0xc5ae8f,x,bottom+.004,0,.03,.008,front*2);
+  paving.box(0x396c5c,0,bottom-.06,0,w,.12,front*2+.12);
+  // Alternating circular arcs form the green cusps between rose tiles.
+  const cols=2*Math.ceil(w/2.96),rows=Math.ceil(front*2/1.48);
+  const at=(i,j)=>[(i/cols-.5)*w,bottom+.007,(2*j/rows-1)*front];
+  for(let i=0;i<cols;i++)for(let j=0;j<rows;j++){
+    const tint=(i+j)%2?0xe9ae91:0xe6bc9b;
+    for(let k=0;k<10;k++){
+      const edge=n=>{
+        const angle=PI*n/20,u=sin(angle),v=cos(angle);
+        return at(i+(i%2?1-u:u),j+(j%2?1-v:v));
+      };
+      paving.tri(tint,at(i+i%2,j+j%2),edge(k),edge(k+1));
+    }
   }
-  paving.box(tint,0,bottom+.01,front-1.82,2.53,.018,3.76);
-  for(const s of [-1,1])paving.box(gold,s*1.12,bottom+.023,front-1.8,.048,.012,3.68);
+  for(const s of [-1,1])for(const [offset,width,c] of [[1.21,.087,brass],[1.34,.042,cream]]){
+    paving.box(c,s*offset,bottom+.016,front-1.78,width,.012,3.51);
+  }
   paving.finish().children.at(-1).userData.pavement=true;
-  f.box(teal,0,h/2,-front,w,h,.2);
+  const half=w/2,desk=-Math.min(half-1.59,3.95),seat=Math.min(half-.986,4.94);
+  const shadows=[[desk,front-1.57,half>6?2.39:1.56,.79,.44],
+    [desk-.47,front-3.29,.694,.651],[seat,front-1.63,.83,.79],
+    [seat-.13,front-4.13,.65,.64],[2.425,front-2.55,.68,.72]];
+  if(half>4.8)shadows.push([seat,front-2.82,.83,.79]);
+  if(half>6)shadows.push([1-half,front-1.13,.646,.624],[half-.95,front-1.72,.65,.62]);
+  floorShade(g,bottom+.025,shadows);
+  f.box(steel,0,h/2,-front,w,h,.2);
   for(const s of [-1,1]){
-    f.box(tint,s*(w/2-.1),h/2,0,.2,h,front*2);
-    for(const y of [.28,h-.26])f.box(cream,s*(w/2-.19),y,0,.1,.16,front*2);
+    f.box(panel,s*(w/2-.1),h/2,0,.2,h,front*2);
+    waitingBay(bays,s,w/2,bottom,front,h,colors);
     const bay=w*.5-1.4;
     f.box(steel,s*(1.4+bay/2),.32,front,bay,.64,.24);
     f.box(cream,s*(1.4+bay/2),.62,front,bay,.1,.32);
@@ -90,28 +260,126 @@ function lobby(g,dynamic,label,front,w,h){
     const n=w>12?4:2;
     for(let j=0;j<=n;j++)f.box(pale,s*(1.4+bay*j/n),1.44,front,.13,2.88,.25);
     f.box(gold,s*1.405,1.42,front+.145,.05,2.66,.058);
-    // Fluted porcelain pilasters frame the elevator.
-    const x=s*2.78;
-    f.box(tint,x,h/2,front-3.84,.67,h,.69);
-    for(const u of [-.18,0,.18])f.box(cream,x+u,h/2,front-3.485,.044,h-.52,.04);
-    for(const y of [.19,h-.19])f.box(gold,x,y,front-3.84,.75,.14,.78);
+    // Fluted bronze jambs with three tiers of folded opal glass.
+    const x=s*2.416,bayZ=front-3.48;
+    f.block(0xede3c8,x,h*.5,bayZ-.2,.852,h,.46,.144);
+    for(let i=0;i<4;i++){
+      const xx=s*(1.788+.087*i),top=h-.18-i*.09;
+      bays.box(i%2?bronze:brass,xx,top/2,bayZ+.072, .084,top,.24-i*.029);
+    }
+    bays.block(bronze,x,.39,bayZ,.851,.78,.191);
+    for(let i=0;i<3;i++){
+      const span=.133-.029*i,top=1.14+i*.281;
+      bays.box(brass,x,top/2,bayZ+.103,span*2+.012,top,.07);
+      bays.box(cream,x,top/2+.038,bayZ+.145,span*2,top-.076,.062);
+    }
+    for(let j=0;j<3;j++){
+      const rise=.36+.056*j,y=1.79+j*.385,reach=.202+j*.068;
+      const pt=(k,t)=>[x+(k/3-1)*(.041+reach*t),y+t*rise,bayZ+.11+t*(k%2?.227:.158)];
+      for(let k=0;k<6;k++){
+        const c=k%2?0xfff7de:0xefdcbc;
+        bays.tri(c,pt(k,0),pt(k+1,0),pt(k,1));
+        bays.tri(c,pt(k+1,0),pt(k,1),pt(k+1,1));
+      }
+    }
+    bays.rod(bronze,[x,1.67,bayZ+.134],[x,1.86,bayZ+.134],.044,.156,10);
+    if(s>0)planter(bays,2.425,bottom,front-2.55,trim);
   }
   f.box(steel,0,h-.25,front,w,.5,.32);
-  f.box(red,0,2.99,front+.24,4.53,.6,.83);
-  f.box(gold,0,2.73,front+.66,4.54,.074,.037);
-  sign(g,label.toUpperCase(),3.02,front+.666,3.71,.48);
-  garland(g,[-1.96,1.96].map(x=>[x,3.02,front+.68]),0xffe9b5,.92);
+  f.block(trim,0,3.04,front+.19,4.53,.68,.65,.19);
+  f.box(china,0,2.75,front+.506,4.27,.073,.065);
+  sign(g,label.toUpperCase(),3.06,front+.52,3.55,.435);
+  garland(g,[-1.96,1.96].map(x=>[x,3.04,front+.534]),0xffe9b5,.92);
+  bays.finish().children.at(-1).userData.interior=true;
   f.finish();
   return slidingDoors(g,dynamic,bottom,front-.19,true);
 }
 
-function shaft(g,dynamic,z,lo,hi,height){
+// A through-car with telescoping leaves, so nothing sweeps past the edges
+// of the shaft. Both entrances share their geometry, as do all three cars.
+let carModel;
+function liftCar(){
+  if(carModel)return carModel.clone();
+  const car=new T.Group(),f=new Figure(car);
+  f.box(navy,0,-.114,0,2.83,.22,2.79);
+  f.box(teal,0,-.011,0,2.54,.043,2.55);
+  f.join(china,round(.839,.022,32),round(.89,.022,32));
+  f.join(cream,round(.946,.022,32),round(.969,.022,32));
+  f.box(navy,0,2.51,0,2.8,.07,2.65);
+  for(const [r,y,c] of [[1.05,2.449,teal],[.94,2.424,cream],[.845,2.414,china],[.37,2.401,silver]]){
+    f.rod(c,[0,y,0],[0,2.475,0],r,r,32);
+  }
+  for(const s of [-1,1]){
+    const x=s*1.324;
+    f.box(teal,x,1.23,0,.083,2.5,2.4);
+    f.box(0xc8dbd3,s*1.27,1.55,0,.053,1.38,2.396);
+    for(let i=-9;i<=9;i++)f.box(0x26505a,s*1.266,.45,i*.121,.045,.64,.064);
+    for(const y of [.11,.767,.86,2.23,2.37])f.box(y===2.37?cream:silver,1.223*s,y,0,.116,.057,2.39);
+    // Rolled corner posts and a continuous return on both grab rails.
+    for(const u of [-1,1]){
+      f.rod(navy,[1.241*s,0,u*1.112],[1.241*s,2.48,u*1.112],.128,.128,12);
+      f.rod(cream,[1.198*s,1.08,u*.835],[1.198*s,2.113,u*.835],.042,.042,10);
+      for(const y of [1.034,2.075])f.rod(steel,[1.198*s,y,u*.835],[1.198*s,y+.076,u*.835],.061,.061,10);
+      f.rod(navy,[1.275*s,.895,u*.93],[1.091*s,.895,u*.93],.059);
+    }
+    f.rod(silver,[s*1.092,.895,-.978],[s*1.092,.895,.978],.034,.034,12);
+    f.rod(china,[s*1.076,.918,-.978],[s*1.076,.918,.978],.01);
+  }
+  f.finish();
+  const end=node(car),panel=new Figure(end);
+  panel.box(navy,0,2.251,-1.201,2.78,.476,.127);
+  for(const s of [-1,1]){
+    panel.box(teal,s*1.192,1.02,-1.163,.392,2.05,.091);
+    panel.box(silver,s*1.013,1.018,-1.098,.055,2.04,.077);
+    const x=1.095*s;
+    panel.block(silver,x,1.27,-1.092,.148,.411,.063,.29);
+    panel.box(navy,x,1.27,-1.055,.127,.378,.018);
+    for(const j of [-1,1]){
+      const y=1.27+j*.076;
+      panel.rod(china,[x,y,-1.053],[x,y,-1.033],.043,.042,14);
+      panel.rod(j>0?red:teal,[x,y,-1.035],[x,y,-1.011],.033,.029,14);
+    }
+    for(const y of [1.124,1.416])panel.box(cream,x,y,-1.042,.055,.009,.009);
+    for(let k=0;k<3;k++){
+      const a=.415-.048*k,b=.976-.143*k;
+      panel.box(k===1?cream:silver,s*(a+b)/2,2.155+.058*k,-1.121,b-a,.024,.036);
+    }
+  }
+  // Enamel progress dial above the opening. The needle uses actual height.
+  const polar=(a,r,z)=>[r*sin(a),2.06+r*cos(a),z];
+  for(let i=0;i<24;i++){
+    const a=(i-12)*PI/24,b=a+PI/24;
+    for(const [r,z,c] of [[.427,-1.126,silver],[.394,-1.118,teal],[.362,-1.11,cream]]){
+      panel.tri(c,polar(0,0,z),polar(a,r,z),polar(b,r,z));
+    }
+    const len=i%4?.027:.073;
+    panel.rod(navy,polar(a,.333-len,-1.097),polar(a,.333,-1.097),.006,i%4?.006:.012,4);
+  }
+  panel.box(china,0,2.043,-1.118,1.95,.048,.055);
+  panel.finish();
+  const needle=node(end,0,2.079,-1.078),hand=new Figure(needle);
+  hand.tri(red,[-.026,0,0],[.026,0,0],[0,.301,0]);
+  hand.rod(navy,[0,0,0],[0,0,.021],.05,.05,16);
+  hand.rod(silver,[0,0,.021],[0,0,.027],.029,.029,12);hand.finish();
+  for(const s of [-1,1])for(let part=0;part<2;part++){
+    const leaf=node(end),door=new Figure(leaf),z=-1.278-.058*part,x=s*(.25+.5*part);
+    door.box(steel,x,1.009,z,.5,2.006,.046);
+    door.box(navy,x-s*.246,1.009,z+.024,.008,2.006,.006);
+    door.finish();
+    steelPanel(leaf,x,1.009,z+.026,.488,1.999);
+  }
+  const reverse=end.clone();reverse.rotation.y=PI;car.add(reverse);
+  carModel=car;
+  return car;
+}
+
+function shaft(g,dynamic,z,lo,hi,height,colors){
   const casing=node(g,0,0,z),walls=new Figure(casing),lining=new Figure(casing);
   dynamic.add(casing);
   const length=hi-lo,top=hi+height;
   walls.box(teal,0,top-.061,0,3.04,.12,3.04);
   for(const s of [-1,1]){
-    walls.box(teal,s*1.51,(top+lo)/2,0,.16,top-lo,3.08);
+    walls.box(colors.trim,s*1.51,(top+lo)/2,0,.16,top-lo,3.08);
     // The far wall on one floor becomes the opening on the other.
     const start=s>0?lo+2.58:lo,end=s>0?top:hi;
     walls.box(navy,0,(start+end)/2,s*1.47,3.02,end-start,.125);
@@ -124,29 +392,55 @@ function shaft(g,dynamic,z,lo,hi,height){
     const dir=i?-1:1,gate=node(casing,0,y,0);gate.rotation.y=i?PI:0;
     const f=new Figure(gate),h=i?height:3.3;
     for(const s of [-1,1]){
-      f.box(navy,s*1.57,h/2,1.66,.89,h,.18);
-      f.box(gold,s*1.17,1.31,1.764,.066,2.62,.06);
-      f.box(steel,s*1.82,h/2,1.78,.17,h,.19);
-      f.box(teal,s*1.76,h/2,1.5,.87,h,.05);
+      f.box(bronze,s*1.57,h/2,1.66,.89,h,.18);
+      f.box(china,s*1.17,1.31,1.764,.081,2.62,.06);
+      f.box(brass,s*1.87,h/2,1.78,.21,h,.19);
+      f.box(steel,s*1.76,h/2,1.5,.87,h,.05);
+      // Bakelite call plate and a wall lantern set into each jamb.
+      f.block(navy,1.472*s,1.21,1.782,.192,.362,.066);
+      f.rod(china,[1.472*s,1.21,1.81],[1.472*s,1.21,1.827],.07,.063,16);
+      f.rod(red,[1.472*s,1.21,1.826],[1.472*s,1.21,1.85],.05,.044,16);
+      for(const y of [1.086,1.334])f.box(silver,1.472*s,y,1.815,.084,.012,.009);
+      f.rod(cream,[s*1.472,1.92,1.823],[s*1.472,2.44,1.823],.091,.091,10);
+      for(const y of [1.91,2.45])f.box(silver,s*1.472,y,1.803,.236,.088,.25);
       for(const j of [0,1]){
-        const v=2.78+j*.164;
-        f.rod(gold,[s*.23,v-.062*dir,1.79],[0,v+.062*dir,1.79],.033);
+        const v=2.756+j*.144;
+        f.rod(cream,[s*.23,v-.062*dir,1.79],[0,v+.062*dir,1.79],.033);
       }
     }
-    f.box(navy,0,(h+2.54)/2,1.66,2.41,h-2.54,.17);
-    f.box(gold,0,2.58,1.765,2.4,.063,.06);
+    f.box(bronze,0,(h+2.54)/2,1.66,2.41,h-2.54,.17);
+    for(const [t,d,c] of [[3.074,.13,brass],[3.149,.19,bronze],[3.224,.115,brass]]){
+      f.block(c,0,t,1.75,4.03-(t-3)*2,.078,d+.191,.166);
+    }
+    f.box(brass,0,2.58,1.765,2.4,.081,.06);
+    for(const s of [-1,1])for(let j=0;j<3;j++){
+      const x=s*(.668+.041*j);
+      f.box(j===1?colors.seat:silver,x,2.768+j*.068,1.763,.45+.07*j,.029,.04);
+    }
     f.finish();
     return slidingDoors(gate,dynamic,0,1.565);
   });
   walls.finish();
   lining.finish().children.at(-1).userData.airborne=true;
-  const platform=node(casing,0,lo),p=new Figure(platform);
-  p.box(steel,0,-.114,0,2.83,.22,2.79);
-  p.rod(navy,[0,-.015,0],[0,.012,0],1.29,1.29,24);
-  p.join(gold,round(1.08,.016,24),round(1.14,.016,24));
-  p.finish();moving(platform,dynamic);
+  const platform=liftCar();
+  platform.position.y=lo;platform.visible=false;
+  casing.add(platform);moving(platform,dynamic);
   casing.traverse(n=>n.layers.enable(3));
-  return {platform,landings};
+  const ends=platform.children.slice(1).reverse().map(end=>{
+    const [,pointer,...leaves]=end.children;
+    return {pointer,leaves};
+  });
+  return (y,ride,ground,above,dt)=>{
+    const below=landings[0](ground,dt),upstairs=landings[1](above,dt);
+    platform.visible=!!ride||below>0||upstairs>0;
+    if(!platform.visible)return;
+    platform.position.y=y;
+    for(const [i,{pointer,leaves}] of ends.entries()){
+      pointer.rotation.z=1.22-2.44*(y-lo)/length;
+      const travel=T.MathUtils.smoothstep(i?upstairs:below,0,1);
+      for(let j=0;j<4;j++)leaves[j].position.x=(j<2?-1:1)*travel*(j%2 ? .5 : 1);
+    }
+  };
 }
 
 function panorama(g,dynamic,y,height,r){
@@ -198,28 +492,66 @@ function panorama(g,dynamic,y,height,r){
   return drum;
 }
 
+function* sightseers(group){
+  // Keep the guests' joints out of the permanent parade animation list.
+  const motions=[],animal=makeCast(motions,new Set()),guests=[];
+  const gaze=new T.Vector3();
+  for(const [kind,a,r,scale] of [
+    ['goose',-.79,5.72,1.23],['koala',-1.18,5.99,1.04],
+    ['pig',1.05,5.77,1.12],['sheep',2.71,5.62,1.18],['goose',-2.71,5.78,.97]
+  ]){
+    const start=motions.length;
+    const guest=animal(group,kind,[sin(a)*r,.022,cos(a)*r],scale,a);
+    guests.push({guest,a,actions:motions.slice(start)});
+    yield;
+  }
+  floorShade(group,.021,guests.map(({guest,a})=>[guest.position.x,guest.position.z,.59,.748,.42,a]));
+  return {
+    update(time,dt){
+      for(const {guest,a,actions} of guests){
+        const t=time*.67+a*4;
+        gaze.set(4.4*sin(t),.76+1.33*cos(t*.63),9);
+        guest.localToWorld(gaze);
+        for(const pose of actions)pose(time,dt,gaze);
+      }
+    },
+    blocked(x,z){
+      const a=group.parent.rotation.y+group.rotation.y,u=sin(a),v=cos(a);
+      const px=x*v-z*u,pz=x*u+z*v;
+      return guests.some(({guest})=>(guest.position.x-px)**2+(guest.position.z-pz)**2<1.12**2);
+    }
+  };
+}
+
 function privateFloor(g,y,center,party){
   const shell=node(g,0,y),f=new Figure(shell);
-  const w=party?4.43:8.68,d=party?6.47:8.68,h=party?1.55:50.35-y;
+  const {radius:w,front,back}=party?danceRoom:hatRoom;
+  const mid=(front-back)/2,h=party?1.55:hatRoom.height;
+  const wall=party?navy:0x7295b8,floor=party?navy:0xc6d9eb;
   for(const s of [-1,1]){
-    f.box(party?navy:teal,(w-.09)*s,h/2,0,.18,h,2*d);
-    f.box(party?navy:teal,0,h/2,(d-.09)*s,2*w-.36,h,.18);
-    f.box(party?navy:cream,(w+1.5)/2*s,-.092,0,w-1.5,.18,2*d);
+    const far=s>0?front:-back;
+    f.box(wall,(w-.09)*s,h/2,mid,.18,h,front+back);
+    f.box(wall,0,h/2,far-s*.09,2*w-.36,h,.18);
+    f.box(floor,(w+1.5)/2*s,-.092,mid,w-1.5,.18,front+back);
     const end=center+s*1.5;
-    f.box(party?navy:cream,0,-.092,(end+s*d)/2,3,.18,abs(end-s*d));
+    f.box(floor,0,-.092,(far+end)/2,3,.18,abs(end-far));
   }
   if(party){
     // A dark curved lining follows the actual striped roof, including its ends.
-    const liner=new T.Mesh(new T.CylinderGeometry(4.23,4.23,12.67,20,1,false,-PI/2,PI),
+    const liner=new T.Mesh(new T.CylinderGeometry(w-.1,w-.1,front+back-.24,20,1,false,-PI/2,PI),
       new T.MeshBasicMaterial({color:0x112541,side:T.BackSide}));
-    liner.rotation.x=-PI/2;liner.position.y=1.53;shell.add(liner);
+    liner.rotation.x=-PI/2;liner.position.set(0,1.53,mid);shell.add(liner);
   }else{
-    f.box(cream,0,h-.08,0,2*w,.16,2*d);
+    f.box(0xd2e5f3,0,h-.08,mid,2*w,.16,front+back);
   }
+  if(!party)f.box(navy,0,(h+5.91)/2,center,3.16,h-5.91,3.16);
   // The machinery has one fixed footprint. Individual hats never enter
   // the collision map, including when the belt is moving.
-  if(!party)f.box(navy,0,.37,-4.96,15.12,.74,6.3);
+  if(!party)f.box(navy,0,.37,hatRoom.line-4.96,15.12,.74,6.3);
   f.finish();
+  // Private sets have their own walkable bounds. Their scenery must not
+  // introduce invisible bird perches or walls outside the building.
+  shell.traverse(n=>n.userData.airborne=true);
   return shell;
 }
 
@@ -227,7 +559,7 @@ export function towerLift(g,dynamic,animations,stop){
   const workshop=stop==='hatworks',party=stop==='disco',enclosed=workshop||party;
   const label=workshop?'Hat works':party?'Disco':'Sky deck';
   const front=workshop?8.78:party?6.62:5.21,w=workshop?17.58:party?9.17:10.3;
-  const y=workshop?44.44:party?15.32:29+2.7*1.4,height=workshop?50.35-y:party?3.82:2.47*1.4;
+  const y=workshop?44.44:party?15.32:29+2.7*1.4,height=workshop?50.35-y:party?6.6:2.47*1.4;
   const center=front-5.21,lo=lawn+.085-g.position.y,r=6.96;
   const entrance=lobby(g,dynamic,label,front,w,workshop?3.53:3.77);
   const cap=new Figure(g);
@@ -239,54 +571,80 @@ export function towerLift(g,dynamic,animations,stop){
     cap.box(pale,0,top-.11,(far+end)/2,3.04,.24,abs(far-end));
   }
   cap.finish();
-  const {platform,landings}=shaft(g,dynamic,center,lo,y,height);
+  const moveCar=shaft(g,dynamic,center,lo,y,party?3.82:height,liveries[label]);
   const drum=enclosed?null:panorama(g,dynamic,y,height,r);
   const shop=enclosed?privateFloor(g,y,center,party):null;
-  if(shop){dynamic.add(shop);shop.visible=false;}
-  let build,work;
+  if(shop){dynamic.add(shop);shop.visible=false;shop.traverse(n=>n.layers.set(3));}
+  const contents=shop?visitGroup(shop,label,party?danceParty:hatShop):
+    visitGroup(drum,'Sky deck guests',function*(group){
+      // Start with a clear view at the landing, then travel with the floor.
+      const travel=lift.ride?.up?Math.max(0,6.26-lift.ride.t):0;
+      group.rotation.y=-drum.rotation.y-tau*travel/60;
+      return yield* sightseers(group);
+    },0);
   const angle=g.rotation.y,u=sin(angle),v=cos(angle);
+  const room=party?danceRoom:hatRoom;
   const x=g.position.x+center*u,z=g.position.z+center*v;
   const lift={x,z,angle,workshop,party,label,stop,lower:lawn+.085,upper:g.position.y+y,spin:0,ride:null,
-    room:workshop?'hatshop':party?'party':'panorama',landing:workshop?-3.76:party?-3.25:-5.56,
-    dance:party?danceCenter-center:null,revolving:!!drum,
+    room:workshop?'hatshop':party?'party':'panorama',landing:workshop?-3.76:party?-3.83:-5.56,
+    dance:party?danceRoom.center-center:null,revolving:!!drum,
     approach:{x:x+8.23*u,z:z+8.23*v,size:3.44},
     side:p=>(p.x-x)*v-(p.z-z)*u,depth:p=>(p.x-x)*u+(p.z-z)*v,
     point:(d,side=0)=>[x+d*u+side*v,z+d*v-side*u],
-    floor(px,pz,py){
+    occupied(a,d){
+      if(enclosed&&d> -2.24&&abs(a)<2.58&&(abs(a)>.72||d>-.9))return true;
+      if(party)return balustrade(a,d-this.dance)||onDancer(a,d-this.dance);
+      if(workshop)return d+center<hatRoom.line-1.21||d+center>room.front-.77||abs(a)>12.71||
+        nearCarousel(abs(a),d+center,.71);
+      return contents.current?.blocked(a,d);
+    },
+    inside(p){
+      return enclosed&&p.y>=this.upper-.18&&p.y<this.upper+(party?6.6:3.66)&&this.floor(p.x,p.z,p.y)!=null;
+    },
+    roomWall(px,py,pz){
+      const side=abs((px-x)*v-(pz-z)*u),z0=(px-x)*u+(pz-z)*v+center;
+      return side>room.radius-.39||z0<.42-room.back||z0>room.front-.42||
+        py>this.upper+(party?1.37+Math.sqrt(Math.max(0,(room.radius-.26)**2-side**2)):hatRoom.height-.38)||
+        (workshop&&(z0<hatRoom.line-1.72||py<this.upper+4.98&&nearCarousel(side,z0,.25)))||
+        (party&&py<this.upper+2.21&&onDancer(side,z0-room.center));
+    },
+    release:contents.release,
+    floor(px,pz,py,exact=false){
       const a=(px-x)*v-(pz-z)*u,b=(px-x)*u+(pz-z)*v;
       if(py>this.upper-.25&&py<this.upper+height){
-        if(party?abs(a)<4.43&&abs(b+center)<6.47:workshop?abs(a)<8.64&&abs(b+center)<8.64:a*a+b*b<r*r)return this.upper;
+        if(enclosed?abs(a)<room.radius&&b+center>-room.back&&b+center<room.front:a*a+b*b<r*r)
+          return this.upper+(party?balcony(a,b-this.dance,exact):0);
       }
       if(py<this.lower+3.84&&abs(a)<w/2&&abs(b+center)<front+.12)return this.lower;
       return null;
     },
     prepare(complete=false){
-      if(!shop||work)return;
-      build??=party?danceParty(shop):hatShop(shop);
-      let step;
-      do{step=build.next();}while(complete&&!step.done);
-      if(step.done){
-        work=step.value;
-        shop.traverse(n=>n.layers.set(3));
-      }
-      if(complete){shop.visible=true;work(0);}
+      const work=contents.prepare(complete);
+      if(shop&&complete){shop.visible=true;work(0);}
     }
   };
   animations.push((time,dt,visitor,distance,passenger,cat)=>{
     lift.spin=drum?tau*dt/60:0;
     if(drum)drum.rotation.y+=lift.spin;
-    const near=cat&&abs(cat.x-x)<16&&abs(cat.z-z)<16;
+    const reach=party?21:18;
+    const near=cat&&abs(cat.x-x)<reach&&abs(cat.z-z)<reach;
     const d=near?lift.depth(cat):Infinity,side=near?abs(lift.side(cat)):Infinity;
     const above=near&&cat.y>lift.upper-.42&&cat.y<lift.upper+height,ground=near&&cat.y<lift.lower+3.4;
     const ride=near&&lift.ride;
     entrance(ground&&abs(d-5.21)<3.13&&side<2.88,dt);
-    landings[0](ground&&side<1.96&&d>-.25&&d<4.44&&(!ride||ride.t<.47||ride.leaving),dt);
-    landings[1](above&&side<1.96&&d<.25&&d>-4.44&&(!ride||ride.t<.47||ride.leaving),dt);
-    platform.position.y=ride?cat.y-g.position.y:above?y:lo;
-    if(shop){
-      if(ride||above)lift.prepare(above);
-      shop.visible=!!(work&&near&&cat.y>lift.upper-5&&cat.y<lift.upper+height);
-      if(shop.visible&&work)work(time);
+    const ready=side<1.96&&(!ride||ride.t<.47||ride.leaving);
+    moveCar(ride?cat.y-g.position.y:above?y:lo,ride,
+      ready&&ground&&d>-.25&&d<4.44,ready&&above&&d<.25&&d>-4.44,dt);
+    if(!ride&&!above){
+      if(shop)shop.visible=false;
+      contents.release();
+      return;
+    }
+    const work=contents.prepare(above);
+    if(drum)work?.update(time,dt);
+    else{
+      shop.visible=!!work&&cat.y>lift.upper-5;
+      if(shop.visible)work(time,lift.side(cat),d-lift.dance);
     }
   });
   return lift;

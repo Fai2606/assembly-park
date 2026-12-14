@@ -1,6 +1,6 @@
 import * as T from '../vendor/three.module.min.js';
-import { Figure } from './menagerie.js?v=31.4';
-import { joint,coats,catTail } from './kittens.js?v=31.4';
+import { Figure } from './menagerie.js?v=38';
+import { joint,coats,catTail } from './kittens.js?v=32.10';
 
 const white=0xfff9ec, sable=0x81674e, brown=0x584335, dark=0x392c26;
 const {PI,sin,cos}=Math;

@@ -1,7 +1,9 @@
+import {bearHead} from './ursus.js?v=36.2';
 import * as T from '../vendor/three.module.min.js';
-import { circusHead } from './control-room.js?v=32.9';
-import { Figure } from './menagerie.js?v=31.4';
+import { performer } from './performers.js?v=38';
+import { Figure } from './menagerie.js?v=38';
 
+const {sin,cos,PI}=Math;
 // Body shells share the same axles, propellers and dive planes.
 const steel=0x879aa6,bright=0xe8eeeb,tin=0xbdc8cc,ruby=0xc4553f,
   warm=0xffedc1,slate=0x354558,red=0xd04a37,white=0xfff4da;
@@ -10,7 +12,23 @@ const steel=0x879aa6,bright=0xe8eeeb,tin=0xbdc8cc,ruby=0xc4553f,
 // height, width, depth and fore/aft centre along the cabin.
 const glazing=new T.MeshPhongMaterial({color:0x59b6ef,transparent:true,opacity:.255,
   specular:0xd8f5ff,shininess:55,depthWrite:false});
-export function cabin(frame,rows,cut,post,centre,panes=2){
+export const clearGlass=glazing.clone();
+clearGlass.opacity=.137;
+// Loft from the underside over the waist and down the inside of the doors.
+// Only the lowest ring and footwell have caps, leaving the cabin open.
+export function coachwork(frame,rows){
+  let last;
+  for(const [y,w,d,z,cut,color] of rows){
+    const x=w/2,b=d/2,l=x*(1-cut),k=b*(1-cut);
+    const ring=[[-l,b],[-x,k],[-x,-k],[-l,-b],[l,-b],[x,-k],[x,k],[l,b]]
+      .map(([u,v])=>[u,y,z+v]);
+    if(last)frame.join(color,last,ring);
+    else for(let i=1;i<7;i++)frame.tri(color,ring[0],ring[i],ring[i+1]);
+    last=ring;
+  }
+  for(let i=1;i<7;i++)frame.tri(0x23364a,last[0],last[i+1],last[i]);
+}
+export function cabin(frame,rows,cut,post,centre,panes=2,open=false){
   const glass=new Figure(frame.parent);
   let lower;
   for(const [y,w,d,z] of rows){
@@ -47,14 +65,126 @@ export function cabin(frame,rows,cut,post,centre,panes=2){
   const x=w/2-.012,b=d/2-.012,l=x*(1-cut),k=b*(1-cut);
   const sill=[[-l,b],[-x,k],[-x,-k],[-l,-b],[l,-b],[x,-k],[x,k],[l,b]]
     .map(([u,v])=>[u,floor+.009,z+v]);
-  for(let i=1;i<7;i++)frame.tri(0x30445a,sill[0],sill[i+1],sill[i]);
+  if(!open)for(let i=1;i<7;i++)frame.tri(0x30445a,sill[0],sill[i+1],sill[i]);
   glass.finish();
   const pane=frame.parent.children.at(-1);
   pane.name='Cabin glass';pane.material=glazing;
   return pane;
 }
 
-export const bearCoats=[0xab6943,0xf2e5ce,0x58382e,0xe3a357,0x836766];
+export const bearCoats=[0x79513a,0xf2e5ce,0x50362b,0xe3a357,0x836766];
+
+// Keep the fittings on the round bearings, independent of each body's wheelbase.
+const polished=new T.MeshPhongMaterial({vertexColors:true,side:T.DoubleSide,
+  specular:0xdbe9f1,shininess:43});
+function fitting(parent,name,height,z){
+  const rotor=new T.Group();
+  rotor.name=name;
+  rotor.position.set(0,height,z);
+  parent.add(rotor);
+  return rotor;
+}
+
+export function radioDish(parent){
+  const rotor=fitting(parent,'Radio dish',2.124,.074);
+  const m=new Figure(rotor);
+  m.rod(slate,[0,0,0],[0,.038,0],.218,.214,20);
+  m.rod(tin,[0,.038,0],[0,.086,0],.21,.179,20);
+  m.rod(steel,[0,.086,0],[0,.13,0],.132,.129,18);
+  // A pair of forks takes the weight at the elevation pivot.
+  for(const s of [-1,1]){
+    m.rod(steel,[s*.078,.114,0],[s*.115,.49,.068],.053,.044,8);
+    m.rod(bright,[s*.093,.49,.068],[s*.163,.49,.068],.067,.065,12);
+    m.rod(slate,[s*.163,.49,.068],[s*.175,.49,.068],.044,.044,12);
+  }
+  m.rod(slate,[-.12,.49,.068],[.12,.49,.068],.055,.055,12);
+  const tilt=.59,point=(r,a,d)=>{
+    const y=r*sin(a);
+    return [r*cos(a),.53+y*cos(tilt)+d*sin(tilt),y*sin(tilt)-d*cos(tilt)];
+  };
+  const ring=(r,d)=>Array.from({length:24},(_,i)=>point(r,i*PI/12,d));
+  // The front is a shallow paraboloid. Roll the lip back into a darker,
+  // ribbed shell so the dish reads from the chase camera as it turns.
+  let last=ring(.038,0);
+  for(const [r,d,c] of [[.16,.023,tin],[.275,.068,0xd4dfe5],[.36,.117,0xe3ebee],
+    [.428,.165,0xd4dfe5],[.443,.168,bright],[.448,.146,steel],
+    [.364,.083,0x9daebd],[.267,.023,steel],[.105,-.054,0x718390]]){
+    const row=ring(r,d);m.join(c,last,row);last=row;
+  }
+  m.rod(slate,point(0,0,-.11),point(0,0,.008),.084,.106,16);
+  for(let j=0;j<12;j++){
+    const a=PI*j/6;
+    m.rod(tin,point(.099,a,-.053),point(.294,a,.036),.015,.011,5);
+    m.rod(tin,point(.294,a,.036),point(.43,a,.134),.011,.007,5);
+    if(j%4===1)m.rod(slate,point(.389,a,.136),point(.034,a,.369),.009,.008,6);
+  }
+  m.rod(steel,point(0,0,.288),point(0,0,.373),.072,.042,12);
+  m.rod(bright,point(0,0,.37),point(0,0,.415),.047,.047,12);
+  m.rod(ruby,point(0,0,.414),point(0,0,.441),.043,.029,12);
+  m.finish().children.at(-1).material=polished;
+  return rotor;
+}
+
+export function parasol(parent){
+  const rotor=fitting(parent,'Striped parasol',2.3,-.048);
+  const m=new Figure(rotor),cherry=0xd92937,canvas=0xfffae9;
+  m.rod(steel,[0,0,0],[0,.041,0],.112,.099,16);
+  m.rod(bright,[0,.041,0],[0,.076,0],.098,.06,16);
+  m.rod(tin,[0,.076,0],[0,.657,0],.025,.021,12);
+  m.rod(cherry,[0,.221,0],[0,.294,0],.045,.045,12);
+  const panels=10;
+  // Each panel bows out between its ribs and hangs slightly below the edge.
+  for(let i=0;i<panels;i++){
+    const point=(t,u,drop=0)=>{
+      const a=(i+u)*2*PI/panels,r=.61*t;
+      return [r*cos(a),.65-.255*t*t+.038*t*sin(PI*u)-drop,r*sin(a)];
+    };
+    const colour=i%2?canvas:cherry;
+    for(let k=0;k<4;k++){
+      const u=k/4,v=(k+1)/4;
+      let a=point(0,u),b=a;
+      for(let j=1;j<=5;j++){
+        const c=point(j/5,u),d=point(j/5,v);
+        m.tri(colour,a,c,d);
+        if(j>1)m.tri(colour,a,d,b);
+        a=c;b=d;
+      }
+      const hem=t=>point(1,t,.04+.093*sin(t*PI));
+      m.tri(colour,a,hem(u),hem(v));m.tri(colour,a,hem(v),b);
+    }
+    m.rod(steel,[0,.26,0],point(.69,0,.008),.01,.008,5);
+    for(let j=0;j<4;j++)m.rod(tin,point(j/4,0,.005),point((j+1)/4,0,.005),.008,.008,5);
+    m.rod(bright,point(1,0,.018),point(1,0,.062),.013,.012,7);
+  }
+  m.rod(cherry,[0,.645,0],[0,.691,0],.057,.033,12);
+  m.rod(bright,[0,.69,0],[0,.732,0],.023,.015,10);
+  m.finish();
+  return rotor;
+}
+
+// Pressed silver centre with a rolled bead and a ring of vent slots.
+export function silverWheel(parent,side,tyre){
+  const m=new Figure(parent);
+  const disk=(c,x,y,r,q=r)=>m.rod(c,[side*x,0,0],[side*y,0,0],r,q,24);
+  disk(tyre,-.147,.122,.373);
+  disk(tyre,.122,.15,.373,.318);
+  disk(tyre,.15,.155,.318,.27);
+  disk(bright,.155,.166,.27,.26);
+  disk(steel,.166,.172,.26,.238);
+  disk(tin,.172,.177,.238,.193);
+  for(let j=0;j<12;j++){
+    const a=j*PI/6;
+    m.rod(slate,[side*.175,.212*sin(a),.212*cos(a)],[side*.181,.212*sin(a),.212*cos(a)],.016,.016,8);
+  }
+  disk(slate,.177,.18,.19,.181);
+  disk(bright,.18,.192,.181,.171);
+  disk(steel,.192,.205,.171,.15);
+  disk(tin,.205,.222,.15,.095);
+  disk(bright,.222,.228,.095,.041);
+  const mesh=m.finish().children.at(-1);
+  mesh.name='Silver hubcap';mesh.material=polished;
+  return mesh;
+}
 
 // Fixed upholstery, built into the body so it never turns with the pilot.
 export function seat(f,y,z,w,h){
@@ -71,44 +201,34 @@ export function seat(f,y,z,w,h){
   cap(warm,rim);
 }
 
-function bearFace(head,detail,fur){
-  // A long, tapered muzzle, low ears and a heavy nape like the park bear.
-  // The chin clears the wheel even in the shallowest coupe.
-  const ink=0x251c23;
-  head.outline(fur,[[-.464,.391,.594,.294],[-.287,.305,.745,.484],
-    [-.091,.219,.822,.603],[.156,.128,.762,.565],[.279,.106,.543,.426]],.4);
-  detail.outline(0xc29160,[[-.609,.425,.56,.202],[-.489,.367,.584,.312],[-.277,.335,.634,.397]],.36);
-  detail.outline(ink,[[-.644,.483,.556,.151],[-.596,.443,.579,.208],[-.549,.456,.562,.203]],.43);
-  for(const s of [-1,1]){
-    head.rod(fur,[s*.187,.723,.022],[s*.235,.815,-.009],.091,.083,8);
-    detail.rod(ink,[s*.182,.597,-.317],[s*.207,.593,-.366],.03,.027,8);
-  }
-}
-
-// Street traffic uses a single mesh per species. Only the player's bear
-// keeps its coat separate, so it can be recoloured when changing cars.
-export function driver(kind='Bear',player=false){
-  const rig=new T.Group(),detail=new Figure(rig),head=player?new Figure(rig):detail;
+// Distant street traffic is instanced with a single mesh per species.
+export function driver(kind){
+  const rig=new T.Group(),detail=new Figure(rig),head=detail;
   rig.name=kind+' driver';
-  let fur=player?0xffffff:bearCoats[1];
-  if(kind==='Bear')bearFace(head,detail,fur);
+  let fur=bearCoats[1];
+  if(kind==='Bear')bearHead(head,detail,fur,-.119,.542,-1.13);
   else{
-    // Turn the existing passenger head from +Z to -Z, scaled under the roof.
-    fur=circusHead(head,kind);
-    const [size,y,z]=kind==='Monkey'?[.69,.55,-.024]:kind==='Elephant'?[.49,.574,.024]:[.431,.506,-.068];
-    for(let i=0;i<head.xyz.length;i+=3){
-      head.xyz[i]*=-size;
-      head.xyz[i+1]=y+size*head.xyz[i+1];
-      head.xyz[i+2]=z-size*head.xyz[i+2];
+    // Bake a park animal's head at the scale of the cabin. Keep the driver's
+    // original profile and ears, including the sheep's forward neck offset.
+    const {head:joint}=performer(new T.Group(),kind,1,2);
+    const [size,y,colour]=kind==='pig'?[1.04,.44,0xe39983]:kind==='doe'?[1.32,.49,0xc49269]:[1.32,.54,0x423b35];
+    fur=colour;
+    const face=joint.children[0].children[0].geometry.attributes;
+    const tint=new T.Color();
+    for(let i=0;i<face.position.count;i++){
+      const p=face.position;
+      head.xyz.push(-size*p.getX(i),y+size*(p.getY(i)-joint.position.y),.074-size*(p.getZ(i)+joint.children[0].position.z));
+      tint.fromBufferAttribute(face.color,i);head.rgb.push(tint.r,tint.g,tint.b);
     }
   }
-  const shirt=kind==='Lion'?0x1866a7:kind==='Monkey'?0x108986:red;
-  detail.form(shirt,0,0,.076,[[-.18,.66,.44],[.077,.75,.486],[.285,.422,.369]],.44);
-  if(kind==='Bear')head.form(fur,0,0,.084,[[.14,.47,.332],[.36,.605,.438],[.58,.49,.368]],.45);
-  else detail.rod(white,[0,.157,.052],[0,.222,.052],.31,.29,9);
+  const coat=kind==='sheep'?0xfff9e8:fur;
+  head.form(coat,0,0,.076,[[-.18,.65,.452],[.074,.715,.461],[.285,.436,.396]],.44);
+  head.form(fur,0,0,.084,[[.14,.43,.332],[.36,kind==='Bear'?.64:.366,.398],[.56,kind==='Bear'?.445:.30,.34]],.45);
+  if(kind==='Bear')head.form(fur,0,0,.162,[[.195,.58,.394],[.392,.594,.479],[.582,.486,.355],[.667,.282,.221]],.44);
+  detail.rod(kind==='pig'?slate:red,[0,.175,.061],[0,.24,.061],.317,.292,10);
   for(const s of [-1,1]){
-    detail.rod(shirt,[s*.279,.02,.065],[s*.352,.065,-.519],.151,.107,7);
-    head.rod(fur,[s*.352,.065,-.482],[s*.338,.116,-.67],.107,.104,7);
+    head.rod(fur,[s*.247,.04,.04],[s*.32,.064,-.517],.139,.087,7);
+    head.rod(kind==='Bear'?fur:0x342931,[s*.32,.065,-.482],[s*.338,.116,-.641],.095,.089,7);
     detail.rod(slate,[0,.08,-.625],[s*.345,.142,-.61],.031,.033,5);
   }
   // One continuous four-sided rim replaces twelve capped cylinders.
@@ -119,8 +239,7 @@ export function driver(kind='Bear',player=false){
   const rings=[rim(.385,.294,0),rim(.347,.256,.041),rim(.309,.218,0),rim(.347,.256,-.041)];
   rings.forEach((r,i)=>detail.join(0x251c23,r,rings[(i+1)%4]));
   detail.rod(slate,[0,.08,-.636],[0,-.16,-.91],.076,.048,6);
-  if(player){head.smooth=true;head.finish();}
-  detail.smooth=!player;
+  detail.smooth=true;
   detail.finish();
   return rig;
 }
@@ -177,13 +296,15 @@ export function caterpillars(parent){
 
 export function comet(parent) {
   const m=new Figure(parent);
-  m.outline(white,[[-1.617,.625,.797,.202],[-1.212,.397,1.071,1.021,red],
-    [-.724,.296,1.143,1.534],[.526,.27,1.226,1.626],[.791,.28,1.178,1.556,red],
-    [1.187,.309,1.087,1.344],[1.347,.379,1.003,1.174,red]],.49);
-  cabin(m,[[1.06,1.296,1.771,.006],[1.371,1.162,1.402,.006],[1.588,.856,1.072,.006],
-    [1.721,.448,.695,.006]],.46,white,white);
-  seat(m,1.193,-.086,.565,.326);
-  m.form(white,0,1.721,.006,[[0,.448,.695],[.028,.362,.587]],.46);
+  coachwork(m,[
+    [.29,1.18,2.21,0,.4,slate],[.46,1.52,2.67,-.05,.48,white],
+    [.67,1.64,2.90,-.16,.57,white],[.79,1.64,2.90,-.16,.57,red],
+    [.98,1.54,2.45,-.02,.43,white],[1.06,1.342,2.092,-.011,.42,white],
+    [1.06,1.26,2.02,-.011,.32,slate],[.58,1.18,1.92,.01,.29,0x23364a]]);
+  cabin(m,[[1.06,1.342,2.092,-.011],[1.55,1.314,1.91,.002],[1.816,1.182,1.742,.016],
+    [1.989,.97,1.416,.034],[2.094,.566,.84,.025]],.42,white,white,1,true).material=clearGlass;
+
+  m.form(white,0,2.094,.025,[[0,.566,.84],[.028,.466,.735]],.46);
   for(const s of [-1,1]){
     const x=.726*s;
     m.rod(white,[x,.703,-1.121],[x,.703,1.047],.174,.239,12);
@@ -224,9 +345,10 @@ export function isetta(parent){
   cap(hull[0],trim,false);
   for(let i=1;i<hull.length;i++)f.join(i===6?pearl:silver,hull[i-1],hull[i]);
   let last=hull.at(-1);
-  cap(last,slate);
-  for(const profile of [[1.34,.765,1.148,1.061],[1.534,.725,1.004,.907],
-    [1.683,.671,.864,.751],[1.743,.636,.793,.672]]){
+  const lip=ring([1.168,.741,1.20,1.124]),floor=ring([.685,.651,1.12,1.07]);
+  f.join(trim,last,lip);f.join(slate,lip,floor);cap(floor,trim);
+  for(const profile of [[1.435,.765,1.164,1.105],[1.755,.725,1.059,.968],
+    [2.012,.671,.894,.788],[2.143,.636,.793,.672]]){
     const row=ring(profile);
     for(let i=0;i<row.length;i++){
       const j=(i+1)%row.length;
@@ -238,16 +360,15 @@ export function isetta(parent){
     }
     last=row;
   }
-  for(const profile of [[1.782,.652,.815,.693],[1.848,.593,.734,.622],
-    [1.885,.493,.575,.474],[1.904,.478,.555,.45]]){
+  for(const profile of [[2.182,.652,.815,.693],[2.248,.593,.734,.622],
+    [2.285,.493,.575,.474],[2.304,.478,.555,.45]]){
     const row=ring(profile);
-    f.join(profile[0]>1.89?trim:silver,last,row);last=row;
+    f.join(profile[0]>2.29?trim:silver,last,row);last=row;
   }
   cap(last,trim);
   glass.finish();
   const pane=parent.children.at(-1);
-  pane.name='Cabin glass';pane.material=glazing;
-  seat(f,1.171,-.146,.684,.374);
+  pane.name='Cabin glass';pane.material=clearGlass;
 
   // Rolled mudguards wrap the front tyres. The narrow rear axle tucks
   // under the body, leaving a distinctive pear-shaped plan view.

@@ -1,16 +1,17 @@
+import {catRooms} from './cat-rooms.js?v=38';
 import * as T from '../vendor/three.module.min.js';
-import { chutes,inRoom,nearSteps,slideFloor,slidePick,slideRide,slideExit,slideBack } from './playroom.js?v=32.9';
+import { chutes,inRoom,nearSteps,slideFloor,slidePick,slideRide,slideExit,slideBack } from './playroom.js?v=32.10';
 import { catWalk } from './catwalk.js?v=32.9';
-import { solo } from './clubhouse.js?v=32.9';
-import { dairyVisit } from './dairy.js?v=32.9';
+import { solo } from './clubhouse.js?v=38';
+import { dairyVisit } from './dairy.js?v=38';
 import { travelFraction,followLag,followDrag } from './motion.js?v=32.8';
-import { joint, coats } from './kittens.js?v=31.4';
-import { playableCat } from './bobtail.js?v=31.4';
-import { swimRing } from './menagerie.js?v=31.4';
-import { kiteRide } from './kite.js?v=32.9';
+import { joint, coats } from './kittens.js?v=32.10';
+import { playableCat } from './bobtail.js?v=38';
+import { swimRing } from './menagerie.js?v=38';
+import { kiteRide } from './kite.js?v=38';
 import { lake } from './track.js?v=13';
 import { pool,poolRadius,lawn,roadSide,beachHeight,outsideDeck } from './land.js?v=31';
-import { stairs,wheelGate,treeHouse,slideSteps,slideX,accessFloor,boarding } from './access.js?v=32.9';
+import { stairs,wheelGate,treeHouse,slideSteps,slideX,accessFloor,boarding } from './access.js?v=38';
 
 const {sin,cos,PI,abs,max,min}=Math;
 const {damp,clamp,lerp}=T.MathUtils;
@@ -44,12 +45,16 @@ export function createCat(scene,terrain,car){
   const tents=terrain.shops.filter(s=>s.tent);
   const lift=terrain.lift;
   const dairy=dairyVisit(scene,terrain.saucer,root,mark);
-  const towers=terrain.towers;
+  const towers=terrain.towers,garden=terrain.greenhouse;
+  const belfry=terrain.shops.find(d=>d.name==='Clock tower')?.gallery;
+  const chambers=catRooms(scene,terrain,root,mark,[tube,...ripples]);
   function nearTower(x=p.x,z=p.z){
-    return towers.find(t=>abs(x-t.x)<16&&abs(z-t.z)<16);
+    return towers.find(t=>abs(x-t.x)<(t.party?21:18)&&abs(z-t.z)<(t.party?21:18));
   }
   function towerAction(){
     if(air)return;
+    const walk=belfry?.action(p)??garden.action(p);
+    if(walk)return walk;
     const t=nearTower();
     if(!t)return;
     const d=t.depth(p),a=abs(t.side(p));
@@ -69,7 +74,7 @@ export function createCat(scene,terrain,car){
         path.push(t.point(-3.61),t.point(-1.11));
         return {title:'Ride down',path};
       }
-      if(d<-1&&d>(t.party?-6.6:-4.99)&&a<2.53){
+      if(d<-1&&d>(t.party?t.dance-1.26:-4.99)&&a<2.53){
         return {title:'Ride down',path:[t.point(-2.66),t.point(-1.11)]};
       }
     }
@@ -165,7 +170,11 @@ export function createCat(scene,terrain,car){
   function floor(x,z,exact=false) {
     if(dairy.inside)return dairy.h;
     if(riding?.tower)return p.y;
-    const towerFloor=nearTower(x,z)?.floor(x,z,p.y);
+    const step=belfry?.sample(x,z,p.y,exact);
+    if(step)return step.y;
+    const gardenFloor=garden.floor(x,z,p.y,exact);
+    if(gardenFloor!=null)return gardenFloor;
+    const towerFloor=nearTower(x,z)?.floor(x,z,p.y,exact);
     if(towerFloor!=null)return towerFloor;
     if(lift&&abs(x-lift.x)<9.14&&abs(z-lift.centerZ)<9.14){
       if(riding&&lift.contains(x,z))return p.y;
@@ -226,7 +235,9 @@ export function createCat(scene,terrain,car){
     route.follow([[slideX+2.46,p.z],[slideX+2.46,s.lane],[slideX-1.89,s.lane]]);
   }
   function visit(which){
+    chambers.close();
     dairy.reset();
+    for(const tower of towers)tower.release();
     if(riding?.tower)riding.tower.ride=null;
     riding?.dance?.reset();
     danceReady=true;
@@ -239,10 +250,14 @@ export function createCat(scene,terrain,car){
     const [x,z]=a?a.point(0,a===slideSteps?-1.36:-3.22):[terrain.spawn.x+sin(yaw)*6.72,terrain.spawn.z-cos(yaw)*6.72];
     const stop={tree:[treeHouse.lowerX,treeHouse.lowerZ],bear:[72,31],shops:[87.16,103.25],sphinx:[pool.x,pool.z+34],lagoon:[pool.x,pool.z+7.73],pyramid:[-9,-76],base:[-9,-97.9]}[which];
     const tent=terrain.shops.find(d=>d.tent&&d.tent.stop===which);
-    const clock=which==='clock'&&terrain.shops.find(d=>d.gallery);
+    const clock=['clock','chimes','clockstairs','gearwalk'].includes(which)&&terrain.shops.find(d=>d.name==='Clock tower');
     const tower=towers.find(t=>t.room===which||t.stop===which);
     if(which==='ufo'||which==='dairy'){
       dairy.visit(which);yaw=0;
+    }else if(which==='orchid'||which==='orchidroof'){
+      const top=which==='orchidroof';
+      const [a,b]=top?garden.point(-2.71,0):garden.point(0,10.65);
+      p.set(a,top?garden.upper:lawn,b);yaw=(top?PI/2:0)-garden.angle;
     }else if(tower){
       const top=which===tower.room;
       const [a,b]=tower.point(top?tower.landing:9.34);
@@ -263,6 +278,10 @@ export function createCat(scene,terrain,car){
       const d=clock.gallery.front+4.85;
       yaw=-clock.angle;
       p.set(clock.x+d*sin(clock.angle),lawn,clock.z+d*cos(clock.angle));
+      if(which==='clockstairs')p.set(...belfry.point([0,.192,3.71]));
+      if(which==='gearwalk'||which==='chimes')chambers.open('clockwork',which);
+    }else if(which==='bakery'||which==='toys'){
+      chambers.open(which);
     }else if(tent){
       const d=tent.tent.front+3.65;
       yaw=-tent.angle;
@@ -282,16 +301,20 @@ export function createCat(scene,terrain,car){
   }
   function clear(x,z,skipAnimal=false){
     if(dairy.inside)return dairy.clear(x,z);
+    const step=belfry?.sample(x,z,p.y);
+    if(step!=null)return !!step;
+    const passage=garden.clear(x,z,p.y);
+    if(passage!=null)return passage;
     if(onTree()&&deckDistance(x,z)>treeHouse.radius-.57)return false;
     const t=nearTower();
-    if(t&&p.y>=t.upper-.17&&p.y<t.upper+3.66){
+    if(t&&p.y>=t.upper-.17&&p.y<t.upper+(t.party?6.6:3.66)){
       const h=t.floor(p.x,p.z,p.y);
       if(h!=null){
         if(t.floor(x,z,p.y)==null)return false;
+        const side=t.side({x,z}),a=abs(side),d=t.depth({x,z});
         if(t.revolving&&(x-t.x)**2+(z-t.z)**2>6.32**2)return false;
-        const a=abs(t.side({x,z})),d=t.depth({x,z});
-        if(t.workshop&&d< -5.03)return false;
-        if(t.party&&(a>2.39||d<t.dance-2.16))return false;
+        if(t.occupied(side,d))return false;
+        if(!t.revolving)return true;
       }
     }
     const h=max(flotation(x,z),floor(x,z));
@@ -381,7 +404,8 @@ export function createCat(scene,terrain,car){
     let limit=max(ground,floatLevel);
     // Follow a shelf or counter under the centre paw on descent. A roof
     // above the cat must never pull it through a shop ceiling.
-    if(!dairy.inside&&((air&&rise<=0)||ledge!=null)){
+    const indoors=air||ledge!=null?dairy.inside||garden.inside(p)||belfry?.sample(p.x,p.z,p.y)||nearTower()?.inside(p):false;
+    if(!indoors&&((air&&rise<=0)||ledge!=null)){
       ledge=terrain.rooftop(p.x,p.y,p.z,null,true);
       if(ledge!=null&&ledge<=p.y+.09)limit=max(limit,ledge);
     }
@@ -391,7 +415,8 @@ export function createCat(scene,terrain,car){
       rise-=22.1*dt;
       const overhead=accessFloor(p.x,p.z,Infinity,true);
       if(rise>0&&overhead!=null&&overhead>p.y+1.08&&overhead<p.y+1.87+rise*dt)rise=0;
-      if(!dairy.inside&&rise>0&&terrain.blocked(p.x,p.y+1.19+rise*dt,p.z,.21,true,collision,false,true))rise=0;
+      if(indoors&&rise>0&&garden.ceiling(p,rise*dt))rise=0;
+      if(!indoors&&rise>0&&terrain.blocked(p.x,p.y+1.19+rise*dt,p.z,.21,true,collision,false,true))rise=0;
       p.y+=rise*dt;
     }
     if(!air||p.y<=limit){
@@ -408,6 +433,19 @@ export function createCat(scene,terrain,car){
   function update(dt,camera,pedal,steer,pivot){
     clock+=dt;
     dairy.update(dt);
+    if(!chambers.active&&!riding&&!sliding&&!air&&!kite.active&&!dairy.inside){
+      const inside=chambers.check();
+      if(inside){
+        cancel();speed=buffer=rise=lag=lean=0;ledge=null;swimming=air=looking=dragBearing=false;
+        chambers.open(inside);
+      }
+    }
+    if(chambers.active){
+      const out=chambers.update(dt,camera,cat,pedal,steer);
+      if(out==null)return;
+      cancel();speed=rise=buffer=bodyLag=lag=0;bearing=yaw=out;arm=4.2;tilt=0;
+      eyeY=p.y;safe.copy(p);
+    }
     if(kite.active){
       if(kite.update(dt,camera,cat,steer)){
         yaw=kite.yaw;bearing=yaw+kite.orbit;looking=abs(kite.orbit)>.001;
@@ -552,7 +590,7 @@ export function createCat(scene,terrain,car){
     // Include the extra follow distance in the wall probe.
     const trip=riding?.tower?riding:null;
     const cabin=trip?T.MathUtils.smoothstep(trip.t,0,.51)*(1-T.MathUtils.smoothstep(trip.t,5.24,6.26)):0;
-    const full=lerp(4.2+lag,1.14,cabin);
+    const full=lerp(4.2+lag,1.02,cabin);
     let reach=full;
     // Orbit overhead on the way down. Looking up, stop the boom above
     // the lawn and let just the gaze continue into the sky.
@@ -562,16 +600,23 @@ export function createCat(scene,terrain,car){
     const overhead=door?.gallery?T.MathUtils.smoothstep(3.5-door.depth(p),0,1.2)*
       T.MathUtils.smoothstep(-tilt,.26,1.36):0;
     const boom=clamp(tilt,-.225,1.355)*(1-overhead),span=cos(boom)*(1-overhead);
-    const eye=max(eyeY+2.09+sin(boom)*3.7-cameraLean*.89,swimming?surface(p.x,p.z)+1.74:-Infinity);
-    const building=nearTower(),landing=building&&abs(p.y-building.upper)<3.47;
+    const inGarden=garden.inside(p),inClock=belfry?.sample(p.x,p.z,p.y);
+    const eye=max(eyeY+(dairy.inside?2.92:2.09)+sin(boom)*3.7-cameraLean*.89,swimming?surface(p.x,p.z)+1.74:-Infinity);
+    const building=nearTower(),landing=building&&abs(p.y-building.upper)<(building.party?6.6:3.47);
+    const inSuite=landing&&building.inside(p);
+    const lobby=building&&abs(p.y-building.lower)<.34&&abs(building.side(p))<2.14&&building.depth(p)>0?
+      T.MathUtils.smoothstep(5.37-building.depth(p),0,1.74)*Math.max(0,cos(bearing+building.angle))*(1-cabin):0;
+    if(lobby)reach=min(reach,lerp(4.2,2.04,lobby));
+    const wall=(x,y,z)=>dairy.inside?dairy.wall(x,z,y):inGarden?garden.wall(x,y,z):inClock?belfry.wall(x,y,z):inSuite?building.roomWall(x,y,z):
+      terrain.blocked(x,y,z,.165,true,null,false,true);
     const blockDoor=building&&!riding&&(landing||abs(p.y-building.lower)<3.14);
-    for(let d=.46;d<full+.23;d+=.23){
+    for(let d=.46;cabin<1&&d<full+.23;d+=.23){
       const sample=min(d,full);
       const x=p.x-sample*dx*span,z=p.z-sample*dz*span,y=lerp(p.y+.85,eye,sample/full);
       if(blockDoor&&abs(building.depth({x,z}))<1.78&&abs(building.side({x,z}))<1.64){
         reach=max(.38,sample-.18);break;
       }
-      if(floor(x,z)>y-.14||(dairy.inside?dairy.wall(x,z):terrain.blocked(x,y,z,.165,true,null,false,true))){
+      if(floor(x,z)>y-.14||wall(x,y,z)){
         reach=max(.35,sample-.25);break;
       }
     }
@@ -586,7 +631,7 @@ export function createCat(scene,terrain,car){
       const q=camera.position;
       const lift=p.y+1.18+close*(1-cabin)*(building ? .52 : 1.57);
       for(let y=q.y+.09;y<lift;y+=.09){
-        if(!dairy.inside&&terrain.blocked(q.x,y,q.z,.16,true,null,false,true))break;
+        if(wall(q.x,y,q.z))break;
         q.y=y;
       }
     }
@@ -596,19 +641,26 @@ export function createCat(scene,terrain,car){
     const horizon=eyeY+1.21+cameraLean*.89;
     const targetY=lerp(p.y+.7,horizon,focus);
     const pitch=Math.atan2(targetY-camera.position.y+sin(boom)*3.7*focus,arm+lag+1.58*focus+.77*close);
-    const showStage=landing&&building.party&&!trip?Math.max(0,cos(bearing+building.angle)):0;
-    const elevation=clamp(pitch-tilt+.16*showStage,-1.51,1.51);
-    camera.lookAt(camera.position.x+dx*cos(elevation),camera.position.y+sin(elevation),camera.position.z+dz*cos(elevation));
+    const interior=landing&&!trip&&(building.workshop||building.party)?Math.max(0,cos(bearing+building.angle)):0;
+    const elevation=clamp(pitch-tilt+(dairy.inside?.24:0)+(inClock&&p.y<0?.177:0)+(inGarden?min(cameraLean*.72,.16):0)+.23*cabin+.105*lobby+(building?.party ? .158 : .184)*interior,-1.51,1.51);
+    // Watch from one corner on the ride so the tail clears the dial.
+    const offset=trip ? .53*T.MathUtils.smoothstep(trip.t,.48,1.34)*(1-T.MathUtils.smoothstep(trip.t,4.19,5.15)) : 0;
+    camera.position.x-=dz*offset;camera.position.z+=dx*offset;
+    const heading=bearing-Math.atan2(offset,1.52);
+    camera.lookAt(camera.position.x+sin(heading)*cos(elevation),camera.position.y+sin(elevation),camera.position.z-cos(heading)*cos(elevation));
   }
   root.traverse(n=>n.layers.enable(3));
   return {position:p,change,visit,update,
+    get chamber(){return chambers.active;},
+    renderChamber:chambers.render,
     get indoors(){
       if(dairy.inside)return true;
       const t=nearTower();
-      return t&&!t.revolving&&p.y>t.upper-4&&p.y<t.upper+3.82&&t.floor(p.x,p.z,t.upper)!=null;
+      return t&&!t.revolving&&p.y>t.upper-4&&p.y<t.upper+(t.party?6.6:3.82)&&t.floor(p.x,p.z,t.upper)!=null;
     },
     get gliding(){return kite.active;},
     pick(camera,x,y){
+      if(chambers.active)return chambers.pick(camera,x,y);
       if(sliding||riding||kite.active)return;
       if(!air&&kite.ready&&kite.picked(camera,x,y))return launch();
       const hit=slidePick(camera,x,y,p);
@@ -617,6 +669,7 @@ export function createCat(scene,terrain,car){
       cancel();speed=0;route.pick(camera,x,y);
     },
     get door(){
+      if(chambers.active)return chambers.title;
       if(sliding||riding||kite.active)return null;
       const action=towerAction();
       if(action)return action.title;
@@ -629,6 +682,7 @@ export function createCat(scene,terrain,car){
       return d?(d.depth(p)<3.7?'Exit':'Enter'):null;
     },
     cross(){
+      if(chambers.active)return chambers.action();
       if(sliding||riding||kite.active)return;
       const action=towerAction();
       if(action){
@@ -644,6 +698,7 @@ export function createCat(scene,terrain,car){
       if(d){cancel();speed=0;route.through(d);}
     },
     pan(dx,dy){
+      if(chambers.active)return chambers.pan(dx,dy);
       if(riding)return;
       if(kite.active)return kite.pan(dx,dy);
       if(!joystick){cancel();speed=0;}
@@ -652,14 +707,16 @@ export function createCat(scene,terrain,car){
       tilt=clamp(tilt-dy,-1.72,1.45);
     },
     flick(velocity){
+      if(chambers.active)return;
       if(kite.active||riding)return;
       // A quick release adds up to 21 degrees, independent of frame rate.
       coast=Math.sign(velocity)*min(.37,max(0,abs(velocity)-.72)*.061);
     },
     get kiteSteering(){return kite.flying;},
-    reverseView(){if(riding)return;faceView();cancel();speed=0;aim=yaw+PI;tilt=0;},
-    get bearing(){return bearing;},
+    reverseView(){if(chambers.active)return chambers.reverse();if(riding)return;faceView();cancel();speed=0;aim=yaw+PI;tilt=0;},
+    get bearing(){return chambers.active?chambers.angle:bearing;},
     pad(input){
+      if(chambers.active)return chambers.pad(input);
       if(riding||sliding||kite.active)return;
       route.stop();coast=0;aim=null;
       joystick=input;
@@ -670,12 +727,20 @@ export function createCat(scene,terrain,car){
       looking=true;dragBearing=!input.freeLook;
     },
     releasePad(){
+      if(chambers.active)return chambers.release();
       if(joystick?.touch)speed=turn=0;
       joystick=null;
     },
-    halt(){cancel();speed=0;},
-    active(on){cancel();root.visible=on;if(on&&!cat.root.visible)change();speed=turn=buffer=lag=0;},
+    halt(){if(chambers.active)return chambers.stop();cancel();speed=0;},
+    active(on){
+      if(!on&&chambers.active){yaw=bearing=chambers.close();safe.copy(p);eyeY=p.y;}
+      cancel();root.visible=on;speed=turn=buffer=lag=0;
+      if(on&&!cat.root.visible)change();
+      if(!on)for(const tower of towers)tower.release();
+      dairy.active(on);
+    },
     scroll(delta){
+      if(chambers.active)return chambers.scroll(delta);
       if(riding||sliding||kite.active)return;
       if(!joystick&&!dragBearing)faceView();
       if(delta<0){
@@ -693,6 +758,7 @@ export function createCat(scene,terrain,car){
       }
     },
     jump(){
+      if(chambers.active)return chambers.jump();
       if(air||riding||sliding||kite.active)return;
       dash=null;back=0;
       if(swimming){rise=6.4;air=true;swimming=false;}
@@ -700,7 +766,7 @@ export function createCat(scene,terrain,car){
     },
     get swimming(){return swimming;},
     get name(){return cat.root.name;},
-    get ride(){return boarding(p.x,p.y,p.z);},
+    get ride(){return !chambers.active&&boarding(p.x,p.y,p.z);},
     get grounded(){return !air;}
   };
 }

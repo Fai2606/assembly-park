@@ -2,10 +2,10 @@ import * as T from '../vendor/three.module.min.js';
 import { mobile } from './mobile.js?v=31';
 import { lake, clearanceAt } from './track.js?v=13';
 import { coast, shorePoint, ribbon, margin, segments, strata } from './land.js?v=31';
-import { buildReef, oceanLife, escape, sandWalk, snorkeller } from './reef.js?v=32.9';
-import { hatch } from './passage.js?v=32';
-import { otters } from './otters.js?v=31.4';
-import { Figure,bearRig,polarCoat,swimRing } from './menagerie.js?v=31.4';
+import { buildReef, oceanLife, escape, sandWalk, snorkeller } from './reef.js?v=38';
+import { hatch } from './passage.js?v=36.2';
+import { otters } from './otters.js?v=36.2';
+import { Figure,bearRig,polarCoat,swimRing } from './menagerie.js?v=38';
 
 const {sin,cos,PI,atan2}=Math, tau=PI*2;
 const vec=(...p)=>new T.Vector3(...p);
@@ -104,10 +104,10 @@ function watchRider(head,reach,turn,up,down) {
   };
 }
 
-function swimmer(parent) {
+function swimmer(parent,size=2.93) {
   const bear=add(parent,new T.Group());
   bear.name='Polar bear';
-  bear.scale.setScalar(2.93);
+  bear.scale.setScalar(size);
   const snow=0xfff9e7, paw=0xf2e7c9, black=0x292533;
   const body=new Figure(bear);
   body.outline(snow,[[-1.42,-.19,.18,.51],[-1.13,-.45,.49,.94],[-.56,-.53,.53,1.09],[.26,-.48,.55,1.13],[.74,-.32,.58,.91],[1.26,-.15,.44,.58]],.49);
@@ -140,9 +140,11 @@ function swimmer(parent) {
   return (t,dt,visitor)=>{
     const a=t*.43+.49;
     const stroke=t*3.82;
-    bear.position.set(15+7.6*cos(a),-16.43+.46*sin(2*a)+.14*cos(stroke),18+5.77*sin(a));
-    escape(bear.position,drift,visitor,9,dt,4);bear.position.add(drift);
-    bear.rotation.set(-.079*cos(2*a),-a,.086*sin(stroke),'YXZ');
+    if(visitor){
+      bear.position.set(15+7.6*cos(a),-16.43+.46*sin(2*a)+.14*cos(stroke),18+5.77*sin(a));
+      escape(bear.position,drift,visitor,9,dt,4);bear.position.add(drift);
+    }
+    bear.rotation.set(-.079*cos(2*a),visitor?-a:0,.086*sin(stroke),'YXZ');
     watch(dt,visitor,.09*cos(stroke),-.23+.123*cos(a),0);
     for(const {shoulder,wrist,s,fore} of feet) {
       const phase=stroke+(s<0?PI:0)+(fore?0:PI+.45);
@@ -200,10 +202,10 @@ function snout(head,color,profile){
   head.add(new T.Mesh(geo,mat(color)));
 }
 
-function nessie(parent,merge) {
-  const beast=add(parent,new T.Group(),67,lake.level-3.89,-5);
+function nessie(parent,merge,[x,y,z,yaw]=[67,lake.level-3.89,-5,.94]) {
+  const beast=add(parent,new T.Group(),x,y,z);
   beast.name='Nessie';
-  beast.rotation.y=.94;
+  beast.rotation.y=yaw;
   const jade=mat(0x279e82);
   beast.add(lakeSerpent());
   const head=add(beast,new T.Group(),0,20,8);
@@ -232,11 +234,11 @@ function nessie(parent,merge) {
       paddles.push({joint,s,front});
     }
   }
-  merge(beast,new Set([head,...paddles.map(p=>p.joint)]));
+  merge?.(beast,new Set([head,...paddles.map(p=>p.joint)]));
   const watch=watchRider(head,48,1.13,.57,.68);
   return (t,dt,visitor)=>{
-    beast.rotation.y=.94+.065*sin(t*.62);
-    beast.position.y=lake.level-3.89+.32*sin(t);
+    beast.rotation.y=yaw+.065*sin(t*.62);
+    beast.position.y=y+.32*sin(t);
     // Pull down and back, then turn the blade edge-on for the slower return.
     // The hind pair follows the front pair by part of a stroke.
     const beat=t*2.65+.21*sin(t*.81);
@@ -298,8 +300,10 @@ function manta(root,x,y,z,size,phase) {
   return (t,dt,p,clearWhales)=>{
     const a=t*.26+phase;
     ray.position.set(x+7*cos(a),y+1.3*sin(a*2.4),z+5*sin(a));
-    escape(ray.position,off,p,11,dt,3*phase);ray.position.add(off);
-    clearWhales(ray.position,y,4*size,1.84*size);
+    if(p){
+      escape(ray.position,off,p,11,dt,3*phase);ray.position.add(off);
+      clearWhales(ray.position,y,4*size,1.84*size);
+    }
     ray.rotation.set(-.06*cos(a),Math.atan2(-7*sin(a),5*cos(a)),.135,'YXZ');
     for(const {wing,s} of wings)wing.rotation.z=s*.446*sin(t*1.74+phase);
   };
@@ -322,8 +326,10 @@ function jelly(root,x,y,z,size,k){
     const a=t*1.65+k;
     pod.scale.set(size*(1+.123*cos(a)),size*(1-.13*cos(a)),size*(1+.123*cos(a)));
     pod.position.set(x+.8*cos(a*.29),y+1.38*sin(a*.5),z+.86*sin(a*.52));
-    escape(pod.position,off,p,6,dt,k);pod.position.add(off);
-    clearWhales(pod.position,y,size*1.82,size*3.95);
+    if(p){
+      escape(pod.position,off,p,6,dt,k);pod.position.add(off);
+      clearWhales(pod.position,y,size*1.82,size*3.95);
+    }
     pod.rotation.z=.12*sin(a*.48);
   };
 }
@@ -433,8 +439,11 @@ function reefGarden(plant,kind,seed){
 }
 
 const pearl=mat(0xfffaee);
-function starfish(parent,x,z,a,size,colour){
-  const f=new Figure(add(parent,new T.Group(),x,lake.floor+.047,z));
+// The same animals can perform on a local stage without an approaching
+// submarine or depth constraints from the lake.
+export const lagoonCast={nessie,swimmer,manta,jelly,starfish,reefFish};
+function starfish(parent,x,z,a,size,colour,y=lake.floor+.047){
+  const f=new Figure(add(parent,new T.Group(),x,y,z));
   const point=n=>{
     const r=(n%2?.48:1.58)*size;
     return [r*cos(a+n*PI/5),.04,r*sin(a+n*PI/5)];
@@ -610,7 +619,7 @@ export function buildLagoon(scene,merge) {
   function clear(px,pz){
     const path=Math.abs(Math.hypot(px-sandWalk.x,pz-sandWalk.z)-sandWalk.r);
     return path>10&&margin(px,pz,false)<-14&&Math.hypot(px-89,pz+31)>38&&
-      !(Math.abs(px-23)<26&&pz>-36&&pz<25)&&Math.hypot(px-127,pz-72)>31;
+      !(Math.abs(px-23)<46&&pz>-36&&pz<25)&&Math.hypot(px-127,pz-72)>31;
   }
   for(const [a,b] of [[56,26],[85,29],[-18,55],[70,-62],[174,-50],[129,10],
     [-69,-54],[26,-143],[155,-121],[221,26],[90,143],[-28,125]]){

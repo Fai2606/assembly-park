@@ -1,6 +1,6 @@
 import * as T from '../vendor/three.module.min.js';
-import { circusAnimal } from './control-room.js?v=32.9';
-import { Figure } from './menagerie.js?v=31.4';
+import { performer } from './performers.js?v=38';
+import { Figure } from './menagerie.js?v=38';
 import { garland } from './nightlights.js?v=32.9';
 
 const {PI,cos,sin}=Math;
@@ -69,7 +69,7 @@ export function airship(parent){
   for(const [x,z] of frame)f.rod(navy,[x,-11.32,z],[x,-9.28,z],.095,.095,8);
   f.block(cream,0,-11.245,2,4.26,.092,11.62,.18);
   f.block(navy,0,-9.393,2,4.385,.131,11.65,.18);
-  const cast=['Lion','Monkey','Bear','Elephant','Monkey'];
+  const cast=[['goose',1.04],['pig',.91],['koala',1.1],['sheep',.88],['doe',.814]];
   f.block(cream,0,-9.15,2,4.74,.46,12,.23);
   f.block(gold,0,-11.73,2,4.27,.53,10.42,.24);
   const rotors=[];
@@ -80,12 +80,13 @@ export function airship(parent){
       if(i)f.box(navy,s*2.12,-10.34,z-.946,.151,1.92,.118);
       const seat=new T.Group();ship.add(seat);
       seat.position.set(s*1.135,-11.195,z);seat.rotation.y=s*PI/2;
-      const kind=cast[s<0?i:cast.length-1-i];
-      seat.scale.setScalar(kind==='Lion'?.53:kind==='Bear'?.567:.547);
-      f.block(red,s*.658,-10.76,z,.18,.92,.87,.29);
-      const seatHeight=kind==='Bear'?.305:.199;
-      f.block(red,s*1.06,-11.195+seatHeight/2,z,.729,seatHeight,.87);
-      passengers.push(circusAnimal(seat,kind,s<0,true));
+      const [kind,size]=cast[s<0?i:cast.length-1-i];
+      const {body,head}=performer(seat,kind,size,i%3);
+      // Only the koala sits. Hooves stand on the deck and geese perch.
+      const ledge=kind==='koala'?.165:kind==='goose'?.123:0;
+      if(ledge)f.block(red,s*1.06,-11.195+ledge/2,z,1.41,ledge,1.09);
+      body.position.set(0,ledge,kind==='koala'?0:-.132);
+      passengers.push(t=>head.rotation.set(.11+.094*cos(t),.36*sin(.67*t),.032*cos(t)));
     }
     f.rod(navy,[s*1.88,-11.65,-1.77],[s*5.18,-9.74,-1.67],.212);
     f.rod(red,[s*5.23,-9.74,-3.26],[s*5.23,-9.74,-.22],.78,1.06,10);

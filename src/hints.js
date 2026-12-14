@@ -51,9 +51,28 @@ function mouseIcon(key){
   return svg;
 }
 
-// The steering wheel and drag indicator share the same centre and fade.
+// The grip starts at twelve. The rim opens below it, then grows about its hub.
+import {lockDegrees} from './steering.js?v=33.2';
+export const hubOffset=33;
 export function dragGuide(pad){
-  const pull=pad.querySelector('.pull'),tip=pad.querySelector('.tip');
+  const dial=pad.querySelector('.steering-wheel'),pull=pad.querySelector('.pull'),tip=pad.querySelector('.tip');
+  const rim=dial.querySelector('.rim'),arc=dial.querySelector('.travel');
+  let returning=null, value=0;
+  function indicate(turn){
+    value=turn;
+    const angle=turn*lockDegrees;
+    const heat=Math.max(0,(Math.abs(angle)-180)/(lockDegrees-180));
+    const paint='rgb(255,'+Math.round(237-187*heat)+','+Math.round(150-94*heat)+')';
+    rim.setAttribute('transform','rotate('+angle+')');
+    arc.setAttribute('transform','rotate(-90) scale(1 '+(turn<0?-1:1)+')');
+    arc.setAttribute('stroke-dasharray',Math.abs(angle)+' 360');
+    arc.setAttribute('stroke',paint);
+    dial.style.color=paint;
+    arc.style.visibility=angle?'visible':'hidden';
+  }
+  function end(){
+    returning=null;pad.hidden=true;pad.style.opacity='';
+  }
   function stretch(dx,dy,rangeX,rangeY){
     if(pad.hidden)return;
     pad.classList.remove('steering');
@@ -68,6 +87,7 @@ export function dragGuide(pad){
   }
   return {
     start(g){
+      returning=null;pad.style.opacity='';
       pad.style.left=g.x+'px';pad.style.top=g.y+'px';
       pad.hidden=false;
       stretch(0,0,1,1);
@@ -76,9 +96,24 @@ export function dragGuide(pad){
     wheel(turn,reach,touch){
       pad.classList.add('steering');
       const size=.3+reach*(touch?.38:.62);
-      pad.style.transform='rotate('+(turn*180)+'deg) scale('+size+')';
+      pad.style.transform='translateY(110px) scale('+(hubOffset/110)+')';
+      dial.style.transform='scale('+(size*110/hubOffset)+')';
+      indicate(turn);
     },
-    end(){pad.hidden=true;}
+    release(){
+      if(!pad.classList.contains('steering')||pad.hidden){end();return;}
+      returning={from:value,age:0,duration:.16+.21*Math.abs(value)};
+    },
+    recenter(dt){
+      if(!returning)return 0;
+      returning.age+=dt;
+      const t=Math.min(1,returning.age/returning.duration);
+      indicate(returning.from*(1-t)**2);
+      pad.style.opacity=String(.36*Math.min(1,(1-t)*2.5));
+      if(t===1)end();
+      return value;
+    },
+    end
   };
 }
 

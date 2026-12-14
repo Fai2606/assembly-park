@@ -1,5 +1,5 @@
 import * as T from '../vendor/three.module.min.js';
-import { Figure } from './menagerie.js?v=31.4';
+import { Figure } from './menagerie.js?v=38';
 import { garland } from './nightlights.js?v=32.9';
 import { treeSpiral } from './track.js?v=13';
 import { lawn } from './land.js?v=31';

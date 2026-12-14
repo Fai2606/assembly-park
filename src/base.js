@@ -1,5 +1,6 @@
+import { crewMember } from './crew.js?v=32.10';
 import * as T from '../vendor/three.module.min.js';
-import { Figure } from './menagerie.js?v=31.4';
+import { Figure } from './menagerie.js?v=38';
 
 const {PI,sin,cos}=Math;
 const deep=0x14293d,slate=0x244657,teal=0x30706e,frost=0xd8e8db,pearl=0xfff4d4,
@@ -18,76 +19,10 @@ function hoop(f,c,r,y,d=.03){
   const pt=i=>[r*sin(i*PI/24),y,r*cos(i*PI/24)];
   for(let i=0;i<48;i++)f.rod(c,pt(i),pt(i+1),d,d,5);
 }
-function pilot(room,s){
-  const chief=s<0,skin=chief?0x9acfb2:0x86cbbc,accent=chief?signal:0x34888b;
-  const g=part(room,s*3.54,.077,chief?1.74:.82);
-  g.name=chief?'Navigator':'Engineer';
+function pilot(room,s,lab=false){
+  const g=part(room,s*3.54,.077,s<0?1.74:.82);
   g.rotation.y=-s*.53;
-  const f=new Figure(g),badge=new Figure(g);
-  // Pressurised flight suit, ribbed boots, oxygen pack and wrist seals.
-  for(const k of [-1,1]){
-    const x=k*.197;
-    f.form(deep,x,0,0,[[0,.334,.54,.067],[.13,.34,.54,.067],[.23,.289,.32],[.71,.231,.24]],.4);
-    f.form(frost,x,0,0,[[.25,.28,.32],[.34,.306,.35,0,0,accent],[.49,.259,.3],[.63,.29,.318],[1.07,.331,.4,0,-x*.29]],.45);
-    f.rod(deep,[k*.19,.86,-.36],[k*.19,1.69,-.36],.172,.195);
-    f.rod(accent,[k*.19,1.52,-.36],[k*.19,1.62,-.36],.201);
-  }
-  f.form(frost,0,0,0,[[.86,.61,.46],[.99,.691,.49],[1.11,.65,.479,0,0,deep],
-    [1.23,.597,.442],[1.68,.852,.55],[1.82,.78,.47,0,0,accent],[1.89,.45,.39]],.36);
-  f.rod(skin,[0,1.72,0],[0,2.18,0],.173,.14);
-  f.rod(deep,[0,1.824,0],[0,1.94,0],.309,.32,12);
-  f.block(deep,0,1.471,.251,.5,.31,.123,.24);
-  for(let i=0;i<3;i++)badge.box(i===1?honey:aqua,(i-1)*.13,1.52,.32,.088,.046,.02);
-  badge.box(pearl,0,1.41,.32,.364,.055,.019);
-  // Narrow chin, swept temples and almond eyes recessed into the brow.
-  const neck=part(g,0,2,0),face=new Figure(neck);
-  face.form(skin,0,0,0,[[0,.245,.268,.118],[.084,.447,.43,.102],[.315,.928,.738,.061],
-    [.59,1.191,.91,-.016],[.863,1.181,.944,-.06],[1.064,.866,.72,-.09],[1.161,.474,.473,-.096],[1.19,.148,.16,-.076]],.53);
-  face.rod(0x326466,[-.079,.169,.381],[.079,.169,.381],.013);
-  const eyes=[];
-  let forearm;
-  for(const k of [-1,1]){
-    const eye=part(neck,.267*k,.461,.394);
-    eye.rotation.set(0,k*.446,k*.47,'YXZ');eyes.push(eye);
-    const lens=new Figure(eye);
-    lens.form(0x112239,0,0,0,[[-.133,.086,.09],[-.084,.303,.135],[0,.428,.174],[.098,.33,.139],[.154,.115,.075]],.56);
-    lens.rod(0x3c6270,[-.099,.066,.083],[.083,.092,.078],.021,.01);
-    bake(lens);
-    face.rod(deep,[k*.48,.568,0],[k*.616,.568,0],.197,.172,12);
-    face.rod(accent,[k*.601,.568,0],[k*.666,.568,0],.152,.135,12);
-    face.rod(pearl,[k*.663,.568,0],[k*.685,.568,0],.079,.079);
-    if(k===s){
-      face.rod(deep,[k*.63,.647,0],[k*.75,1.06,-.187],.027);
-      face.rod(honey,[k*.75,1.049,-.187],[k*.75,1.125,-.187],.059,.052);
-    }
-    const active=chief?k===s:k!==s;
-    const elbow=part(g,k*.586,active?1.478:1.271,active?.218:.09);
-    f.rod(accent,[k*.339,1.68,0],[elbow.position.x,elbow.position.y,elbow.position.z],.157,.127,9);
-    const arm=new Figure(elbow);
-    elbow.rotation.set(active?(chief?.41:1.52):2.71,0,k*(active?(chief?-.5:.39):-.042),'ZXY');
-    if(active)forearm=elbow;
-    arm.rod(deep,[0,-.07,0],[0,.09,0],.13);
-    arm.rod(frost,[0,.065,0],[0,.395,0],.128,.103);
-    arm.rod(accent,[0,.351,0],[0,.447,0],.124);
-    arm.block(skin,0,.516,0,.193,.212,.104,.31);
-    for(let j=-1;j<=1;j++)arm.rod(skin,[j*.072,.55,0],[j*.126,.785-.039*Math.abs(j),.04],.044,.029);
-    bake(arm);
-  }
-  if(!chief){
-    f.block(deep,0,1.25,.58,1.22,.185,.666);
-    f.rod(slate,[0,0,.58],[0,1.22,.58],.138);
-    for(let i=-2;i<=2;i++)badge.box(i%2?honey:aqua,i*.2,1.35,.61,.123,.02,.187);
-  }
-  bake(f,soft,true);bake(badge,lit);bake(face);
-  return (t,x,z)=>{
-    const dx=x-g.position.x,dz=z-g.position.z,d=Math.hypot(dx,dz);
-    const near=1-T.MathUtils.smoothstep(d,4,10);
-    neck.rotation.y=near*.79*sin(Math.atan2(dx,dz)-g.rotation.y)+.074*sin(t*1.62+s);
-    neck.rotation.x=(chief?.04:.29)+.205*near+.054*sin(t*2.2);
-    forearm.rotation.z=chief?.33+near*.47*sin(t*5.2):-.68+.206*sin(t*2.45);
-    if(!chief)forearm.rotation.x=1.57+.132*cos(4*t);
-    for(const eye of eyes)eye.scale.y=1-.96*Math.pow(Math.max(0,cos(t*1.43+s)),145);
-  };
+  return crewMember(g,lab?'Scientist':s<0?'Navigator':'Engineer');
 }
 
 function instruments(room,i){
@@ -247,7 +182,7 @@ function laboratory(room,parent){
     });
   }
   bake(cases,soft,true);bake(bulbs,lit);
-  const scientist=pilot(lab,-1);
+  const scientist=pilot(lab,-1,true);
   return (t,x,z)=>{for(const drift of life)drift(t);scientist(t,x,z);};
 }
 

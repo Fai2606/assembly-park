@@ -1,11 +1,11 @@
 import * as T from '../vendor/three.module.min.js';
 import { mergeGeometries } from '../vendor/BufferGeometryUtils.js';
 import { mobile } from './mobile.js?v=31';
-import { mouseMill } from './clockwork.js?v=32.9';
-import { Figure } from './menagerie.js?v=31.4';
+import { mouseMill } from './clockwork.js?v=38';
+import { Figure } from './menagerie.js?v=38';
 import { garland } from './nightlights.js?v=32.9';
 import { lawn } from './land.js?v=31';
-import { poolBalls,poolColors } from './playroom.js?v=32.9';
+import { poolBalls,poolColors } from './playroom.js?v=32.10';
 
 const cream=0xfff6db, ink=0x294457, brass=0xf3ad40, leaf=0x308261;
 // Pastel ceramic panels, with a different awning at each shop.
@@ -199,9 +199,65 @@ function fitShop(g,style,roof,shade){
     for(const display of displays.get(style))g.add(display.clone());
   }
 }
-function shop(park,x,z,angle,style,levels){
+// Two specific doors on the promenade. Their windows are light enough to
+// stay in the street batch even when the large rooms have been released.
+function storefront(g,m,id,shade,roof){
+  const bake=id==='bakery',br=0xc58541,walnut=0x693426,mint=0x88bcab;
+  for(const s of sides){
+    const x=2.55*s;
+    m.box(shade,x,1.93,1.69,2.62,2.78,.09);
+    m.box(bake?0xeab797:mint,x,1.94,1.77,2.31,2.51,.12);
+    for(const i of [-1,1]){
+      m.rod(br,[x+1.09*i,.2,3.63],[x+1.09*i,2.54,3.63],.039);
+      m.rod(br,[x+.98*i,1.22,2.04],[x+.98*i,2.93,2.04],.053);
+    }
+    m.box(br,x,1.91,2.42,2.19,.065,.93);
+    if(bake){
+      for(let j=-1;j<=1;j++){
+        const u=x+j*.69;
+        for(let n=0;n<2;n++){
+          const y=1.22+.724*n;
+          m.rod(cream,[u,y,2.72],[u,y+.056,2.72],.31,.34,12);
+          m.rod(n?0xb65d34:0xeda957,[u,y+.056,2.72],[u,y+.23,2.72],.31,.292,12);
+          m.rod(n?cream:0xf08079,[u,y+.23,2.72],[u,y+.31,2.72],.313,.306,12);
+          m.rod(roof,[u,y+.31,2.72],[u,y+.393,2.72],.073,.05);
+        }
+      }
+    }else{
+      m.box(br,x,1.28,2.79,2.33,.083,.54);
+      m.box(roof,x,1.48,2.76,1.82,.23,.46);
+      m.rod(shade,[x-.94,1.63,2.77],[x+.19,1.63,2.77],.19,.19,12);
+      m.rod(walnut,[x-.74,1.75,2.77],[x-.74,2.09,2.77],.073,.119);
+      m.box(roof,x+.59,1.8,2.78,.55,.57,.49);m.box(cream,x+.59,1.9,3.04,.34,.23,.04);
+      m.box(shade,x+.59,2.11,2.77,.68,.082,.61);
+      for(const j of [-.63,0,.6])m.rod(br,[x+j,1.46,2.98],[x+j,1.46,3.077],.18,.18,10);
+    }
+    for(const y of [.16,.58,2.46])m.box(br,x,y,3.605,2.54,.041,.075);
+    m.box(roof,s*1.15,1.58,3.624,.16,3.11,.21);
+    m.box(br,s*1.15,1.55,3.744,.044,2.95,.039);
+    m.rod(shade,[x,3.86,2.62],[x,2.86,2.62],.031);
+    m.rod(br,[x,2.64,2.62],[x,2.87,2.62],.247,.07,12);
+    m.rod(cream,[x,2.55,2.62],[x,2.64,2.62],.123,.171,12);
+  }
+  m.box(walnut,0,1.77,-3.3,5.71,3.32,.085);
+  for(let j=-3;j<=3;j++){
+    const x=j*.77;
+    m.box(shade,x,1.81,-3.22,.73,2.86,.23);
+    for(let k=0;k<3;k++){
+      const y=.92+k*.68;
+      m.box(br,x,y,-2.95,.76,.052,.59);
+      if(bake)m.rod(0xe2a45e,[x-.134,y,-2.85],[x+.13,y+.54,-2.98],.178,.113,8);
+      else stock(m,1,x,y+.02,-2.94,k+j+4);
+    }
+  }
+  m.box(roof,0,.53,-1,4.98,.94,.83);m.box(cream,0,1.05,-1,5.17,.12,1.04);
+  m.block(br,.67,1.26,-1,.49,.39,.39);
+}
+function shop(park,x,z,angle,style,levels,parlour){
   const g=group(park,'Shop',x,z,angle),m=new Figure(g);
-  const [name,base,roof,shade]=styles[style];g.userData.shop=name;
+  const [name,base,roof,shade]=parlour==='bakery'?['BAKERY',0xe3b392,0x913b37,0x573326]:
+    parlour==='toys'?['TOYS',0x8fbdaf,0xac352c,0x13484b]:styles[style];
+  g.userData.shop=name;g.userData.parlour=parlour;
   const paving=new Figure(g);
   paving.box(0xdbd7c2,0,.015,.91,7.93,.032,9.17);
   // Flat tile faces share a single front edge at the doorway.
@@ -228,8 +284,9 @@ function shop(park,x,z,angle,style,levels){
     m.box(cream,s*2.56,1.18,2.7,2.5,.08,1.05);
   }
   if(!mobile)g.add(new T.Mesh(displayGlass,glass));
-  fitShop(g,style,roof,shade);
-  for(const s of sides){
+  if(parlour)storefront(g,m,parlour,shade,roof);
+  else fitShop(g,style,roof,shade);
+  if(!parlour)for(const s of sides){
     const counter=style===6||style===3;
     if(counter){
       m.rod(ink,[s*2.58,.07,0],[s*2.58,.86,0],.12);
@@ -250,9 +307,15 @@ function shop(park,x,z,angle,style,levels){
     }));
   }
   m.box(roof,0,3.56,3.49,7.87,.98,.28);
-  panel(g,0,3.57,3.66,7.46,.93,0,painted(name,1024,128,c=>{
+  panel(g,0,3.57,3.66,7.46,.93,0,painted(parlour||name,1024,128,c=>{
     c.fillStyle=hex(shade);c.fillRect(0,0,1024,128);c.fillStyle=hex(cream);
-    c.textAlign='center';c.font='bold 88px Helvetica,Arial';c.fillText(name,512,97);
+    c.textAlign='center';
+    if(parlour){
+      c.strokeStyle='#dcac6c';c.lineWidth=3;c.strokeRect(7,7,1010,114);
+      c.font='bold 61px Georgia';c.fillText(parlour==='bakery'?'THE  BAKEHOUSE':'TOY   RAILWAY',512,86);
+      return;
+    }
+    c.font='bold 88px Helvetica,Arial';c.fillText(name,512,97);
     for(const i of [24,785]){c.fillRect(i,58,211,5);c.fillRect(i,71,211,5);}
   }));
   // The shop material is double-sided. One fold, no caps or inner shell.
@@ -337,7 +400,23 @@ function hangBell(tower,top){
     }
   }
   pivot.traverse(o=>{if(o.isMesh)o.userData.strike=strike;});
-  return {pivot,unlock,update(dt){
+  // A felt hammer followed by two decaying metal partials. Each new
+  // switch advances the chord regardless of which path was taken.
+  function signal(mask){
+    if(audio?.state!=='running')return;
+    const n=[1,2,4,8].filter(bit=>bit&mask).length;
+    const hz=[0,392,493.88,587.33,783.99][n],now=audio.currentTime;
+    for(const [pitch,delay,volume,life] of [[104,0,.08,.11],[hz,.04,.058,.81],[hz*2.01,.04,.018,.34]]){
+      const note=audio.createOscillator(),gain=audio.createGain(),start=now+delay;
+      note.frequency.value=pitch;
+      gain.gain.setValueAtTime(0,start);
+      gain.gain.linearRampToValueAtTime(volume,start+.006);
+      gain.gain.exponentialRampToValueAtTime(.0001,start+life);
+      note.connect(gain).connect(audio.destination);
+      note.start(start);note.stop(start+life);
+    }
+  }
+  return {pivot,unlock,signal,update(dt){
     if(age>=8)return;
     age+=dt;
     const fade=age>=8?0:Math.exp(-age*.78);
@@ -666,7 +745,8 @@ export function town(park){
     const panes=mobile?new T.InstancedMesh(displayGlass,glass,n):null;
     for(let i=0;i<n;i++){
       const style=(shops.length*5+4)%8;
-      const g=shop(park,x+8.04*i*Math.abs(Math.cos(a)),z+8.04*i*Math.abs(Math.sin(a)),a,style,1+((shops.length+1)%3));
+      const parlour=shops.length===1?'toys':shops.length===4?'bakery':null;
+      const g=shop(park,x+8.04*i*Math.abs(Math.cos(a)),z+8.04*i*Math.abs(Math.sin(a)),a,style,1+((shops.length+1)%3),parlour);
       shops.push(g);
       if(panes){
         g.updateMatrix();
