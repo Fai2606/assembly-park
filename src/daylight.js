@@ -112,7 +112,7 @@ export function parkTime(scene,lights,fog,night,illumination){
   const clock=parkClock();
   const {sky,fill,key,rim}=lights;
   const hands=[],lamps=[],strings=[],seen=new Set();
-  const updateRooster=scene.getObjectByName('Clock arcade').userData.updateRooster;
+  const arcade=scene.getObjectByName('Clock arcade'),updateRooster=arcade.userData.updateRooster;
   scene.traverse(n=>{
     if(periods[n.name])hands.push(n);
     if(n.userData.garland)strings.push(n);
@@ -148,7 +148,7 @@ export function parkTime(scene,lights,fog,night,illumination){
   const shade=new T.Vector3();
   return ()=>{
     const hr=clock();
-    updateRooster((hr%1)*cycleMs/24000);
+
     for(const hand of hands){
       // At 180x speed a second hand would spin three times per second.
       if(hand.name==='Second hand')hand.visible=false;
@@ -170,6 +170,7 @@ export function parkTime(scene,lights,fog,night,illumination){
     sky.lightDir.value.lerp(shade,mix).normalize();
     for(const [out,day,warm,cool,moon] of palette)
       out.copy(day).lerp(warm,rose).lerp(cool,blue).lerp(moon,nightfall).convertSRGBToLinear();
+    updateRooster((hr%1)*cycleMs/24000,hr,sky.horizon.value);
     fill.intensity=lerp(2.31,1.65,dark);
     key.intensity=lerp(1.82-.33*sky.twilight.value,1.08,dark);
     rim.intensity=lerp(.42,.57,dark);

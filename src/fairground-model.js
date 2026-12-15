@@ -1,7 +1,8 @@
 import * as T from '../vendor/three.module.min.js';
-import {treadle} from './treadles.js?v=38';
-import {Figure,group,finish,drum,oval,sign,parasol,arch,performer,
-  navy,ink,petrol,sea,foam,red,wine,salmon,cream,lemon,ivory,bronze,light,sides,sin,cos,PI,tau} from './scenics.js?v=38';
+import {midwayKey,midwayKeys,midwayZ} from './decks.js?v=43.6';
+import {treadle} from './treadles.js?v=42.5';
+import {Figure,group,finish,flush,drum,oval,sign,parasol,arch,performer,
+  navy,ink,petrol,sea,foam,red,wine,salmon,cream,lemon,ivory,bronze,light,sides,sin,cos,PI,tau} from './scenics.js?v=42.5';
 
 const brass=0xcf9851,claret=0x993943,dark=0x244c4c,leaf=0x477962;
 const {smoothstep}=T.MathUtils;
@@ -47,7 +48,7 @@ function wheel(g,f,l){
     for(const car of cars)car.rotation.z=-turn;
   };
 }
-function railway(g,f,l){
+function* railway(g,f,l){
   // The low straight passes through a real vaulted tunnel. Returning
   // high over the same valley, trains cross their first climb twice.
   const route=new T.CatmullRomCurve3([
@@ -65,6 +66,7 @@ function railway(g,f,l){
     return [pos.x+s*axis.z/d,pos.y+h,pos.z-s*axis.x/d];
   }
   for(let i=0;i<n;i++){
+    if(i>0&&i%64===0)yield;
     for(const s of sides)f.rod(red,at(i,s*.244),at(i+1,s*.244),.048);
     f.rod(wine,at(i,0,-.128),at(i+1,0,-.128),.074);
     if(i%2===0)f.rod(cream,at(i,-.323,-.044),at(i,.323,-.044),.033);
@@ -84,6 +86,7 @@ function railway(g,f,l){
     f.rod(petrol,base,[x,y-.08,z],.072);
     for(const s of sides)f.rod(bronze,[x,y*.61,z],at((i+3*s+n)%n,0,-.126),.032);
   }
+  flush(f,l);yield;
   const tunnel=group(g,-4.91,0,4.48,PI/2),m=new Figure(tunnel);
   // Leave the front arcade open at carriage height. From the controls,
   // a passing train flickers between the piers under the vault.
@@ -212,14 +215,14 @@ function fireworks(g){
   const palette=[0xffc665,0xe84838,0x8dead3,0xffdfb3,0xf28d75,0xfaf1d3];
   let last=-1;
   return t=>{
-    burst.visible=t>=0&&t<8.48;
+    burst.visible=t>=0&&t<5.14;
     if(!burst.visible)return;
     const start=Math.floor(t/.574);
     for(let i=0;i<432;i++){
       const k=i%144,j=start-Math.floor(i/144);
       const a=t-j*.574,life=Math.max(0,a-.461),b=k*2.399963,dy=(k%48)/23.5-1;
       const v=Math.sqrt(1-dy*dy),r=(2.731+.32*sin(j))*(1-Math.exp(-life*2.89));
-      const w=(j<0||j>11)?0:a<.461?k<6?.101:0:.082*(1-smoothstep(life,.51,1.235));
+      const w=(j<0||j>6)?0:a<.461?k<6?.101:0:.082*(1-smoothstep(life,.51,1.235));
       const x=6.13*sin(j*2.063),h=8.34+1.131*cos(j*2.15);
       const y=life?h+r*dy-.912*life*life:1+(h-1)*a/.461;
       burst.setMatrixAt(i,mat.makeScale(w,w*1.254,w).setPosition(x+v*r*cos(b),y,-6.96+v*r*sin(b)));
@@ -230,7 +233,7 @@ function fireworks(g){
     last=start;
   };
 }
-export function pocketPark(parent){
+export function* pocketPark(parent){
   const g=group(parent,17.5,1.107,-2.174),f=new Figure(g),l=new Figure(g);
   g.name='Midway · working model';
   for(const [y,w,d,h,c] of [[-.927,21.122,14.24,.281,navy],[-.543,21.36,14.338,.655,petrol],
@@ -242,26 +245,43 @@ export function pocketPark(parent){
     f.box(i%3?sea:foam,x,-.529,7.18*s,.125,.47,.052);
     if(i%2===0)oval(l,light,x,-.094,s*7.322,.042);
   }
-  const turn=wheel(g,f,l),run=railway(g,f,l),boats=town(g,f,l),burst=fireworks(g);
+  yield;
+  const turn=wheel(g,f,l);yield;
+  const run=yield* railway(g,f,l);yield;
+  const boats=town(g,f,l),burst=fireworks(g);yield;
   const keys=['WHEEL','COASTER','FIREWORKS'].map((label,i)=>{
-    const x=10.32+i*7.18;
+    const x=midwayKeys[i];
     sign(g,label,x-17.5,-.533,7.244,3.343,.56,0,'#622736');
-    return {x,show:treadle(parent,x,7.531,label,[sea,wine,0xc17d31][i]),down:false,press:0,age:60};
+    return {duration:[5,8.3,5.14][i],show:treadle(parent,x,midwayZ,label,[sea,wine,0xc17d31][i]),down:false,press:0,age:60};
   });
   finish(f,l);
-  let contacts=0,laps=0,angle=0;
+  // Integrate a trapezoidal speed curve analytically. Every run parks
+  // on its exact mark even if a frame crosses the end of the brake ramp.
+  function progress(t,d,a,b){
+    if(t>=d)return 1;
+    const span=d-(a+b)/2;
+    if(t<a)return t*t/(2*a*span);
+    if(t>d-b)return 1-(d-t)**2/(2*b*span);
+    return (t-a*.5)/span;
+  }
+  let contacts=0,cycles=0,halfTurns=0;
   return (dt,t,x,z,h)=>{
-    for(const key of keys){
-      const hit=h<.373&&Math.hypot(x-key.x,z-7.531)<1.156;
-      if(hit&&!key.down){contacts++;key.age=0;}
+    const pressed=midwayKey(x,z,h);
+    for(const [i,key] of keys.entries()){
+      const hit=pressed===i;
+      if(hit&&!key.down&&key.age>=key.duration){
+        contacts++;key.age=0;
+        if(i===0)halfTurns++;
+        if(i===1)cycles++;
+      }
       key.down=hit;
       key.press=T.MathUtils.damp(key.press,hit?1:0,19,dt);
-      key.show(key.press,key.age<(key===keys[2]?8.48:24));
       key.age+=dt;
+      key.show(key.press,key.age<key.duration);
     }
-    const motor=a=>smoothstep(a,0,.94)*(1-smoothstep(a,22,24));
-    angle+=.641*dt*motor(keys[0].age);laps+=dt*motor(keys[1].age)*.132;
-    turn(angle);run(laps);boats(t);burst(keys[2].age);
+    const laps=cycles-1+progress(keys[1].age,keys[1].duration,.69,.92);
+    turn(PI*(halfTurns-1+progress(keys[0].age,keys[0].duration,.35,1.46)));
+    run(laps);boats(t);burst(keys[2].age);
     return {contacts,laps};
   };
 }

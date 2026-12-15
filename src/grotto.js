@@ -1,6 +1,6 @@
 import * as T from '../vendor/three.module.min.js';
-import { Figure } from './menagerie.js?v=38';
-import { pool } from './land.js?v=31';
+import { Figure,oval,arch } from './scenics.js?v=42.5';
+import { pool } from './land.js?v=43.6';
 
 const {sin,cos,PI}=Math;
 const pale=0xffdf91,stone=0xcead73,lapis=0x174653,mint=0x66dcba;
@@ -35,6 +35,22 @@ function singer(group,k){
   h.rod(gown,[0,.759,.37],[0,.759,.43],.106,.074,6);
   h.block(0x8f422d,0,.19,.367,.13,.025,.028);
   h.rod(pale,[0,.79,.342],[0,1.02,.24],.077,.017);
+  // Three variations on a beaded stage headdress, side curls and a comb.
+  for(const s of [-1,1]){
+    h.rod(0x593329,[.103*s,.474,.323],[.229*s,.488,.293],.013,.022);
+    for(let j=0;j<6;j++){
+      const a=.24+j*.243;
+      oval(h,0xfff4d7,.394*s*sin(a),.695+.083*cos(a),.407*cos(a),.032,.035,.032,6,3);
+    }
+    for(let j=0;j<4;j++){
+      const a=.35*j+.29;
+      oval(h,hair,s*(.352+.053*sin(a)),.58-.132*j,-.09-.131*j,.117,.204,.14,8,5);
+    }
+    h.rod(pale,[.394*s,.257,.18],[.394*s,.05,.19],.016,.018);
+    oval(h,fin,.394*s,.038,.19,.052,.085,.05,8,4);
+    for(let j=0;j<3;j++)h.rod(j===1?fin:pale,[0,.794,.349],[s*(.11+j*.096),.978+.146*(k===j),.12],.058,.011);
+  }
+  h.form(skin,0,.243,.334,[[0,.076,.085],[.06,.083,.116],[.163,.044,.047]],.34);
   build(h);
   f.rod(skin,[0,.88,0],[0,1.24,.046],.146);
   f.form(gown,0,0,0,[[-.22,.78,.69],[.26,.54,.49],[.77,.78,.64],[.92,.89,.52],[1.07,.36,.39]],.4);
@@ -47,6 +63,9 @@ function singer(group,k){
     sleeve.rod(gown,[0,0,0],[s*.32,-.49,0],.174,.106);
     sleeve.rod(skin,[s*.32,-.49,0],[s*.54,-.75,.292],.102,.057);
     sleeve.block(skin,s*.56,-.776,.322,.144,.164,.16,.38);
+    sleeve.rod(pale,[s*.256,-.39,0],[s*.29,-.444,0],.132,.126);
+    sleeve.rod(pale,[s*.473,-.68,.208],[s*.502,-.711,.243],.081,.08);
+    for(let i=0;i<3;i++)sleeve.rod(skin,[s*(.52+i*.04),-.805,.36],[s*(.526+i*.046),-.841,.413],.021,.018,6);
     build(sleeve);arms.push(arm);
   }
   f.outline(gown,[[-1.23,-.49,-.068,.45],[-.75,-.59,.098,.67],[-.16,-.57,.14,.83],[.22,-.36,.026,.56]],.44);
@@ -57,20 +76,39 @@ function singer(group,k){
   for(const s of [-1,1]){
     fan.form(fin,0,0,0,[[0,.19,.25],[.26,.56,.19,-.13,s*.24],[.54,.48,.14,-.24,s*.54],[.83,.026,.09,-.34,s*.81]],.46);
   }
+  for(const s of [-1,1]){
+    for(let j=0;j<4;j++){
+      const z=-.28-j*.209,y=.133+j*.126;
+      scales.rod(j%2?fin:pale,[0,y-.011,z-.132],[s*(.189-.017*j),y-.065,z],.024,.017,5);
+    }
+    for(let i=1;i<=3;i++){
+      const t=i*.044;
+      fan.rod(i===2?pale:gown,[0,.054,-.003],[s*(.54+t),.607-.053*i,-.185+.022*i],.019,.009,5);
+    }
+  }
   build(scales);build(fan);
   const ripple=new T.Mesh(new T.RingGeometry(.925,1,28),new T.MeshBasicMaterial({
     color:0xc4fff4,transparent:true,opacity:.73,depthWrite:false,side:T.DoubleSide
   }));
   ripple.rotation.x=-PI/2;group.add(ripple);
-  return (time,visitor)=>{
+  return (time,visitor,eye)=>{
     const a=k*2*PI/3+time*.206+.21;
-    let x=3.12*sin(a),z=4.53*cos(a);
+    let x=4.39*sin(a),z=4.31*cos(a);
     const dx=visitor.x-pool.x,dz=visitor.z-pool.z;
     const away=Math.hypot(x-dx,z-dz);
     if(away<1.87){
       const angle=Math.atan2(x-dx,z-dz);
       x=dx+sin(angle)*1.87;z=dz+cos(angle)*1.87;
     }
+    // Clear the near lens as well as the ring. The singer moves towards
+    // the centre of the basin when the camera is behind the procession.
+    if(eye&&eye.y<pool.level+3.45){
+      const cx=eye.x-pool.x,cz=eye.z-pool.z,reach=Math.hypot(x-cx,z-cz);
+      const avoid=1-T.MathUtils.smoothstep(reach,.52,2.62);
+      const side=Math.atan2(dx-cx,dz-cz)+PI*.5;
+      x+=avoid*(sin(side)*1.37-x*.21);z+=avoid*(cos(side)*1.37-z*.21);
+    }
+    const margin=Math.max(1,Math.hypot(x/5.1,z/5.6));x/=margin;z/=margin;
     const t=time*2.92+k*4.13;
     g.position.set(x,.18+.091*sin(t),z);
     g.rotation.set(.096+.087*sin(t),a+1.19,.08*cos(t),'YXZ');
@@ -149,7 +187,7 @@ function portrait(room,y=0,z=-8.27,scale=1,reverse=false){
 
 // Circular stone relief across the water. Coordinates are in disc radii,
 // with the rim centred on the origin and the entrance along +Z.
-function mouthOfTruth(room){
+export function mouthOfTruth(room){
   const g=node(room,0,3.18,-8.25);
   g.name='Mouth of Truth';
   g.scale.setScalar(2.14);
@@ -269,9 +307,9 @@ function stoneGate(room){
   let open=0;
   return (dt,x,z)=>{
     const gap=Math.abs(z-portal.position.z);
-    const goal=Math.abs(x)<6&&gap<9;
+    const goal=Math.abs(x)<4.8&&gap<6.2;
     open=T.MathUtils.damp(open,goal?1:0,goal?9:3.6,dt);
-    if(gap<3)open=1;
+    if(goal&&gap<1.1)open=1;
     for(const {panel,s} of leaves)panel.position.x=1.99*s*open;
   };
 }
@@ -330,6 +368,7 @@ function fountain(room){
 }
 
 export function grotto(g,dynamic,animations){
+  const bath=g.userData.bath={eye:null};
   const room=node(g);room.name='Hidden lagoon';
   dynamic.add(room);
   const f=new Figure(room),inlay=new Figure(room);
@@ -348,43 +387,125 @@ export function grotto(g,dynamic,animations){
   path(1.085,.077,1.16,.075,stone);
   for(let j=0;j<64;j++){
     const t=j*PI/32;
-    const rect=a=>point(a,1/Math.max(Math.abs(cos(a))*.82,Math.abs(sin(a))*.81),.043);
+    const rect=a=>point(a,1/Math.max(Math.abs(cos(a))*.82,Math.abs(sin(a))*.769),.043);
     const p=point(t,1.16,.075),q=point(t+PI/32,1.16,.075);
     f.tri(stone,p,q,rect(t));f.tri(stone,q,rect(t+PI/32),rect(t));
   }
-  // Blue faience, lotus capitals and the carved stone mask.
-  f.box(lapis,0,3,-8.47,11.4,6,.37);
+  // A colonnaded lido with a fan-vaulted canopy and shell niches.
+  const ivory=0xfff2cf,coral=0xd8675f,rose=0xf5af96,navy=0x102c40,bronze=0xcb8651;
+  const shell=new Figure(room);
+  shell.box(navy,0,4.15,-8.47,17.6,8.3,.37);
+  shell.box(lapis,0,8.23,0,17.62,.23,16.92);
+  shell.box(navy,0,6.73,7.64,17.6,2.95,.21);
   mouthOfTruth(room);
   const gate=stoneGate(room),flow=fountain(room);
+  // A recessed scallop between each pair of fluted piers.
+  function scallop(x,y,z,angle,r){
+    const at=(w,h,d)=>[x+w*cos(angle)+d*sin(angle),y+h,z+d*cos(angle)-w*sin(angle)];
+    for(let i=-5;i<=5;i++){
+      const a=i*.21,t=i*.21-.102,u=i*.21+.102;
+      const end=b=>at(sin(b)*r,(.33+cos(b))*r,.075);
+      const base=at(sin(a)*.19,-.41*r,.035);
+      const peak=at(sin(a)*r,(.42+cos(a))*r,.28);
+      f.tri(i%2?rose:coral,base,end(t),peak);
+      f.tri(i%2?coral:rose,base,peak,end(u));
+      f.rod(ivory,base,peak,.019,.028,5);
+    }
+    oval(inlay,ivory,...at(0,-r*.13,.22),.235,.249,.235,10,6);
+  }
   for(const s of [-1,1]){
-    f.box(lapis,5.69*s,3,0,.51,6,16.74);
-    for(const z of [-7.4,-3.63,0,3.63,7.4]){
-      f.rod(0x3a8183,[s*5.25,0,z],[s*5.25,5.26,z],.379,.273,10);
-      for(const y of [.46,4.87,5.38])f.rod(stone,[s*5.25,y,z],[s*5.25,y+.28,z],.55,.52);
-      f.rod(0x56aa94,[s*5.25,5.18,z],[s*5.25,5.95,z],.24,.84,10);
-      inlay.rod(mint,[s*5.25,2.87,z],[s*5.25,3.44,z],.408,.413);
+    shell.box(lapis,8.71*s,4.1,0,.22,8.24,16.7);
+    shell.box(navy,s*5.39,3.99,7.61,6.39,8.04,.27);
+    for(const z of [-7.69,-3.89,-.09,3.71,7.51]){
+      const x=7.81*s;
+      shell.rod(0xf3d6a9,[x,.12,z],[x,4.36,z],.338,.262,14);
+      for(let i=0;i<9;i++){
+        const a=i*PI*2/9;
+        f.rod(lapis,[x+.337*sin(a),.81,z+.337*cos(a)],[x+.278*sin(a),3.79,z+.278*cos(a)],.044,.034,5);
+      }
+      for(const [c,y,h,r,b] of [[navy,.03,.46,.539,.51],[bronze,.49,.09,.53,.5],[coral,.58,.19,.47,.38],
+        [bronze,3.78,.13,.37,.37],[lapis,3.91,.41,.321,.569],[ivory,4.31,.15,.56,.59],[bronze,4.46,.12,.58,.54]])
+        f.rod(c,[x,y,z],[x,y+h,z],r,b,12);
+      f.rod(bronze,[x,4.58,z],[x,7.87,z],.1);
+      for(let k=0;k<12;k++){
+        const a=k*PI/24,b=a+PI/24,pt=t=>[x*cos(t),4.66+3.31*sin(t),z];
+        f.rod(ivory,pt(a),pt(b),.092,.092,7);
+      }
     }
-    for(let k=0;k<4;k++){
-      const z=k*3.62-5.39;
-      for(let j=-2;j<=2;j++)inlay.rod(j%2?mint:pale,[s*5.36,.96,z],[s*5.36,2.37+.37*cos(j),z+.57*j],.037,.11);
+    for(let i=0;i<4;i++){
+      const z=i*3.8-5.79;
+      const curve=(a,r)=>[7.813*s,4.53+cos(a)*r,z+sin(a)*r];
+      for(let j=0;j<20;j++){
+        const a=j*PI/20-PI/2,b=a+PI/20;
+        f.rod(j%2?ivory:coral,curve(a,1.9),curve(b,1.9),.192,.192,8);
+        inlay.rod(pale,curve(a,1.67),curve(b,1.67),.029,.029,5);
+      }
+      f.block(navy,s*8.46,3.25,z,.17,6.27,3.53,.08);
+      for(let j=-3;j<=3;j++)f.box(0x28666b,8.34*s,3.18,z+.418*j,.062,5.61-.18*j*j,.363);
+      scallop(s*8.22,2.26,z,-s*PI/2,1.47);
+      for(const h of [.31,.62,5.54])f.box(bronze,s*8.23,h,z,.54,.087,3.66);
+      f.rod(bronze,[s*6.82,5.65,z],[s*6.82,3.03,z],.052);
+      oval(inlay,ivory,s*6.82,2.89,z,.234,.361,.234);
+      f.rod(bronze,[s*6.82,3.18,z],[s*6.82,3.37,z],.231,.084,10);
+    }
+    for(const x of [2.94,7.02]){
+      f.box(0x287f7e,x*s,3.43,-8.094,.54,6.86,.34);
+      for(const h of [.4,.81,5.92,6.27])f.box(bronze,x*s,h,-7.94,.77,.18,.24);
+    }
+    for(const z of [-8.12,7.41]){
+      const a=z<0?0:PI;
+      f.block(0x256566,s*4.97,3.28,z,3.27,5.83,.24,.08);
+      scallop(s*4.97,2.33,z+.15*cos(a),a,1.58);
+      for(let k=0;k<7;k++)f.box(0x93bba6,s*4.97,.5+k*.16,z+.29*cos(a),2.9,.066,.054);
     }
   }
-  for(let j=0;j<84;j++){
-    const x=5.17*sin(j*7.45),z=7.61*sin(j*1.21);
-    inlay.rod(j%4?0xffe9b8:mint,[x,5.8,z],[x,5.99,z],.067,.047,6);
+  for(const [r,d,c] of [[2.34,.26,bronze],[2.62,.21,ivory],[2.92,.24,coral]])
+    arch(f,[c],0,3.12,-7.97,r,d,.28);
+  for(let k=0;k<13;k++){
+    const a=(k-6)*.22;
+    oval(inlay,pale,2.475*sin(a),3.12+2.475*cos(a),-7.78,.066,.066,.066,7,4);
   }
+  for(let i=0;i<32;i++){
+    const a=i*PI/16,b=a+PI/16,edge=(t,r,y)=>[r*sin(t),y,r*cos(t)];
+    f.tri(i%2?0x418682:0x20636b,[0,8,0],edge(a,7.42,7.36),edge(b,7.42,7.36));
+    f.rod(bronze,edge(a,3.1,6.72),edge(b,3.1,6.72),.094);
+    if(i%2===0){
+      const y=i%4?5.97:5.66;
+      f.rod(bronze,edge(a,3.1,7.84),edge(a,3.1,y),.029);
+      oval(inlay,ivory,...edge(a,3.1,y),.137,.227,.137,8,5);
+    }
+  }
+  for(let j=0;j<88;j++){
+    const t=j*PI/44;
+    const a=point(t,1.023,.089),b=point(t+.068,1.023,.089),d=point(t+.033,1.062,.089);
+    f.tri(j%2?lapis:coral,a,b,d);
+  }
+  shell.finish().children.at(-1).material=lit;
   build(f);build(inlay,glow);
   const water=new T.Mesh(new T.CircleGeometry(1,64),new T.MeshBasicMaterial({
     color:0x0dc3c4,transparent:true,opacity:.41,depthWrite:false,side:T.DoubleSide
   }));
   water.scale.set(pool.rx,pool.rz,1);water.rotation.x=-PI/2;
   water.position.y=.055;room.add(water);
+  // Small, low contrast reflections skim the water below the pendants.
+  const reflections=new T.InstancedMesh(new T.PlaneGeometry(1,1),new T.MeshBasicMaterial({
+    color:0xc8fff4,transparent:true,opacity:.37,depthWrite:false,side:T.DoubleSide
+  }),56);
+  const shimmer=new T.Object3D();shimmer.rotation.x=-PI/2;
+  reflections.frustumCulled=false;room.add(reflections);
   const dancers=[0,1,2].map(k=>singer(room,k));
-  animations.push((time,dt,visitor)=>{
+  animations.push((time,dt,visitor,distance,passenger,cat,guest=cat)=>{
     room.visible=Math.abs(visitor.x-pool.x)<25&&Math.abs(visitor.z-pool.z)<40;
     if(!room.visible)return;
     flow(time);
-    gate(dt,visitor.x-pool.x,visitor.z-pool.z);
-    for(const swim of dancers)swim(time,visitor);
+    for(let j=0;j<56;j++){
+      const a=j*2.4,r=.51+.422*sin(j*4.82),t=time*1.36+j*7;
+      shimmer.position.set(6.53*r*sin(a),.066,7.12*r*cos(a)+.09*sin(t));
+      shimmer.scale.set(.05+.32*(1+sin(t)),.012+.027*(1+sin(t)),1);
+      shimmer.updateMatrix();reflections.setMatrixAt(j,shimmer.matrix);
+    }
+    reflections.instanceMatrix.needsUpdate=true;
+    gate(dt,guest&&guest.y<pool.level+3.62?guest.x-pool.x:Infinity,visitor.z-pool.z);
+    for(const swim of dancers)swim(time,visitor,cat?bath.eye:null);
   });
 }

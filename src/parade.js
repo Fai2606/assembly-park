@@ -1,27 +1,29 @@
-import { carousel } from './carousel.js?v=38';
-import { mobile, packSurface } from './mobile.js?v=31';
-import { clockGallery,roosterClock } from './clockwork.js?v=38';
-import { towerLift } from './towers.js?v=38';
-import { orchidHouse } from './greenhouse.js?v=38';
-import { buildFairground } from './fairground.js?v=36.2';
-import { buildEntrances } from './access.js?v=38';
-import { garland } from './nightlights.js?v=32.9';
-import { wildlife } from './wildlife.js?v=38';
+import { address,buildings,hangSigns,streetWindows } from './directory.js?v=42.5';
+import {doorways} from './doorways.js?v=43.6';
+import { carousel } from './carousel.js?v=43.6';
+import { mobile, packSurface } from './mobile.js?v=43.6';
+import { clockGallery,roosterClock } from './clockwork.js?v=43.6';
+import { towerLift } from './towers.js?v=43.6';
+import { orchidHouse } from './greenhouse.js?v=42.5';
+import { buildFairground } from './fairground.js?v=43.7';
+import { buildEntrances } from './access.js?v=42.5';
+import { garland } from './nightlights.js?v=43.6';
+import { wildlife } from './wildlife.js?v=43.6';
 import * as T from '../vendor/three.module.min.js';
 import { mergeGeometries } from '../vendor/BufferGeometryUtils.js';
-import { waterfront } from './esplanade.js?v=38';
-import { da,roadPoint } from './land.js?v=31';
-import { lawn,makeGround,groundAt,margin,shorePoint } from './land.js?v=31';
-import { mapPark } from './explore.js?v=38';
-import { buildTraffic } from './traffic.js?v=36.2';
-import { town,facade,streetLevel } from './village.js?v=38';
-import { avenues,nearRoad } from './avenues.js?v=38';
-import { desert } from './places.js?v=38';
-import { plantGarden, orchard, orchardSpheres, winterGarden, dandelions } from './botany.js?v=38';
-import { Figure, makeCast } from './menagerie.js?v=38';
+import { waterfront } from './esplanade.js?v=42.5';
+import { da,roadPoint } from './land.js?v=43.6';
+import { lawn,makeGround,groundAt,margin,shorePoint } from './land.js?v=43.6';
+import { mapPark } from './explore.js?v=43.8';
+import { buildTraffic } from './traffic.js?v=43.6';
+import { town,facade,streetLevel } from './village.js?v=42.5';
+import { avenues,nearRoad } from './avenues.js?v=42.5';
+import { desert } from './places.js?v=43.6';
+import { plantGarden, orchard, orchardSpheres, winterGarden, dandelions } from './botany.js?v=42.5';
+import { Figure, makeCast } from './menagerie.js?v=43.6';
 import { clearanceAt, treeSpiral } from './track.js?v=13';
-import { streetWalker } from './walker.js?v=38';
-import { hollow } from './kite.js?v=38';
+import { streetWalker } from './walker.js?v=42.5';
+import { hollow } from './kite.js?v=42.5';
 
 const { sin, cos, PI } = Math;
 const TAU = PI * 2;
@@ -265,6 +267,8 @@ function taperedStroke(group, points, material, radii) {
 function pavilion(parent, pos, scale, tilt, type, decorated) {
   const g = groupAt(parent, pos, scale, tilt);
   const { redStripe, vioStripe, seaStripe, facades } = decorated;
+  address(g,70+type,['Factory pavilion','Pool house','Arcade pavilion'][type],false,
+    (type===1?2.61:2.59)*scale,1.82*scale);
   if (type===1) {
     // Streamlined pool house with one rounded end and a rooftop diving flag.
     put(g,box,ivory,[-.35,1.47,0],[1.74,2.94,1.74]);
@@ -526,12 +530,15 @@ function pedestal(park,pos,[w,d],rotation,primary,trim) {
       [-.14,.28,.25,porcelain],[-.39,.22,.03,band],[-.64,.32,.08,porcelain],
       [-1.12,.68,-.18,marine],[-1.56,.22,-.04,porcelain],[-1.82,.34,-.42,shadowBlue]
     ]) promenadeDeck(g,w+pad,d+pad,y,height,finish);
+    // Seat every corner of the capital inside the rounded soffit. The
+    // underside steps in .21 and the quadratic corner takes another .26.
+    const r=Math.min(.55,(Math.min(w,d)-1.54)*.1);
+    const inset=.21+.26+1.415*r+.11;
     for(let edge=0;edge<4;edge++){
       const side=groupAt(g,[0,0,0],1,edge*PI/2);
-      const inset=.77, z=(edge%2?w:d)/2-inset;
-      const len=(edge%2?d:w)-2*inset;
-      // One corner pier per edge leaves the whole bay open at paw level.
-      const x=-len/2,span=len,r=Math.min(.55,span*.1);
+      const z=(edge%2?w:d)/2-inset;
+      const span=(edge%2?d:w)-2*inset;
+      const x=-span/2;
       const pier=groupAt(side,[x,-h,z]);
       put(pier,box,porcelain,[0,(h-1.84)/2,0],[2*r,h-1.84,2*r]);
       for(const [y,thick,k,finish] of [[.36,.72,2.4,marine],[.82,.21,2.36,porcelain],
@@ -542,10 +549,10 @@ function pedestal(park,pos,[w,d],rotation,primary,trim) {
         const rib=groupAt(pier,[0,0,0],1,j*PI*.5);
         for(const s of [-1,1])put(rib,box,marine,[s*r*.32,(h-2)/2,r],[.076,h-4.57,.035]);
       }
-      const holes=Math.max(3,Math.round(span/2.64));
+      const holes=Math.max(3,Math.round(((edge%2?d:w)-1.54)/2.64));
       for(let i=0;i<holes;i++){
         const t=(i+.5)/holes;
-        const hole=groupAt(side,[x+span*t,-1.12,z+inset-.09]);
+        const hole=groupAt(side,[(t-.5)*((edge%2?d:w)-1.54),-1.12,z+inset-.09]);
         for(const [rad,depth,finish] of [[.253,.07,porcelain],[.195,.12,shadowBlue]]){
           put(hole,column,finish,[0,0,0],[rad,depth,rad]).rotation.x=PI/2;
         }
@@ -630,6 +637,7 @@ function lookout(park){
   // Pale vertical piers, a glazed drum and a recessed rooftop plant.
   const g=groupAt(park,[183,lawn,-4.7]);
   g.name='Lido lookout';
+  address(g,75,g.name,false,14.52,14.52,{side:0,round:true,reach:1.51});
   const limestone=paint(0xe1dfd2),ash=paint(0x929b96);
   const drum=new T.CylinderGeometry(1,1,1,48);
   const band=(mat,r,y,h)=>put(g,drum,mat,[0,y+h/2,0],[r,h,r]);
@@ -696,6 +704,7 @@ function pipeOrgan(parent,points,radius,finish,bend){
 function promenade(parent, position, turn, scale, decor) {
   const hall = groupAt(parent, position, scale, turn);
   hall.name = 'Pipe organ promenade';
+  address(hall,scale===1?73:74,hall.name,false,30*scale,12*scale,{high:2.54});
   const post=mobile ? new T.CylinderGeometry(1,1,1,6) : column;
   const stone = paint(0xc4c2b7);
   const shade = paint(0x7d8b88);
@@ -766,24 +775,29 @@ function promenade(parent, position, turn, scale, decor) {
 function clockHouse(parent, position, heading, animations, dynamic) {
   const house = groupAt(parent, position, 1, heading);
   house.name = 'Clock arcade';
-  house.userData.updateRooster=roosterClock(house,dynamic);
+  house.scale.set(1.23,1,1.35);
+  const rise=6.4;
+  house.userData.updateRooster=roosterClock(house,dynamic,rise);
   house.userData.shop='Clock tower';
   house.userData.gallery=clockGallery(house,dynamic,animations);
   const slate=paint(0x62756e);
   // Leave a real vertical shaft behind the two original window walls.
-  const windows=facade(0xd9d6c9,0xb5b5a9,8,9,1);
+  const windows=facade(0xd9d6c9,0xb5b5a9,8,11,1);
   for (const side of [-1, 1]) {
-    put(house,box,windows,[0,18.75,side*5.89],[19,22.5,.22]);
-    put(house, box, slate, [side * 9, 16, 0], [2.4, 32, 13]);
-    put(house, box, ivory, [side * 9, 32, 0], [3.2, 1, 14]);
+    put(house,box,windows,[0,18.75+rise/2,side*5.89],[19,22.5+rise,.22]);
+    put(house, box, slate, [side * 9, 16+rise/2, 0], [2.4, 32+rise, 13]);
+    put(house, box, ivory, [side * 9, 32+rise, 0], [3.2, 1, 14]);
   }
-  put(house, box, ivory, [0, 30, 0], [20, 1.7, 14]);
-  put(house, box, slate, [0, 36.25, 0], [14, 12, 11]);
+  // Raise the upper works as a unit. The dial stays round and the
+  // street threshold, bullet car and pedestrian collision plane stay put.
+  const crown=groupAt(house,[0,rise,0]);
+  put(crown, box, ivory, [0, 30, 0], [20, 1.7, 14]);
+  put(crown, box, slate, [0, 36.25, 0], [14, 12, 11]);
   // Recessed pairs above the gallery, with a smaller bay beside the clock.
   const bay=new T.PlaneGeometry();
   for(const side of [-1,1]){
     for(const [x,y,z,n] of [[10.2,7.1,0,2],[10.2,14.9,-2.3,1],
-      [10.2,20.35,-2.3,1],[10.2,25.8,1.45,2],[7,37.45,0,2]]){
+      [10.2,20.35,-2.3,1],[10.2,25.8,1.45,2],[10.2,31.52,1.45,2],[7,37.45+rise,0,2]]){
       const w=1.58*n;
       put(house,box,ink,[side*(x+.047),y,z],[.13,2.38,w+.18]);
       put(house,bay,facade(0xdedaca,0x96a7a6,1,n,2),
@@ -791,15 +805,20 @@ function clockHouse(parent, position, heading, animations, dynamic) {
       put(house,box,ivory,[side*(x+.156),y-1.17,z],[.36,.15,w+.45]);
     }
   }
-  // A single rounded railway clock block, with matching faces front and back.
-  put(house,column,slate,[0,41.95,0],[7,10.99,7]).rotation.x=PI/2;
+  // The train and the cuckoo open on the same elevation.
+  put(crown,column,slate,[0,41.95,0],[7,10.99,7]).rotation.x=PI/2;
   for (const side of [-1,1]){
     for (const x of [-8.7,-7.68,7.68,8.7]) {
-      put(house,box,maize,[x,34,side*5.95],[.38,10-2*(Math.abs(x)-7.68),.62]);
+      put(crown,box,maize,[x,34,side*5.95],[.38,10-2*(Math.abs(x)-7.68),.62]);
     }
-    const clock=groupAt(house,[0,38.8,side*5.74],1,side===1?0:PI);
+    if(side<0){
+      put(crown,box,facade(0xd9d6c9,0xb5b5a9,4,4,1),[0,36.93,-5.59],[12.97,10.8,.14]);
+      for(const x of [-6.73,6.73])put(crown,box,ivory,[x,37.8,-5.71],[.21,11.2,.58]);
+      continue;
+    }
+    const clock=groupAt(crown,[0,38.8,side*5.74],1,side===1?0:PI);
     garland(clock,Array.from({length:36},(_,j)=>[5.52*cos(j*TAU/36),5.52*sin(j*TAU/36),.5]),0xffc061,2.88);
-    garland(house,Array.from({length:17},(_,j)=>[1.17*(j-8),30,side*7.14]),0xffdb8c,2.65);
+    garland(crown,Array.from({length:17},(_,j)=>[1.17*(j-8),30,side*7.14]),0xffdb8c,2.65);
   for (const [r, z, surface] of [[5.68, 0, ultramarine], [5.38, .23, maize], [4.96, .48, paint(0xfff6dc,{emissive:0xffe4a2,emissiveIntensity:0})]]) {
     put(clock, column, surface, [0, 0, z], [r, .35, r]).rotation.x = PI / 2;
   }
@@ -1035,6 +1054,7 @@ function iris(ship){
 function saucer(park,animal,animations,dynamic,night) {
   const field=groupAt(park,[94,lawn,-40]);
   field.name='Flying saucer';
+  address(field,77,'Flying dairy',true,14.24,14.24,{front:5.93,side:-4.82,round:true,stand:true});
   field.userData.beamTarget=vec(94,18,-40);
   // Keep the underside at its original altitude. The beam and its four
   // travelling rings remain in the field's unscaled coordinate space.
@@ -1189,7 +1209,8 @@ function pastureGroups(park,animal,groundAt,supports,clearings){
     [-55,-24,'sheep',2,7],[-42,-32,'doe',2.11,5],[56,85,'zebra',2.83,6],
     [171,56,'bison',2.57,5],[145,56,'pig',2.66,8],[-52,9,'horse',2.59,4],
     [118,-116,'dairy',2.53,6],[-38,-61,'stag',2.7,5],
-    [130,-34,'dairy',2.35,4],[22,86,'dairy',2.25,4],[-51,34,'dairy',2.31,4]
+    [130,-34,'dairy',2.35,4],[22,86,'dairy',2.25,4],[-51,34,'dairy',2.31,4],
+    [-75,-36,'dachshund',1.29,1],[-61,110,'dachshund',1.11,1]
   ];
   // Trim one place per small species across the park. Grazing groups
   // alternate adult and young, so skip a young animal in a full group.
@@ -1331,10 +1352,11 @@ export function buildParade(scene, supports, shells, night) {
   lily([-26.7, 9.1, 20.3], 4.6, .86, 2, 1);
   const palmHouse=groupAt(park,[-39.6,-4.6,10],4.45,1.32);
   palmHouse.name='Palm house';
+  address(palmHouse,69,'Palm house',false,4.13*4.45,2.32*4.45);
   streetLevel(palmHouse,4.13,2.32,.744,0);
   put(palmHouse,box,decor.facades[2],[0,1.08,0],[4.02,1.67,2.2]);
   conservatoryRoof(palmHouse,false);
-  carousel(park,-22,lawn,48,1.4,dynamic,animations);
+  const ponies=carousel(park,-22,lawn,48,1.4,dynamic,animations);
   exhibit('pig', [-15.69, 10.4, 30.8], 4.5, .04, 5.85, 9.62, fern);
 
   // The crane stays on the roof. Keep the shaft clear of the mid-storey trim.
@@ -1510,7 +1532,7 @@ export function buildParade(scene, supports, shells, night) {
   // Leave the entire jumping circuits open, even between animation frames.
   // Keep the southern herd west of the giant's entire 32-second patrol.
   const kangarooRuns=[[94,70,161],[321,-43,-50],[22,223,-19]];
-  const clearings=[forecourt,greenhouse.approach,...towers.map(t=>t.approach)];
+  const clearings=[ponies.approach,forecourt,greenhouse.approach,...towers.map(t=>t.approach)];
   for(const [,x,z] of kangarooRuns){
     // Reserve the full circuit for both herd placement and future walks.
     // The outer lane reaches 8.28 units before allowing for heads and tails.
@@ -1614,6 +1636,10 @@ export function buildParade(scene, supports, shells, night) {
     flexible.push({g,age:2,inside:false,tilt:g.rotation.z,yaw:g.rotation.y});
   }
   const terrain=mapPark(park,groundAt,supports,shells,traffic,dynamic);
+  terrain.addresses=buildings(park);
+  terrain.doors=doorways(terrain.addresses);
+  terrain.mapTrees=park.children.filter(g=>['Orchard','Coast pine','Canopy tree'].includes(g.name))
+    .map(g=>[g.position.x,g.position.z]);
   terrain.towers=towers;
   terrain.greenhouse=greenhouse;
   terrain.saucer=tractor;
@@ -1622,7 +1648,10 @@ export function buildParade(scene, supports, shells, night) {
   terrain.generatorDeck=mill.deck;
   terrain.controlDeck=tower.deck;
   terrain.pedestrian=pedestrian;
+  terrain.carousel=ponies;
   fauna.bind(terrain);
+  terrain.arrivalBlocked=lane=>kangarooRuns.some(([,x,z])=>lane.near(x,z,11))||
+    lane.intersects(22.5,136.5,15.5,4.5);
   // Keep small indoor goods out of the far-view draw batches. Their
   // collision shapes stay in the park even when the camera is outside.
   const interiors=[];
@@ -1630,18 +1659,24 @@ export function buildParade(scene, supports, shells, night) {
     if(n.userData.movingDoor)dynamic.add(n);
     if(n.userData.interior){
       dynamic.add(n);
-      interiors.push({mesh:n,origin:n.getWorldPosition(new T.Vector3())});
+      if(n.parent.name!=='Shop')interiors.push({mesh:n,origin:n.getWorldPosition(new T.Vector3())});
     }
   });
   mergeStaticScenery(terrace);
   mergeStaticScenery(park, dynamic);
+  // Map the solid world first. Number plates and the clear centre panes
+  // should never become obstacles, perches or targets for the chase camera.
+  const updateWindows=streetWindows(park);
+  hangSigns(park,terrain.addresses);
   orchardSpheres(park,berries);
   // These low flowers are scenery only, outside the collision map.
   const scatter=dandelions(park,terrain.spawn,reserved,planted,supports,night);
-  return {terrain,traffic,spin,animateParade(time,dt,visitor,distance,passenger,step,car,cat,mode){
+  return {terrain,traffic,spin,animateParade(time,dt,visitor,distance,passenger,step,car,cat,mode,walkingBird=null){
     bell.update(dt);
-    greenhouse.update(visitor,cat,mode,dt);
+    const pedestrianGuest=cat||walkingBird;
+    greenhouse.update(visitor,pedestrianGuest,mode,dt);
     for(const {mesh,origin} of interiors)mesh.visible=mode!=='toy'&&origin.distanceToSquared(visitor)<65*65;
+    updateWindows(visitor,mode,step);
     const walker=mode==='cat'?cat:mode==='drive'?car:null;
     scatter(walker,mode==='drive',dt>0);
     for(const plant of flexible){
@@ -1663,7 +1698,7 @@ export function buildParade(scene, supports, shells, night) {
     pedestrian.walk(time,dt,mode==='drive'?car:null,cat,mode==='fly'?visitor:null);
     giant.userData.pace(dt,mode==='drive'?car:null,cat);
     fauna.update(time,dt,step,car,cat);
-    for (const animate of animations) animate(time,dt,visitor,distance,passenger,cat);
+    for (const animate of animations) animate(time,dt,visitor,distance,passenger,cat,pedestrianGuest);
     fauna.syncLift();
   }};
 }

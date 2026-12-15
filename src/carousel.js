@@ -1,6 +1,7 @@
+import { address } from './directory.js?v=42.5';
 import * as T from '../vendor/three.module.min.js';
-import { Figure } from './menagerie.js?v=38';
-import { garland } from './nightlights.js?v=32.9';
+import { Figure } from './menagerie.js?v=43.6';
+import { garland } from './nightlights.js?v=43.6';
 
 const red=0xd92f40,white=0xfffdf3,gold=0xffce5b,navy=0x254775,jade=0x158882;
 const {sin,cos,PI}=Math,tau=PI*2;
@@ -37,9 +38,78 @@ function pony(g,coat,trim,mane){
   m.finish();
 }
 
+// The walking surface, boarding trigger and painted ramp all share
+// distances in metres measured outwards from the axle.
+function gangway(g,x,y,z,scale){
+  const a=g.rotation.y,u=sin(a),v=cos(a);
+  const top=6.75*scale,foot=top+5.91,rise=scale*1.47+.025;
+  const width=1.31;
+  const deck=new T.Group();g.add(deck);deck.scale.setScalar(1/scale);
+  const m=new Figure(deck),lights=[];
+  const h=d=>rise*(foot-d)/(foot-top);
+  const point=(s,d,above=0)=>[s,h(d)+above,d];
+  const quad=(col,a,b,c,d)=>{m.tri(col,a,b,c);m.tri(col,c,d,a);};
+  function strip(col,l,r,d,f,level=0){
+    quad(col,point(l,d,level),point(l,f,level),point(r,f,level),point(r,d,level));
+  }
+  strip(jade,-width,width,top,foot);
+  for(let i=1;i<20;i++){
+    const d=top+i*(foot-top)/20;
+    strip(0x136568,-1.07,1.07,d,d+.025,.007);
+    if(i%4===0){
+      const front=point(0,d-.32,.019),back=point(0,d-.18,.019);
+      for(const s of [-1,1])quad(white,front,back,point(s*.49,d+.04,.019),point(s*.49,d-.10,.019));
+    }
+  }
+  for(const s of [-1,1]){
+    strip(gold,s*.99,s*1.055,top,foot,.012);
+    strip(red,s*1.055,s*width,top,foot,.012);
+    quad(navy,point(s*width,top),point(s*width,foot),[s*width,-.04,foot],[s*width,-.04,top]);
+    m.rod(gold,point(s*width,top),point(s*width,foot),.07);
+    for(let j=0;j<16;j++){
+      const d=top+j*(foot-top)/16,f=top+(j+1)*(foot-top)/16;
+      m.rod(j%2?white:red,point(s*width,d,.84),point(s*width,f,.84),.074);
+      if(j%4===0||j===15){
+        const q=j===15?f:d;
+        m.rod(navy,point(s*width,q),point(s*width,q,.84),.059);
+        m.rod(gold,point(s*width,q,.79),point(s*width,q,.92),.093);
+        lights.push(point(s*width,q,.97));
+      }
+    }
+  }
+  m.finish();
+  deck.children.at(-1).userData.stairDeck=true;
+  garland(deck,lights,0xffe4a6,.38,2.2);
+  const along=(px,pz)=>(px-x)*u+(pz-z)*v;
+  const side=(px,pz)=>Math.abs((px-x)*v-(pz-z)*u);
+  return {
+    approach:{x:x+u*foot,z:z+v*foot,size:3.55},
+    place(p,exit){
+      const d=foot+(exit?1.26:1.94);
+      p.set(x+u*d,y,z+v*d);
+      return (exit?PI:0)-a;
+    },
+    floor(px,pz){
+      const d=along(px,pz);
+      if(d>=top&&d<=foot&&side(px,pz)<=width)return y+h(d);
+    },
+    clear(px,pz){
+      const d=along(px,pz),s=side(px,pz);
+      return d<top||d>foot+.24||s>width+.32||s<width-.31;
+    },
+    ready(p){
+      const d=along(p.x,p.z);
+      return d>=top&&d<top+1.41&&side(p.x,p.z)<width-.2&&Math.abs(p.y-y-h(d))<.13;
+    }
+  };
+}
+
 export function carousel(parent,x,y,z,scale,dynamic,animations){
   const g=new T.Group();
   g.name='Pavilion';g.position.set(x,y,z);g.scale.setScalar(scale);parent.add(g);
+  g.rotation.y=-.54;
+  address(g,78,'Carousel',true,14.36*scale,14.36*scale,{side:2.18,front:9.47,round:true,stand:true});
+  const ramp=gangway(g,x,y,z,scale);
   const m=new Figure(g);
   const trim=(r,h0,h1,col)=>m.rod(col,[0,h0,0],[0,h1,0],r,r,60);
   function stripe(profile,n,colors) {
@@ -95,17 +165,64 @@ export function carousel(parent,x,y,z,scale,dynamic,animations){
     const seat=new T.Group();
     seat.position.set(...polar(4.94,a,4));seat.rotation.y=a-PI/2;ride.add(seat);
     pony(seat,...colors[i%4]);seats.push(seat);
-    poles.rod(gold,polar(4.94,a,1.46),polar(4.94,a,8.6),.078);
-    for(const h of [1.7,8.31])poles.rod(0xb46a30,polar(4.94,a,h-.25),polar(4.94,a,h+.25),.165,.126);
+    const pole=a-.077;
+    poles.rod(gold,polar(4.94,pole,1.46),polar(4.94,pole,8.6),.078);
+    for(const h of [1.7,8.31])poles.rod(0xb46a30,polar(4.94,pole,h-.25),polar(4.94,pole,h+.25),.165,.126);
   }
   poles.finish();
   // The circular platform is the obstacle. Moving horses never leave it.
   ride.traverse(o=>o.userData.airborne=true);
+  const rate=.37;
   animations.push(t=>{
-    ride.rotation.y=-.37*t;
+    ride.rotation.y=-rate*t;
     seats.forEach((seat,i)=>{
       seat.position.y=4.27+.82*sin(2.4*t+3*i);
       seat.rotation.x=.087*cos(2.4*t+3*i);
     });
   });
+  // Pick the horse which will pass the ramp at the end of the jump.
+  const mount=new T.Vector3(),radial=new T.Vector3(),side=new T.Vector3();
+  const start=new T.Vector3(),first=new T.Vector3(),target=new T.Vector3(),eye=new T.Vector3();
+  const facing=new T.Quaternion(),facingEnd=new T.Quaternion(),rotation=new T.Euler();
+  const {lerp,smoothstep}=T.MathUtils;
+  let age=0,seat,quiet;
+  const jump=.87;
+  return {
+    ...ramp,position:mount,
+    board(cat,camera,reduced){
+      quiet=reduced;age=0;
+      start.copy(cat.position);mount.copy(start);
+      first.copy(camera.position);facing.copy(camera.quaternion);
+      const phase=-ride.rotation.y+(quiet?0:rate*jump);
+      seat=seats[Math.round(phase*8/tau)%8];
+      cat.root.visible=true;
+    },
+    ride(dt,cat,camera,view){
+      age+=dt;
+      seat.localToWorld(mount.set(0,.593,-.36));
+      radial.set(mount.x-x,0,mount.z-z).normalize();
+      side.set(radial.z,0,-radial.x);
+      const u=quiet?1:T.MathUtils.clamp((age-.13)/(jump-.13),0,1);
+      const t=quiet?1:smoothstep(age,jump-.17,jump+.81);
+      const lift=4*u*(1-u);
+      target.lerpVectors(start,mount,u);
+      target.y+=lift*2.27;
+      cat.root.visible=t<.97;
+      if(cat.root.visible)cat.onHorse(target,Math.atan2(radial.x,radial.z),age,u);
+      // Turn over the shoulder on the tail side of the brass pole.
+      const yaw=Math.atan2(radial.x,radial.z)-view.yaw;
+      const pitch=T.MathUtils.clamp(view.pitch-.19,-1.46,1.46);
+      const arc=PI*t,pull=lerp(4.17,.51,t);
+      eye.copy(target).addScaledVector(radial,cos(arc)*pull+.8*t)
+        .addScaledVector(side,sin(arc)*pull);
+      eye.y+=lerp(2.26,.81,t);
+      camera.position.lerpVectors(first,eye,quiet?1:smoothstep(age,0,.78));
+      camera.up.set(0,1,0);
+      target.y+=.47;
+      camera.lookAt(target);
+      camera.quaternion.slerp(facing,quiet?0:1-smoothstep(age,0,.42));
+      facingEnd.setFromEuler(rotation.set(pitch,yaw+PI,0,'YXZ'));
+      camera.quaternion.slerp(facingEnd,smoothstep(t,.48,1));
+    }
+  };
 }

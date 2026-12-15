@@ -5,7 +5,7 @@ const {PI,cos,sin,sqrt,hypot,abs}=Math,tau=2*PI;
 const unit=x=>Math.max(0,Math.min(1,x));
 function plan(nodes,links,railHeight=3.84){
   const rooms=nodes.map(([x,z,y,r])=>({x,z,y,r,gaps:[],walls:[]}));
-  const fences=[],tiles=[];
+  const fences=[],tiles=[],covered=[];
   function wall(a,b,room){
     if(room)room.walls.push([a,b]);
     fences.push([a,b]);
@@ -29,6 +29,7 @@ function plan(nodes,links,railHeight=3.84){
       const y=A.y+(B.y-A.y)*(t-.059*sin(t*tau)),dx=-sin(angle),dz=cos(angle);
       const p=(s,u=0)=>[x+s*dx,y+u,z+s*dz];
       frames.push({p,x,y,z,angle});
+      if(type)covered.push({x,y,z,w});
       if(k){
         const prev=frames[k-1];
         for(const s of [-w,w])wall(prev.p(s),p(s));
@@ -111,16 +112,29 @@ function plan(nodes,links,railHeight=3.84){
     }
     return false;
   }
-  return {rooms,lines,height,blocked};
+  // Blend into the low chase view on the approaches as well as inside.
+  function tunnel(x,z,y){
+    let weight=0;
+    for(const f of covered){
+      if(Math.abs(y-f.y)>1.6)continue;
+      const d=(x-f.x)**2+(z-f.z)**2;
+      if(d<=(f.w+.35)**2)return 1;
+      weight=Math.max(weight,unit((28-d)/23));
+    }
+    return weight;
+  }
+  return {rooms,lines,height,blocked,tunnel};
 }
 
 export const prismNet=plan([
   [4.87,0,.052,0],[16,0,3.64,3.25],[17,-10.1,3.64,3.47],[34,-9.9,7.9,3.76],
   [51,-8.22,8.85,3.32],[51,9.22,8.85,3.88],[25,.5,9.08,3.91],[10,10.39,7.4,3.82],
-  [27,10,3.64,3.54],[39,2,3.64,3.51],[51,-8.22,.052,0],[10,0,8.01,3.23],[16,11.22,.052,0]
+  [26,10,3.64,3.54],[39,2,3.64,3.51],[51,-8.22,.052,0],[10,0,8.01,3.23],[16,11.22,.052,0],
+  [24.4,0,3.64,3.24],[10,-3.73,8.01,0]
 ],[
-  [0,1,.23],[1,2,0],[2,3,-1.19],[3,4,-1.62],[4,5,-1.89],[5,6,2.33],[6,11,1.43],[11,7,0],
-  [7,8,1.54],[1,12,-.36,0,1.77],[8,9,1.17],[9,3,-.4],[9,10,1.29]
+  [0,1,.23],[1,2,0],[2,3,-1.19,1],[3,4,-1.62],[4,5,-1.89,3],[5,6,2.33,1],[6,11,1.43],[11,7,0],
+  [7,8,1.54],[1,12,-.36,0,1.77],[8,9,1.17,2],[9,3,-.4],[9,10,1.29],
+  [1,13,.23],[13,8,-.31,0,1.73],[11,14,0,0,1.47]
 ],1.26);
 export const playNet=plan([
   [46.35,-11.245,3.16,0],[46.35,11.245,3.16,0],

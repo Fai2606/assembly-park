@@ -1,6 +1,6 @@
 import * as T from '../vendor/three.module.min.js';
-import {hall} from './passage.js?v=36.2';
-import {mobile} from './mobile.js?v=31';
+import {hall} from './passage.js?v=42.5';
+import {mobile} from './mobile.js?v=43.6';
 
 // Both moving leaves share one fixed reflecting plane. Frame just the
 // opening, with the near clip set at the steel, on either approach.

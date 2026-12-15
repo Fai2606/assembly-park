@@ -56,8 +56,9 @@ export function prepareMobile(scene, park) {
     const pixels = renderer.domElement.height * .5 * camera.projectionMatrix.elements[5];
     for (const group of details) {
       const meadow = group.name === 'Dandelion meadow';
-      const cutoff = camera.isPerspectiveCamera ? 6 : meadow ? 4 : group.userData.softRadius ? 3 : 2.4;
-      const distance = camera.isOrthographicCamera || meadow ? 1 : camera.position.distanceTo(group.position);
+      const cutoff = T.MathUtils.lerp(6,meadow ? 4 : group.userData.softRadius ? 3 : 2.4,camera.projectionMatrix.elements[15]);
+      const distance = meadow ? 1 : camera.projectionMatrix.elements[15] -
+        camera.projectionMatrix.elements[11] * camera.position.distanceTo(group.position);
       group.visible = pixels / distance >= cutoff;
     }
   };

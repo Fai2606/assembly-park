@@ -1,7 +1,7 @@
-import {Figure,group,finish,drum,oval,hose,
-  navy,ink,petrol,sea,foam,red,wine,salmon,cream,lemon,nickel,ivory,bronze,light,sides,sin,cos,PI,tau} from './scenics.js?v=38';
-import {sample,dry,coil,axis,radius,landing,end,deck,widthAt} from './passage.js?v=36.2';
-import {dispatch} from './pageant.js?v=36.2';
+import {flush,Figure,group,finish,drum,oval,hose,
+  navy,ink,petrol,sea,foam,red,wine,salmon,cream,lemon,nickel,ivory,bronze,light,sides,sin,cos,PI,tau} from './scenics.js?v=42.5';
+import {sample,dry,coil,axis,radius,landing,end,deck,widthAt} from './passage.js?v=42.5';
+import {dispatch} from './pageant.js?v=42.5';
 
 const enamel=0x306664,asphalt=0x485761,celadon=0x82b8ae;
 function face(f,c,a,b,d,e){f.tri(c,a,b,d);f.tri(c,a,d,e);}
@@ -13,7 +13,7 @@ function section(s){
 // Longitudinal joints meet at the same frame as the physics surface.
 // Narrow inlays replace the asphalt, so the road never shows through them.
 function* roadway(root,approach){
-  const pieces=[[dry,coil,16],[coil,landing,320],[landing,end,36]];
+  const pieces=[[dry,coil,16],[coil,landing,192],[landing,end,36]];
   for(const [from,to,n] of pieces){
     const parent=from===landing?approach:root;
     let f=new Figure(parent),l=new Figure(parent);
@@ -49,21 +49,21 @@ function* roadway(root,approach){
       if(i%16===5){
         const p=(o,h)=>section(s+o)(h,.034);
         for(const dir of sides)for(const side of sides){
-          const u=dir*3.21;
+          const u=dir*w*.475;
           face(f,ivory,p(-.76*dir,u+side*.91),p(-.33*dir,u+side*.91),p(.51*dir,u),p(.08*dir,u));
         }
       }
       if(i%16===8&&from===coil){
         // Set the support columns outside the roadway. Nothing cuts
         // across the lifts or the two straight, tangential approaches.
-        const [x,,z]=a(-9.98);
+        const [x,,z]=a(-11.86);
         if(i<128)drum(f,petrol,x,-58.44,z,.44,56.36);
-        f.rod(navy,a(-9.98,-1.24),a(6,-1.24),.26,.24,8);
-        f.rod(cream,a(-9.98,-4.89),a(5.8,-1.34),.25,.16);
+        f.rod(navy,a(-11.86,-1.24),a(8.6,-1.24),.26,.24,8);
+        f.rod(cream,a(-11.86,-4.89),a(8.4,-1.34),.25,.16);
         f.rod(bronze,a(-5.21,-3.88),a(-5.21,-1.22),.112);
         f.rod(red,a(-6.24,-1.42),a(5.32,-1.42),.105);
       }
-      if((i+1)%80===0||i+1===n){
+      if((i+1)%24===0||i+1===n){
         finish(f,l);yield;
         f=new Figure(parent);l=new Figure(parent);
       }
@@ -130,12 +130,14 @@ function* shell(parent,jobs){
       const pipe=[elbow(u,-58,-u),elbow(u,-13,-u),elbow(u-1,-7,-u+2),elbow(u-8,-6.6+k*1.8,-u+8),elbow(4,-6.6+k*1.8,-4)];
       hose(f,[[red,cream],[foam,ivory],[bronze]][k],.84-k*.13,pipe,52);
     }
+    if(i%2)flush(f,l);
+    yield;
   }
   // Suspended maintenance walks beneath the blowers. In plan these are
   // crescent balconies, leaving the outside lane clear all the way down.
   for(const [x,y,z,a] of [[0,-30.18,-35.41,0],[35.4,-47.1,0,-PI/2],[-11,-30.9,35.41,PI],[11,-46.67,35.41,PI]]){
     const walk=group(parent,x,y,z,a),m=new Figure(walk);
-    const p=(j,h,scale=1)=>[9.4*scale*cos(j*PI/32),h,5.18*scale*sin(j*PI/32)-.75];
+    const p=(j,h,scale=1)=>[9.4*scale*cos(j*PI/32),h,3.54*scale*sin(j*PI/32)-.75];
     for(let i=0;i<32;i++){
       face(m,petrol,p(i,0),p(i+1,0),p(i+1,0,.44),p(i,0,.44));
       face(m,wine,p(i,0),p(i+1,0),p(i+1,-.46),p(i,-.46));
@@ -151,6 +153,7 @@ function* shell(parent,jobs){
   for(const [x,y,z,a,r,c] of [[0,-23,-35.4,0,6.2,red],[35.4,-40,0,-PI/2,5.9,sea],
     [-11,-23,35.4,PI,6.72,red],[11,-40,35.4,PI,5.41,wine],[-35.4,-31,1,PI/2,7.16,red]]){
     fans.push(turbine(parent,x,y,z,a,r,c));
+    if(fans.length%2===0)yield;
   }
   jobs.push(t=>fans.forEach((w,i)=>w.rotation.z=(i%2?-1:1)*t*(.34+.12*i)));
   yield;
@@ -198,7 +201,7 @@ function* engine(parent,jobs){
     }
     oval(m,i%2?salmon:foam,0,.08,0,1.31,1.35,1.31);
     drum(m,red,0,-.18,0,1.35,.51);drum(m,ivory,0,-.08,0,1.36,.073);
-    r.finish();finish(m,glow);lifts.push(lift);
+    r.finish();finish(m,glow);lifts.push(lift);yield;
   }
   jobs.push(t=>lifts.forEach((g,i)=>g.position.y=-24.57+3.31*sin(t*1.21+i*1.57)));
   // Pipe and parcel tracks occupy separate annuli inside the road.
@@ -217,7 +220,7 @@ function* engine(parent,jobs){
     route.push([13.96*sin(a),-6-i*.746,-13.96*cos(a)]);
   }
   route.push([3,-55,-13.56],[4.6,-56.2,-12.23],[4,-56.3,-11],[1,-55.6,-11.4],[0,-52,-11.15],[0,-8,-11.15],[-.34,-5.6,-11.61],[-2,-4.6,-12.37],[-2.64,-5.13,-13.71]);
-  jobs.push(dispatch(parent,route,284,32,39));
+  jobs.push(yield* dispatch(parent,route,284,32,39));
   yield;
 }
 
@@ -226,5 +229,8 @@ export function* exchange(root,jobs,approach=root){
   shaft.name='Pneumatic exchange';
   yield* roadway(root,approach);
   yield* shell(shaft,jobs);
-  yield* engine(shaft,jobs);
+  // Leave room for the wider inside lane and its chase camera.
+  const machine=group(shaft);
+  machine.scale.set(.763,1,.763);
+  yield* engine(machine,jobs);
 }

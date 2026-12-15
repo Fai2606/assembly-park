@@ -1,11 +1,12 @@
+import { address } from './directory.js?v=42.5';
 import * as T from '../vendor/three.module.min.js';
-import { Figure,makeCast } from './menagerie.js?v=38';
+import { Figure,makeCast } from './menagerie.js?v=43.6';
 import { floorShade } from './midway.js?v=32.10';
 import { visitGroup } from './rooms.js?v=38';
-import { garland } from './nightlights.js?v=32.9';
-import { lawn } from './land.js?v=31';
-import { balcony,balustrade } from './cabaret.js?v=38';
-import { hatShop, hatRoom, nearCarousel, danceParty, danceRoom, onDancer } from './clubhouse.js?v=38';
+import { garland } from './nightlights.js?v=43.6';
+import { lawn } from './land.js?v=43.6';
+import { balcony,balustrade } from './cabaret.js?v=42.5';
+import { hatShop, hatRoom, nearCarousel, danceParty, danceRoom, onDancer } from './clubhouse.js?v=43.6';
 
 const {PI,sin,cos,abs}=Math, tau=2*PI;
 const navy=0x193956,teal=0x21777e,blue=0x497db0,cream=0xfff3d6,red=0xd23541,
@@ -26,7 +27,7 @@ function node(parent,x=0,y=0,z=0){
 function pane(g,x,y,z,w,h,fixed=false){
   const sheet=new T.Mesh(plane,glass);
   sheet.position.set(x,y,z);sheet.scale.set(w,h,1);
-  sheet.userData.solidGlass=fixed;
+  sheet.userData.solidGlass=fixed;sheet.userData.streetGlass=true;
   g.add(sheet);
 }
 function sign(parent,text,y,z,w,h){
@@ -216,7 +217,7 @@ function waitingBay(f,s,half,bottom,front,h,colors){
     f.box(bronze,x*s,h-.264,front-1.94,.033,.052,3.58);
     f.box(brass,x*s,h-.268,front-1.94,.012,.058,3.58);
   }
-  for(let j=0;j<4;j++)f.box(bronze,s*half/2,h-.269,front-.45-j*.928,half,.064,.036);
+  for(let j=0;j<4;j++)f.box(bronze,s*half/2,h-.269,front-.45-j*.928,half-.14,.064,.036);
 }
 
 // All three lifts open towards +Z on the street and -Z upstairs.
@@ -224,10 +225,10 @@ function lobby(g,dynamic,label,front,w,h){
   const f=new Figure(g),bays=new Figure(g),colors=liveries[label],{trim,panel}=colors;
   const bottom=lawn-g.position.y+.085;
   const paving=new Figure(g);
-  paving.box(0x396c5c,0,bottom-.06,0,w,.12,front*2+.12);
+  paving.box(0x396c5c,0,bottom-.06,0,w-.4,.12,front*2-.2);
   // Alternating circular arcs form the green cusps between rose tiles.
   const cols=2*Math.ceil(w/2.96),rows=Math.ceil(front*2/1.48);
-  const at=(i,j)=>[(i/cols-.5)*w,bottom+.007,(2*j/rows-1)*front];
+  const at=(i,j)=>[(i/cols-.5)*(w-.4),bottom+.007,(2*j/rows-1)*(front-.1)];
   for(let i=0;i<cols;i++)for(let j=0;j<rows;j++){
     const tint=(i+j)%2?0xe9ae91:0xe6bc9b;
     for(let k=0;k<10;k++){
@@ -249,17 +250,27 @@ function lobby(g,dynamic,label,front,w,h){
   if(half>4.8)shadows.push([seat,front-2.82,.83,.79]);
   if(half>6)shadows.push([1-half,front-1.13,.646,.624],[half-.95,front-1.72,.65,.62]);
   floorShade(g,bottom+.025,shadows);
-  f.box(steel,0,h/2,-front,w,h,.2);
+  // Rebate the glass into the sill and lintel. Each tower has a different
+  // head height. The sliding track covers the gap over the shorter doors.
+  const sill=.625,head=h-.47,rail=bottom+2.56;
+  f.box(steel,0,(head+rail)/2,front-.081,2.835,head-rail+.038,.35);
+  // The side skins run uninterrupted, with rear wall and plinth inset.
+  // Their end caps used to occupy the exact same planes at the corners.
+  f.box(steel,0,h/2,-front,w-.4,h,.2);
   for(const s of [-1,1]){
-    f.box(panel,s*(w/2-.1),h/2,0,.2,h,front*2);
+    f.box(panel,s*(w/2-.1),h/2,.01,.2,h,front*2+.22);
+    // Continuous corner mouldings join the front and rear frames.
+    f.box(pale,s*(half+.015),h/2,-front,.172,h,.276);
+    f.box(steel,s*(half+.011),.122,0,.042,.244,2*front-.21);
     waitingBay(bays,s,w/2,bottom,front,h,colors);
-    const bay=w*.5-1.4;
+    const bay=half-1.6;
     f.box(steel,s*(1.4+bay/2),.32,front,bay,.64,.24);
     f.box(cream,s*(1.4+bay/2),.62,front,bay,.1,.32);
-    pane(g,s*(1.4+bay/2),1.67,front,bay,2.15,true);
+    pane(g,s*(1.4+bay/2),(head+sill)/2,front,bay,head-sill,true);
+    f.box(pale,s*(half-.086),h/2,front+.03,.34,h,.256);
     const n=w>12?4:2;
-    for(let j=0;j<=n;j++)f.box(pale,s*(1.4+bay*j/n),1.44,front,.13,2.88,.25);
-    f.box(gold,s*1.405,1.42,front+.145,.05,2.66,.058);
+    for(let j=0;j<=n;j++)f.box(pale,s*(1.4+bay*j/n),head/2,front,.13,head,.25);
+    f.box(gold,s*1.405,rail/2,front+.145,.05,rail,.058);
     // Fluted bronze jambs with three tiers of folded opal glass.
     const x=s*2.416,bayZ=front-3.48;
     f.block(0xede3c8,x,h*.5,bayZ-.2,.852,h,.46,.144);
@@ -285,7 +296,7 @@ function lobby(g,dynamic,label,front,w,h){
     bays.rod(bronze,[x,1.67,bayZ+.134],[x,1.86,bayZ+.134],.044,.156,10);
     if(s>0)planter(bays,2.425,bottom,front-2.55,trim);
   }
-  f.box(steel,0,h-.25,front,w,.5,.32);
+  f.box(steel,0,h-.25,front,w-.4,.5,.32);
   f.block(trim,0,3.04,front+.19,4.53,.68,.65,.19);
   f.box(china,0,2.75,front+.506,4.27,.073,.065);
   sign(g,label.toUpperCase(),3.06,front+.52,3.55,.435);
@@ -561,6 +572,7 @@ export function towerLift(g,dynamic,animations,stop){
   const front=workshop?8.78:party?6.62:5.21,w=workshop?17.58:party?9.17:10.3;
   const y=workshop?44.44:party?15.32:29+2.7*1.4,height=workshop?50.35-y:party?6.6:2.47*1.4;
   const center=front-5.21,lo=lawn+.085-g.position.y,r=6.96;
+  address(g,workshop?38:party?39:40,label,true,w,2*front,{side:-1.405,high:2.32});
   const entrance=lobby(g,dynamic,label,front,w,workshop?3.53:3.77);
   const cap=new Figure(g);
   const h=workshop?3.43:3.77;
@@ -586,7 +598,7 @@ export function towerLift(g,dynamic,animations,stop){
   const room=party?danceRoom:hatRoom;
   const x=g.position.x+center*u,z=g.position.z+center*v;
   const lift={x,z,angle,workshop,party,label,stop,lower:lawn+.085,upper:g.position.y+y,spin:0,ride:null,
-    room:workshop?'hatshop':party?'party':'panorama',landing:workshop?-3.76:party?-3.83:-5.56,
+    room:workshop?'hatshop':party?'party':'panorama',landing:workshop?-3.76:party?-4.23:-5.56,
     dance:party?danceRoom.center-center:null,revolving:!!drum,
     approach:{x:x+8.23*u,z:z+8.23*v,size:3.44},
     side:p=>(p.x-x)*v-(p.z-z)*u,depth:p=>(p.x-x)*u+(p.z-z)*v,
@@ -603,6 +615,12 @@ export function towerLift(g,dynamic,animations,stop){
     },
     roomWall(px,py,pz){
       const side=abs((px-x)*v-(pz-z)*u),z0=(px-x)*u+(pz-z)*v+center;
+      if(party){
+        // The vinyl, its brass hub and the curved canopy sit INSIDE the shell.
+        const z=z0-room.center,h=py-this.upper;
+        if(z< -6.39||side>8.804||z< -2&&z> -4.39&&side>4.19&&side<6.34&&h<5.19||
+           h>1.39+Math.sqrt(Math.max(0,8.93**2-side**2)))return true;
+      }
       return side>room.radius-.39||z0<.42-room.back||z0>room.front-.42||
         py>this.upper+(party?1.37+Math.sqrt(Math.max(0,(room.radius-.26)**2-side**2)):hatRoom.height-.38)||
         (workshop&&(z0<hatRoom.line-1.72||py<this.upper+4.98&&nearCarousel(side,z0,.25)))||
@@ -623,7 +641,7 @@ export function towerLift(g,dynamic,animations,stop){
       if(shop&&complete){shop.visible=true;work(0);}
     }
   };
-  animations.push((time,dt,visitor,distance,passenger,cat)=>{
+  animations.push((time,dt,visitor,distance,passenger,cat,guest=cat)=>{
     lift.spin=drum?tau*dt/60:0;
     if(drum)drum.rotation.y+=lift.spin;
     const reach=party?21:18;
@@ -631,10 +649,12 @@ export function towerLift(g,dynamic,animations,stop){
     const d=near?lift.depth(cat):Infinity,side=near?abs(lift.side(cat)):Infinity;
     const above=near&&cat.y>lift.upper-.42&&cat.y<lift.upper+height,ground=near&&cat.y<lift.lower+3.4;
     const ride=near&&lift.ride;
-    entrance(ground&&abs(d-5.21)<3.13&&side<2.88,dt);
+    // A walking bird can visit reception. Only the cat calls the lift.
+    entrance(guest&&abs(guest.y-lift.lower)<3.4&&abs(lift.depth(guest)-5.21)<4.97&&abs(lift.side(guest))<2.88,dt);
     const ready=side<1.96&&(!ride||ride.t<.47||ride.leaving);
     moveCar(ride?cat.y-g.position.y:above?y:lo,ride,
       ready&&ground&&d>-.25&&d<4.44,ready&&above&&d<.25&&d>-4.44,dt);
+    lift.blackout=0;
     if(!ride&&!above){
       if(shop)shop.visible=false;
       contents.release();
@@ -644,7 +664,7 @@ export function towerLift(g,dynamic,animations,stop){
     if(drum)work?.update(time,dt);
     else{
       shop.visible=!!work&&cat.y>lift.upper-5;
-      if(shop.visible)work(time,lift.side(cat),d-lift.dance);
+      if(shop.visible)lift.blackout=work(time,lift.side(cat),d-lift.dance)||0;
     }
   });
   return lift;

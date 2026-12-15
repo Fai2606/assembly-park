@@ -1,15 +1,15 @@
-import {pneumaticPost} from './pneumatic.js?v=38';
-import {dispatch} from './pageant.js?v=36.2';
+import {pneumaticPost} from './pneumatic.js?v=43.6';
+import {dispatch} from './pageant.js?v=42.5';
 import * as T from '../vendor/three.module.min.js';
-import {hall,wayfinding} from './passage.js?v=36.2';
-import {levels,storey,flight,flightAngle,ports,bridges,edge,width,span,roof,ceiling,crown,mailZ} from './decks.js?v=38';
+import {hall,wayfinding} from './passage.js?v=42.5';
+import {levels,storey,flight,flightAngle,ports,bridges,edge,width,span,roof,ceiling,crown,mailZ} from './decks.js?v=43.6';
 import {Figure,parasol,group,finish,hose,drum,oval,sign,panel,rail,checks,floorShade,
-  navy,ink,petrol,sea,foam,red,wine,cream,lemon,nickel,ivory,bronze,light,sides,sin,cos,PI,tau} from './scenics.js?v=38';
-import {wash,briefing,canteen,arcade} from './quarters.js?v=38';
-import {springPark,prism} from './dreams.js?v=38';
-import {vortex} from './vortex.js?v=38';
-import {nightOrbit} from './biosphere.js?v=38';
-import {botanicalGarden} from './botanical.js?v=38';
+  navy,ink,petrol,sea,foam,red,wine,cream,lemon,nickel,ivory,bronze,light,sides,sin,cos,PI,tau} from './scenics.js?v=42.5';
+import {wash,briefing,canteen,arcade} from './quarters.js?v=43.6';
+import {springPark,prism} from './dreams.js?v=43.6';
+import {vortex} from './vortex.js?v=42.5';
+import {nightOrbit} from './biosphere.js?v=43.6';
+import {botanicalGarden} from './botanical.js?v=42.5';
 
 const directory=[
   ['01   /   RINSE PARADE','01   /   BRIEFING'],
@@ -66,7 +66,7 @@ function architecture(parent,level,side){
   if(level){
     // Allow a continuous path between lift ends, balcony and crossing.
     const holes=[[ports[0]-1.5,ports[0]+1.5],[bridges[level]-2,bridges[level]+2]];
-    if(side<0)holes.push([mailZ-1.74,mailZ+1.74]);
+    holes.push([mailZ-1.74,mailZ+1.74]);
     if(level<levels-1)holes.push([ports[1]-1.5,ports[1]+1.5]);
     holes.sort((a,b)=>a[0]-b[0]);
     let prev=-16;
@@ -109,7 +109,7 @@ function architecture(parent,level,side){
   }
   return deck;
 }
-function escalator(room,side){
+function* escalator(room,side){
   const f=new Figure(room),l=new Figure(room);
   const x=12*side,accent=side>0?sea:red;
   // Stacked flights wrap a continuous counterweight shaft.
@@ -133,10 +133,11 @@ function escalator(room,side){
     }
     drum(works,accent,0,y+5.46,0,2.1,.65,2.48);
     drum(works,bronze,0,y+6.13,0,2.49,.28);
+    if(j%2)yield;
   }
   drum(works,bronze,0,52.72,0,.32,.624);
   parasol(f,x,53.8,4,3.64,2.52);
-  finish(works,lit);
+  finish(works,lit);yield;
   floorShade(room,.033,[[x,4,6.5,6.5,.42]]);
   const count=64,matrix=new T.Matrix4(),model=new T.Group(),step=new Figure(model);
   step.box(0x223742,0,-.17,0,2.54,.33,.82);
@@ -168,6 +169,7 @@ function escalator(room,side){
       const [u,y,v]=point(t,5.5,0);
       f.box(navy,u+.03*side,y-.18,v,.35,.33,2.54);
     }
+    yield;
   }
   finish(f,l);
   // The stairs share the rider's clock. An unoccupied tread stays parked
@@ -196,7 +198,7 @@ function escalator(room,side){
   };
 }
 
-function atrium(room){
+function* atrium(room){
   const f=new Figure(room),l=new Figure(room);
   for(let j=1;j<levels;j++){
     const y=j*storey,z=bridges[j];
@@ -228,8 +230,10 @@ function atrium(room){
         f.rod(petrol,[x,h(x)-.32,z+v*1.6],[s*17,y-2.48,z+v*1.6],.18);
       }
     }
+    yield;
   }
   const clock=group(room,0,23.16,-24.8);
+  clock.scale.setScalar(.82);
   const dial=new Figure(clock);
   for(const [r,z,c] of [[4.73,0,wine],[4.33,.49,lemon],[4.18,.65,navy],[3.96,.77,cream]])
     dial.rod(c,[0,0,z-.31],[0,0,z],r,r,52);
@@ -246,7 +250,7 @@ function atrium(room){
   for(const s of sides){
     for(const [j,c] of [wine,cream,sea,lemon].entries()){
       const y=21.93+j*.69;
-      f.box(c,10*s,y,-25.65,12.1,.48,.34);
+      f.box(c,9.78*s,y,-25.65,12.54,.48,.34);
       f.rod(c,[s*15.99,y,-25.65],[s*21.6,y,-20.05],.24);
     }
     sign(room,s<0?'WEST   /   WATER':'EAST   /   AIR',s*10.36,25.8,-25.45,9.3,1.35);
@@ -295,22 +299,23 @@ function atrium(room){
 }
 
 export function* concourse(room,warm){
-  const jobs=[atrium(room),vortex(room,3*storey,bridges[3])],wings=[];
-  pneumaticPost(room);yield;
+  const jobs=[yield* atrium(room)],wings=[];yield;
+  jobs.push(yield* vortex(room,3*storey,bridges[3]));yield;
+  const shutter=yield* pneumaticPost(room);yield;
   // Move the parcel circuit to the parking side, clear of the passenger line.
-  jobs.push(dispatch(room,[
+  jobs.push(yield* dispatch(room,[
     [-13,17,-14],[-14,23,-13],[-12,28,-15],[-6,28,-18],
     [0,27,-19],[6,28,-18],[12,28,-15],[14,22,-13],[13,17,-14],
     [7,15,-16],[0,16,-16],[-7,15,-16]].map(([x,y,z])=>[x,y*storey/9.6,4-z]),176,12,28));
   yield;
-  for(const side of sides){jobs.push(escalator(room,side));yield;}
+  for(const side of sides){jobs.push(yield* escalator(room,side));yield;}
   const plans=[[wash,briefing],[canteen,arcade],[botanicalGarden,springPark],[prism,nightOrbit]];
   for(let l=0;l<levels;l++){
     for(const side of sides){
       const deck=architecture(room,l,side);
       yield;
       const build=plans[l][Number(side>0)];
-      const run=build===botanicalGarden?yield* build(deck):build(deck,side);
+      const run=yield* build(deck);
       // Fixed limits include the balcony lip and the full range of moving props.
       const length=span(l,side),mid=hall.z-side*(edge+length/2);
       const bounds=new T.Box3(
@@ -322,6 +327,7 @@ export function* concourse(room,warm){
   }
   return (time,view,bear,frustum)=>{
     const x=hall.z-view.position.z,y=view.position.y-hall.y;
+    shutter(bear?.userData.outletOpen||0);
     for(const job of jobs)job(time,bear?.userData.ride);
     for(const {deck,side,l,run,bounds} of wings){
       // Only a solid slab between the lens and its own wing can hide a

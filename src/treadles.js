@@ -1,4 +1,4 @@
-import {Figure,group,finish,drum,oval,ribbon,coin,light,cream,navy,bronze,red,PI,sin,cos,tau} from './scenics.js?v=38';
+import {Figure,group,finish,drum,oval,ribbon,coin,light,cream,navy,bronze,red,PI,sin,cos,tau} from './scenics.js?v=42.5';
 
 // Cast-brass foot switch with the menu item or attraction inlaid in enamel.
 // The face stays legible from the opposite side of the island.

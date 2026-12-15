@@ -27,9 +27,10 @@ export function garland(parent,points,color,size,rate=0,nightOnly=true){
       void main(){
         vec4 mv=modelViewMatrix*vec4(position,1.);
         float scale=length(modelViewMatrix[0].xyz);
-        float pixels=size*scale*.5*height*projectionMatrix[1][1]/(isOrthographic?1.:max(.01,-mv.z));
-        float peak=rate==0.?0.:pow(.5+.5*cos(phase-sweep*rate),6.);
         gl_Position=projectionMatrix*mv;
+        // Clip W includes the changing perspective divide during the toy zoom.
+        float pixels=size*scale*.5*height*projectionMatrix[1][1]/max(.01,gl_Position.w);
+        float peak=rate==0.?0.:pow(.5+.5*cos(phase-sweep*rate),6.);
         gl_PointSize=clamp(pixels*(1.+.35*peak),3.4,69.);
         hue=sqrt(tint);
         brightness=power*${!nightOnly&&rate!==0?'(.17+peak*1.86)':'(.79+peak*.86)'}*smoothstep(.45,2.8,pixels);

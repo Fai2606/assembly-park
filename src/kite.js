@@ -1,8 +1,8 @@
 import * as T from '../vendor/three.module.min.js';
-import { Figure } from './menagerie.js?v=38';
-import { garland } from './nightlights.js?v=32.9';
+import { Figure } from './menagerie.js?v=43.6';
+import { garland } from './nightlights.js?v=43.6';
 import { treeSpiral } from './track.js?v=13';
-import { lawn,outsideDeck } from './land.js?v=31';
+import { lawn,outsideDeck } from './land.js?v=43.6';
 
 const {sin,cos,PI}=Math;
 const {lerp,smoothstep,smootherstep}=T.MathUtils;
@@ -10,8 +10,8 @@ const red=0xd31e3b,blue=0x174077,cream=0xfff8df,gold=0xffcb47,ink=0x142440;
 const {x:cx,z:cz}=treeSpiral;
 const quad=(f,c,a,b,d,e)=>{f.tri(c,a,b,d);f.tri(c,a,d,e);};
 function star(f,c,x,y,z,r){
-  const at=i=>[x+r*sin(i*PI/5)*(i%2?.45:1),y+r*cos(i*PI/5)*(i%2?.45:1),z];
-  for(let i=0;i<10;i++)f.tri(c,[x,y,z],at(i),at(i+1));
+  const at=i=>[x+r*sin(i*PI/4)*(i%2?.32:.82),y+r*cos(i*PI/4)*(i%2?.32:1),z];
+  for(let i=0;i<8;i++)f.tri(c,[x,y,z],at(i),at(i+1));
 }
 const axisZ=-2.08,upperY=29.4,exitTilt=Math.atan2(22,43.5);
 const trunkRadius=y=>8.2-.063*y;

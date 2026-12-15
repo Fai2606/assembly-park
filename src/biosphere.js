@@ -1,18 +1,66 @@
 import * as T from '../vendor/three.module.min.js';
-import {ceiling} from './decks.js?v=38';
-import {Figure,group,finish,drum,oval,ribbon,performer,
-  foam,salmon,cream,lemon,nickel,ivory,bronze,sides,sin,cos,PI,tau} from './scenics.js?v=38';
+import {ceiling} from './decks.js?v=43.6';
+import {Figure,group,finish,drum,ribbon,performer,
+  foam,cream,nickel,ivory,sides,sin,cos,PI,tau} from './scenics.js?v=42.5';
 
+// Self-lit porcelain with a soft edge. Each group of drifting orbs shares
+// one instanced surface and one camera-facing halo, with no point lights.
+function lanterns(parent,count){
+  const ink=halo=>new T.ShaderMaterial({
+    transparent:halo,depthWrite:!halo,blending:halo?T.AdditiveBlending:T.NormalBlending,
+    vertexShader:`
+      varying vec3 tint;
+      varying vec3 n;
+      void main(){
+        tint=instanceColor;
+        n=normalMatrix*normal;
+        vec4 eye=modelViewMatrix*instanceMatrix*vec4(0.,0.,0.,1.);
+        #ifdef HALO
+          n=position;
+          eye.xy+=position.xy*length(instanceMatrix[0].xyz)*2.05;
+        #else
+          eye=modelViewMatrix*instanceMatrix*vec4(position,1.);
+        #endif
+        gl_Position=projectionMatrix*eye;
+      }`,
+    fragmentShader:`
+      varying vec3 tint;
+      varying vec3 n;
+      void main(){
+        #ifdef HALO
+          float a=1.-smoothstep(.35,1.,length(n.xy));
+          gl_FragColor=vec4(tint,.38*a*a);
+        #else
+          vec3 v=normalize(n);
+          float glow=pow(1.-max(0.,v.z),2.);
+          float lit=clamp(.55+dot(v,vec3(-.25,.44,.23)),0.,1.);
+          vec3 colour=tint*(.69+.69*lit)+vec3(.18*glow+.068*lit*lit);
+          gl_FragColor=vec4(colour,1.);
+        #endif
+        #include <colorspace_fragment>
+      }`,
+    defines:halo?{HALO:1}:{}
+  });
+  const dense=count===1;
+  const balls=new T.InstancedMesh(new T.SphereGeometry(1,dense?44:18,dense?28:12),ink(false),count);
+  const halos=new T.InstancedMesh(new T.PlaneGeometry(2,2),ink(true),count);
+  balls.setColorAt(0,new T.Color(0xffffff));
+  halos.instanceColor=balls.instanceColor;halos.instanceMatrix=balls.instanceMatrix;
+  balls.frustumCulled=halos.frustumCulled=false;
+  balls.instanceMatrix.setUsage(T.DynamicDrawUsage);
+  parent.add(balls,halos);
+  return balls;
+}
+function orb(g,x,y,z,r,c){
+  const ball=lanterns(g,1);
+  ball.setColorAt(0,new T.Color(c));
+  ball.setMatrixAt(0,new T.Matrix4().makeScale(r,r,r).setPosition(x,y,z));
+}
 function globe(parent,x,y,z,r,c,tint,tilt){
   const g=group(parent,x,y,z),f=new Figure(g);g.rotation.order='YXZ';g.rotation.z=tilt;
-  oval(f,c,0,0,0,r,r,r,30,17);
-  for(let j=0;j<3;j++){
-    const a=.13+j*.19,b=a+.09;
-    drum(f,tint,0,a*r,0,Math.sqrt(1-a*a)*r+.016,(b-a)*r,Math.sqrt(1-b*b)*r+.016,32);
-  }
-  ribbon(f,[tint,tint,tint,tint,tint,tint,bronze,cream],0,0,0,1.31*r,.34*r,96);
-  for(let i=0;i<5;i++)oval(f,i%2?cream:salmon,...[1.5*r*cos(i*tau/5),0,1.5*r*sin(i*tau/5)],r*.069);
-  ribbon(f,[cream],0,.003,0,1.69*r,.049*r,56);f.finish();
+  orb(g,0,0,0,r,c);
+  ribbon(f,[tint],0,0,0,1.25*r,.34*r,108);
+  f.finish();
   return g;
 }
 const centre=30;
@@ -22,9 +70,7 @@ const centre=30;
 // hits, then reflect them off the walls and the central planet.
 export function driftField(parent,rand){
   const swatches=[0xdd9282,0xe9d6b0,0x82b8aa,0xb76a57,0x5b8d8c,0xcfa464];
-  const count=54,mesh=new T.InstancedMesh(new T.SphereGeometry(1,18,12),
-    new T.MeshPhongMaterial({shininess:33,specular:0x625a48}),count);
-  mesh.frustumCulled=false;mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);parent.add(mesh);
+  const count=54,mesh=lanterns(parent,count);
   const M=new T.Matrix4(),S=new T.Vector3(),Q=new T.Quaternion(),D=new T.Vector3(),aim=new T.Vector3();
   const paw=new T.Vector3(),velocity=new T.Vector3(),last=new T.Vector3();
   const bodies=Array.from({length:count},(_,i)=>{
@@ -77,7 +123,7 @@ export function driftField(parent,rand){
     mesh.instanceMatrix.needsUpdate=true;
   };
 }
-export function nightOrbit(parent){
+export function* nightOrbit(parent){
   const f=new Figure(parent),l=new Figure(parent);
   let seed=317;
   const rand=()=>((seed=(seed*16807)%2147483647)/2147483647);
@@ -88,30 +134,23 @@ export function nightOrbit(parent){
     const point=(u,v)=>j<1000?[x+u,y+v,j%2?-15.84:15.84]:j<1370?[55.76,y+v,z+u]:[x+u,j%2?ceiling-.12:.026,z+v];
     l.tri(c,point(-r,0),point(0,r*1.32),point(r,0));l.tri(c,point(-r,0),point(0,-r*1.32),point(r,0));
   }
-  const drift=driftField(parent,rand);
+  yield;const drift=driftField(parent,rand);yield;
   const planet=globe(parent,centre,6.24,0,3.49,0x76a49a,0xd8ad83,.39);
   const sun=globe(parent,31,5.21,-10,1.37,0xc17869,0xd7bea1,-.69);
-  // An inclined brass armillary ring, with a clockwork moon running on it.
-  const orbit=group(parent,centre,6.24,0),hoop=new Figure(orbit);orbit.rotation.order='YXZ';orbit.rotation.x=.93;
-  ribbon(hoop,[bronze],0,0,0,5.59,.155,96);
-  for(let j=0;j<72;j++){
-    const a=j*PI/36;
-    oval(hoop,j%6?cream:lemon,5.67*sin(a),0,5.67*cos(a),j%6?.042:.112);
-  }
-  hoop.finish();
-  const moon=group(orbit),stone=new Figure(moon);
-  oval(stone,ivory,0,0,0,.43);stone.finish();
+  const orbit=group(parent,centre,6.24,0),moon=group(orbit);
+  orbit.rotation.order='YXZ';orbit.rotation.x=.93;
+  orb(moon,0,0,0,.43,ivory);
   const passengers=['pig','satellite','sheep'].map((kind,i)=>{
     const satellite=group(parent);
     if(i===1){
       const m=new Figure(satellite);
-      oval(m,0xc4a66b,0,0,0,.53);
+      orb(satellite,0,0,0,.53,0xc4a66b);
       for(const s of sides){
         m.box(0x43636c,s*1.27,0,0,1.54,.056,.87);
         for(let j=0;j<6;j++)m.box(nickel,s*(.56+.282*j),0,0,.031,.083,.83);
       }
       drum(m,nickel,0,.34,0,.034,.59);
-      oval(m,cream,0,.93,0,.108);m.finish();
+      orb(satellite,0,.93,0,.108,cream);m.finish();
     }else{
       const {body}=performer(satellite,kind,2.02+i*.19,i+1);
       body.position.y=-1.04;body.rotation.y=PI/2;

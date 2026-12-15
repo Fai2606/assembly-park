@@ -1,15 +1,14 @@
 // All plans use the view at the end of the drive. X points to starboard,
 // Z back to the road. The same spiral is sampled for steps and passengers.
-import {prismHeight,prismSolid,playHeight,playSolid,upper} from './routes.js?v=36.2';
-import {hall,rounded,touchesPost,touchesDirectory} from './passage.js?v=36.2';
+import {prismHeight,prismSolid,playHeight,playSolid,upper} from './routes.js?v=43.6';
+import {hall,rounded,touchesPost,touchesDirectory} from './passage.js?v=42.5';
 const {sin,cos,PI,abs,hypot}=Math;
 export const storey=14.4, edge=17, length=35, width=16, bridges=[0,14,-9,13],levels=bridges.length;
 export const ceiling=storey-.602, roof=storey*levels-.5;
-// West balcony intakes and the single lobby outlet, in hall coordinates.
+// Paired balcony intakes and the single lobby outlet, in hall coordinates.
 export const mailZ=-13.68,mailX=-5.13,outlet=-14.35;
 export function atTube(x,z,l){
-  return l?Math.abs(z-mailZ)<1.14&&x>=-edge-3.1&&x<=-edge+.1:
-    Math.abs(x-mailX)<1.17&&z>=outlet&&z<outlet+2.32;
+  return l>0&&abs(z-mailZ)<1.14&&abs(x)<=edge+3.1&&abs(x)>=edge-.1;
 }
 export const span=(level,side)=>level===2&&side>0?90:level===3?(side>0?56:58):length;
 // Ease the helix into a straight, level comb plate. Offset the balustrades
@@ -63,6 +62,11 @@ export const menu=['BURGER','SUNDAE','CITRUS'].map((name,i)=>{
   return {name,angle,x:19+9.12*sin(angle),z:-8+9.12*cos(angle),
     caseX:5.78*sin(side),caseZ:5.78*cos(side)};
 });
+export const midwayKeys=[10.32,17.5,24.68],midwayZ=7.531;
+export function midwayKey(x,z,h){
+  if(h>=.373||Math.abs(z-midwayZ)>=1.156)return -1;
+  return midwayKeys.findIndex(k=>hypot(x-k,z-midwayZ)<1.156);
+}
 export const pads=[
   [11,7.7,4.33,.63,10.2],[20,6.6,4.51,1.08,12.2],[28,9,3.33,1.42,13.3],
   [11,-6.8,4.68,1.02,11.5],[21,-6,5.06,1.37,13.1],[29.6,-9.2,3.64,.65,10.5],
@@ -112,7 +116,7 @@ export function surface(u,v,l,foot=0){
   if(l===1&&u<0&&menu.some(o=>hypot(o.x-x,o.z-v)<1.16))return .164;
   if(l===1&&u<0&&x>8.5&&x<31.5&&abs(v-8.4)<6.5)return .086;
   if(l===3&&u<0)return prismHeight(x,v,foot);
-  if(l===2&&u>0&&x>=33)return playHeight(x,v,foot);
+  if(l===2&&u>0&&x>=32)return playHeight(x,v,foot);
   if(l===2&&u>0)for(const [cx,cz,r,h] of pads){
     const t=hypot(x-cx,v-cz)/r;if(t<1)return .05+h*swell(t);
   }
@@ -150,16 +154,16 @@ export const furniture=[
     [[34.31,0,.55,10.66,7.64],[17.5,-2.174,10.881,7.302,1.528],[30.47,8.056,-2.874,0,3.48],[8,10,-1.5,0,2],[17,-14.21,3.84,.827,3.1]]
   ],[
     gardenBounds,
-    [[11,7.7,-.97,0,5.42],[20,6.6,-1.11,0,6.71],[28,9,-1,0,6.35],
+    [
       [6.4,0,-.71,0,4.98],[16.08,0,-.71,0,5.14],[24.13,0,-.71,0,4.98],
-      [20,14.31,13.83,.93,3.22],[20,-14.46,13.83,.84,3.26],[36,-5.07,.25,2.09,1.2],[36,5.07,.25,2.09,1.2],
+      [20,14.31,13.83,.93,3.22],[20,-14.46,13.83,.84,3.26],
       ...[-1,1].flatMap(s=>[
         [47.83,4.95*s,.29,2.11,1.2],[47.96,5.14*s,-1.37,0,9.53],
         [43.34,14.35*s,3,.53,7],
         ...[40.74,45.92].flatMap(x=>[8.63,13.86].map(z=>[x,z*s,-.148,0,11]))
       ])]
   ],[
-    [...[ [16,0],[17,-10.1],[39,2],[27,10] ].map(([x,z])=>[x,z,-1.1,0,2.48]),[57.57,0,.42,15,14],[10,-8.4,-1.65,0,5],[43,10,-2,0,5],[26,-5.32,-1.93,0,10],[36,10.87,-1.93,0,10],
+    [...[ [16,0],[17,-10.1],[39,2],[26,10] ].map(([x,z])=>[x,z,-1.1,0,2.48]),[57.57,0,.42,15,14],[7.22,-8.5,-1.94,0,6.4],[43,10,-2,0,5],[26,-5.32,-1.93,0,10],[36,10.87,-1.93,0,10],
       [51,9.22,-1.55,0,8],[10,10.39,-1.55,0,6.5],[34,-9.9,-1.55,0,7]],
     [[30,0,-6.3,0,14]]
   ]
@@ -169,7 +173,7 @@ export function solid(x,z,l,r=.55,eye=0,foot=0,spring=null){
   if(a>edge+span(l,x)-r||eye>storey-.56&&u>-.2)return true;
   if(l){
     const bridge=abs(z-bridges[l])<2-r;
-    if(x<0&&abs(u)<r+.24&&abs(abs(z-mailZ)-1.748)<r+.12&&eye<3.92)return true;
+    if(abs(u)<r+.24&&abs(abs(z-mailZ)-1.748)<r+.12&&eye<3.92)return true;
     if(abs(z)>width-r&&(u>-.2||eye<1.18))return true;
     if(u<r&&!bridge&&!(u>-.65&&landingAt(x,z,l)))return !eye||eye<1.18;
     if(eye>7.22&&eye<9.54&&abs(u)<.52&&abs(z)<6.8)return true;
@@ -214,14 +218,15 @@ export const stops={
   sofa:[-35.1,8.69,1,0],loveseat:[-41.4,11,1,PI],
   mobile:[-56.6,-9.78,3,PI+.24,8.08],
   post:[-22.55,mailZ,3,0],post3:[-22.55,mailZ,2,0],post2:[-22.55,mailZ,1,0],
+  eastpost:[22.55,mailZ,3,PI],eastpost3:[21.38,mailZ,2,PI],eastpost2:[22.55,mailZ,1,PI],
   post1:[mailX,outlet+3.6,0,-PI/2],
-  encore:[0,8.89,0,-PI/2,0,0,'encore'],lastkey:[-42,.5,3,PI,upper,0,'last'],
-  atrium:[0,12.23,0,-PI/2],wash:[-20.74,6.35,0,PI],tank:[-38,12.47,0,-PI/2],queue:[-20.68,-9.64,0,2.49],briefing:[22.43,3.418,0,-.291],council:[27.64,-.415,0,-.173],
+  encore:[0,8.89,0,-PI/2,0,0,'encore'],lastkey:[-43,10,3,PI,3.64,0,'last'],
+  atrium:[0,12.23,0,-PI/2],wash:[-20.74,6.35,0,PI],recorder:[9.42,10.84,0,.748,0,-.466],airmail:[-39.75,11.15,0,-2.47,0,-.49],tank:[-38,12.47,0,-PI/2],queue:[-20.68,-9.64,0,2.49],briefing:[22.43,3.418,0,-.291],council:[27.64,-.415,0,-.173],
   charts:[26,-6.2,0,-1.12,0,-.251],sonar:[29.7,8.2,0,1.054,0,-.135],penny:[34,-11.49,1,-PI/2,0,-.07],
-  gramophone:[-43.46,-4.82,1,PI+.85,0,-.145],mess:[-22,-4,1,-PI+.28],lounge:[-37,2.8,1,1.73],arcade:[34.5,10.62,1,-PI/2,0,-.154],wheelkey:[27.32,9.99,1,-PI/2,0,-.17],fireworks:[41.68,10.62,1,-PI/2,0,-.17],
+  gramophone:[-43.46,-4.82,1,PI+.85,0,-.145],mess:[-22,-4,1,-PI+.28],lounge:[-37,2.8,1,1.73],midway:[24.05,7.49,1,0,0,-.09],arcade:[34.5,10.62,1,-PI/2,0,-.154],wheelkey:[27.32,9.99,1,-PI/2,0,-.17],fireworks:[41.68,10.62,1,-PI/2,0,-.17],
   garden:[-22.68,0,2,PI],bloom:[-32,0,2,PI+.21],falls:[-32,0,2,PI+.21],
-  orbit:[23,0,3,0],prism:[-21,0,3,PI],vortex:[-14,13,3,0],bounce:[22,3,2,.03],
-  summit:[-42,.5,3,PI,upper],maze:[59.88,-11.245,2,0,3.16],loft:[101,0,2,PI,8.22],playhouse:[49.8,2.77,2,-.098,0,-.126],
-  slide:[73.61,0,2,PI,6.55],pool:[55.66,1,2,-.12],arrival:[10.15,18.6,0,.968,0,-.383],
+  orbit:[23,0,3,0],prism:[-21,0,3,PI],spiral:[-27,.68,3,-PI/2,8.01],prismtunnel:[-34,-10.1,3,PI,3.64],vortex:[-14,13,3,0],bounce:[22,3,2,.03],
+  summit:[-42,.5,3,PI,upper],playcentre:[75,-1.34,2,PI/2,.076],maze:[59.88,-11.245,2,0,3.16],loft:[101,0,2,PI,8.22],playhouse:[49.8,2.77,2,-.098,0,-.126],
+  slide:[73.61,0,2,PI,6.55],pool:[55.66,0,2,PI,0,-.044],arrival:[10.15,18.6,0,.968,0,-.383],
   stairs:[-19,ports[1],0,0],bridge:[0,14,1,Math.PI]
 };

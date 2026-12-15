@@ -1,8 +1,8 @@
 import * as T from '../vendor/three.module.min.js';
-import { Figure } from './menagerie.js?v=38';
-import { slideSteps,slideX } from './access.js?v=38';
-import { lawn } from './land.js?v=31';
-import { garland } from './nightlights.js?v=32.9';
+import { Figure } from './menagerie.js?v=43.6';
+import { slideSteps,slideX } from './access.js?v=42.5';
+import { lawn } from './land.js?v=43.6';
+import { garland } from './nightlights.js?v=43.6';
 
 const {sin,cos,abs,PI}=Math;
 const {clamp,lerp,smoothstep}=T.MathUtils;
@@ -135,20 +135,25 @@ export function slideRide(s,root,camera){
 export function playroom(g,f,animations){
   // Hollow upper storey. Leave three independent walk-through openings.
   f.box(pink,0,2.89-slideExtension/2,-2,32,5.78+slideExtension,10);
-  f.box(rose,0,7.68,-6.86,32,3.84,.28);
+  // The upper floor sits inside the shell, between the 5.78 sill and 9.24 soffit.
+  f.box(rose,0,7.51,-6.86,31.4,3.46,.28);
   f.box(pink,0,9.42,-2,32,.36,10);
   for(const s of [-1,1]){
-    f.box(pink,s*15.85,7.68,-2,.3,3.84,10);
+    f.box(pink,s*15.85,7.51,-2,.3,3.46,10);
     const lane=s<0?11:10.8;
     const w=lane-1.42-2.42;
-    f.box(pink,s*(2.42+w/2),7.68,2.85,w,3.84,.3);
-    const rim=16-lane-1.42;
-    f.box(pink,s*(16-rim/2),7.68,2.85,rim,3.84,.3);
+    f.box(pink,s*(2.42+w/2),7.51,2.85,w,3.46,.3);
+    const rim=15.7-lane-1.42;
+    f.box(pink,s*(15.7-rim/2),7.51,2.85,rim,3.46,.3);
   }
   const detail=new Figure(g);
-  detail.box(white,0,5.88,-2,32,.24,10);
-  for(let j=0;j<16;j++)for(let k=0;k<5;k++)
-    detail.box((j+k)%2?0xfce6c7:white,j*2-15,6.004,2-2*k,2,.008,2);
+  detail.box(white,0,5.89,-2,31.4,.22,9.4);
+  for(let j=0;j<16;j++)for(let k=0;k<5;k++){
+    const c=(j+k)%2?0xfce6c7:white,x0=Math.max(-15.7,2*j-16),x1=Math.min(15.7,2*j-14);
+    const z0=Math.max(-6.7,1-2*k),z1=Math.min(2.7,3-2*k),y=6.008;
+    detail.tri(c,[x0,y,z0],[x0,y,z1],[x1,y,z1]);
+    detail.tri(c,[x0,y,z0],[x1,y,z1],[x1,y,z0]);
+  }
   for(const [i,chute] of chutes.entries()){
     const x=chute.lane-37;
     // Close the wall above the round mouth and give the rim a lining.
@@ -174,7 +179,7 @@ export function playroom(g,f,animations){
       detail.box(white,x+1.41*s,7.62,2.43,.09,3.24,.08);
     }
   }
-  // Padded ends, candy stripes, prize stars and a string of pennants.
+  // Padded ends, candy stripes, quilted lozenges and a string of pennants.
   const bulbs=[];
   for(let j=0;j<32;j++){
     const x=j-15.5;
@@ -183,8 +188,8 @@ export function playroom(g,f,animations){
     detail.tri(tint,[x-.49,9.1,-6.39],[x+.49,9.1,-6.39],[x,8.47,-6.31]);
     bulbs.push([x,9.07,-6.25]);
     if(j%3===1){
-      const star=k=>[x+sin(k*PI/5)*(k%2?.17:.39),7.25+cos(k*PI/5)*(k%2?.17:.39),-6.37];
-      for(let k=0;k<10;k++)detail.tri(k%2?gold:white,star(k),star(k+1),[x,7.25,-6.22]);
+      const gem=k=>[x+sin(k*PI/2)*.282,7.25+cos(k*PI/2)*.41,-6.37];
+      for(let k=0;k<4;k++)detail.tri(k%2?gold:white,gem(k),gem(k+1),[x,7.25,-6.22]);
     }
   }
   for(const s of [-1,1])for(let j=0;j<9;j++)
@@ -210,8 +215,8 @@ export function playroom(g,f,animations){
     panel.userData.movingDoor=true;doors.push(panel);
   }
   const update=ballPool(g,8.49,3.39,6,-2.48);
-  animations.push((time,dt,v)=>{
-    const d=Math.hypot(v.x-(slideX-3),v.z-37);
+  animations.push((time,dt,v,distance,passenger,cat,guest=cat)=>{
+    const d=guest&&abs(guest.y-deck)<1.88?Math.hypot(guest.x-(slideX-3),guest.z-37):Infinity;
     doors.forEach((panel,i)=>panel.position.x=(i?1:-1)*(1.23+2.37*(1-smoothstep(d,3,7))));
     const x=v.z-37,z=slideX-v.x;
     const inside=abs(v.y-deck)<1.88&&abs(x)<9.2&&abs(z+2.48)<4;

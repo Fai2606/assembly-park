@@ -1,5 +1,6 @@
+import {softenCoat} from './coat.js?v=42.5';
 import * as T from '../vendor/three.module.min.js';
-import {Figure} from './menagerie.js?v=38';
+import {Figure} from './menagerie.js?v=43.6';
 
 const dark=0x241c1b,red=0xb82f30;
 // Both the driver and the walker have the same skull and long muzzle.
@@ -96,20 +97,21 @@ export function pedestrianBear(){
   scarf(hide);
   const feet=[];
   for(const s of [-1,1])for(const fore of [false,true])feet.push(walkingLeg(root,s,fore,parts));
+  softenCoat(root);
   const fur=parts[0].material.clone();
   for(const mesh of parts)mesh.material=fur;
   const shadow=new T.Mesh(new T.CircleGeometry(1,28),new T.MeshBasicMaterial({color:0x142439,depthWrite:false,transparent:true}));
   shadow.rotation.x=-Math.PI/2;root.add(shadow);
   let phase=0;
-  return {root,fur,pose(t,walk,weight,jump,float,eat=0){
+  return {root,fur,pose(t,walk,weight,jump,float,eat=0,nod=0){
     phase=(phase+walk*4.02)%(Math.PI*2);
     const high=Math.min(1,jump*1.6);
     for(const leg of feet)stride(leg,phase,weight,high,float,t);
     hide.position.y=.012*Math.sin(2.3*t)+.026*weight*Math.sin(phase*2);
     hide.rotation.z=.039*weight*Math.sin(phase)+float*.11*Math.cos(t*1.2);
-    hide.rotation.x=float*.14*Math.sin(t*.92)-.117*eat;
-    chin.position.y=1.078+eat*(.114+.048*Math.cos(11.64*t));
-    chin.rotation.set(.058*Math.sin(phase*2)*weight+.034*Math.cos(1.7*t)-.09*high+eat*(.143+.19*Math.sin(11.64*t)),
+    hide.rotation.x=float*.14*Math.sin(t*.92)-.045*eat+.041*nod;
+    chin.position.y=1.078+.047*eat-.019*nod;
+    chin.rotation.set(.058*Math.sin(phase*2)*weight+.034*Math.cos(1.7*t)-.09*high+.021*eat+.247*nod,
       .12*Math.sin(t*.94)*(1-weight)*(1-eat),-.025*Math.sin(phase));
     shadow.position.y=(.043-jump)/size;shadow.scale.set(.55,.97,1);shadow.material.opacity=.29/(1+jump);
   }};
@@ -160,7 +162,11 @@ export function cabinBear(){
   const head=new Figure(chin),face=new Figure(chin);
   bearHead(head,face,0xffffff);
   const skull=head.finish().children.at(-1);
-  face.finish();headset(chin);
+  face.finish();
+  const helmet=new T.Group(),loom=new T.Group();
+  helmet.name='Induction crown';helmet.position.copy(chin.position);
+  bay.add(helmet,loom);headset(helmet);
+  const leads=new Figure(loom);
   const receivers=new Figure(bay),signals=new Figure(pilot);
   for(const s of [-1,1]){
     for(const fore of [true,false]){
@@ -175,7 +181,7 @@ export function cabinBear(){
       [.512,.443,.15],[.52,.481,-.133],[.509,.51,-.39],[.494,.336,-.615]]
       .map(([x,y,z])=>new T.Vector3(x*s,y,z))).getPoints(22);
     for(let j=0;j<cable.length-1;j++){
-      trim.rod(j===2||j===19?0xe9c57a:0x192d43,cable[j].toArray(),cable[j+1].toArray(),.026,.026);
+      leads.rod(j===2||j===19?0xe9c57a:0x192d43,cable[j].toArray(),cable[j+1].toArray(),.026,.026);
     }
     // Two little oscilloscopes stay bolted to the car when the bear leaves.
     const x=.494*s;
@@ -188,15 +194,16 @@ export function cabinBear(){
     const point=i=>[x+.018*(i-4.5),.151+trace[i]*.015,-.752];
     for(let i=1;i<trace.length;i++)signals.rod(0x80fce2,point(i-1),point(i),.009,.009,5);
   }
-  receivers.finish();
+  receivers.finish();leads.finish();
   const trace=signals.finish().children.at(-1);
   trace.material=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide});
   const limbs=legs.finish().children.at(-1);
   trim.finish();
   const coat=hide.material.clone();
   hide.material=limbs.material=skull.material=coat;
+  softenCoat(pilot);
   pilot.userData.coat=coat.color;
-  return {bay,pilot,nod(steer,time){
+  return {bay,pilot,helmet,loom,nod(steer,time){
     const gain=.75+.24*Math.abs(steer)+.11*Math.sin(9*time);
     trace.scale.y=gain;trace.position.y=.151*(1-gain);
     chin.rotation.set(.021*Math.sin(time*1.96),-.094*steer,-.033*steer);

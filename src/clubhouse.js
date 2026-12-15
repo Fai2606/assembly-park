@@ -1,10 +1,9 @@
 import * as T from '../vendor/three.module.min.js';
 import { checks,coin,ribbon,hose,floorShade } from './midway.js?v=32.10';
-import { Figure } from './menagerie.js?v=38';
+import { Figure,oval,sign } from './scenics.js?v=42.5';
 import { localMaterial } from './rooms.js?v=38';
-import { performer,milliner } from './performers.js?v=38';
-import { cabaret,danceRoom } from './cabaret.js?v=38';
-export { danceRoom };
+import { milliner } from './performers.js?v=42.5';
+export { danceParty,danceRoom,onDancer } from './cabaret.js?v=42.5';
 import { travelFraction } from './motion.js?v=32.8';
 
 const {sin,cos,PI,abs}=Math,tau=2*PI,{lerp,smoothstep}=T.MathUtils;
@@ -22,11 +21,18 @@ function rubber(parent,color,r,x,y,z){
 }
 function cone(f,color,y,r,finished=false,x=0,z=0){
   const tip=[x,y+2.66*r,z-.32*r];
-  const point=i=>[x+r*sin(i*PI/5),y,z+r*cos(i*PI/5)];
-  for(let i=0;i<10;i++)f.tri(i%2?cream:color,point(i),point(i+1),tip);
-  f.rod(color,[x,y-.17*r,z],[x,y+.08*r,z],1.07*r,r,10);
-  if(finished)f.plumage(gold,[[-.32,.092],[-.21,.25],[0,.32],[.21,.25],[.32,.092]]
-    .map(([dy,w])=>[tip[1]+dy*r,tip[2],w*r,w*r,x]),true,8);
+  const edge=(i,t)=>[x+(1-t)*r*sin(i*PI/15),y+t*2.66*r,z+(1-t)*r*cos(i*PI/15)-.32*r*t];
+  for(let i=0;i<30;i++){
+    f.tri(i%6<3?cream:color,edge(i,0),edge(i+1,0),tip);
+    if(i%3===1){
+      const a=edge(i+.5,.158);
+      oval(f,gold,...a,.042*r,.042*r,.042*r,6,4);
+    }
+  }
+  const rim=(c,a,b,w,d)=>f.rod(c,[x,y+a*r,z],[x,y+b*r,z],w*r,d*r,24);
+  rim(navy,-.17,-.116,1.01,1.072);rim(color,-.116,.039,1.075,1.038);
+  rim(gold,.039,.077,1.039,.98);rim(color,.077,.112,.98,.974);
+  if(finished)oval(f,gold,...tip,.32*r,.32*r,.32*r,12,7);
 }
 export const hatRoom={radius:14.86,back:16.8,front:10.34,height:10.62,line:-5.92};
 const boothX=10.42,booths=[-2.54,4.73];
@@ -38,25 +44,49 @@ export function nearCarousel(side,z,margin){
 function millinery(parent){
   const booth=node(parent),f=new Figure(booth);
   const point=(i,r,h)=>[sin(i*PI/8)*r,h,cos(i*PI/8)*r];
-  f.rod(frame,[0,0,0],[0,.43,0],1.63,1.51,20);
-  f.rod(enamel,[0,.41,0],[0,.53,0],1.54,1.61,20);
-  f.rod(blue,[0,.53,0],[0,4.35,0],.247,.247,12);
+  const lathe=(c,y,r,h,d=r)=>f.rod(c,[0,y,0],[0,y+h,0],r,d,40);
+  lathe(navy,0,1.66,.095,1.7);lathe(gold,.095,1.7,.05);
+  lathe(frame,.145,1.69,.264,1.58);lathe(enamel,.409,1.59,.12,1.68);
+  lathe(teal,.529,1.68,.05,1.64);lathe(blue,.56,.247,3.85);
+  for(const y of [1.68,3.16,3.71]){
+    lathe(gold,y,.27,.047,.29);lathe(teal,y+.047,.29,.174,.37);
+  }
+  // Stitched gores curve into a scalloped pelmet with a rolled brass lip.
+  const roof=(i,u)=>point(i,1.97*u,3.83+.99*(1-u)**1.64+.058*sin(i*PI)*u*(1-u));
   for(let i=0;i<16;i++){
     const tint=i%2?porcelain:red;
-    const a=point(i,1.96,3.79),b=point(i+1,1.96,3.79);
-    f.tri(tint,a,b,[0,4.79,0]);
-    f.tri(tint,a,b,point(i+.5,1.94,3.46));
-    if(i%4===0)f.rod(teal,point(i,1.48,.49),point(i,1.48,3.92),.058);
+    for(let j=0;j<4;j++){
+      const a=i+j/4,b=a+.25;
+      for(let k=0;k<5;k++){
+        const p=roof(a,k/5),q=roof(b,k/5),v=roof(a,(k+1)/5),w=roof(b,(k+1)/5);
+        f.tri(tint,p,v,w);if(k)f.tri(tint,p,q,w);
+        if(!j)f.rod(cream,p,v,.014);
+      }
+      const drop=n=>point(n,1.97,3.67-.21*sin((n-i)*PI));
+      f.tri(tint,roof(a,1),drop(a),drop(b));f.tri(tint,drop(b),roof(a,1),roof(b,1));
+      f.rod(gold,drop(a),drop(b),.021);
+      f.rod(blue,roof(a,1),roof(b,1),.034);
+    }
+    oval(f,cream,...point(i+.5,1.99,3.68),.066);
+    f.rod(teal,point(i,1.78,3.77),[0,4.1,0],.036);
+    if(i%4===0){
+      f.rod(teal,point(i,1.52,.49),point(i,1.52,3.95),.053);
+      for(const y of [.58,.71,1.91,3.26,3.63,3.76])f.rod(gold,point(i,1.52,y),point(i,1.52,y+.064),.081);
+    }
+    for(const s of sides)oval(f,porcelain,...point(i+s*.24,1.645,.26),.044,.052,.044,7,4);
   }
-  f.rod(gold,[0,4.67,0],[0,5,0],.19,.08,10);
+  lathe(navy,3.705,1.68,.132,1.85);lathe(cream,3.69,1.652,.016);
+  lathe(gold,4.67,.24,.29,.077);oval(f,gold,0,4.99,0,.113);
   f.finish();
   const rack=node(booth),trays=new Figure(rack);
   for(let k=0;k<2;k++){
     const y=.67+1.42*k;
+    trays.rod(gold,[0,y-.108,0],[0,y-.075,0],1.385,1.385,36);
     trays.rod(teal,[0,y-.11,0],[0,y,0],1.36,1.4,24);
     trays.rod(porcelain,[0,y,0],[0,y+.05,0],1.4,1.4,24);
     for(let j=0;j<6;j++){
       const [x,,z]=point(j*16/6+k,1,0);
+      trays.rod(gold,[x,y+.047,z],[x,y+.083,z],.401,.38,24);
       cone(trays,palette[(j+k)%3],y+.14,.35,true,x,z);
     }
   }
@@ -65,48 +95,63 @@ function millinery(parent){
   return booth;
 }
 
-// The outfeed disappears into the red tower at the end of the line.
-// The carriers take the high wire over the viewing aisle, then
-// circle a display and disappear through its striped canopy.
+// The carriers pass over the display, then take the outer return rail.
+// Keeping one closed curve avoids a discontinuity as a trolley starts its next lap.
 function* aerialHats(room,s){
   const x=boothX*s,z=booths[s>0?0:1],end=hatRoom.line-2.86;
   const path=new T.CatmullRomCurve3([
-    [6.96*s,5.42,end],[6.96*s,6.66,end],[6.12*s,7.27,end+.7],
-    [3.3*s,7.11,end+2.51],[-.8*s,s>0?6.87:8.46,-3.9],
-    [-2.23*s,s>0?6.57:8.37,-1.41],[.76*s,s>0?6.86:8.54,.05],
-    [4.53*s,7.25,.21],[7.14*s,6.69,z-.37],[x,6.47,z-2.56],
-    [x+2.4*s,6.12,z],[x,5.84,z+2.48],[x-1.73*s,5.43,z+.41],
-    [x-.98*s,5.19,z],[x,5.07,z],[x,3.56,z]
-  ].map(p=>new T.Vector3(...p)));
-  const f=new Figure(room),points=path.getSpacedPoints(112);
+    [6.96*s,6.46,end],[6.12*s,7.27,end+.7],
+    [3.3*s,7.11,end+2.51],[-.8*s,s>0?6.41:8.53,-3.9],
+    [-2.23*s,s>0?6.43:8.29,-1.41],[.76*s,s>0?6.59:8.41,.05],
+    [4.53*s,7.25,.21],[7.14*s,6.89,z-.37],[x,7.52,z-2.56],
+    [x+2.4*s,7.12,z],[x,6.18,z+2.48],[x-1.73*s,5.65,z+.51],
+    [x-.72*s,5.62,z-.51],[x+1.34*s,5.59,z-1.32],
+    [12.63*s,6.11,z-3.41],[12.4*s,6.45,-8.18],[10.3*s,6.31,-9.77],[8.34*s,6.22,-9.6]
+  ].map(p=>new T.Vector3(...p)),true);
+  const f=new Figure(room),points=path.getSpacedPoints(184);
   const c=s>0?red:teal;
   for(let i=1;i<points.length;i++){
     const p=points[i],q=points[i-1];
     const edge=(p,d)=>[p.x,p.y+.84+d,p.z];
     f.rod(i%7?c:porcelain,edge(q,0),edge(p,0),.102,.102,7);
-    if(i%14===4){
+    if(i%14===4&&!(p.y<6.65&&(Math.abs(p.x)<1||Math.abs(p.x)>11))){
       f.rod(frame,edge(p,.04),[p.x,hatRoom.height-.12,p.z],.036,.036,6);
       f.rod(gold,edge(p,-.13),edge(p,.14),.164,.164,8);
     }
   }
-  f.rod(c,[s*6.96,5.35,end],[s*6.96,6.21,end],.37,.52,16);
-  f.rod(cream,[s*6.96,6.18,end],[s*6.96,6.31,end],.589,.589,16);
+  f.rod(c,[s*6.96,5.51,end],[s*6.96,5.74,end],.385,.529,20);
+  f.rod(cream,[s*6.96,5.74,end],[s*6.96,5.83,end],.589,.589,24);
+  f.rod(navy,[s*6.96,5.83,end],[s*6.96,5.848,end],.474,.474,24);
   f.finish();
   yield;
   const cars=[],m=new T.Matrix4(),p=new T.Vector3();
   for(const color of palette){
     const hat=new Figure(new T.Group());
     cone(hat,color,0,.388,true);
+    // This row is viewed from below. Bind the inside rim and curl the
+    // chin cord under the brim, leaving it clear of the receiving hopper.
+    hat.rod(cream,[0,-.066,0],[0,-.081,0],.361,.354,28);
+    hat.rod(0x253758,[0,-.081,0],[0,-.086,0],.331,.327,28);
+    const cord=i=>[.321*cos(i*PI/12),-.088-.132*sin(i*PI/12),.137*sin(i*PI/12)];
+    for(let i=0;i<12;i++)hat.rod(gold,cord(i),cord(i+1),.009);
+    for(const d of sides)oval(hat,gold,d*.324,-.088,0,.026);
+    hat.rod(gold,[0,1.07,-.124],[0,1.234,-.124],.035);
+    hat.rod(navy,[0,1.121,-.124],[0,1.258,.061],.062,.098);
+    hat.rod(steel,[0,1.252,-.149],[0,1.252,.149],.092);
+    for(const d of sides){
+      hat.rod(navy,[0,1.252,.119*d],[0,1.252,.176*d],.142,.127,12);
+      hat.rod(gold,[0,1.252,.176*d],[0,1.252,.197*d],.075,.071,10);
+    }
     const mesh=hat.finish().children[0];
     const rack=new T.InstancedMesh(mesh.geometry,mesh.material,5);
-    rack.frustumCulled=false;rack.instanceMatrix.setUsage(T.DynamicDrawUsage);
+    rack.name='Millinery carriers';rack.frustumCulled=false;rack.instanceMatrix.setUsage(T.DynamicDrawUsage);
     cars.push(rack);room.add(rack);
   }
   return phase=>{
     for(const [k,rack] of cars.entries()){
       for(let i=0;i<5;i++){
-        path.getPointAt(((phase+i*3+k+(s<0?1.5:0))%15)/15,p);
-        rack.setMatrixAt(i,m.makeTranslation(p.x,p.y-.246,p.z));
+        path.getPointAt(((phase*.82+i*3+k+(s<0?1.5:0))%15)/15,p);
+        rack.setMatrixAt(i,m.makeTranslation(p.x,p.y-.41,p.z));
       }
       rack.instanceMatrix.needsUpdate=true;
     }
@@ -147,6 +192,44 @@ function* hatHall(room){
         [x-s*1.41,y,z],[x-s*3.56,y,z],[x-s*5.46,y,-13.76],[x-s*5.46,y,-back+.15]]);
     }
   }
+  // A wall of made-to-order silk spools and the glazed counting gallery.
+  for(const s of sides){
+    const wall=node(room,14.48*s,0,-3.22);wall.rotation.y=-s*PI/2;
+    const a=new Figure(wall);
+    for(const k of [-2,-1,0,1]){
+      const x=5.72*(k+.5);
+      a.block(frame,x,2.66,0,4.82,4.13,.25,.14);
+      a.block(navy,x,2.66,.139,4.54,3.86,.09,.2);
+      for(let j=0;j<3;j++){
+        const y=1.41+j*1.16;
+        a.box(rail,x,y-.49,.34,4.6,.128,.77);
+        a.box(cream,x,y-.49,.735,4.59,.043,.028);
+        for(let u=-2;u<=2;u++){
+          const v=x+u*.855,thread=[blue,teal,red,porcelain,gold,coral][(u+2+j+2*(k+2))%6];
+          a.rod(thread,[v,y-.32,.39],[v,y+.31,.39],.283,.283,16);
+          for(const n of sides){
+            a.rod(cream,[v,y+n*.31,.39],[v,y+n*.387,.39],.322,.328,16);
+            a.rod(thread,[v,y+n*.15,.39],[v,y+n*.18,.39],.296,.296,16);
+          }
+          // A strand winds across the bobbin and ends at the retaining pin.
+          const strand=j=>[v+.285*sin(j*PI/8),y-.033+j*.033,.39+.285*cos(j*PI/8)];
+          for(let j=-3;j<4;j++){
+            a.rod(cream,strand(j),strand(j+1),.009,.009,5);
+          }
+          a.rod(gold,[v,y+.38,.39],[v,y+.441,.39],.089);
+        }
+      }
+      a.box(frame,x,7.23,0,4.79,3.83,.2);
+      a.box(rail,x,7.23,.116,4.51,3.57,.05);
+      for(let j=-2;j<=2;j++)a.box(enamel,x+j*.856,7.23,.152,.056,3.58,.051);
+      for(const y of [5.64,7.68,8.65])a.box(enamel,x,y,.156,4.54,.059,.062);
+      a.box(teal,x,5.16,.277,4.74,.27,.57);
+      for(let j=-5;j<=5;j++)a.rod(gold,[x+j*.421,5.24,.51],[x+j*.421,6.18,.51],.029);
+      a.rod(cream,[x-2.21,6.18,.51],[x+2.21,6.18,.51],.056);
+    }
+    a.finish();
+    yield;
+  }
   const z=-3.45;
   coin(f,frame,0,.014,z,2.28,48);
   ribbon(f,[teal,porcelain],0,.021,z,1.73,.44,32);
@@ -160,6 +243,10 @@ function* hatHall(room){
     f.tri(i%2?blue:teal,ring(i,6.96,9.71),ring(i+1,6.96,9.71),ring(i+.5,6.97,9.37));
   }
   f.rod(frame,ring(0,0,10.19),ring(0,0,10.49),.99,.99,20);
+  for(let i=0;i<32;i++){
+    f.rod(gold,ring(i,6.96,9.69),ring(i+1,6.96,9.69),.039);
+    oval(f,cream,...ring(i+.5,6.94,9.496),.064);
+  }
   f.rod(cream,ring(0,0,10.22),ring(0,0,10.05),.79,.75,20);
   f.finish();
   yield;
@@ -207,6 +294,46 @@ export function* hatShop(hall){
   const beltZ=-2.86,top=1.005,r=.388,stations=[2.45,4.47,6.51],pitch=1.6;
   const at=q=>(q-4.5)*pitch,needles=[];
   const feedPhase=(phase,k)=>(phase+5.08+k-stations[k])%3;
+  // Tread plates, a sign writer's panel and a brass inspection rail.
+  f.block(frame,0,7.07,-8.35,12.78,2.25,.43);
+  f.block(teal,0,7.07,-8.1,12.39,2,.17);
+  sign(room,'T H E    M I L L I N E R Y    W O R K S',0,7.23,-7.999,10.82,1.22,0,'#164568','#fff4cf');
+  for(let j=-11;j<=11;j++)oval(f,cream,j*.524,6.332,-7.995,.077);
+  // The lintel hangs from a pair of ceiling stays and feeds three loom bays.
+  for(const x of [-5.97,5.97]){
+    f.rod(navy,[x,8.17,-8.3],[x,10.59,-8.3],.068);
+    for(const y of [8.15,8.41,10.17])f.rod(gold,[x,y,-8.3],[x,y+.128,-8.3],.129);
+    f.box(frame,x,3.16,-8.43,.42,5.85,.42);
+  }
+  f.block(steel,0,2.83,-8.49,11.61,5.62,.28);
+  for(const y of [.36,4.89,5.63]){
+    f.rod(navy,[-5.88,y,-8.19],[5.88,y,-8.19],.094);
+    f.rod(gold,[-5.88,y-.09,-8.13],[5.88,y-.09,-8.13],.023);
+  }
+  for(const s of sides){
+    const x=s*6.96;
+    for(const d of sides){
+      f.rod(teal,[x+d*.625,.514,beltZ+.983],[x+d*.625,2.65,beltZ+.983],.074);
+      for(const y of [.64,2.489])f.rod(gold,[x+d*.625,y,beltZ+.983],[x+d*.625,y+.092,beltZ+.983],.091);
+      f.rod(steel,[x+d*.877,3.11,beltZ],[x+d*.877,4.71,beltZ],.044);
+      for(const y of [3.12,4.71])f.rod(steel,[x,y,beltZ],[x+d*.877,y,beltZ],.044);
+    }
+    for(const y of [3.675,4.14]){
+      const rim=j=>[x+.895*sin(j*PI/16),y,beltZ+.895*cos(j*PI/16)];
+      for(let j=0;j<32;j++)f.rod(gold,rim(j),rim(j+1),.024);
+      for(const d of sides)oval(f,navy,x+.9*d,y,beltZ,.068);
+    }
+    for(let j=0;j<11;j++)oval(f,porcelain,x+(j-5)*.105,2.653,beltZ+1.022,.026);
+  }
+  for(let j=-5;j<=5;j++){
+    const x=j*1.15;
+    for(const dz of [-.54,.54]){
+      f.rod(frame,[x,.065,beltZ+dz],[x,.777,beltZ+dz],.094);
+      f.rod(gold,[x,.013,beltZ+dz],[x,.139,beltZ+dz],.146,.121);
+    }
+    f.rod(steel,[x,.687,beltZ+.85],[x,.687,beltZ+1.18],.055);
+  }
+  f.rod(gold,[-6.69,.674,beltZ+1.167],[6.69,.674,beltZ+1.167],.049);
   f.box(steel,0,.777,beltZ,14.96,.12,1.66);
   f.box(navy,0,.882,beltZ,14.9,.165,1.29);
   for(const s of sides){
@@ -226,8 +353,18 @@ export function* hatShop(hall){
   }
   for(let j=-6;j<=6;j++){
     const x=j*1.08;
-    f.box(j%2?teal:blue,x,.398,-1.716,1.08,.51,.035);
-    for(let k=0;k<3;k++)f.rod(porcelain,[x+(k-1)*.36,.39,-1.701],[x+(k-1)*.36,.39,-1.684],.103,.103,10);
+    const c=j%2?teal:blue;
+    f.block(c,x,.389,-1.707,1.055,.528,.062,.08);
+    f.block(navy,x,.389,-1.664,.784,.318,.036,.07);
+    for(let k=-1;k<=1;k++)f.box(rail,x,.389+k*.089,-1.633,.685,.032,.053);
+    for(const s of sides)f.rod(gold,[x+s*.46,.39,-1.68],[x+s*.46,.39,-1.639],.037);
+  }
+  f.box(navy,0,.078,-1.689,15.03,.095,.093);
+  for(let i=-12;i<=12;i++){
+    const x=i*.549;
+    f.rod(navy,[x,.86,-2.21],[x,.86,-2.053],.108);
+    f.rod(steel,[x,.86,-2.053],[x,.86,-2.011],.079);
+    f.rod(cream,[x,.86,-2.011],[x,.86,-1.993],.038);
   }
   f.box(porcelain,0,.71,-1.717,15.1,.066,.031);
   f.box(frame,0,.019,-1.32,16.94,.018,.08);
@@ -252,13 +389,13 @@ export function* hatShop(hall){
     const cap=new Figure(room),x=s*6.96;
     for(const dir of sides){
       const y=3.91+dir*.76;
-      cap.rod(frame,[x,y,beltZ],[x,y+.19*dir,beltZ],.57,.39,16);
+      cap.rod(frame,[x,y+.06*dir,beltZ],[x,y+.19*dir,beltZ],.57,.39,16);
       cap.rod(porcelain,[x,y,beltZ],[x,y+.06*dir,beltZ],.585,.586,16);
     }
     cap.rod(navy,[x,4.86,beltZ],[x,4.93,beltZ],.51,.51,16);
-    cap.rod(teal,[x,4.93,beltZ],[x,5.51,beltZ],.302,.385,16);
+    cap.rod(teal,[x,4.93,beltZ],[x,5.51,beltZ],.302,.385,20);
     cap.rod(red,[x,4.94,beltZ],[x,5.08,beltZ],.319,.337,16);
-    cap.rod(red,[x,3,beltZ],[x,3.14,beltZ],.268,.268,10);
+    cap.rod(red,[x,2.92,beltZ],[x,2.997,beltZ],.268,.268,12);
     cap.finish();
   }
   yield;
@@ -281,7 +418,7 @@ export function* hatShop(hall){
     const supply=new Figure(room),side=k===0?-1:1,drop=x+.98;
     const track=new T.CatmullRomCurve3([
       [6.96*side,3.83,beltZ],[5.98*side,3.81,k===1?-2.5:-3.37],
-      [lerp(5.98*side,drop,.43),k===1?4.4:3.37,k===1?-2.49:-3.83],
+      [lerp(5.98*side,drop,.43),k===1?3.988:3.37,k===1?-2.49:-3.83],
       [drop+.44*side,3.32,-3.95],[drop,3.409,-3.95]
     ].map(p=>new T.Vector3(...p)));
     const samples=track.getSpacedPoints(k===1?24:15);
@@ -297,8 +434,27 @@ export function* hatShop(hall){
     const delivery=pom.clone();room.add(delivery);
     const pick=milliner(station,k);
     const tools=new Figure(station);
-    tools.block(frame,0,2.33,-3.91,2.91,3.57,.59,.14);
-    const wheel=node(station,0,3.22,-3.53),spokes=new Figure(wheel);
+    // Enamel reel cabinet, graduated brass bezel and the lower treadle slots.
+    tools.block(frame,0,2.29,-3.91,3.09,4.36,.57,.13);
+    tools.block(navy,0,2.34,-3.603,2.82,4.08,.085,.13);
+    tools.box(teal,0,2.31,-3.542,2.62,3.95,.052);
+    tools.rod(frame,[0,3.22,-3.56],[0,3.22,-3.49],1.084,1.046,40);
+    tools.rod(gold,[0,3.22,-3.49],[0,3.22,-3.443],1.043,1.022,40);
+    tools.rod(navy,[0,3.22,-3.443],[0,3.22,-3.422],.967,.972,40);
+    for(let i=0;i<32;i++){
+      const at=r=>[r*sin(i*PI/16),3.22+r*cos(i*PI/16),-3.407];
+      tools.rod(cream,at(.89),at(i%4?.932:.977),.013);
+    }
+    for(const h of [.23,.41,2.06,4.386])tools.box(cream,0,h,-3.47,2.96,.045,.068);
+    for(const d of sides){
+      tools.rod(rail,[d*1.423,.174,-3.457],[d*1.423,4.38,-3.457],.065);
+      for(const h of [.384,1.996,4.12])tools.rod(gold,[d*1.423,h,-3.457],[d*1.423,h+.113,-3.457],.087);
+      for(let i=0;i<7;i++)tools.box(navy,d*.672,.642+i*.174,-3.48,1.081,.091,.093);
+      for(const h of [2.38,4.025])oval(tools,porcelain,d*1.143,h,-3.484,.066);
+    }
+    tools.block(frame,0,4.62,-3.84,2.82,.503,.38,.1);
+    sign(station,['01    •    SCARLET','02    •    COBALT','03    •    CLOVER'][k],0,4.626,-3.635,2.64,.395,0,'#152f52','#fff5d9');
+    const wheel=node(station,0,3.22,-3.37),spokes=new Figure(wheel);
     wheels.push(wheel);
     for(let j=0;j<16;j++){
       const p=(n,r)=>[r*cos(n*PI/8),r*sin(n*PI/8),.024];
@@ -306,8 +462,19 @@ export function* hatShop(hall){
       spokes.rod(enamel,p(j,.8),p(j+1,.8),.052,.052,6);
     }
     spokes.rod(gold,[0,0,.025],[0,0,.122],.218,.156,12);
+    spokes.rod(navy,[0,0,.122],[0,0,.162],.128,.128,16);
+    spokes.rod(porcelain,[0,0,.162],[0,0,.194],.072,.062,12);
+    for(let j=0;j<8;j++)oval(spokes,gold,.645*sin(j*PI/4),.645*cos(j*PI/4),.035,.038);
     spokes.finish();
-    for(const s of sides)tools.box(rail,s*.86,1.64,-3.58,.04,1.32,.09);
+
+    // Scalloped enamel task shades, with a porcelain insulator and cord grip.
+    for(let j=0;j<24;j++){
+      const p=(k,y,r)=>[r*sin(k*PI/12),y,r*cos(k*PI/12)];
+      tools.rod(gold,p(j,4.738,.789),p(j+1,4.738,.789),.025);
+      if(j%3===0)tools.rod(porcelain,p(j,4.738,.789),p(j,5.16,.176),.016);
+    }
+    oval(tools,cream,0,4.689,0,.278,.169,.278);
+    for(const h of [5.14,5.23,5.32])tools.rod(porcelain,[0,h,0],[0,h+.075,0],.124);
     tools.rod(navy,[0,5.12,0],[0,hatRoom.height-.17,0],.045);
     tools.rod(color,[0,4.74,0],[0,5.16,0],.78,.17,16);
     tools.rod(cream,[0,4.68,0],[0,4.74,0],.66,.69,16);
@@ -361,170 +528,6 @@ export function* hatShop(hall){
       ball.position.set(at(q),top+.072+2.66*r,beltZ-.32*r);
     }
     workers.forEach(move=>move(phase));
-  };
-}
-
-// The fly loft follows the barrel roof. The two wings gather at waist
-// height, then flare out onto the stage either side of the dancers.
-function proscenium(f,z,w){
-  const ceiling=x=>1.49+Math.sqrt(w*w-x*x);
-  const velvet=[0x642238,0x963148,0xaf3743,0x7c2940];
-  const piping=0xf3b66f;
-  for(const s of sides){
-    const fold=(i,j)=>{
-      const t=i/32,u=j/24;
-      const x=lerp(5.48-.849*(1-Math.min(1,u*3))**2-4.49*u**3,6.94,t);
-      return [x*s,ceiling(x)*u,z+.09+.167*(1+cos(i*PI/2))+.05*sin(u*PI*3)];
-    };
-    for(let i=0;i<32;i++)for(let j=0;j<24;j++){
-      const a=fold(i,j),b=fold(i+1,j),c=fold(i,j+1),d=fold(i+1,j+1);
-      const tint=j===7?piping:velvet[i%4];
-      f.tri(tint,a,b,c);f.tri(tint,b,d,c);
-      if(!i)f.rod(piping,a,c,.03,.03,6);
-    }
-  }
-  // Three overlapping swags leave a dark recess for the mirror ball.
-  for(let j=-1;j<=1;j++){
-    const at=(i,u)=>{
-      const t=i/32,x=j*3.32+(t-.5)*3.84;
-      const depth=.92+.98*sin(PI*t);
-      return [x,ceiling(x)-depth*u,z+.62+.16*(1-j*j)+.063*cos(i*PI/2)];
-    };
-    for(let i=0;i<32;i++){
-      const c=velvet[i%4],a=at(i,1),b=at(i+1,1);
-      f.tri(c,a,b,at(i,0));f.tri(c,b,at(i,0),at(i+1,0));
-      f.rod(piping,a,b,.037,.037,6);
-    }
-  }
-}
-
-// The enclosed hall can extend beyond the street-facing awnings.
-const formation=[[-3.57,-2.09],[-4.33,.16],[-2.92,3.12],[2.92,3.12],
-  [4.33,.16],[3.57,-2.09],[-2.55,7.02],[2.55,7.02]].map(([x,z])=>[x,z]);
-export function onDancer(x,z){
-  return formation.some(([u,v])=>(u-x)**2+(v-z)**2<1.02**2);
-}
-const disco=[0xd64d46,0x5ba698,0xe7ac52,0x518297,0xd78186,0xffefc3];
-export function* danceParty(room){
-  const stage=node(room,0,0,danceRoom.center),f=new Figure(stage);
-  const back=-danceRoom.back-danceRoom.center,front=danceRoom.front-danceRoom.center;
-  const width=danceRoom.radius-.21;
-  const radial=(a,r,y)=>[sin(a)*r,y,cos(a)*r];
-  proscenium(f,back+.206,width);
-  const show=yield* cabaret(stage);
-  // A seven-inch single marks the centre of the dance floor.
-  for(const [radius,y,tint] of [[3.74,.006,teal],[3.51,.011,gold],[3.43,.016,navy],[.84,.023,red],[.76,.026,cream]]){
-    f.rod(tint,[0,-.04,0],[0,y,0],radius,radius,48);
-  }
-  coin(f,0x19213e,0,.032,0,.71,32);
-  for(const r of [.42,.53,.64])ribbon(f,[frame],0,.034,0,r,.021,32);
-  coin(f,red,0,.036,0,.334,24);coin(f,cream,0,.038,0,.081);
-  for(const s of sides){
-    for(let j=0;j<3;j++){
-      const y=.63+j*.185,c=[red,cream,gold][j];
-      if(s>0)f.box(c,0,y,back+.23,width*2,.074,.064);
-      f.box(c,s*width,y,(front+back)/2,.074,.074,front-back-.4);
-    }
-    for(const z of [8.48]){
-      const x=s*6.77;
-      f.block(blue,x,1.26,z,1.21,2.56,1.05);
-      f.box(navy,x,1.25,z+.52,1.04,2.31,.064);
-      for(const y of [.71,1.84]){
-        for(const [dz,r,c] of [[.55,.47,gold],[.59,.4,teal],[.64,.31,navy],[.7,.16,cream]]){
-          f.rod(c,[x,y,z+dz],[x,y,z+dz+.062],r,r*.94,16);
-        }
-      }
-    }
-  }
-  // Suspend the mirror ball over the far edge so it is visible from the lift.
-  const lampY=5.73,lampZ=-1.35;
-  f.rod(gold,[0,lampY+.53,lampZ],[0,1.58+width,lampZ],.06);
-  f.finish();
-  yield;
-  // Inexpensive moving light pools and matching shafts share one spinning rig.
-  const skew=node(stage),rays=new Figure(skew),spots=new Figure(skew);
-  skew.matrixAutoUpdate=false;
-  skew.matrix.elements[6]=lampZ/lampY;
-  const rig=node(skew);
-  for(let i=0;i<6;i++){
-    const a=i*PI/3,at=radial(a,2.17,.045),c=disco[i];
-    for(let j=0;j<14;j++){
-      const edge=k=>[at[0]+.55*cos(k*PI/7),.045,at[2]+.55*sin(k*PI/7)];
-      rays.tri(c,[0,lampY,0],edge(j),edge(j+1));
-      spots.tri(c,at,edge(j),edge(j+1));
-    }
-  }
-  for(const [fig,opacity] of [[rays,.085],[spots,.34]]){
-    const m=fig.finish().children.at(-1);
-    rig.add(m);
-    m.material=localMaterial(new T.MeshBasicMaterial({vertexColors:true,transparent:true,opacity,
-      blending:T.AdditiveBlending,depthWrite:false,side:T.DoubleSide}));
-    m.material.forceSinglePass=true;
-  }
-  const globe=node(stage,0,lampY,lampZ),mirrors=new Figure(globe);
-  const mirror=(i,j)=>{
-    const lat=(j/10-.5)*PI;
-    return radial(i*PI/8,.99*cos(lat),.99*sin(lat));
-  };
-  for(let i=0;i<16;i++)for(let j=0;j<10;j++){
-    const c=(i+j)%4===0?cream:disco[(j*7+5*i)%6];
-    const a=mirror(i,j),b=mirror(i+.97,j),d=mirror(i,j+.96),e=mirror(i+.97,j+.96);
-    mirrors.tri(c,a,b,e);mirrors.tri(c,a,d,e);
-  }
-  const emit=localMaterial(new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide}));
-  mirrors.finish().children.at(-1).material=emit;
-  const arch=new Figure(stage);
-  for(let i=0;i<6;i++){
-    const z=lerp(back+1.12,front-.34,i/5);
-    for(let j=0;j<22;j++){
-      const p=i=>[width*cos(i*PI/22),1.51+width*sin(i*PI/22),z];
-      arch.rod(j%2?gold:cream,p(j),p(j+1),.039,.039,5);
-    }
-  }
-  arch.finish().children.at(-1).material=emit;
-  yield;
-  const tiles=new T.InstancedMesh(new T.BoxGeometry(.467,.012,.467),localMaterial(new T.MeshBasicMaterial()),121);
-  tiles.instanceMatrix.setUsage(T.StaticDrawUsage);
-  const m=new T.Matrix4(),patterns=[],tint=new T.Color();
-  for(let i=-5;i<=5;i++)for(let j=-5;j<=5;j++){
-    const r=Math.hypot(i,j);
-    if(r<2.3||r>5.68)continue;
-    tiles.setMatrixAt(patterns.length,m.makeTranslation(.5*i,.026,.5*j));
-    patterns.push(Math.floor(r*1.6+2*Math.atan2(i,j)+8));
-  }
-  tiles.count=patterns.length;stage.add(tiles);
-  let last=-1;
-  const shadows=formation.map(([x,z])=>[x,z,.66,.94,.61,Math.atan2(-x,-z)]);
-  for(const side of sides)for(const z of [8.48])shadows.push([side*6.77,z,1.13,.956,.51]);
-  floorShade(stage,.036,shadows);
-  const dancers=[];
-  const guests=[['goose',1.04],['sheep',.921],['crane',.875],['pig',.91],['doe',.851],
-    ['goose',1.09],['egret',.875],['pig',.9],['sheep',.93]];
-  for(const [i,[x,z]] of formation.entries()){
-    const pair=node(stage,x,0,z),[kind,size]=guests[i];
-    pair.rotation.y=Math.atan2(-x,-z);
-    const {body,head,neck}=performer(pair,kind,size,i%2);
-    dancers.push(t=>{
-      const beat=t*PI*2+i*.47,hop=Math.max(0,sin(2*beat));
-      body.position.y=.022+(neck?.15:kind==='goose'?.202:.083)*hop;
-      body.rotation.y=.215*cos(beat);
-      head.rotation.set(.176*sin(2*beat),.26*cos(beat),.079*sin(beat));
-      if(neck)neck.rotation.x=.21+.22*sin(beat);
-    });
-    yield;
-  }
-  return (t,x=Infinity,z=Infinity)=>{
-    const act=show(t,x,z);
-    const beat=Math.floor(t*(act===1?6:act===-1?3:4));
-    if(beat!==last){
-      last=beat;
-      patterns.forEach((key,i)=>tiles.setColorAt(i,tint.setHex(disco[(key+Math.floor(beat/2)+6+act*2)%6])
-        .multiplyScalar((beat+key)%4===0?.86:.31)));
-      tiles.instanceColor.needsUpdate=true;
-    }
-    rig.rotation.y=t*(act?act*1.7:.74);globe.rotation.y=t*1.31;
-    rig.scale.setScalar(act?1.31+.24*sin(t*6):1);
-    dancers.forEach(dance=>dance(t));
   };
 }
 

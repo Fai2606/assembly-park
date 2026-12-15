@@ -1,8 +1,8 @@
 // Run with node scripts/check-decks.mjs. Check floor connectivity,
 // including both ways across each bridge and the exit from each moving stair.
-import {playNet,prismNet} from '../src/trails.js?v=36.2';
+import {playNet,prismNet} from '../src/trails.js?v=43.6';
 import assert from 'node:assert/strict';
-import {levels,bridges,local,ports,edge,surface,inSpace,flight,landingAt,solid,stops,storey} from '../src/decks.js?v=38';
+import {levels,bridges,local,ports,edge,surface,inSpace,flight,landingAt,solid,stops,storey} from '../src/decks.js?v=43.6';
 
 const cell=(x,z)=>Math.round(x*2)*256+Math.round(z*2);
 function explore(level){
@@ -46,8 +46,8 @@ console.log('All '+Object.keys(stops).length+' stops and both staircases are con
 const paint=new Proxy({},{get:()=>()=>{}});
 globalThis.document={createElement:()=>({getContext:()=>paint})};
 const T=await import('../vendor/three.module.min.js');
-const {motorist}=await import('../src/motorist.js?v=38');
-const {hall,bayZ}=await import('../src/passage.js?v=36.2');
+const {motorist}=await import('../src/motorist.js?v=43.6');
+const {hall,bayZ}=await import('../src/passage.js?v=42.5');
 const car=new T.Group(),pilot=new T.Group(),cam=new T.PerspectiveCamera();
 car.position.set(hall.x+bayZ,hall.y,hall.z);
 car.rotation.y=Math.PI/2;pilot.userData.coat=new T.Color();
@@ -147,17 +147,26 @@ follow(prismNet,[0,1,2,-11,12],-1);
 walkTo(53,-10,'Prism ramp exit',-1);
 walkTo(53,-6,'Prism underpass',-1);
 assert(Math.abs(p.y-hall.y-3*storey)<.01);
+bear.root.userData.prize.exit();
 bear.dismount(0,stops.prism);
 follow(prismNet,[0,1,2,3,4,5],-1);
 const prize=bear.root.userData.prize;
+assert.notEqual(prize.mask,15,'one side alone should not complete Prism');
+follow(prismNet,[6,7,8,10],-1);
 assert.equal(prize.mask,15);
 assert.equal(prize.stage,'lit');assert.equal(prize.meter,15);
 move(70,0);assert.equal(prize.stage,'reveal');
 move(270,0);
 assert.equal(prize.stage,'ready');
-follow(prismNet,[6,7,8,10,11,-2,-1,9],-1);
+follow(prismNet,[11,-2,-1,13,14,-14,-13,9],-1);
 walkTo(16,12.48,'End of ramp',-1);
 assert(Math.abs(p.y-hall.y-3*storey)<.01);
+bear.dismount(0,stops.spiral);
+for(let i=0;i<55&&!bear.inTransit;i++)move(1,1);
+assert(bear.inTransit&&!bear.inPost,'enter the corkscrew');
+move(330,0);assert(!bear.inTransit);
+assert(Math.abs(p.y-hall.y-3*storey)<.1&&Math.abs(local(p)[1]+13.68)<.1);
+move(48,1);assert(bear.inPost,'walk straight into the return line');
 bear.dismount(0,stops.atrium);
 move(90);assert.equal(prize.stage,'up');move(380,0);assert.equal(prize.stage,'show');
 move(446,0);assert.equal(prize.stage,'show');move(38,0);assert.equal(prize.stage,'down');

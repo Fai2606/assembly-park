@@ -1,3 +1,5 @@
+import {neighbours} from './neighbours.js?v=43.6';
+import {softenCoat,softness} from './coat.js?v=42.5';
 import * as T from '../vendor/three.module.min.js';
 import { mergeVertices } from '../vendor/BufferGeometryUtils.js';
 import { bubbleBlower } from './bubbles.js?v=22';
@@ -10,7 +12,7 @@ naturalCoat.defines={ANIMAL_HIDE:1};
 const ink=0x272422, chalk=0xfff9e5, coral=0xe9624d, gold=0xffbb41,
   lagoon=0x3fb097, blue=0x4288bd, green=0x54a63a, cocoa=0x704535;
 const sides = [-1, 1];
-const colors = new Map();
+const colors = new Map(), circles = new Map();
 const vector = a => new T.Vector3(...a);
 function group(parent,x=0,y=0,z=0) {
   const g = new T.Group();
@@ -28,8 +30,10 @@ export class Figure {
   tri(color,a,b,c) {
     if (!colors.has(color)) colors.set(color, new T.Color(color).toArray());
     const rgb = colors.get(color);
-    this.xyz.push(...a,...b,...c);
-    this.rgb.push(...rgb,...rgb,...rgb);
+    // Avoid allocating argument arrays per facet on every procedural model.
+    this.xyz.push(a[0],a[1],a[2],b[0],b[1],b[2],c[0],c[1],c[2]);
+    const r=rgb[0],g=rgb[1],blue=rgb[2];
+    this.rgb.push(r,g,blue,r,g,blue,r,g,blue);
   }
   join(c,a,b) {
     for (let i=0; i<a.length; i++) {
@@ -85,12 +89,17 @@ export class Figure {
     const e=new T.Vector3(0,0,1);
     if(Math.abs(t.z)>.92)e.set(0,1,0);
     const a=t.clone().cross(e).normalize(),b=a.clone().cross(t);
-    const ring=(center,radius)=>Array.from({length:n},(_,i)=>{
-      const k=Math.PI*2*i/n;
-      return center.clone().addScaledVector(a,Math.cos(k)*radius)
-        .addScaledVector(b,Math.sin(k)*radius).toArray();
-    });
-    const lo=ring(u,r),hi=ring(v,end);
+    let circle=circles.get(n);
+    if(!circle){
+      circle=Array.from({length:n},(_,i)=>[Math.cos(2*Math.PI*i/n),Math.sin(2*Math.PI*i/n)]);
+      circles.set(n,circle);
+    }
+    const lo=[],hi=[];
+    for(let i=0;i<circle.length;i++){
+      const x=circle[i][0],y=circle[i][1],dx=a.x*x+b.x*y,dy=a.y*x+b.y*y,dz=a.z*x+b.z*y;
+      lo.push([u.x+dx*r,u.y+dy*r,u.z+dz*r]);
+      hi.push([v.x+dx*end,v.y+dy*end,v.z+dz*end]);
+    }
     this.join(c,lo,hi);
     for(let i=1;i<n-1;i++) {
       this.tri(c,lo[0],lo[i],lo[i+1]);
@@ -138,7 +147,7 @@ function hide(kind) {
   const canvas=document.createElement('canvas');
   canvas.width=canvas.height=512;
   const c=canvas.getContext('2d');
-  c.fillStyle=kind==='giraffe'?'#f2cf86':'#fffdf2';
+  c.fillStyle=kind==='giraffe'?'#f2cf86':kind==='cow'?'#ffffff':'#fffdf2';
   c.fillRect(0,0,512,512);
   c.fillStyle=kind==='giraffe'?'#97592f':'#413932';
   function spot(x,y,w,h,seed) {
@@ -212,6 +221,8 @@ const coats={leopard:hide('leopard'),cow:hide('cow'),giraffe:hide('giraffe'),zeb
 
 function hoof(m,col,x,z,h,w,fore,stride,foot=ink) {
   const zebra=m.parent.name==='zebra',piglet=m.parent.name==='pig';
+  const stout=piglet||m.parent.name==='horse'||m.parent.name==='dairy'||zebra||m.parent.name==='bison';
+  const thigh=fore?1:stout?1.58:1.24;
   const walk=m.parent.userData.animal==='walker'||m.parent.userData.striding;
   if(walk){
     // The pivot is inside the belly. Keep the moving joint narrower
@@ -230,10 +241,10 @@ function hoof(m,col,x,z,h,w,fore,stride,foot=ink) {
     [.073*h,w*.631,w*.747,offset,0,foot],
     [.14*h,w*.49,w*.58,offset-.028],
     [.44*h,w*.61,w*.75,bend*h+offset*.59],
-    [.57*h,w*.62,w*.749,bend*h+offset*.4],
-    [.72*h,w*.83,w*(fore?1.04:1.32),.018*h,-x*.068],
-    [.855*h,w*.94,w*(fore?1.17:1.48),piglet?-z*.096:0,-x*.21],
-    [h,w*.70,w*.96,-z*(piglet?.19:.055),-x*.36]
+    [.57*h,w*(fore?.62:.78),w*(fore?.75:.94),bend*h+offset*.4],
+    [.72*h,w*.83*thigh,w*(fore?1.04:1.39*thigh),.018*h,-x*.068],
+    [.855*h,w*.94*thigh,w*(fore?1.17:1.59*thigh),piglet?-z*.096:.024*h,-x*.21],
+    [h,w*.70*thigh,w*.96*thigh,-z*(piglet?.19:.055),-x*.36]
   ],.23);
   if(walk)m.finish(zebra?'zebra':null);
 }
@@ -308,11 +319,12 @@ function horse(m,move,zebra=false) {
   const crest = zebra ? new Figure(neck.parent) : neck;
   crest.outline(mane,[[.135,1.464,1.493,.052],[.383,1.513,1.656,.133],[.68,1.789,1.986,.121],[.889,1.927,2.074,.096],[1.003,1.972,2.042,.078]]);
   head.outline(bay,[[.811,1.876,2.003,.179],[.974,1.752,2.054,.335],[1.088,1.711,1.993,.327],
-    [1.329,1.634,1.794,.194],[1.398,1.58,1.742,.203,mane],[1.457,1.579,1.683,.169,mane]],.36);
+    [1.329,1.634,1.794,.194],[1.398,1.58,1.742,.203,mane],[1.457,1.579,1.683,.169,mane]],.36,0x49302b);
   for(const s of sides){
     pinna(head,bay,s,.07,2.011,.936,.047,.197,.056,.086);
     head.eye(s,.163,1.891,1.073,.016);
     head.eye(s,.104,1.697,1.372,.013);
+    head.rod(0x211c1a,[s*.048,1.644,1.456],[s*.048,1.644,1.462],.016,.014,8);
     hoof(coat,bay,s*.221,-.669,1.129,.156,false,s*(zebra?.082:-.096)-.018);
     hoof(coat,bay,s*.213,.572,1.097,.139,true,s*(zebra?.072:-.09));
 
@@ -340,6 +352,7 @@ function horse(m,move,zebra=false) {
 }
 
 function dairy(m,move) {
+  const chalk=0xf9fcff;
   const coat=new Figure(m.parent);
   coat.outline(chalk,[[-1.075,.632,1.259,.55],[-.836,.582,1.366,.783],[-.351,.492,1.292,.883],
     [.213,.518,1.33,.811],[.582,.543,1.381,.698],[.859,.697,1.252,.464],[1.128,.813,1.173,.34]]);
@@ -398,11 +411,12 @@ function pig(m,move) {
     [.233,.206,.992,.729],[.556,.313,.909,.551],[.622,.376,.796,.406]],.43);
   const head=move.watch([0,.623,.556]);
   if(move.cap)partyCap(head,.891,.59,.123,move.cap);
-  head.outline(hide,[[.445,.389,.824,.428],[.556,.313,.909,.55],[.794,.351,.728,.419],[1.019,.371,.596,.236],[1.079,.361,.592,.224,ear]],.43);
+  head.outline(hide,[[.445,.389,.824,.428],[.556,.313,.909,.55],[.794,.351,.728,.419],[1.019,.371,.596,.236],[1.079,.361,.592,.224,ear]],.43,0xb76057);
   for (const s of sides){
     pinna(head,ear,s,.161,.736,.617,.058,.225,.107,.156);
     head.eye(s,.207,.622,.792,.014);
-    for(const dir of sides)hoof(m,hide,s*.205,dir*.572,.498,.116,dir===1,s*.086,cocoa);
+    head.rod(0x693833,[s*.048,.48,1.078],[s*.048,.48,1.083],.018,.015,8);
+    for(const dir of sides)hoof(m,hide,s*.205,dir===1?.366:-.6,.54,.129,dir===1,s*.086,cocoa);
   }
   head.finish();
   const tail=move(0,.666,-.906,t=>[.12*Math.cos(t*3),.69*Math.sin(t*5),0]);
@@ -506,9 +520,10 @@ function giraffe(m,move) {
   m.rod(caramel,[.014,.907,-1.099],[0,.658,-1.206],.051,.018);
 }
 
+export const elephantBody=[[-1.18,.737,1.205,.643],[-.943,.553,1.673,1.141],[-.592,.483,1.854,1.281],[.191,.456,1.911,1.353],[.673,.589,1.828,1.161],[1.055,.743,1.537,.925]];
 export function elephant(m,move,grey=0x878da0,shade=0x757683) {
   const balancing=m.parent.userData.balancing;
-  m.outline(grey,[[-1.18,.737,1.205,.643],[-.943,.553,1.673,1.141],[-.592,.483,1.854,1.281],[.191,.456,1.911,1.353],[.673,.589,1.828,1.161],[1.055,.743,1.537,.925]],.4);
+  m.outline(grey,elephantBody,.4);
   const head=move.watch([0,1.412,.946]);
   for(const s of sides) {
     for(const z of [-.82,.683]){
@@ -560,7 +575,7 @@ export function balancingElephant(pivot,radius,grey,shade){
   animal.userData.balancing=legs;
   const body=new Figure(animal);
   elephant(body,{watch:()=>new Figure(group(animal))},grey,shade);
-  body.finish();
+  body.finish();softenCoat(animal);
   const target=new T.Vector3();
   return d=>{
     pivot.rotation.set(.086*Math.sin(d*1.04),0,.069*Math.cos(d*1.53));
@@ -639,7 +654,7 @@ export function bearRig(pivot,radius,fur,muzzle,ribbon){
   head.rod(hat,[0,.362,.057],[0,.394,.057],.26,.26,16);
   head.rod(hat,[0,.39,.057],[0,.605,.057],.156,.179,14);
   head.rod(ribbon,[0,.401,.057],[0,.451,.057],.166,.169,14);
-  head.finish();body.finish();
+  head.finish();body.finish();softenCoat(bear);
   return {neck,legs,arms};
 }
 
@@ -748,10 +763,19 @@ function koala(m,move) {
   head.plumage(fur,[[.874,.217,.142,.128],[.942,.211,.241,.195],
     [1.065,.177,.277,.222],[1.191,.142,.251,.202],[1.261,.131,.184,.153],[1.304,.135,.082,.074]],true);
   for(const s of sides){
-    head.plumage(fur,[[.026,1.184,.072,.086,.272*s],[.087,1.195,.146,.153,.281*s],
-      [.141,1.196,.141,.147,.282*s],[.191,1.192,.114,.111,.29*s]],false,10);
-    head.plumage(bib,[[.175,1.186,.117,.124,.3*s],[.201,1.184,.082,.092,.305*s],
-      [.215,1.181,.046,.051,.303*s]],false,9);
+    // One continuous ear with a rolled rim and recessed pale lining.
+    // The outer shell ends at the rim, leaving no grey disk behind the bowl.
+    let prev;
+    for(const [r,z,tint] of [[.03,.008,slate],[.68,.036,slate],[.96,.092,fur],
+      [1,.146,fur],[.89,.192,fur],[.76,.207,0xc8c6b9],[.62,.184,bib],[.39,.165,0xe1d8c5],[.015,.161,0xbaa99b]]){
+      const ring=Array.from({length:16},(_,i)=>{
+        const a=i*Math.PI/8;
+        return [s*(.297+r*.149*Math.cos(a)),1.197+r*.16*Math.sin(a),z-.028*r*Math.cos(a)];
+      });
+      if(prev)head.join(tint,prev,ring);
+      prev=ring;
+    }
+    for(let j=1;j<15;j++)head.tri(0xbaa99b,prev[0],prev[j],prev[j+1]);
     head.rod(ink,[s*.128,1.092,.343],[s*.139,1.092,.374],.016,.014,8);
   }
   head.plumage(bib,[[.305,.958,.163,.094],[.396,.956,.126,.066],[.437,.959,.076,.039]],false,10);
@@ -1114,6 +1138,9 @@ const limits={
   leopard:[1.03,.35,.38,.22,59],
   camel:[.95,.36,.46,.23,42], kangaroo:[1,.49,.42,.21,29],
   komodo:[.79,.27,.126,.21,31], crocodile:[.72,.29,.131,.26,39], saurian:[.74,.31,.38,.24,64],
+  seaLion:[.85,.36,.39,.24,15],rabbit:[1.04,.47,.42,.22,18],
+  dachshund:[.98,.42,.63,.17,22],otter:[1.08,.47,.34,.22,20],
+  terrapin:[.84,.49,.23,.34,14],hen:[1.38,.36,.49,.13,19],hedgehog:[.81,.33,.32,.19,13],
   koala:[1.04,.37,.48,.29,48], egret:[1.26,.42,.47,.21,49],
   horse:[1.24,.32,.48,.21,49], zebra:[1.16,.39,.48,.18,55],
   dairy:[.91,.46,.32,.24,57], giraffe:[1.17,.38,.405,.23,68],
@@ -1123,10 +1150,10 @@ const limits={
   sheep:[.71,.31,.28,.16,29], stag:[1.04,.42,.36,.23,34],
   doe:[1.04,.42,.36,.17,32], goose:[.86,.31,.34,.18,29],
 };
-const cast={ leopard,camel,kangaroo,saurian,crocodile:(m,j)=>reptile(m,j,true),komodo:(m,j)=>reptile(m,j,false),koala, egret, horse, stag:(m,move)=>deer(m,move,true), doe:(m,move)=>deer(m,move,false), goose, zebra:(m,move)=>horse(m,move,true), elephant, dairy, giraffe, bear, bison, sheep, pig,
+const cast={ ...neighbours,leopard,camel,kangaroo,saurian,crocodile:(m,j)=>reptile(m,j,true),komodo:(m,j)=>reptile(m,j,false),koala, egret, horse, stag:(m,move)=>deer(m,move,true), doe:(m,move)=>deer(m,move,false), goose, zebra:(m,move)=>horse(m,move,true), elephant, dairy, giraffe, bear, bison, sheep, pig,
   crane:(m,move)=>egret(m,move,true), hornbill };
 
-export function makeCast(animations,dynamic) {
+export function makeCast(animations,dynamic,amount=softness) {
   let serial=0;
   function animal(parent,name,at,size,heading,mode='watch') {
     const g=group(parent,...at);
@@ -1140,7 +1167,7 @@ export function makeCast(animations,dynamic) {
       dynamic.add(g);
     }
     g.userData.striding=parent.name==='Parade scenery'&&
-      (['zebra','stag','doe','bison','dairy','horse','pig','sheep'].includes(name)||name==='camel'&&mode==='meadow');
+      (['zebra','stag','doe','bison','dairy','horse','pig','sheep','dachshund'].includes(name)||name==='camel'&&mode==='meadow');
     if(name==='sheep'||g.userData.striding)dynamic.add(g);
     const phase=++serial*2.399963;
     const browsing=name==='sheep'||['grazing','meadow','walker'].includes(mode);
@@ -1148,7 +1175,7 @@ export function makeCast(animations,dynamic) {
     function move(x,y,z,motion,parent=g) {
       const joint=group(parent,x,y,z);
       dynamic.add(joint);
-      animations.push(time=>joint.rotation.set(...motion(time+phase)));
+      if(motion)animations.push(time=>joint.rotation.set(...motion(time+phase)));
       return new Figure(joint);
     }
 
@@ -1165,11 +1192,11 @@ export function makeCast(animations,dynamic) {
     move.dressed=size>6||size>1.1&&serial%3===1;
     move.cap=move.dressed?paradeBlue:size>.94&&serial%5<2?paradeRed:null;
     cast[name](body,move);
-    body.finish();
+    body.finish();softenCoat(g,amount);
     if(g.userData.perch)for(const {joint} of joints){
       joint.traverse(part=>{if(part.isMesh)part.userData.mobileHead=size;});
     }
-    if(['doe','stag','camel','kangaroo','horse','giraffe'].includes(name)){
+    if(['doe','stag','camel','kangaroo','horse','giraffe'].includes(name)||Object.hasOwn(neighbours,name)){
       g.traverse(part=>{if(part.material===pigment)part.material=naturalCoat;});
     }
     const [turn,up,down,lag,reach]=limits[name];

@@ -14,11 +14,11 @@ globalThis.document={createElement:()=>({getContext:()=>paint})};
 globalThis.Path2D=function(){return paint;};
 globalThis.location={search:process.argv.includes('--lite')?'?quality=lite':'?quality=full'};
 
-const {operations}=await import('../src/operations.js?v=36.2');
-const {storey,stops,place,surface,roof}=await import('../src/decks.js?v=38');
-const {switches}=await import('../src/routes.js?v=36.2');
-const {encore}=await import('../src/encore.js?v=36.2');
-const {driftField}=await import('../src/biosphere.js?v=38');
+const {operations}=await import('../src/operations.js?v=43.7');
+const {storey,stops,place,surface,roof}=await import('../src/decks.js?v=43.6');
+const {switches}=await import('../src/routes.js?v=43.6');
+const {encore}=await import('../src/encore.js?v=43.6');
+const {driftField}=await import('../src/biosphere.js?v=43.6');
 
 const world=new T.Scene(),cam=new T.PerspectiveCamera(70,1.7,.16,180);
 const park={lights:{sky:{night:{value:.5}}},wheel:0,distance:0,time:1};

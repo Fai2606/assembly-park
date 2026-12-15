@@ -1,8 +1,8 @@
 import * as T from '../vendor/three.module.min.js';
-import {makeCast} from './menagerie.js?v=38';
+import {makeCast} from './menagerie.js?v=43.6';
 import {lane,ramZ,ramHeight,bed,detour,queueX,step,startZ,washQueue,merge,approachHeight} from './washline.js?v=36.2';
-import {Figure,group,finish,drum,oval,sign,rail,arch,checks,ribbon,floorShade,hose,parasol,
-  navy,ink,petrol,sea,foam,red,wine,salmon,cream,nickel,ivory,bronze,light,sides,sin,cos,PI,tau} from './scenics.js?v=38';
+import {Figure,group,finish,flush,drum,oval,sign,rail,arch,checks,ribbon,floorShade,hose,parasol,
+  navy,ink,petrol,sea,foam,red,wine,salmon,cream,nickel,ivory,bronze,light,sides,sin,cos,PI,tau} from './scenics.js?v=42.5';
 
 const brass=0xd9a459,rouge=0xb63d36,aqua=0x489892,glint=0xd8fff3;
 function transparent(f,color,opacity){
@@ -234,7 +234,13 @@ function pressureLift(parent,f,l){
   ribbon(f,[cream,red],x,8.86,z,1.529,.514,48);
   drum(l,light,x,8.799,z,1.52,.084);
   parasol(f,x,9.27,z,2.29,1.57,sea);
-  placard(parent,'03    /    AIR MAIL',x,9.032,z+2.12,3.95,.67);
+  // Stand the enamel plate clear of the roof, including its scalloped eave.
+  for(const s of sides){
+    const u=x+1.43*s;
+    f.rod(brass,[u,9,z+1.36],[u,9,z+2.62],.071);
+    f.rod(petrol,[u,9.1,z+1.58],[u,9.26,z+2.62],.05);
+  }
+  placard(parent,'03    /    AIR MAIL',x,9.032,z+2.68,3.95,.67);
   return h=>{plunger.position.y=h;bellows.scale.y=Math.max(.014,h-.446);};
 }
 function bypass(parent,f,l){
@@ -357,12 +363,17 @@ function patrons(parent){
     }
   };
 }
-export function rinseWorks(parent){
+export function* rinseWorks(parent){
   const f=new Figure(parent),l=new Figure(parent);
-  const signal=entrance(parent,f,l);
-  bypass(parent,f,l);
-  const brush=shampoo(parent,f,l),pool=bath(parent,f,l),lift=pressureLift(parent,f,l);
-  const dry=wind(parent,f,l),foamUp=suds(parent),passenger=patrons(parent);
+  const signal=entrance(parent,f,l);yield;
+  bypass(parent,f,l);yield;
+  const brush=shampoo(parent,f,l);yield;
+  flush(f,l);yield;
+  const pool=bath(parent,f,l);yield;
+  const lift=pressureLift(parent,f,l);yield;
+  const dry=wind(parent,f,l);yield;
+  flush(f,l);yield;
+  const foamUp=suds(parent),passenger=patrons(parent);yield;
   for(const [x,z,c] of [[13.3,-1.6,rouge],[27,-1,petrol]]){
     drum(f,wine,x,.04,z,1.23,.247);
     drum(f,c,x,.276,z,1.103,3.32);

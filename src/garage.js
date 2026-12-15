@@ -1,7 +1,8 @@
-import {bearHead} from './ursus.js?v=36.2';
+import {bearHead} from './ursus.js?v=42.5';
 import * as T from '../vendor/three.module.min.js';
-import { performer } from './performers.js?v=38';
-import { Figure } from './menagerie.js?v=38';
+import { performer } from './performers.js?v=42.5';
+import {softenCoat} from './coat.js?v=42.5';
+import { Figure } from './menagerie.js?v=43.6';
 
 const {sin,cos,PI}=Math;
 // Body shells share the same axles, propellers and dive planes.
@@ -91,27 +92,26 @@ export function radioDish(parent){
   m.rod(slate,[0,0,0],[0,.038,0],.218,.214,20);
   m.rod(tin,[0,.038,0],[0,.086,0],.21,.179,20);
   m.rod(steel,[0,.086,0],[0,.13,0],.132,.129,18);
-  // A pair of forks takes the weight at the elevation pivot.
-  for(const s of [-1,1]){
-    m.rod(steel,[s*.078,.114,0],[s*.115,.49,.068],.053,.044,8);
-    m.rod(bright,[s*.093,.49,.068],[s*.163,.49,.068],.067,.065,12);
-    m.rod(slate,[s*.163,.49,.068],[s*.175,.49,.068],.044,.044,12);
-  }
-  m.rod(slate,[-.12,.49,.068],[.12,.49,.068],.055,.055,12);
+  // One tapered mast sits on the turntable axis and meets the rear hub.
+  m.rod(steel,[0,.107,0],[0,.46,.102],.076,.056,18);
   const tilt=.59,point=(r,a,d)=>{
     const y=r*sin(a);
     return [r*cos(a),.53+y*cos(tilt)+d*sin(tilt),y*sin(tilt)-d*cos(tilt)];
   };
-  const ring=(r,d)=>Array.from({length:24},(_,i)=>point(r,i*PI/12,d));
+  const ring=(r,d)=>Array.from({length:48},(_,i)=>point(r,i*PI/24,d));
   // The front is a shallow paraboloid. Roll the lip back into a darker,
   // ribbed shell so the dish reads from the chase camera as it turns.
+  // Continuous colour on either side lets normals blend across the
+  // profile rings. Keep the rolled lip separate from both surfaces.
+  const face=0xd4dfe5;
   let last=ring(.038,0);
-  for(const [r,d,c] of [[.16,.023,tin],[.275,.068,0xd4dfe5],[.36,.117,0xe3ebee],
-    [.428,.165,0xd4dfe5],[.443,.168,bright],[.448,.146,steel],
-    [.364,.083,0x9daebd],[.267,.023,steel],[.105,-.054,0x718390]]){
+  for(const [r,d,c] of [[.16,.023,face],[.275,.068,face],[.36,.117,face],
+    [.428,.165,face],[.443,.168,bright],[.448,.146,steel],
+    [.364,.083,steel],[.267,.023,steel],[.105,-.054,steel]]){
     const row=ring(r,d);m.join(c,last,row);last=row;
   }
-  m.rod(slate,point(0,0,-.11),point(0,0,.008),.084,.106,16);
+  m.rod(slate,point(0,0,-.13),point(0,0,.008),.097,.116,24);
+  m.rod(tin,point(0,0,-.146),point(0,0,-.13),.078,.096,24);
   for(let j=0;j<12;j++){
     const a=PI*j/6;
     m.rod(tin,point(.099,a,-.053),point(.294,a,.036),.015,.011,5);
@@ -122,6 +122,7 @@ export function radioDish(parent){
   m.rod(bright,point(0,0,.37),point(0,0,.415),.047,.047,12);
   m.rod(ruby,point(0,0,.414),point(0,0,.441),.043,.029,12);
   m.finish().children.at(-1).material=polished;
+  softenCoat(rotor,1);
   return rotor;
 }
 
@@ -294,22 +295,24 @@ export function caterpillars(parent){
   };
 }
 
-export function comet(parent) {
+export function comet(parent,roof=parent) {
   const m=new Figure(parent);
   coachwork(m,[
     [.29,1.18,2.21,0,.4,slate],[.46,1.52,2.67,-.05,.48,white],
     [.67,1.64,2.90,-.16,.57,white],[.79,1.64,2.90,-.16,.57,red],
     [.98,1.54,2.45,-.02,.43,white],[1.06,1.342,2.092,-.011,.42,white],
     [1.06,1.26,2.02,-.011,.32,slate],[.58,1.18,1.92,.01,.29,0x23364a]]);
-  cabin(m,[[1.06,1.342,2.092,-.011],[1.55,1.314,1.91,.002],[1.816,1.182,1.742,.016],
+  const canopy=new Figure(roof);
+  cabin(canopy,[[1.06,1.342,2.092,-.011],[1.55,1.314,1.91,.002],[1.816,1.182,1.742,.016],
     [1.989,.97,1.416,.034],[2.094,.566,.84,.025]],.42,white,white,1,true).material=clearGlass;
 
-  m.form(white,0,2.094,.025,[[0,.566,.84],[.028,.466,.735]],.46);
+  canopy.form(white,0,2.094,.025,[[0,.566,.84],[.028,.466,.735]],.46);canopy.finish();
   for(const s of [-1,1]){
     const x=.726*s;
     m.rod(white,[x,.703,-1.121],[x,.703,1.047],.174,.239,12);
     m.rod(red,[x,.703,-1.344],[x,.703,-1.106],.023,.181,12);
-    m.form(red,x,.571,.857,[[0,.27,1.48],[.41,.21,1.134,.088],[.958,.156,.478,.352],[1.139,.116,.281,.433,0,white]]);
+    // The swept fin seats on top of the white pod, ahead of its red nozzle.
+    m.form(red,x,.894,.417,[[0,.184,1.042],[.084,.19,1.024,.021],[.8,.143,.446,.381],[1.019,.108,.26,.453,0,white]],.12);
     m.rod(red,[x,.698,.957],[x,.698,1.284],.243,.186,14);
     m.rod(slate,[x,.698,1.28],[x,.698,1.333],.169,.176,14);
     m.rod(warm,[x,.698,1.331],[x,.698,1.36],.115,.108,14);
@@ -322,9 +325,9 @@ export function comet(parent) {
 
 // The Isetta's wide single front door, wraparound glass and tapering tail
 // follow one continuous set of sections. +Z is aft.
-export function isetta(parent){
-  const f=new Figure(parent),glass=new Figure(parent),silver=0xbac6ce,pearl=0xeaf1f1,trim=0x344652;
-  f.smooth=glass.smooth=true;
+export function isetta(parent,roof=parent){
+  const f=new Figure(parent),glass=new Figure(roof),canopy=new Figure(roof),silver=0xbac6ce,pearl=0xeaf1f1,trim=0x344652;
+  f.smooth=glass.smooth=canopy.smooth=true;
   // Insert narrow strips at each pillar, sharing both edges with the panes.
   const half=[0,1,2,3,3.75,4.12,5,6,7,8,8.18,9,10,11,11.91,12.53,13,14,15,16];
   const angles=half.concat(half.slice(1,-1).reverse().map(i=>32-i));
@@ -334,9 +337,10 @@ export function isetta(parent){
     return [w*curve(Math.sin(a))*(1-.17*Math.max(0,t)**2),y,(back-front+(back+front)*t)/2];
   });
   const cap=(row,c,top=true)=>{
+    const target=top?canopy:f;
     for(let i=0;i<row.length;i++){
       const a=row[i],b=row[(i+1)%row.length];
-      f.tri(c,[0,a[1],0],top?b:a,top?a:b);
+      target.tri(c,[0,a[1],0],top?b:a,top?a:b);
     }
   };
   const hull=[[.31,.555,1.196,1.027],[.406,.676,1.328,1.178],
@@ -354,7 +358,7 @@ export function isetta(parent){
       const j=(i+1)%row.length;
       const mid=(angles[i]+(angles[j]||32))/2,side=Math.min(mid,32-mid);
       const post=(side>3.75&&side<4.12)||(side>8&&side<8.18)||(side>11.91&&side<12.53);
-      const mesh=post?f:glass,c=post?pearl:0xffffff;
+      const mesh=post?canopy:glass,c=post?pearl:0xffffff;
       mesh.tri(c,last[i],row[i],row[j]);
       mesh.tri(c,last[i],row[j],last[j]);
     }
@@ -363,11 +367,11 @@ export function isetta(parent){
   for(const profile of [[2.182,.652,.815,.693],[2.248,.593,.734,.622],
     [2.285,.493,.575,.474],[2.304,.478,.555,.45]]){
     const row=ring(profile);
-    f.join(profile[0]>2.29?trim:silver,last,row);last=row;
+    canopy.join(profile[0]>2.29?trim:silver,last,row);last=row;
   }
-  cap(last,trim);
+  cap(last,trim);canopy.finish();
   glass.finish();
-  const pane=parent.children.at(-1);
+  const pane=roof.children.at(-1);
   pane.name='Cabin glass';pane.material=clearGlass;
 
   // Rolled mudguards wrap the front tyres. The narrow rear axle tucks
@@ -410,8 +414,9 @@ export function isetta(parent){
       [s*.351,.833+.057*j,1.251-j*.012],.016,.016,6);
   }
   f.rod(bright,[-.425,1.036,-1.251],[-.213,1.036,-1.317],.027);
-  f.rod(steel,[.445,1.174,-1.147],[-.174,1.247,-1.228],.015);
-  f.rod(trim,[-.315,1.225,-1.211],[.116,1.278,-1.211],.014);
+  const wiper=new Figure(roof);
+  wiper.rod(steel,[.445,1.174,-1.147],[-.174,1.247,-1.228],.015);
+  wiper.rod(trim,[-.315,1.225,-1.211],[.116,1.278,-1.211],.014);wiper.finish();
   f.rod(bright,[0,.967,-1.337],[0,.967,-1.369],.068,.068,14);
   f.rod(0x276298,[0,.967,-1.369],[0,.967,-1.374],.048,.048,12);
   for(const [k,z] of [[-1,-1.393],[1,1.284]]){

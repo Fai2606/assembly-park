@@ -1,8 +1,9 @@
+import { address } from './directory.js?v=42.5';
 import * as T from '../vendor/three.module.min.js';
-import { Figure } from './menagerie.js?v=38';
-import { garland } from './nightlights.js?v=32.9';
+import { Figure } from './menagerie.js?v=43.6';
+import { garland } from './nightlights.js?v=43.6';
 import { treeSpiral } from './track.js?v=13';
-import { lawn } from './land.js?v=31';
+import { lawn } from './land.js?v=43.6';
 
 const {sin,cos,PI}=Math;
 const navy=0x304968, gold=0xf1b13e, cream=0xffefca, teal=0x228581, red=0xcc5143;
@@ -143,6 +144,9 @@ function entrance(park,a,isWheel){
   }
   // Pair of enamel pylons and a bulb-edged sign at the foot of each flight.
   const span=half+.34,h=lawn+4.58;
+  // Number the ground boarding gates, not the elevated ride platforms.
+  address(g,isWheel?80:79,isWheel?'Sunwheel':'Cloud Nine Station',true,
+    2*span,3,{side:-span,front:.55,high:lawn+2.68});
   for(const s of sides){
     const x=s*span;
     frame.rod(paint,[x,lawn,.36],[x,h+.56,.36],.222,.213,12);
@@ -159,6 +163,7 @@ function entrance(park,a,isWheel){
   // Small ticket counter and scalloped, striped awning facing the queue.
   if(isWheel){
     const kiosk=new T.Group();kiosk.position.set(-5.05,lawn,-.8);g.add(kiosk);
+    address(kiosk,76,'Ticket office',false,3.05,2.3,{side:-1.36,reach:1.7,high:2.22});
     const booth=new Figure(kiosk);
     booth.block(cream,0,1.56,0,3.05,3.16,2.3,.16);
     booth.block(teal,0,.52,0,3.15,1.07,2.4,.18);

@@ -8,8 +8,8 @@
     <title>Assembly Park</title>
     <link rel="preload" href="./assets/eyescream-display-upright.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="icon" href="./assets/favicon.png">
-    <link rel="stylesheet" href="./style.css?v=38">
-    <script type="module" src="./src/main.js?v=38" onerror="document.getElementById('fallback').hidden=false"></script>
+    <link rel="stylesheet" href="./style.css?v=43.9">
+    <script type="module" src="./src/main.js?v=43.8" onerror="document.getElementById('fallback').hidden=false"></script>
   </head>
   <body>
     <main id="ride" class="ride" data-mode="welcome" data-view="toy" aria-label="Assembly Park">
@@ -74,7 +74,7 @@
               </g>
               <path d="M1 15.1c9.5 0 14 8.7 26 8.7M4 15.6V26m7-7.9V26m7-4.6V26"/>
             </svg></button>
-            <button type="button" id="view-drive" aria-label="Drive · Click again for the next car" title="Drive · Click again for the next car" data-camera="drive" aria-pressed="false" disabled><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11h18v7H3zM4 11l2-6h12l2 6M5 18v2m14-2v2M6 14h2m8 0h2"/></svg></button>
+            <button type="button" id="view-drive" aria-label="Drive" title="Drive" data-camera="drive" aria-pressed="false" disabled><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11h18v7H3zM4 11l2-6h12l2 6M5 18v2m14-2v2M6 14h2m8 0h2"/></svg></button>
             <button type="button" id="view-fly" aria-label="Fly" title="Fly" data-camera="fly" aria-pressed="false" disabled><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 19c4-2 5-5 6-7L4 5c6 0 8 3 10 5 3-5 6-3 8 0l-3 1c-1 5-5 7-10 6l-4 4z"/></svg></button>
             <button type="button" id="view-cat" aria-label="Cat · Click again for a random coat" title="Cat · Click again for a random coat" data-camera="cat" aria-pressed="false" disabled><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11 3 4l6 3a12 12 0 0 1 6 0l6-3-1 7c3 12-19 12-16 0zM8 12v1m8-1v1m-5 2h2"/></svg></button>
             <button type="button" id="pause" aria-label="Pause ride" title="Pause ride" hidden><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5v14m6-14v14"/></svg></button>
@@ -86,6 +86,28 @@
         </div>
       </header>
 
+      <button id="map-open" aria-label="Open park map" aria-haspopup="dialog" aria-controls="park-map" title="Park map · M" type="button" disabled>
+        <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="m2.5 6 6.3-2.5 6.4 2.5 6.3-2.5V18l-6.3 2.5L8.8 18l-6.3 2.5ZM8.8 3.5V18m6.4-12v14.5"/></svg>
+      </button>
+      <dialog id="park-map" aria-label="Assembly Park street map">
+        <canvas id="plan" aria-label="Overhead view of Assembly Park. Tap a number to walk from that building or search by number."></canvas>
+        <div class="map-heading">
+          <h1>Assembly Park</h1>
+          <div>Tap a number to go</div>
+          <form id="map-search" role="search">
+            <input id="house-number" inputmode="numeric" autocomplete="off" maxlength="2" aria-label="Find building number" placeholder="Find no.">
+            <button type="submit" title="Find building" aria-label="Find building"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.7"/><path d="m16 16 5 5"/></svg></button>
+          </form>
+        </div>
+        <button id="map-close" type="button" aria-label="Close map" autofocus><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+        <div class="map-key"><span>Enter</span><span>Old shop</span><span>Closed</span><span id="map-you">You</span></div>
+        <button type="button" id="map-caption" aria-live="polite" hidden></button>
+        <div class="map-tools">
+          <button id="map-fit" type="button" aria-label="Show entire island" title="Show entire island"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></svg></button>
+          <button id="map-plus" type="button" aria-label="Zoom in" title="Zoom in"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-7-7v14"/></svg></button>
+          <button id="map-minus" type="button" aria-label="Zoom out" title="Zoom out"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg></button>
+        </div>
+      </dialog>
       <div id="hints"></div>
       <div id="touch-actions" hidden>
         <button id="around" type="button" aria-label="Hold and move to look around" hidden>
@@ -113,13 +135,21 @@
         </svg>
         <svg class="steering-wheel" width="220" height="220" viewBox="-110 -110 220 220" overflow="visible" fill="white">
           <circle class="travel" r="122" pathLength="360" fill="none" stroke="#ffed96" stroke-width="8" stroke-linecap="round" stroke-dasharray="0 360"/>
+          <g class="side-guide" fill="none" stroke-linecap="round" stroke-width="10">
+            <path d="M-188 -112 Q-94 -166 0 -166 T188 -112" stroke="#808187"/>
+            <path class="side-travel" d="M0 -166 Q94 -166 188 -112" pathLength="270" stroke="#ffeb43" stroke-dasharray="0 360"/>
+          </g>
           <g class="rim">
-          <circle r="98" fill="#102947" fill-opacity=".35" stroke="#102947" stroke-width="20"/>
+          <circle class="rim-back" r="98" fill="#102947" fill-opacity=".35" stroke="#102947" stroke-width="20"/>
           <path d="M-94 -18 Q0 -7 94 -18 L94 -1 Q12 6 11 35 L9 96 H-9 L-11 35 Q-12 6 -94 -1Z"/>
           <circle r="98" fill="none" stroke="white" stroke-width="13"/>
           <path d="M-10 -97.5Q0 -98.5 10 -97.5" fill="none" stroke="currentColor" stroke-width="18"/>
           <circle r="24" fill="#102947" stroke="white" stroke-width="7"/>
           <circle r="11" fill="currentColor"/>
+          </g>
+          <g class="reverse-gear" visibility="hidden">
+            <circle r="32" fill="#ffe474" stroke="#102947" stroke-width="4"/>
+            <text y="16" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="44" font-weight="700" fill="#102947">R</text>
           </g>
         </svg>
       </div>

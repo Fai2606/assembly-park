@@ -1,23 +1,24 @@
 import * as T from '../vendor/three.module.min.js';
-import {Figure,group,finish,drum,oval,hose,arch,panel,coin,cos,sin,PI,tau,sides} from './scenics.js?v=38';
+import {Figure,group,finish,drum,oval,hose,arch,panel,coin,cos,sin,PI,tau,sides} from './scenics.js?v=42.5';
 import {localMaterial} from './rooms.js?v=38';
-import {mobile} from './mobile.js?v=31';
-import {band} from './thalassa.js?v=38';
-const brass=0xcf9249,light=0xffde92,white=0xffedba,ox=0x804033,bronze=0x966034,teal=0x255557,
- iron=0x273034,black=0x151f2b,ink=0x102538,wood=0x995137,gilt=0xf3c67a,red=0x962e28;
+import {mobile} from './mobile.js?v=43.6';
+import {rooster} from './clockwork.js?v=43.6';
+import {band} from './thalassa.js?v=42.5';
+const brass=0xae8061,light=0xfaead4,white=0xfff6e8,ox=0x773d34,bronze=0x795441,teal=0x255557,
+ iron=0x273034,black=0x151f2b,ink=0x102538,wood=0x80523d,gilt=0xc7a78a,red=0x962e28;
 const V=(x,y,z)=>new T.Vector3(x,y,z);
 const clamp=T.MathUtils.clamp;
 const path=[V(0,0,18),V(0,0,14.9),V(.28,0,12.88)];
-for(let i=1;i<=70;i++){
-  const a=i*PI/10,r=10.83+1.31*sin(a*2+.4)+1.18*cos(a*.53);
-  path.push(V(r*sin(a),.5*i,r*cos(a)));
+for(let i=1;i<=30;i++){
+  const a=i*PI/10,r=10.83+1.31*sin(a*2+.4)+1.18*cos(a*.53)+.74*sin(a*1.33);
+  path.push(V(r*sin(a),35*i/30,r*cos(a)));
 }
 path.push(V(-2.46,35,-11.74),V(-5.06,35,-12.58),V(-5.32,35,-15.52));
 export const stair=new T.CatmullRomCurve3(path);
 stair.arcLengthDivisions=1800;
-export const run=stair.getLength(),top=stair.getPointAt(1);
-export function stepAt(d){
-  const t=clamp(d/run,0,1),p=stair.getPointAt(t),v=stair.getTangentAt(t);
+const stairLength=stair.getLength(),top=stair.getPointAt(1);
+function rawStep(d){
+  const t=clamp(d/stairLength,0,1),p=stair.getPointAt(t),v=stair.getTangentAt(t);
   return {p,v,yaw:Math.atan2(v.x,-v.z)};
 }
 // The outer pipe returns along the walls. Leave a clear view between
@@ -28,10 +29,16 @@ for(let i=0;i<=33;i++){
   drain.push(V(r*sin(a),32.2-i*.91,r*cos(a)));
 }
 drain.push(V(-18.38,1.64,4.26),V(-14.08,.91,14.1),V(-6,0,18),V(0,0,18));
-export const returnWay=new T.CatmullRomCurve3(drain);
+const tubePath=new T.CatmullRomCurve3(drain);
+tubePath.arcLengthDivisions=1200;
+export const scale=.8,run=stairLength*scale;
+export const returnWay=new T.CatmullRomCurve3(drain.map(p=>p.clone().multiplyScalar(scale)));
 returnWay.arcLengthDivisions=1200;
+export function stepAt(d){
+  const s=rawStep(d/scale);s.p.multiplyScalar(scale);return s;
+}
 function metallurgy(){
-  const m=localMaterial(new T.MeshPhongMaterial({side:T.DoubleSide,vertexColors:true,specular:0xb28755,shininess:28}));
+  const m=localMaterial(new T.MeshPhongMaterial({side:T.DoubleSide,vertexColors:true,specular:0x9b8370,shininess:28}));
   m.onBeforeCompile=s=>{
     s.vertexShader='varying vec3 localBrass;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nlocalBrass=position;');
     s.fragmentShader='varying vec3 localBrass;\n'+s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
@@ -90,10 +97,10 @@ function works(p,metal,spins){
   };
 }
 function stairway(parent,metal,wheel){
-  const f=new Figure(parent),l=new Figure(parent),n=Math.ceil(run/.57);
+  const f=new Figure(parent),l=new Figure(parent),n=Math.ceil(stairLength/.57);
   let last;
   for(let j=0;j<=n-3;j++){
-    const {p,v}=stepAt(j*run/n),u=V(-v.z,0,v.x).normalize();
+    const {p,v}=rawStep(j*stairLength/n),u=V(-v.z,0,v.x).normalize();
     const at=(s,h=0)=>[p.x+u.x*s,p.y+h,p.z+u.z*s];
     if(last){
       for(const s of sides){
@@ -106,7 +113,8 @@ function stairway(parent,metal,wheel){
           if(j%9===0)oval(l,light,...at(h,1.14),.088,.109,.088,6,4);
         }
       }
-      const a=last(-1.36),b=last(1.36),c=at(1.36),d=at(-1.36);a[1]=b[1]=p.y;
+      const a=last(-1.36),b=last(1.36),c=at(1.36),d=at(-1.36);// Use the centre height of each tread, so paws never sink a full riser.
+      a[1]=b[1]=c[1]=d[1]=(a[1]+c[1])*.5;
       const col=j%2?0xb1754a:0x955b3b;
       f.tri(col,a,b,c);f.tri(col,a,c,d);
       const e=last(-1.36,-.119),k=last(1.36,-.119);
@@ -121,8 +129,8 @@ function stairway(parent,metal,wheel){
       f.rod(bronze,bracket(r-1.21,-.5),bracket(r+1.34,-2.7),.1);
       f.rod(teal,bracket(r+1.34,-2.7),bracket(r+1.34,-.44),.16);
     }
-    if(j>8&&j<n-19&&(j%62===26||j%62===48)){
-      const hoop=wheel(p.x,p.y+1.78,p.z,3.19,Math.atan2(v.x,v.z),j%3?.28:-.26,false,true);
+    if([.109,.458,.853].some(t=>j===Math.round(n*t))){
+      const hoop=wheel(p.x,p.y+1.78,p.z,j<n/3?3.19:3.69,Math.atan2(v.x,v.z),j%3?.28:-.26,false,true);
       const b=new Figure(hoop);
       for(const s of sides){
         b.box(teal,3.48*s,.46,0,.64,6.98,.72);
@@ -135,7 +143,7 @@ function stairway(parent,metal,wheel){
   }
   // Mitre the two paths at a single observation landing. The two short
   // ends meet the exact final stair and the first clear tube cross section.
-  const tube=returnWay.getPointAt(2/400),v=returnWay.getTangentAt(2/400);
+  const tube=tubePath.getPointAt(2/400),v=tubePath.getTangentAt(2/400);
   const u=V(-v.z,0,v.x).normalize();
   const lip=s=>tube.clone().addScaledVector(u,s).toArray();
   const outline=[last(1.36),[-3.94,35,-15.42],[-4.096,35,-16.203],[-4.564,35,-16.74],
@@ -158,9 +166,115 @@ function stairway(parent,metal,wheel){
     if(j===3||j===6)oval(l,light,...lift(a,1.177),.082,.112,.082);
   }
   for(const r of [.93,1.018])band(f,gilt,top.x,35.02,top.z,r,.026,44);
+  // Recessed direction chevrons at the start of the return tube.
+  for(let j=0;j<3;j++)for(const s of sides){
+    const x=-5.99-.42*j;
+    l.rod(white,[x,35.052,-15.52+s*.41],[x-.29,35.052,-15.52],.042);
+  }
   cast(f,l,metal);
 }
-function clockface(p,metal,spins){
+// Change the machinery, the profile and the rhythm as the stair turns.
+// Each assembly is built in the tangent frame of its own landing.
+function workshops(parent,metal,spins){
+  function dock(t){
+    const {p,yaw}=rawStep(stairLength*t);
+    return group(parent,p.x,p.y,p.z,-yaw);
+  }
+  const mint=0x73aba1,claret=0x842637;
+  const jack=dock(.166),f=new Figure(jack),l=new Figure(jack);
+  for(const s of sides){
+    const x=s*2.67;
+    // Steam accumulator with a travelling piston, gland and fluted skirt.
+    drum(f,teal,x,-3,0,.777,4.1);oval(f,teal,x,1.1,0,.777,.624,.777);
+    drum(f,bronze,x,1.54,0,.468,.326);
+    for(let j=0;j<4;j++)drum(f,j%2?brass:claret,x,-.196+j*.32,0,.798,.101);
+    for(let j=0;j<10;j++)drum(f,brass,x+.78*sin(j*tau/10),-2.89,.78*cos(j*tau/10),.026,2.64);
+    const push=group(jack,x,0,0),rod=new Figure(push);
+    drum(rod,gilt,0,.79,0,.195,3.836);
+    drum(rod,claret,0,2.43,0,.491,.59);
+    drum(rod,white,0,2.51,0,.497,.112);
+    cast(rod,null,metal);spins.push(t=>push.position.y=s*.531*sin(t*3.82));
+    for(let j=0;j<3;j++){
+      const u=s*(2.31+j*.45),h=4.86+.434*j,z=2.22-1.35*j;
+      hose(f,j===1?[red,white]:[j?teal:brass],.157,[[x,.77,-.31],[u,1.1,z],[u,h-.94,z],[u*.76,h,z],[0,h,z],[-u*.42,h+.32,z-.39],[-u*.54,h+2.4,z-.74]],26);
+    }
+    oval(l,white,x,1.98,1.14,.201);
+  }
+  f.box(iron,0,4.61,0,6.841,.711,.74);
+  for(const c of [3.91,4.16])f.box(brass,0,c,0,6.88,.121,.84);
+  cast(f,l,metal);
+  // Corrugated ducts fan into a bank of animated pressure dials.
+  const station=dock(.341),b=new Figure(station);
+  for(let i=-2;i<=2;i++){
+    const z=i*1.43,x=3.173+.073*i*i,y=2.2-.49*i;
+    hose(b,[i%2?teal:red],.358,[[x,-3,z],[x,y,z],[x,y+1.61,z],[x+.55,y+2.18,z],[x+4,y+2.18,z]],18);
+    for(const h of [y-1.61,y-1.41,y+1.33])drum(b,brass,x,h,z,.404,.116);
+    for(const [k,r,c] of [[0,.769,iron],[.297,.691,brass],[.347,.612,white]])
+      b.rod(c,[x-.31-k,y,z],[x-.51-k,y,z],r,r,28);
+    for(let j=-7;j<=7;j++){
+      const a=j*.303;
+      b.rod(j>4?red:teal,[x-.871,y+.46*cos(a),z+.46*sin(a)],[x-.871,y+.56*cos(a),z+.56*sin(a)],.019);
+    }
+    const hand=group(station,x-.91,y,z),needle=new Figure(hand);
+    needle.rod(red,[0,-.09,0],[0,.46,0],.061,.016);oval(needle,iron,0,0,0,.096);cast(needle,null,metal);
+    spins.push(t=>hand.rotation.x=1.28*sin(t*2.87+i)+.25*sin(t*13+i));
+  }
+  for(let i=0;i<8;i++){
+    const y=4.16+i*.18;
+    hose(b,[i%3?bronze:claret],.042,[[3.48,y,4.89],[2.53,y+.926,3.1],[.96,y-.12,.36],[-2.85,y+1.61,-2.06],[-3.2,y+3,-3.16]],24);
+  }
+  cast(b,null,metal);
+  const press=dock(.542),a=new Figure(press);
+  for(let i=0;i<6;i++){
+    const z=i*1.149-2.887,h=5.68-.493*z;
+    a.rod(bronze,[1.96,h,z],[4.11,h,z],.21);
+    const cam=group(press,2.63,h,z),ecc=new Figure(cam);
+    for(const [r,d,c] of [[.89,.17,teal],[.73,.236,brass],[.47,.281,claret]])
+      ecc.rod(c,[-d,.27,0],[d,.27,0],r,r,24);
+    oval(ecc,gilt,-.31,.74,0,.135);
+    cast(ecc,null,metal);
+    const key=group(press,2.63,h,z),tip=new Figure(key);
+    drum(tip,brass,0,-5.82,0,.105,4.95);
+    drum(tip,iron,0,-1.01,0,.405,.11);
+    for(let j=0;j<5;j++)drum(tip,j%2?white:red,0,-4+j*.31,0,.379,.31);
+    cast(tip,null,metal);
+    spins.push(t=>{const angle=t*3+i*1.047;cam.rotation.x=angle;key.position.y=h+.27*cos(angle);});
+    drum(a,teal,2.63,-2.94,z,.52,h-2.31);
+    drum(a,brass,2.63,h-5.31,z,.573,.251);
+  }
+  cast(a,null,metal);
+  // An inverted theatre of chimes, played in waves by six hinged mallets.
+  const rack=dock(.68),frame=new Figure(rack),glow=new Figure(rack);
+  for(let i=0;i<7;i++){
+    const x=(i-3)*1.106,h=4.36+1.54*Math.abs(sin(i*PI/6));
+    drum(frame,bronze,x,h,0,.043,8.43-h);
+    drum(frame,brass,x,h,0,.472,.49,.239);
+    oval(frame,brass,x,h+.46,0,.253,.229,.253);
+    drum(frame,claret,x,h-.073,0,.496,.098);
+    const hammer=group(rack,x,h+.11,0),arm=new Figure(hammer);
+    drum(arm,iron,0,-.27,0,.021,.381);
+    oval(arm,light,0,-.296,0,.114);cast(arm,null,metal);
+    spins.push(t=>hammer.rotation.z=.87*sin(t*4.7-i*1.26));
+    oval(glow,i%2?light:mint,x,7.58,.38,.108);
+  }
+  for(const s of sides){
+    drum(frame,teal,s*3.96,-3,0,.217,11.1);
+    if(s===1)arch(frame,[red,white],0,3.11,0,3.82,.232,.39,21);
+    for(let j=0;j<8;j++)drum(frame,j%2?brass:claret,s*3.96,j*.54,0,.293,.24);
+  }
+  frame.box(iron,0,8.39,0,8.33,.41,.55);
+  cast(frame,glow,metal);
+  const loom=dock(.787),rib=new Figure(loom);
+  for(let j=0;j<12;j++){
+    const z=5-j*.81,h=4.179+.319*j;
+    const tint=j%3?teal:claret;
+    hose(rib,[j%3?brass:white,tint],.121,[[3,-2,z],[2.77,h-1.03,z],[2.12,h,z-.62],[-.64,h+.27,z-.56],[-3.22,h+.12,z],[-4.71,h+2,z]],18);
+    for(const u of [-.118,.118])drum(rib,gilt,2.611+u,1.35,z,.032,h-2.46);
+    oval(rib,j%2?red:brass,2.61,1.354,z,.25,.53,.252);
+  }
+  cast(rib,null,metal);
+}
+function clockface(p,metal,spins,clock){
   const g=group(p,0,38.1,-24.87),f=new Figure(g),l=new Figure(g);
   for(const [r,z,c] of [[17.8,-.6,iron],[17.61,-.31,brass],[17.24,.09,bronze],[16.76,.16,ink]])
     f.rod(c,[0,0,z-.39],[0,0,z],r,r,96);
@@ -168,30 +282,28 @@ function clockface(p,metal,spins){
     ctx.translate(w/2,w/2);ctx.scale(w/1024,w/1024);
     const circle=(r,col,d=1)=>{ctx.strokeStyle=col;ctx.lineWidth=d;ctx.beginPath();ctx.arc(0,0,r,0,tau);ctx.stroke();};
     const disc=(r,col)=>{ctx.fillStyle=col;ctx.beginPath();ctx.arc(0,0,r,0,tau);ctx.fill();};
-    disc(512,'#825831');
+    disc(512,'#755747');
     const grad=ctx.createLinearGradient(-300,-400,300,400);
-    for(const [a,c] of [[0,'#d6a465'],[.34,'#ffe6a0'],[.57,'#c28b46'],[.91,'#f6c06d'],[1,'#9a602e']])grad.addColorStop(a,c);
-    disc(503,grad);disc(379,'#0d3251');disc(251,'#0b1f34');
-    for(const r of [12,36,88,146,193,239,246,260,273,343,367,373,383,392,476,487,496])circle(r,r>380?'#5c351f':'#e6b15f',r%2?2:4);
+    for(const [a,c] of [[0,'#c6b39c'],[.34,'#f8f0db'],[.57,'#baa48c'],[.91,'#e0ccad'],[1,'#9c806c']])grad.addColorStop(a,c);
+    disc(503,grad);disc(379,'#114447');disc(251,'#621f2d');
+    for(const r of [12,36,88,146,193,239,246,260,273,343,367,373,383,392,476,487,496])circle(r,r>380?'#5c351f':'#cead91',r%2?2:4);
     ctx.textAlign='center';ctx.textBaseline='middle';
     for(let j=0;j<120;j++){
       ctx.save();ctx.rotate(j*tau/120);
-      ctx.fillStyle=j%10?'#794521':'#2c231c';ctx.fillRect(-1.5,-496,3,10);
+      ctx.fillStyle=j%10?'#664438':'#2c231c';ctx.fillRect(-1.5,-496,3,10);
       if(j%10===0){
         ctx.font='bold 62px Georgia';ctx.fillStyle='#241b17';
         ctx.fillText(['XII','I','II','III','IV','V','VI','VII','VIII','IX','X','XI'][j/10],0,-433);
-        ctx.font='54px "Segoe UI Symbol",serif';ctx.fillStyle='#ffdb87';ctx.fillText(String.fromCharCode(0x2648+j/10),0,-307);
-        ctx.rotate(PI/12);ctx.fillRect(-2,-486,4,246);
-      }else{ctx.fillStyle='#cca054';ctx.fillRect(-1,-366,2,j%5?9:18);}
+        ctx.fillStyle='#ede1cd';ctx.font='bold 34px Georgia';
+        ctx.fillText(String(j/2||60).padStart(2,'0'),0,-305);
+        ctx.rotate(PI/12);ctx.fillRect(-2,-367,4,116);
+      }else{ctx.fillStyle='#bfa88e';ctx.fillRect(-1,-366,2,j%5?9:18);}
       ctx.restore();
     }
-    for(let j=0;j<470;j++){
-      const r=220*Math.sqrt((j*.87657)%1),a=j*3.883;
-      ctx.fillStyle=j%3?'#9cb5b7':'#ffeab8';ctx.fillRect(r*sin(a),r*cos(a),1+j%4,2+j%3);
-    }
-    for(let j=0;j<12;j++){
-      ctx.rotate(PI/6);ctx.beginPath();ctx.moveTo(-19,-43);ctx.lineTo(0,-(j%2?133:215));ctx.lineTo(19,-43);
-      ctx.fillStyle=j%2?'#996635':'#dfae67';ctx.fill();
+    for(let j=0;j<48;j++){
+      ctx.rotate(PI/24);
+      ctx.beginPath();ctx.moveTo(-11,-91);ctx.lineTo(0,-(j%2?196:233));ctx.lineTo(11,-91);
+      ctx.fillStyle=j%2?'#963e3b':'#ceac88';ctx.fill();
     }
   },mobile?1024:2048);
   face.material.alphaTest=.1;
@@ -207,7 +319,9 @@ function clockface(p,metal,spins){
       bl.rod(gilt,[0,-3.62,.4],[0,r,.15],.081,.043,7);band(bl,gilt,0,r*.73,.26,.54,.18,28,true);
       bl.tri(ink,[-.73,r-1.82,.13],[.73,r-1.82,.13],[0,r+.24,.13]);
     }
-    cast(bl,null,metal);spins.push(t=>{h.rotation.z=[.87,-1.14,-.13][i]-t*tau/[43200,3600,60][i];});
+    cast(bl,null,metal);
+    h.name=['Dial hour','Dial minute','Dial second'][i];h.visible=i!==2;
+    spins.push(t=>{h.rotation.z=-tau*((clock?.hr??t/3600)%[12,1,1/60][i])/[12,1,1/60][i];});
   }
   f.rod(brass,[0,0,1.01],[0,0,1.64],1.13,.78);oval(l,light,0,0,1.63,.37);cast(f,l,metal);
 }
@@ -341,13 +455,13 @@ function casing(parent,metal,spins){
   const f=new Figure(parent),l=new Figure(parent);
   f.box(black,0,-14.38,0,55,.5,55);
   for(const s of sides){
-    f.box(ink,26.4*s,21,0,.42,73,53);
-    f.box(black,0,21,26.4*s,53,73,.42);
+    f.box(ink,26.4*s,24,1.49,.42,79,56);
+    f.box(black,0,24,s>0?29.42:-26.4,53,79,.42);
     for(const z of [-22,-12,0,12,22]){
       const p=group(parent,25.84*s,0,z,-s*PI/2),b=new Figure(p),g=new Figure(p);
       for(let j=0;j<5;j++){
         const y=-9+j*13.6;
-        g.box(0xffbc62,0,y+4,0,6,7.96,.22);
+        g.box(0xd9d4c2,0,y+4,0,6,7.96,.22);
         arch(g,[light],0,y+7.9,.05,.01,3,.12,28);
         arch(b,[bronze,gilt,iron,brass],0,y+7.9,.24,3,.61,.59,24);
         for(let i=-3;i<=3;i++){
@@ -361,25 +475,30 @@ function casing(parent,metal,spins){
   }
   for(let j=0;j<16;j++){
     const a=j*tau/16;
-    f.rod(iron,[0,57,0],[26*sin(a),56,26*cos(a)],.343);
-    for(let i=0;i<3;i++)oval(l,light,(8+5*i)*sin(a),56,(8+5*i)*cos(a),.28);
+    f.rod(iron,[0,63,0],[26*sin(a),62,26*cos(a)],.343);
+    for(let i=0;i<3;i++)oval(l,light,(8+5*i)*sin(a),62,(8+5*i)*cos(a),.28);
   }
-  for(let i=0;i<9;i++)band(i%2?l:f,i%2?light:brass,0,56.42,0,3+i*2.5,.22);
-  f.box(ink,0,57.71,0,54,.4,54);
-  // Enamel landing around the lift's telescoping skirt.
-  drum(f,teal,0,-15,18,1.76,14.78);
-  drum(f,brass,0,-.34,18,2.16,.31);
-  coin(f,iron,0,-.018,18,2.01,48);
-  for(const r of [1.33,1.75])band(l,light,0,.008,18,r,.095);
-  for(const s of sides)drum(f,gilt,s*1.49,-14,19.61,.088,19.46);
-  const lift=group(parent,0,0,18),pl=new Figure(lift);
-  drum(pl,bronze,0,-.57,0,1.85,.55);
-  drum(pl,teal,0,-.059,0,1.73,.059);
-  band(pl,gilt,0,.006,0,1.42,.115);cast(pl,null,metal);
+  for(let i=0;i<9;i++)band(i%2?l:f,i%2?light:brass,0,62.42,0,3+i*2.5,.22);
+  f.box(ink,0,63.71,0,54,.4,54);
+  // A narrow bridge meets the open capsule. No floor spans the shaft.
+  f.box(iron,0,-.19,21.94,3.572,.348,7.996);
+  for(let j=0;j<20;j++)f.box(j%2?wood:ox,0,-.033,18.2+j*.35,3.46,.063,.338);
+  for(const s of sides){
+    const x=s*1.754;
+    for(let j=0;j<=8;j++){
+      drum(f,teal,x,-.308,18.24+j*.727,.067,1.497);
+      if(j%2===0)oval(l,light,x,1.216,18.24+j*.727,.094);
+    }
+    for(const y of [.061,.431,1.137])f.rod(brass,[x,y,18.23],[x,y,24.14],.047);
+    drum(f,brass,s*2.68,-14,25.56,.098,23.2);
+  }
+  const lift=group(parent,0,0,25.56),pl=new Figure(lift);
+  drum(pl,iron,0,-.31,0,2.51,.29);
+  band(pl,gilt,0,.003,0,2.231,.114);cast(pl,null,metal);
   // Mount the bells on their own bridge beyond the shoulder of the dial.
   const bx=7.68,bz=-15.32;
   for(const s of sides){
-    drum(f,brass,bx+s*1.97,40.78,bz,.087,16.31);
+    drum(f,brass,bx+s*1.97,40.78,bz,.087,22.31);
     oval(l,light,bx+s*1.97,40.78,bz,.194);
   }
   for(let j=0;j<5;j++){
@@ -395,7 +514,7 @@ function casing(parent,metal,spins){
   const geo=new T.BufferGeometry(),dust=[];
   for(let j=0;j<(mobile?1072:2641);j++)dust.push(24*cos(j*8.533),55*(j*.243%1)-8,24*sin(j*6.913));
   geo.setAttribute('position',new T.Float32BufferAttribute(dust,3));
-  const motes=new T.Points(geo,localMaterial(new T.PointsMaterial({size:.056,color:0xffe8af,transparent:true,opacity:.68,depthWrite:false})));
+  const motes=new T.Points(geo,localMaterial(new T.PointsMaterial({size:.056,color:0xf8ebd7,transparent:true,opacity:.68,depthWrite:false})));
   parent.add(motes);spins.push(t=>motes.position.y=.67*sin(t*.62));
   return lift;
 }
@@ -405,7 +524,7 @@ function pneumatic(parent,metal){
   const f=new Figure(parent),l=new Figure(parent),n=400;
   let edge;
   for(let j=2;j<=n;j++){
-    const t=j/n,p=returnWay.getPointAt(t),v=returnWay.getTangentAt(t);
+    const t=j/n,p=tubePath.getPointAt(t),v=tubePath.getTangentAt(t);
     const a=V(-v.z,0,v.x).normalize(),b=a.clone().cross(v).normalize();
     const at=(u,y,z=0)=>p.clone().addScaledVector(a,u).addScaledVector(b,y).addScaledVector(v,z).toArray();
     const rim=(k,r=2.09)=>at(r*sin(k*tau/16),1.49+r*cos(k*tau/16));
@@ -439,15 +558,107 @@ function pneumatic(parent,metal){
   }
   cast(f,l,metal);
 }
-export function* meridian(parent){
+function sweep(parent,metal,spins){
+  // The lowest face of each swinging bob is 2.25 metres above its tread.
+  for(const [i,progress] of [.245,.544,.764].entries()){
+    const {p,yaw}=rawStep(progress*stairLength);
+    const frame=group(parent,p.x,p.y,p.z,-yaw),f=new Figure(frame),l=new Figure(frame);
+    const joint=group(frame,0,9.26,0),part=new Figure(joint),lamps=new Figure(joint);
+    for(const s of sides){
+      f.box(iron,s*4.38,3.54,0,.42,12.21,.54);
+      for(let j=0;j<5;j++)drum(f,bronze,s*4.38,j*2,0,.356,.186);
+      for(let j=0;j<3;j++){
+        const h=4.42+.51*j,a=s*(2.39+.41*j);
+        hose(f,[j===0?teal:j===1?red:bronze,j===1?white:brass],.163,
+          [[a,-2,1.44],[a,2,1.44],[a,h-.68,1.44],[a*.64,h,1.44],[0,h,1.44]],19);
+      }
+    }
+    f.box(teal,0,9.34,0,9.72,.764,.531);
+    f.rod(brass,[0,9.26,-.63],[0,9.26,.95],.641,.587);
+    for(const k of sides)part.rod(brass,[k*.233,0,0],[k*.233,-5.59,0],.084);
+    for(let j=1;j<5;j++)part.box(teal,0,-j,0,.84,.214,.213);
+    if(i===1){
+      const moving=group(frame),h=new Figure(moving);
+      for(const j of [-1,0,1]){
+        const x=2.17*j;
+        drum(h,brass,x,3.33,0,.224,5.87);
+        drum(h,red,x,3.37,0,.751,1.36,.711);
+        for(const y of [3.22,3.58,4.49])drum(h,gilt,x,y,0,.811,.115);
+        drum(h,ink,x,3.13,0,.622,.15);
+      }
+      cast(h,null,metal);spins.push(t=>moving.position.y=.831*sin(t*3.11));
+    }else{
+      for(const [r,z,c] of [[1.28,.32,teal],[1.212,.404,brass],[1.072,.473,bronze],[.829,.527,i?red:teal],[.331,.556,gilt]]){
+        part.rod(c,[0,-5.16,-z],[0,-5.16,z],r,r,40);
+      }
+      for(const s of sides)for(let i=0;i<16;i++)oval(lamps,light,.957*sin(i*PI/8),-5.16+.957*cos(i*PI/8),.49*s,.048);
+      spins.push(t=>joint.rotation.z=.698*sin(t*1.69+i));
+    }
+    cast(f,l,metal);cast(part,lamps,metal);
+  }
+}
+
+function loft(parent,metal,spins,clock){
+  const g=group(parent,0,57.65,-18.2,PI),f=new Figure(g),l=new Figure(g);
+  g.name='Rooster loft';g.scale.setScalar(1.15);
+  const march=rooster(g,true);
+  // On the dial's axis, just clear of XII. A pair of narrow walking rails
+  // instead of a solid platform keeps the bird visible through the floor.
+  for(const s of sides){
+    f.box(wood,s*.288,.254,3.66,.316,.147,5.82);
+    f.box(bronze,s*1.898,.151,3.69,.14,.247,5.88);
+    f.box(teal,s*2.16,2.32,6.51,.4,4.73,.63);
+    f.box(brass,s*1.95,2.32,6.22,.11,4.61,.14);
+    for(const z of s>0?[.67,3.68,6.35]:[6.35])drum(f,brass,s*2.01,.02,z,.105,4.38);
+    for(let i=0;i<9;i++)oval(l,white,s*2.17,.52+i*.44,6.16,.057);
+    for(const z of [1.25,3.68,6.31]){
+      f.rod(bronze,[s*1.92,.12,z],[s*2.81,-.65,z+.28],.101);
+      f.rod(teal,[s*2.81,-.65,z+.28],[s*2.81,-.65,6.71],.126);
+    }
+    drum(f,iron,s*2.08,4.43,1,.11,.84);
+    f.rod(bronze,[s*1.9,.12,1.25],[s*2.08,1.43,.68],.068);
+    f.box(wood,s*2.1,4.32,3.55,.38,.36,6.13);
+    f.box(gilt,s*2.31,4.32,3.55,.085,.14,6.13);
+  }
+  f.box(teal,0,4.61,3.55,4.76,.362,6.35);
+  for(const z of [.67,3.68,6.35]){
+    f.box(gilt,0,4.32,z,4.61,.116,.26);
+    f.box(bronze,0,.119,z,3.92,.12,.173);
+  }
+  for(const y of [.08,4.49])f.box(teal,0,y,6.47,4.96,.51,.58);
+  cast(f,l,metal);
+  const sky=new T.Mesh(new T.PlaneGeometry(4.25,4.35),localMaterial(new T.MeshBasicMaterial({color:0x98d2ef,fog:false,side:T.DoubleSide})));
+  const daylight=group(g);
+  daylight.name='Loft daylight';
+  daylight.visible=false;
+  sky.position.set(0,2.21,6.55);daylight.add(sky);
+  for(const s of sides){
+    const view=sky.clone();view.scale.x=.652;view.rotation.y=-PI/2;
+    view.position.set(s*2.114,2.21,5.17);daylight.add(view);
+  }
+  spins.push(t=>{
+    const aperture=march(clock?.seconds??(t%20));
+    daylight.visible=aperture>.002;
+    daylight.scale.y=aperture;
+    if(clock?.sky)sky.material.color.copy(clock.sky);
+  });
+}
+export function* meridian(parent,clock){
+  parent.scale.setScalar(scale);
   const metal=metallurgy(),spins=[],wheel=works(parent,metal,spins);
   const lift=casing(parent,metal,spins);yield;
-  clockface(parent,metal,spins);yield;
+  clockface(parent,metal,spins,clock);loft(parent,metal,spins,clock);yield;
   engine(parent,metal,wheel,spins);yield;
   for(const s of sides)for(const y of [4.51,29.68])wheel(s*6.07,y,0,1.46,PI/2,-1.11);
   weightTrain(parent,metal,spins);yield;
   stairway(parent,metal,wheel);yield;
+  workshops(parent,metal,spins);yield;
+  sweep(parent,metal,spins);yield;
   pneumatic(parent,metal);
-  return (time,d,heave)=>{lift.position.y=heave;for(const spin of spins)spin(time,d/run);};
+  return (time,d,heave,riding=false)=>{
+    lift.visible=!riding;
+    lift.position.y=heave;
+    for(const spin of spins)spin(time,d/run);
+  };
 }
 

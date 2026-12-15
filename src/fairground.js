@@ -1,12 +1,14 @@
+import { cottage,houseColour,windowBays } from './cottages.js?v=43.7';
+import { address } from './directory.js?v=42.5';
 import * as T from '../vendor/three.module.min.js';
-import { mobile } from './mobile.js?v=31';
-import { Figure } from './menagerie.js?v=38';
-import { armillary } from './observatory.js?v=38';
-import { catHead,coats } from './kittens.js?v=32.10';
-import { garland } from './nightlights.js?v=32.9';
-import { lawn } from './land.js?v=31';
-import { chutes,playroom,slideExtension } from './playroom.js?v=32.10';
-import { slideSteps,slideX,treeHouse } from './access.js?v=38';
+import { mobile } from './mobile.js?v=43.6';
+import { Figure } from './menagerie.js?v=43.6';
+import { armillary } from './observatory.js?v=42.5';
+import { catHead,coats } from './kittens.js?v=42.5';
+import { garland } from './nightlights.js?v=43.6';
+import { lawn } from './land.js?v=43.6';
+import { chutes,playroom,slideExtension } from './playroom.js?v=43.6';
+import { slideSteps,slideX,treeHouse } from './access.js?v=42.5';
 
 const {sin,cos,PI}=Math;
 const white=0xfff9e9,blue=0x1665b9,navy=0x163c6b,pink=0xf78fa1,rose=0xb85064,
@@ -162,6 +164,7 @@ function flume(g,f,{curve,closed,radius,hub,depth}){
 }
 
 function slidePark(g,animations){
+  address(g,56,'Slide Park',true,32,10,{centre:-2,front:19,side:-2.91,stand:true});
   const upper=new T.Group();
   upper.position.y=slideExtension;g.add(upper);
   const f=new Figure(upper),trim=new Figure(upper),stairs=new Figure(g);
@@ -169,7 +172,7 @@ function slidePark(g,animations){
   const height=slideSteps.height-lawn;
   playroom(upper,f,animations);
   for(const s of sides){
-    const face=s===1?3.013:-7.013;
+    const face=s===1?3.032:-7.032;
     for(let j=-19;j<=19;j++){
       const u=Math.abs(j*.8);
       const h=s===1&&(u<2.6||u>9&&u<12.6)?5.78:9.6;
@@ -181,8 +184,8 @@ function slidePark(g,animations){
         trim.box(0xd5788c,sign*5.84,.8*j,face,6.8,.032,.02);
         trim.box(0xd5788c,sign*14.27,.8*j,face,3.46,.032,.02);
       }
-      trim.box(0xd5788c,s*16.01,.8*j,-2,.02,.032,10);
-      if(j>0)trim.box(0xd5788c,s*16.01,4.8-slideExtension/2,-7+j*10/12,.02,9.6+slideExtension,.032);
+      trim.box(0xd5788c,s*16.032,.8*j,-2,.02,.032,10);
+      if(j>0)trim.box(0xd5788c,s*16.032,4.8-slideExtension/2,-7+j*10/12,.02,9.6+slideExtension,.032);
     }
     for(const y of [-6,-3,-.3,2.4,5.6,8]){
       for(const z of [-5.34,-2,.5]){
@@ -554,10 +557,56 @@ function buildAct(act){
   return {cast,update};
 }
 
-function tent(g,r,h,kind,act,stop,animations,shows=new Map()){
+// Spin a monotone cubic through the existing tent sections. Use the same
+// slope at both ends of a seam, even where the colour changes across it.
+function canvasRoof(parent,profile,h,r,lift,kind,hue,n){
+  const roof=new Figure(parent),normals=[];
+  const count=mobile?2:3,across=mobile?2:3;
+  const slope=profile.slice(1).map(([w,y],i)=>(w-profile[i][0])/(y-profile[i][1]));
+  const tangents=profile.map((_,k)=>{
+    if(!k)return slope[0];
+    if(k===slope.length)return slope[k-1];
+    const a=slope[k-1],b=slope[k];
+    return a*b>0?2*a*b/(a+b):0;
+  });
+  let last;
+  for(let j=1;j<profile.length;j++){
+    const [a,base]=profile[j-1],[b,top]=profile[j],dh=top-base;
+    const m=tangents[j-1]*dh,p=tangents[j]*dh;
+    for(let k=j===1?0:1;k<=count;k++){
+      const t=k/count,s=t*t*(3-2*t);
+      const radius=r*(a+(b-a)*s+m*t*(1-t)**2-p*t*t*(1-t));
+      const slope=(6*t*(1-t)*(b-a)+m*(1-t)*(1-3*t)-p*t*(2-3*t))/(dh*lift);
+      const y=h+.2+r*lift*(base+t*dh),q=1/Math.hypot(1,slope);
+      const row=Array.from({length:n*across},(_,i)=>{
+        const angle=i*2*PI/(n*across)+(kind===1?(j-1+t)*.082:0);
+        const x=sin(angle),z=cos(angle);
+        return [[x*radius,y,z*radius],[x*q,-slope*q,z*q]];
+      });
+      if(last)for(let i=0;i<row.length;i++){
+        const next=(i+1)%row.length;
+        const tint=j>profile.length-3||Math.floor(i/across)%2===0?hue:white;
+        quad(roof,tint,last[i][0],last[next][0],row[next][0],row[i][0]);
+        for(const v of [last[i],last[next],row[next],row[next],row[i],last[i]])normals.push(...v[1]);
+      }
+      last=row;
+    }
+  }
+  const mesh=roof.finish().children.at(-1);
+  mesh.name='Striped canopy';
+  mesh.geometry.attributes.normal.array.set(normals);
+}
+
+function tent(g,r,h,kind,act,stop,animations,shows=new Map(),number=0){
   const x=0,z=0;
   const f=new Figure(g);
-  const hue=[red,blue,gold,0x138579,red,navy][kind],n=kind?16:24;
+  const hue=number?houseColour(number):[red,blue,gold,0x138579,red,navy][kind],n=kind?16:24;
+  const trim=number?[0x315e5b,0x963947,0x274261,0x2e5968][number%4]:navy;
+  const cutouts=new Set();
+  if(number)for(const bay of windowBays(number)){
+    const i=(7-bay)*n/8;
+    cutouts.add(i-1);cutouts.add(i);
+  }
   const gap=kind?1:2,angle=gap*PI*2/n;
   const front=r*.97*cos(angle),width=r*.97*sin(angle);
   g.userData.shop='Circus';
@@ -567,17 +616,19 @@ function tent(g,r,h,kind,act,stop,animations,shows=new Map()){
   // A nearly flush floor, with an actual opening through the wall.
   const floor=new Figure(g);
   floor.rod(navy,[0,-.16,0],[0,.124,0],r,r,2*n);
-  floor.rod(act===5?0x445780:white,[0,.124,0],[0,.137,0],r*.96,r*.96,2*n);
+  floor.rod(number?navy:act===5?0x445780:white,[0,.124,0],[0,.137,0],r*.96,r*.96,2*n);
   floor.finish().children.at(-1).userData.pavement=true;
   const bulbs=[];
   for(let i=0;i<n;i++){
     if(i<gap||i>=n-gap)continue;
     const color=i%2?white:hue;
-    quad(f,navy,p(i,0,r*.978),p(i+1,0,r*.978),p(i+1,.49,r*.978),p(i,.49,r*.978));
-    quad(f,color,p(i,.48,r*.97),p(i+1,.48,r*.97),p(i+1,h,r*.97),p(i,h,r*.97));
+    if(!cutouts.has(i)){
+      quad(f,navy,p(i,0,r*.978),p(i+1,0,r*.978),p(i+1,.49,r*.978),p(i,.49,r*.978));
+      quad(f,color,p(i,.48,r*.97),p(i+1,.48,r*.97),p(i+1,h,r*.97),p(i,h,r*.97));
+    }
     f.tri(i%2?navy:gold,p(i,h,r*1.03),p(i+1,h,r*1.03),p(i+.5,h-r*.15,r*1.025));
-    if(act!==5)bulbs.push(p(i+.5,h+.1,r*1.052));
-    if(i%2===0){
+    if(act!==5)bulbs.push(p(i+.5,h+.1,r*(number?1.065:1.052)));
+    if(!number&&i%2===0){
       const a=2*PI*(i+.5)/n;
       const left=p(i+.5,1.27,r*.97);
       const panel=new T.Group();
@@ -593,18 +644,16 @@ function tent(g,r,h,kind,act,stop,animations,shows=new Map()){
       win.finish().children[0].userData.pavement=true;
     }
   }
-  drum(gold,h-.035,h+.22,r*1.048);
+  drum(gold,h-.035,h+.22,r*(number?1.027:1.048));
   const profile=kind===3?[[1.05,0],[1,.18],[.76,.3],[.62,.5],[.59,.86],[.66,.91],[.59,1.13],[.27,1.41],[.03,2.33]]:
     kind===4?[[1.02,0],[1,.3],[.8,.59],[.43,.9],[.31,1.26],[.26,1.55],[.13,1.7],[.038,1.98]]:
     kind===5?[[1.05,0],[.98,.11],[.6,.44],[.47,.63],[.47,1.1],[.55,1.11],[.45,1.39],[.29,1.59],[.037,1.72]]:
     kind===2?[[1.025,0],[1,.25],[.88,.51],[.68,.75],[.42,.93],[.12,1.02],[.05,1.41]]:
     [[1.025,0],[1.01,.18],[.93,.39],[.76,.58],[.5,.8],[.331,1.04],[.238,1.28],[.11,1.58],[.035,1.97]];
-  const lift=kind===1?1.55:1;
-  for(let j=1;j<profile.length;j++){
-    const roof=(i,k)=>p(i,h+.2+profile[k][1]*r*lift,r*profile[k][0],kind===1?k*.082:0);
-    for(let i=0;i<n;i++)quad(f,j>profile.length-3?hue:i%2?white:hue,roof(i,j-1),roof(i+1,j-1),roof(i+1,j),roof(i,j));
-    if(j===profile.length-3)drum(gold,roof(0,j)[1]-.11,roof(0,j)[1]+.1,r*profile[j][0]*1.055);
-  }
+  const lift=number?[.79,1.02,.86,.75,.94,.91,.65,.87,.79,1.03,.81,.74][number-41]:kind===1?1.55:1;
+  canvasRoof(g,profile,h,r,lift,kind,hue,n);
+  const [neck,rise]=profile.at(-3),bandY=h+.2+rise*r*lift;
+  drum(gold,bandY-.11,bandY+.1,r*neck*1.055);
   const peak=h+.2+profile.at(-1)[1]*r*lift;
   f.rod(gold,[x,peak-.2,z],[x,peak+3.17,z],.075);
   const flag=kind===1?red:blue;
@@ -615,21 +664,22 @@ function tent(g,r,h,kind,act,stop,animations,shows=new Map()){
     const u=i*PI/20,v=(i+1)*PI/20;
     quad(f,hue,[w*cos(u),lintel+w*sin(u),front],[w*cos(v),lintel+w*sin(v),front],
       [w*cos(v),h+.05,front],[w*cos(u),h+.05,front]);
-    if(i%2===0)bulbs.push([w*.91*cos(u),lintel+w*.91*sin(u),front+.16]);
+    if(!number&&i%2===0)bulbs.push([w*.91*cos(u),lintel+w*.91*sin(u),front+.16]);
   }
   for(const s of sides){
     f.box(navy,s*(width-.084),h/2,front,.34,h,.36);
+    if(number)continue;
     f.rod(hue,[s*(w-.13),0,front+.13],[s*(w-.06),1.65,front+.13],.29,.16);
     f.rod(hue,[s*(w-.06),1.65,front+.13],[s*(w-.3),lintel+w*.44,front+.13],.16,.52);
     f.rod(gold,[s*(w-.06),1.57,front+.13],[s*(w-.06),1.72,front+.13],.22);
   }
-  arch(f,gold,0,lintel,front+.073,w*.8,w*1.03);
-  arch(f,navy,0,lintel,front+.111,w*.84,w*.98);
-  const ring=(k,radius)=>[radius*sin(k*PI/5),lintel+w*.91+radius*cos(k*PI/5),front+.34];
-  for(let j=0;j<10;j++)f.tri(lemon,ring(j,j%2?.32:.72),ring(j+1,j%2?.72:.32),ring(0,0));
+  if(!number){
+    arch(f,gold,0,lintel,front+.073,w*.8,w*1.03);
+    arch(f,navy,0,lintel,front+.111,w*.84,w*.98);
+  }
   if(kind===3||kind===5)for(let i=0;i<8;i++){
     const a=i*PI/4;
-    const y=h+.2+r*(kind===3?.68:.87);
+    const y=h+.2+r*(kind===3?.68:.87)*lift;
     const d=r*(kind===3?.61:.47);
     const disk=(s,c,radius)=>f.rod(c,[sin(a)*(d+s-.07),y,cos(a)*(d+s-.07)],
       [sin(a)*(d+s),y,cos(a)*(d+s)],radius,radius,12);
@@ -638,9 +688,13 @@ function tent(g,r,h,kind,act,stop,animations,shows=new Map()){
   // Stitch a row of gold or blue lozenges into the lower valance.
   for(let i=0;i<n;i++){
     const a=p(i,h+.25,r*1.055),b=p(i+1,h+.25,r*1.055);
-    f.tri(i%2?gold:navy,a,b,p(i+.5,h+r*.43,r*(kind===4?.958:1.03)));
+    if(number){
+      quad(f,trim,p(i,h+.254,r*1.071),p(i+1,h+.254,r*1.071),p(i+1,h-.061,r*1.071),p(i,h-.061,r*1.071));
+      if(number%3===0)f.tri(i%2?gold:white,p(i,h+.232,r*1.075),p(i+1,h+.232,r*1.075),p(i+.5,h-.06,r*1.075));
+    }else f.tri(i%2?gold:navy,a,b,p(i+.5,h+r*.43,r*(kind===4?.958:1.03)));
   }
-  sideShow(g,r,act,animations,shows);
+  if(number)cottage(g,number,r,h,front,w,animations,n);
+  else sideShow(g,r,act,animations,shows);
   if(act===5){
     // Line the cornice and the high, narrow gold collar of the observatory.
     for(let j=0;j<2*n;j++)bulbs.push(p(j*.5,h+.106,r*1.077));
@@ -675,6 +729,7 @@ function treetopCircus(park,animations){
 
   // Matching up and down arrows on the two lift landings.
   const bottom=building(park,'Tree lift',lowerX,lowerZ,0);
+  address(bottom,53,'Treetop Circus',true,4.2,3.2,{side:-2,front:-1.42,reach:1.7});
   for(const [g,h,d,sign] of [[bottom,0,0,1],[top,.088,treeHouse.landing,-1]]){
     const pad=new Figure(g);
     for(const [j,c] of [gold,navy,red].entries())
@@ -707,23 +762,32 @@ export function buildFairground(park,animations){
   slidePark(building(park,'Slide Park',slideX,37,-PI/2),animations);
   const yaw=.66*PI;
   const layout=[
-    [-91,76,yaw,7.92,6.8,0,0,'circus'],
-    [235,-2,-1.65,5.8,6.51,3,1,'rabbit'],
-    [151,-155,-.26,6.1,7.45,5,2,'fish'],
+    [-94,75,yaw,7.92,6.8,0,0,'circus'],
+    [236,-4,-1.65,5.8,6.51,3,1,'rabbit'],
+    [100,-151,-.26,6.1,7.45,5,2,'fish'],
     [43,-152,.31,4.81,6.3,4,3,'juggler'],
-    [226,70,-1.83,4.75,6.2,1,4,'moon'],
-    [-71,121,1.81,5.6,6.9,2,0,'seal'],
-    [-83,-38,1.32,4.86,6.6,5,3,'brass'],
-    [199,103,-1.76,4.06,6,4,1,'hat'],
-    [52,169,-2.92,3.94,6.3,3,2,'shoal'],
-    [148,88,-.56,3.88,5.74,2,4,'stars']
+    [223,65,-1.83,4.75,6.2,1,4,'moon'],
+    [-70,119,1.81,5.6,6.9,2,0,'seal'],
+    [-85,-37,1.32,4.86,6.6,5,3,'brass'],
+    [179,86,-1.76,4.06,6,4,1,'hat'],
+    [52,168,-2.92,3.94,6.3,3,2,'shoal'],
+    [146,86,-.56,3.88,5.74,2,4,'stars']
   ];
   for(const s of [-1,1]){
-    const x=s<0?-11.26:11.66,z=s<0?4.95:4.46;
-    layout.push([-91+x*cos(yaw)+z*sin(yaw),76+z*cos(yaw)-x*sin(yaw),yaw+s*.89,
+    const x=s<0?-14.11:14.29,z=s<0?6.15:5.88;
+    layout.push([-91+x*cos(yaw)+z*sin(yaw)+(s<0?-3:3),76+z*cos(yaw)-x*sin(yaw)-(s<0?6:3)*s,yaw+s*.89,
       s<0?3.54:3.91,s<0?7.68:6.31,s<0?1:2,s<0?1:4,s<0?'blue':'gold']);
   }
   const shows=new Map();
-  for(const [x,z,a,...params] of layout)
-    tent(building(park,'Big Top',x,z,a),...params,animations,shows);
+  const numbers={circus:41,rabbit:42,fish:43,juggler:44,moon:45,seal:46,brass:47,hat:48,shoal:49,stars:50,blue:51,gold:52};
+  for(const [x,z,a,...params] of layout){
+    const g=building(park,'Big Top',x,z,a);
+    const number=numbers[params.at(-1)];
+    params[0]=[8.22,6.49,6.85,6.14,5.67,6.58,6.13,5.46,5.56,5.48,5.49,5.48][number-41];
+    params[1]=Math.max(params[1],6.24);
+    tent(g,...params,animations,shows,number);
+    const {front,width,radius,stop}=g.userData.tent;
+    const label=g.userData.tent.home.name;
+    address(g,numbers[stop],label,true,2*radius,2*radius,{front,side:.084-width,reach:1.5,round:true});
+  }
 }

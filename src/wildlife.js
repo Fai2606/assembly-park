@@ -1,6 +1,6 @@
 import * as T from '../vendor/three.module.min.js';
-import { nearRoad } from './avenues.js?v=38';
-import { margin,roadSide } from './land.js?v=31';
+import { nearRoad } from './avenues.js?v=42.5';
+import { margin,roadSide } from './land.js?v=43.6';
 
 const {sin,cos,PI,hypot}=Math;
 const up=new T.Vector3(0,1,0),tau=2*PI;
@@ -9,7 +9,7 @@ const up=new T.Vector3(0,1,0),tau=2*PI;
 // Grazers use mobile body colliders. Keep the static triangle map for
 // the taller exhibits and articulated figures that stay on their stands.
 export function wildlife(park,dynamic,shadow,liftedCows=[],plants=[]) {
-  const small=[],jumpers=[],walkers=[],zebras=[];
+  const footprints=[],small=[],jumpers=[],walkers=[],zebras=[];
   const bounds=new T.Box3(),local=new T.Box3(),inverse=new T.Matrix4(),matrix=new T.Matrix4();
   const normal=new T.Vector3(),turn=new T.Quaternion(),next=new T.Vector3();
   park.updateMatrixWorld(true);
@@ -24,6 +24,10 @@ export function wildlife(park,dynamic,shadow,liftedCows=[],plants=[]) {
       bounds.union(local.copy(n.geometry.boundingBox).applyMatrix4(matrix.multiplyMatrices(inverse,n.matrixWorld)));
     });
     const size=g.scale.x,d=bounds.getSize(new T.Vector3()).multiplyScalar(size);
+    const reach=size*Math.hypot(Math.max(Math.abs(bounds.min.x),Math.abs(bounds.max.x)),
+      Math.max(Math.abs(bounds.min.z),Math.abs(bounds.max.z)));
+    g.userData.clearance=reach;
+    footprints.push({g,reach,path:g.userData.circuit});
     const tooBig=d.z>=2.83||d.x>=1.92||d.y>=1.8;
     if(g.userData.striding&&tooBig){
       dynamic.add(g);g.traverse(n=>n.userData.airborne=true);
@@ -271,6 +275,14 @@ export function wildlife(park,dynamic,shadow,liftedCows=[],plants=[]) {
     const yaw=g.rotation.y+T.MathUtils.clamp(error,-dt*(fast?6:3.2),dt*(fast?6:3.2));
     const pace=g.name==='camel'?.54:g.name==='bison'?.51:g.name==='dairy'?.61:g.name==='zebra'?.78:.72;
     const stride=Math.min(d,dt*size*(fast?3.37:pace)*Math.max(0,cos(error))**3);
+    if(terrain.arrivalLane?.near(p.x,p.z,g.userData.clearance+stride+.12)){
+      if(g.userData.walking){
+        g.userData.walking=false;a.sway=0;
+        for(const leg of a.legs)plantHoof(leg,0,0,0);
+        p.y=terrain.groundAt(p.x,p.z)??home.y;
+      }
+      return;
+    }
     const catNear=cat&&Math.abs(cat.y-p.y)<1.8&&Math.hypot(cat.x-p.x,cat.z-p.z)<size*1.9+1;
     if(catNear||car&&Math.abs(car.y-p.y)<2.2){
       const visitor=catNear?cat:car;
@@ -388,6 +400,8 @@ export function wildlife(park,dynamic,shadow,liftedCows=[],plants=[]) {
     for(const a of walkers)if(dt||a.mode!=='idle')walk(a,stepTime,car,cat);
     for(const a of small){
       const {g,shade,path,p,h,size}=a;
+      if(a.mode!=='idle'&&terrain.arrivalLane?.near(g.position.x,g.position.z,
+        g.userData.clearance+.12+stepTime*(a.v.length()+9)))continue;
       if(a.mode==='return'){returnHop(a,stepTime);continue;}
       if(a.mode==='idle'){
         if(!path){
@@ -451,5 +465,10 @@ export function wildlife(park,dynamic,shadow,liftedCows=[],plants=[]) {
     supportTumblers();
     for(const a of obstacles)if(a.anchor)a.g.getWorldPosition(a.anchor);
   }
-  return {bind(map){terrain=map;map.wildlife={hit,startle,jumpContact,catContact};syncLift();},update,syncLift};
+  function blocksArrival(lane){
+    return footprints.some(({g,reach,path})=>
+      lane.near(g.position.x,g.position.z,reach+(g.name==='saurian'?5:.22))||
+      path&&lane.near(path.x,path.z,path.r+reach));
+  }
+  return {bind(map){terrain=map;map.wildlife={hit,startle,jumpContact,catContact,blocksArrival};syncLift();},update,syncLift};
 }

@@ -1,9 +1,10 @@
-import { gates,nearRoad } from './avenues.js?v=38';
-import { garland } from './nightlights.js?v=32.9';
+import { address } from './directory.js?v=42.5';
+import { gates,nearRoad } from './avenues.js?v=42.5';
+import { garland } from './nightlights.js?v=43.6';
 import * as T from '../vendor/three.module.min.js';
-import { Figure } from './menagerie.js?v=38';
-import { controlRoom } from './control-room.js?v=38';
-import { da,segments,roadPoint,hillRoof,bridge,tunnel,lawn,groundAt } from './land.js?v=31';
+import { Figure } from './menagerie.js?v=43.6';
+import { controlRoom } from './control-room.js?v=42.5';
+import { da,segments,roadPoint,hillRoof,bridge,tunnel,lawn,groundAt } from './land.js?v=43.6';
 
 const {sin,cos,PI}=Math;
 const white=0xfffbed,sea=0x197c88,steel=0x395577,brass=0xffb840,red=0xf26041;
@@ -199,6 +200,7 @@ export function waterfront(park,exhibitBounds) {
   // The lookout at the bridge is a landmark for approaching drivers.
   const [x,,z]=at(411,-23,0);
   const tower=skyline(park,x,z,0,1.16);
+  address(tower,57,'Control tower',false,11.6,11.6,{side:0,round:true,reach:1.47});
   // Clusters of cypress and umbrella pines trace the changing elevation.
   for(const [j,side] of [[46,-25],[108,-21],[121,-26],[157,-11],[210,-11],[254,-24],[278,-10],[340,7.5],[373,-8],[461,-9],[146,-21]]){
     for(let n=0;n<7;n++){

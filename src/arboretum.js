@@ -1,7 +1,7 @@
 import * as T from '../vendor/three.module.min.js';
-import {makeCast} from './menagerie.js?v=38';
-import {Figure,group,hose,drum,floorShade,sides,sin,cos,PI} from './scenics.js?v=38';
-import {gardeners,bedHeight,terrace,stairStart} from './decks.js?v=38';
+import {makeCast} from './menagerie.js?v=43.6';
+import {Figure,group,hose,drum,floorShade,sides,sin,cos,PI} from './scenics.js?v=42.5';
+import {gardeners,bedHeight,terrace,stairStart} from './decks.js?v=43.6';
 
 const colours=[0x29604c,0x548057,0x7a994f,0x335a43,0x406c54,0x69945e];
 export function foliage(parent,x,z,size,kind,y=(x>stairStart?terrace:0)+bedHeight(x,z)){
@@ -84,13 +84,14 @@ export function fritillary(parent,x,y,z,scale,seed){
     for(const {s,pivot} of wings)pivot.rotation.z=s*(.33+.81*sin(t*19+seed));
   };
 }
-export function arboretum(parent){
+export function* arboretum(parent){
   const plants=[];
   for(const s of sides){
     for(const [x,z,k,h] of [[6.15,10.51,0,2.35],[8.27,9.35,1,1.21],[7.62,4.54,2,1.02],[5.06,7.2,3,1.27],
       [13.86,13.2,3,1.58],[15.61,10.24,1,2.03],[18.4,12.91,2,1.46],[18.8,5.79,3,1.16],
       [23.36,12.8,0,2.74],[25,10.93,2,1.53],[28.58,12.41,1,1.75],[26.11,4.98,1,1.23],[29.44,5.42,2,.89]]){
       plants.push(foliage(parent,x,s*z,h,k));
+      if(plants.length%4===0)yield;
     }
   }
   const moves=[],visitor=new T.Vector3(),cast=makeCast(moves,new Set());

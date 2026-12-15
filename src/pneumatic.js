@@ -1,7 +1,7 @@
 import * as T from '../vendor/three.module.min.js';
-import {hall} from './passage.js?v=36.2';
-import {edge,storey,mailX,mailZ,outlet,place} from './decks.js?v=38';
-import {Figure,group,finish,drum,oval,sign,ribbon,cream,red,wine,petrol,bronze,ink,light,foam} from './scenics.js?v=38';
+import {hall} from './passage.js?v=42.5';
+import {edge,storey,mailX,mailZ,outlet,place} from './decks.js?v=43.6';
+import {Figure,group,finish,flush,drum,oval,sign,ribbon,cream,red,wine,petrol,bronze,ink,light,foam} from './scenics.js?v=42.5';
 
 const {PI,sin,cos,abs}=Math,{clamp,smoothstep}=T.MathUtils;
 const hub=-11.1,half=2.31,exit=hub+half,back=mailZ-half,r=1.54,lift=1.18;
@@ -16,8 +16,8 @@ for(let level=3;level>0;level--){
   const y=level*storey+lift;
   stations[level]=length;
   const bends=level===2?
-    [[-2,2.3,-14.17],[2.2,4.37,-12.28],[6.68,3.72,-9.62],[11.25,3.55,-11.62],
-      [13.28,-.57,-15.33],[11.16,-4.38,-18.33],[6.47,-6.62,-19.24],[.67,-5.83,-18.76]]:
+    [[-2,2.3,-14.17],[2.2,4.37,-12.28],[6.68,2.41,-10.5],[9.56,.05,-12.28],
+      [11.68,-2.38,-15.33],[11.16,-4.38,-18.33],[6.47,-6.62,-19.24],[.67,-5.83,-18.76]]:
     [[-1,1.97,-11.33],[3.84,.19,-8.8],[8.42,.83,-8.06],[12.54,-1.63,-10.64],
       [12.31,-4.92,-16.01],[8.62,-7.66,-19.18],[3.7,-8.37,-19.63],[-.97,level===1?-7.78:-7.12,level===1?-19.38:-18.94]];
   const finish=level>1?
@@ -38,8 +38,26 @@ for(let level=3;level>0;level--){
   length+=span+(level>1?half*PI/2:0);
 }
 export const lineLength=length;
-export const inletDistance=level=>stations[level]-edge-exit;
-export function linePoint(d,level,out=new T.Vector3()){
+// East intakes cross above the return bends, then enter the spare face
+// of the same distributor. Negative lead-in distances are the entry mats.
+const feed=new T.CatmullRomCurve3([
+  [edge,0,mailZ],[15.58,.06,mailZ],[13.87,1.82,-12.43],[12.83,4.85,-9.01],
+  [10.4,6.79,-6.36],[5,7.38,-4.82],[-1,6.6,-4.6],[-6.27,4.53,-5.26],
+  [-9.92,1.73,-7.17],[hub,.045,-9.78],[hub,0,mailZ+half]
+].map(a=>new T.Vector3(...a)));
+feed.arcLengthDivisions=420;
+const feedLength=feed.getLength(),curveLength=half*PI/2;
+export const inletDistance=(level,east=false)=>stations[level]-(east?feedLength+curveLength:edge+exit);
+export function linePoint(d,level,out=new T.Vector3(),east=false){
+  if(east&&d<stations[level]){
+    const q=d-inletDistance(level,true),y=level*storey+lift;
+    if(q<=0)return out.set(edge-q,y,mailZ);
+    if(q<=feedLength){
+      feed.getPointAt(q/feedLength,out);out.y+=y;return out;
+    }
+    const a=(stations[level]-d)/half;
+    return out.set(exit-half*sin(a),y,mailZ+half*(1-cos(a)));
+  }
   if(d<=stations[level])return out.set(exit+d-stations[level],level*storey+lift,mailZ);
   for(const run of runs){
     if(run.level>level)continue;
@@ -55,11 +73,11 @@ export function linePoint(d,level,out=new T.Vector3()){
 
 // Use the same untwisted section for the skid, glazing and rider. Even
 // on the return bends the horizon never rolls with the direction change.
-function section(){
+function section(east=false){
   const p=new T.Vector3(),dir=p.clone(),side=p.clone(),up=p.clone(),temp=p.clone();
   function set(d,l,sign=1){
-    linePoint(d,l,p);
-    linePoint(d+.12,l,dir).sub(linePoint(d-.12,l,temp)).normalize().multiplyScalar(sign);
+    linePoint(d,l,p,east);
+    linePoint(d+.12,l,dir,east).sub(linePoint(d-.12,l,temp,east)).normalize().multiplyScalar(sign);
     side.set(-dir.z,0,dir.x).normalize();up.crossVectors(side,dir);
     return frame;
   }
@@ -70,31 +88,33 @@ function section(){
 }
 
 export function tubeTrip(level,from,camera){
-  const up=level===0,sign=up?-1:1,top=level||3;
+  if(level<=0)return null;
   // Start exactly at the entry mat, without easing backwards when a
   // player steps over the trigger. At the other end clear the hoop.
-  const a=inletDistance(top)+(up?-2.64:hall.z-from.z+edge);
-  const b=length+(up?from.x-hall.x-outlet:3.95),travel=b-a;
-  const duration=travel/12.8+1.65;
+  const east=from.z<hall.z;
+  const a=inletDistance(level,east)+edge-abs(hall.z-from.z);
+  const travel=length+3.95-a;
+  const speed=east?13.7:12.8,duration=travel/speed+1.65;
   const startEye=camera.position.clone(),sight=camera.getWorldDirection(new T.Vector3()).multiplyScalar(4).add(startEye);
-  const eye=new T.Vector3(),target=eye.clone(),begin=from.clone(),at=section();
+  const eye=new T.Vector3(),target=eye.clone(),begin=from.clone(),at=section(east);
   let age=0;
   // Quadratic speed ramps ease away from the gate and brake before
   // releasing the bear. All intermediate floors are passed without stops.
   const ramp=t=>t*t/(2*1.65);
-  return {duration,up,update(dt,p,view){
+  return {duration,gate:0,update(dt,p,view){
     age=Math.min(duration,age+dt);
     const left=duration-age;
-    const dist=12.8*(age<1.65?ramp(age):left<1.65?duration-1.65-ramp(left):age-.825);
-    const d=up?b-dist:a+dist,enter=smoothstep(age,0,.86);
-    at.set(d,top,sign);
+    const dist=speed*(age<1.65?ramp(age):left<1.65?duration-1.65-ramp(left):age-.825);
+    const d=a+dist,enter=smoothstep(age,0,.86);
+    this.gate=smoothstep(d-length,-9,-2.7);
+    at.set(d,level);
     const yaw=Math.atan2(at.dir.z,at.dir.x),pitch=Math.asin(at.dir.y);
     const offset=lift-.096*smoothstep(Math.min(age,left),0,1);
     place(p,...at.at(0,-offset));p.lerp(begin,1-enter);
-    at.set(d-3.33*sign,top,sign);
+    at.set(d-3.33,level);
     const landing=1-smoothstep(left,0,.8);
     place(eye,...at.at(0,.735+.149*landing));
-    at.set(d+1.43*sign,top,sign);
+    at.set(d+1.43,level);
     place(target,...at.at(0,.16-.41*landing));
     view.position.lerpVectors(startEye,eye,enter);
     view.up.set(0,1,0);view.lookAt(target.lerp(sight,1-enter));
@@ -107,10 +127,11 @@ function quad(f,c,a,b,d,e){f.tri(c,a,b,d);f.tri(c,b,e,d);}
 
 // Bronze pressure bands sit outside the glass. Short enclosed sections
 // pass through enamel jackets, opening onto long views across the atrium.
-function spanShell(level,start,len,f,l,glass,approach=false){
+function* spanShell(level,start,len,f,l,glass,approach=false,east=false){
   const n=Math.ceil(len/.385),count=24;
-  let A=section().set(start,level),B=section();
+  let A=section(east).set(start,level),B=section(east);
   for(let i=0;i<n;i++){
+    if(i>0&&i%58===0)yield;
     const t=(i+.5)/n;
     B.set(start+(i+1)*len/n,level);
     const enclosed=!approach&&(t>.415&&t<.594||t>.81&&t<.903);
@@ -140,7 +161,7 @@ function spanShell(level,start,len,f,l,glass,approach=false){
 
 function distributor(room,level){
   const g=group(room,hub,level*storey+lift,mailZ),f=new Figure(g),l=new Figure(g);
-  for(const [x,z,opening] of [[1,0,true],[-1,0,true],[0,-1,level<3],[0,1,false]]){
+  for(const [x,z,opening] of [[1,0,true],[-1,0,true],[0,-1,level<3],[0,1,true]]){
     const point=(a,d,u=0)=>[x*(half+u)+z*d*cos(a),d*sin(a),z*(half+u)-x*d*cos(a)];
     for(let i=0;i<32;i++){
       const a=i*PI/16,b=(i+1)*PI/16;
@@ -163,9 +184,9 @@ function distributor(room,level){
   sign(g,'0'+level,0,0,half+.05,1.23,.68,0,'#712935');
 }
 
-function mouth(room,level){
-  const g=level?group(room,-edge,level*storey,mailZ,-PI/2):group(room,mailX,0,outlet);
-  g.name='Pneumatic post 0'+(level+1);
+function mouth(room,level,side=-1){
+  const g=level?group(room,side*edge,level*storey,mailZ,side*PI/2):group(room,mailX,0,outlet);
+  g.name='Pneumatic post 0'+(level+1)+(side>0?' East':'');
   const f=new Figure(g),l=new Figure(g);
   for(const side of [-1,1]){
     drum(f,green,side*1.755,0,0,.153,3.52);
@@ -180,29 +201,49 @@ function mouth(room,level){
     if(!(i%3))oval(f,gold,...p(i,1.746,.177),.056);
   }
   f.block(wine,0,3.473,.01,3.55,.727,.31,.13);
-  sign(g,level?'POST   ↓   01   LOBBY':'POST   ↑   04   PRISM',0,3.483,.176,3.32,.568,0,'#7f3031');
+  sign(g,level?'POST   ↓   01   LOBBY':'POST    /    EXIT ONLY',0,3.483,.176,3.32,.568,0,'#7f3031');
   f.box(petrol,0,.026,1.126,2.22,.033,2.29);
   for(const s of [-1,1]){
     f.box(gold,s*1.106,.046,1.13,.027,.018,2.27);
     for(let j=0;j<3;j++){
-      const a=.332+j*.63,at=(x,z)=>[x*s,.05,z+a];
+      const a=.332+j*.63,at=(x,z)=>[x*s,.05,level?z+a:2.25-z-a];
       quad(l,j===2?cream:foam,at(0,0),at(.77,.294),at(0,.13),at(.77,.424));
     }
   }
   finish(f,l);
+  if(level)return;
+  const leaves=[-1,1].map(s=>{
+    const hinge=group(g,1.48*s,lift,.142),m=new Figure(hinge);
+    const p=(j,r,d)=>[s*(r*cos(j*PI/48)-1.48),r*sin(j*PI/48),d];
+    for(let i=-24;i<24;i++){
+      for(const [a,b,c] of [[0,.38,coral],[.38,.435,gold],[.435,1.27,green],[1.27,1.34,gold],[1.34,1.5,wine]]){
+        if(!a)m.tri(c,p(i,a,0),p(i,b,0),p(i+1,b,0));
+        else quad(m,c,p(i,a,0),p(i,b,0),p(i+1,a,0),p(i+1,b,0));
+      }
+      if(i%6===3)oval(m,bronze,...p(i,1.409,.012),.051);
+    }
+    m.rod(gold,p(-24,1.48,.012),p(24,1.48,.012),.026);
+    for(let i=-1;i<=1;i++)m.rod(cream,[-1.48*s,.71*i-.09,.02],[-.95*s,.71*i+.12,.02],.044);
+    m.finish();
+    return k=>{hinge.rotation.y=s*k*PI*.485;};
+  });
+  return amount=>{for(const open of leaves)open(smoothstep(amount,0,1));};
 }
 
-export function pneumaticPost(room){
+export function* pneumaticPost(room){
   const shell=group(room),f=new Figure(shell),l=new Figure(shell),glass=new Figure(shell);
   shell.name='Pneumatic line · 04 to 01';
   for(const run of runs){
     const {level,start,span}=run;
-    distributor(shell,level);mouth(shell,level);
-    spanShell(level,inletDistance(level),edge+hub-half,f,l,glass,true);
-    spanShell(level,start,span,f,l,glass);
+    distributor(shell,level);mouth(shell,level);mouth(shell,level,1);yield;
+    yield* spanShell(level,inletDistance(level,true),feedLength,f,l,glass,true,true);flush(f,l);yield;
+    yield* spanShell(level,inletDistance(level),edge+hub-half,f,l,glass,true);
+    yield* spanShell(level,start,span,f,l,glass);yield;
+    flush(f,l);yield;
   }
-  mouth(shell,0);finish(f,l);
+  const shutter=mouth(shell,0);finish(f,l);
   const pane=glass.finish().children.at(-1);
   pane.material=new T.MeshPhongMaterial({color:0xa4e6e3,transparent:true,opacity:.113,shininess:75,
     specular:0xe4e7da,side:T.DoubleSide,depthWrite:false});
+  return shutter;
 }
