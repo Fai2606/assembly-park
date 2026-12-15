@@ -1,5 +1,7 @@
 import * as T from '../vendor/three.module.min.js';
 
+import { Figure } from './menagerie.js?v=54';
+
 const sweep={value:0};
 const additive={transparent:true,blending:T.AdditiveBlending,depthWrite:false};
 
@@ -83,6 +85,33 @@ function shaft(parent,tint,length,foot,tip){
   return cone;
 }
 
+// The beam, lens and rim use the same local axis. The yoke stays bolted
+// to the plinth during the sweep and is still visible in daylight.
+function projector(scene,lamp,scale){
+  const stand=new T.Group(),pivot=new T.Group();
+  stand.name='Searchlight';stand.position.copy(lamp.position);stand.scale.setScalar(scale);
+  pivot.position.y=.795;stand.add(pivot);scene.add(stand);
+  const base=new Figure(stand),head=new Figure(pivot);
+  const ink=0x152f43,brass=0xe09a45,enamel=0x216165;
+  base.rod(ink,[0,-.025,0],[0,.119,0],.566,.53,14);
+  base.rod(brass,[0,.12,0],[0,.172,0],.463,.442,14);
+  for(const s of [-1,1]){
+    base.rod(enamel,[s*.331,.132,0],[s*.521,.809,0],.093,.084,8);
+    base.rod(brass,[s*.421,.795,0],[s*.612,.795,0],.119,.119,10);
+  }
+  base.finish();
+  for(const [y,h,r,k,c] of [[-.455,-.312,.262,.393,ink],[-.312,.214,.394,.439,enamel],
+    [-.189,-.126,.409,.416,brass],[.214,.31,.466,.481,ink],[.31,.389,.483,.487,brass],
+    [.389,.412,.444,.443,ink],[.413,.436,.386,.376,0xfff5cf]])
+    head.rod(c,[0,y,0],[0,h,0],r,k,16);
+  head.finish();
+  return cone=>{
+    pivot.rotation.copy(cone.rotation);
+    cone.position.set(0,.437*scale,0).applyQuaternion(pivot.quaternion);
+    cone.position.y+=pivot.position.y*scale;
+  };
+}
+
 export function lightShow(scene,night){
   const banks=new T.Group();
   banks.name='Sky lights';
@@ -90,32 +119,40 @@ export function lightShow(scene,night){
   const beams=[];
   // Lido, wheel and station, then the stepped and bell towers.
   const sites=[
-    [183,45,-4.7,6,0],[-8,-3,137,17,1.1],[0,24.15,57,6.35,2.7],
+    [183,45,-4.7,6,0],[-8,-3.025,131,17,1.1],[0,24.15,57,6.35,2.7],
     [99,30.38,-126,1.33,3.4,true],[114,56.11,-126,4.16,4.7,true]
   ];
   for(const [x,y,z,gap,base,city] of sites){
     for(const s of [-1,1]){
       const lamp=new T.Group();
       banks.add(lamp);lamp.position.set(x+gap*s,y,z);
+      if(base===1.1){
+        const a=-.09,u=s*(gap+.61),v=7.064;
+        lamp.position.set(x+u*Math.cos(a)+v*Math.sin(a),y,z-u*Math.sin(a)+v*Math.cos(a));
+      }
       const hue=city?(s<0?0xd9ecff:0xffefcd):s<0?0x33daff:base===0?0xffb161:0xb28dff;
-      const cone=city?shaft(lamp,hue,126,.46,8.9):shaft(lamp,hue,176,1,16.4);
-      garland(lamp,[[0,city?.22:1,0]],hue,city?6.8:13);
-      beams.push({cone,s,base,city});
+      const scale=city?.85:base===1.1?.88:1.34;
+      const point=projector(scene,lamp,scale);
+      const cone=shaft(lamp,hue,city?126:176,.374*scale,city?8.9:16.4);
+      garland(cone,[[0,.016,0]],hue,city?5.8:7.9);
+      point(cone);
+      beams.push({cone,s,base,city,point});
     }
   }
   return time=>{
     sweep.value=time;
     banks.visible=night.value>.005;
-    if(banks.visible)for(const {cone,s,base,city} of beams){
+    if(banks.visible)for(const {cone,s,base,city,point} of beams){
       if(city){
         cone.rotation.z=s*(.19+.4*Math.sin(time*.37+base))+.105*Math.cos(time*.22+base);
         cone.rotation.x=.18*Math.cos(time*.31+base+s*.68);
         cone.material.uniforms.strength.value=.44*night.value;
-        continue;
+        point(cone);continue;
       }
       cone.rotation.z=s*(.22+.45*Math.sin(time*.63+base)+.13*Math.sin(time*.95+s));
       cone.rotation.x=.27*Math.cos(time*.41+s*1.2+base)+(base===1.1?.33:-.13);
-      cone.material.uniforms.strength.value= .58*night.value;
+      cone.material.uniforms.strength.value=.58*night.value;
+      point(cone);
     }
   };
 }

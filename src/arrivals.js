@@ -1,5 +1,5 @@
 import {Figure,group,finish,drum,oval,sign,panel,arch,checks,rail,ribbon,
-  navy,ink,petrol,sea,foam,red,wine,salmon,cream,lemon,nickel,ivory,bronze,light,sides,sin,cos,PI} from './works.js?v=45';
+  navy,ink,petrol,sea,foam,red,wine,salmon,cream,lemon,nickel,ivory,bronze,light,sides,sin,cos,PI} from './works.js?v=54';
 import {silver} from './silver.js?v=45';
 import {roof} from './decks.js?v=45';
 import {bayZ,aperture} from './passage.js?v=45';

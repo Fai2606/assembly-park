@@ -1,7 +1,7 @@
 import {flush,Figure,group,finish,drum,oval,hose,
-  navy,ink,petrol,sea,foam,red,wine,salmon,cream,lemon,nickel,ivory,bronze,light,sides,sin,cos,PI,tau} from './works.js?v=45';
+  navy,ink,petrol,sea,foam,red,wine,salmon,cream,lemon,nickel,ivory,bronze,light,sides,sin,cos,PI,tau} from './works.js?v=54';
 import {sample,dry,coil,axis,radius,landing,end,deck,widthAt} from './passage.js?v=45';
-import {dispatch} from './pageant.js?v=45';
+import {dispatch} from './pageant.js?v=54';
 
 const enamel=0x306664,asphalt=0x485761,celadon=0x82b8ae;
 function face(f,c,a,b,d,e){f.tri(c,a,b,d);f.tri(c,a,d,e);}

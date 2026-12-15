@@ -1,8 +1,8 @@
-import {footprint,planetWorks,deck} from './planet-works.js?v=43.6';
+import {footprint,planetWorks,deck} from './planet-works.js?v=54';
 import {visitGroup} from './rooms.js?v=38';
-import { crewMember } from './crew.js?v=42.5';
+import { crewMember } from './crew.js?v=54';
 import * as T from '../vendor/three.module.min.js';
-import { Figure,oval,hose,sign } from './scenics.js?v=42.5';
+import { Figure,oval,hose,sign } from './scenics.js?v=54';
 
 const {PI,sin,cos}=Math;
 const deep=0x14293d,slate=0x244657,teal=0x30706e,frost=0xd8e8db,pearl=0xfff4d4,

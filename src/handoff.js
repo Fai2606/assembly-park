@@ -230,7 +230,7 @@ export function approachShot(camera,mode,route,blocked,hold=0){
 
 // Drive the outgoing car along a constant-radius arc. Probe the full body
 // again as it moves since other traffic can enter the shot after the cut.
-export function driveOff(terrain,car,shadow,animate,route,camera){
+export function driveOff(terrain,car,shadow,animate,route,camera,parked){
   const origin=car.position.clone(),start=-car.rotation.y,normal=new T.Vector3();
   const q=origin.clone();
   function sample(d,bend){
@@ -246,23 +246,31 @@ export function driveOff(terrain,car,shadow,animate,route,camera){
     for(const reach of [-.92,.92])if(route.lane.near(q.x+reach*sin(a),q.z-reach*cos(a),1.05))return false;
     return true;
   }
-  let limit=0,curve=0;
+  let limit=0,curve=0,best=0;
+  const ahead=forward(route.angle),side=forward(route.angle+PI/2);
   for(const direction of [1,-1]){
     for(const bend of [0,.117,-.117,.23,-.23]){
       let d=0;
       while(d<15&&clear(sample((d+.25)*direction,bend)))d+=.25;
-      if(d>Math.abs(limit)){limit=d*direction;curve=bend;}
-      if(d===15)break;
+      // Leave braking room. Prefer crossing out of the new composition
+      // over driving straight into the distance behind the incoming cat.
+      if(d<4)continue;
+      const end=(d-1)*direction;
+      sample(end,bend);
+      q.sub(route.end);
+      const lateral=Math.abs(q.dot(side)),depth=Math.max(0,q.dot(ahead)+4);
+      const score=d+Math.min(8,lateral-depth*.72)-(direction<0?4:0)-Math.abs(bend);
+      if(score>best){best=score;limit=end;curve=bend;}
     }
-    if(Math.abs(limit)>6)break;
+    if(best>12)break;
   }
-  const sphere=new T.Sphere(origin.clone(),2.24),matrix=new T.Matrix4(),frustum=new T.Frustum();
-  const materials=new Map(),opacity=shadow.material.opacity;
   let t=0,d=0;
   return (dt,done)=>{
     if(!car.visible)return;
     t+=dt;
-    const step=Math.sign(limit)*Math.min(Math.abs(limit-d),dt*(limit<0?6:10)*smoothstep(t,0,.5));
+    const room=Math.abs(limit-d);
+    const speed=Math.min(limit<0?6:10,Math.sqrt(25*room))*smoothstep(t,0,.5);
+    const step=Math.sign(limit)*Math.min(room,dt*speed);
     const a=sample(d+step,curve);
     if(step&&clear(a)){
       d+=step;
@@ -273,23 +281,28 @@ export function driveOff(terrain,car,shadow,animate,route,camera){
       shadow.position.copy(q).y+=.044;shadow.rotation.set(tilt-PI/2,-a,0,'YXZ');
       animate(dt,route.underwater?1:0,curve*2.8,step/dt);
     }else animate(dt,route.underwater?1:0,0,0);
-    camera.updateMatrixWorld();
-    frustum.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
-    sphere.center.copy(car.position).y+=1.06;
-    const hide=done||t>2.66||t>.28&&!frustum.intersectsSphere(sphere);
-    if(!hide&&t>2.04){
-      if(!materials.size)car.traverseVisible(n=>{
-        if(!n.isMesh||Array.isArray(n.material))return;
-        materials.set(n,n.material);n.material=n.material.clone();n.material.transparent=true;
-      });
-      const fade=1-smoothstep(t,2.04,2.66);
-      for(const [mesh,original] of materials)mesh.material.opacity=original.opacity*fade;
-      shadow.material.opacity=opacity*fade;
-    }
-    if(hide){
-      for(const [mesh,original] of materials){mesh.material.dispose();mesh.material=original;}
-      shadow.material.opacity=opacity;
+    if(t>.28&&offscreen(car,camera)){
       car.visible=shadow.visible=false;
+    }else if(done){
+      animate(0,route.underwater?1:0,0,0);
+      parked.set(car,shadow);
     }
   };
+}
+
+// Keep a blocked car and its shadow solid, even after control returns.
+// Only reclaim them once the whole vehicle has left the camera frustum.
+const bounds=new T.Sphere(new T.Vector3(),3.15),matrix=new T.Matrix4(),frustum=new T.Frustum();
+function offscreen(car,camera){
+  camera.updateMatrixWorld();
+  frustum.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
+  bounds.center.copy(car.position).y+=1.06;
+  return !frustum.intersectsSphere(bounds);
+}
+export function retireParked(parked,camera){
+  for(const [car,shadow] of parked){
+    if(!offscreen(car,camera))continue;
+    car.visible=shadow.visible=false;
+    parked.delete(car);
+  }
 }

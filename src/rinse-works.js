@@ -1,8 +1,8 @@
 import * as T from '../vendor/three.module.min.js';
-import {makeCast} from './menagerie.js?v=43.6';
+import {makeCast} from './menagerie.js?v=54';
 import {lane,ramZ,ramHeight,bed,detour,queueX,step,startZ,washQueue,merge,approachHeight} from './washline.js?v=36.2';
 import {Figure,group,finish,flush,drum,oval,sign,rail,arch,checks,ribbon,floorShade,hose,parasol,
-  navy,ink,petrol,sea,foam,red,wine,salmon,cream,nickel,ivory,bronze,light,sides,sin,cos,PI,tau} from './works.js?v=45';
+  navy,ink,petrol,sea,foam,red,wine,salmon,cream,nickel,ivory,bronze,light,sides,sin,cos,PI,tau} from './works.js?v=54';
 
 const brass=0xd9a459,rouge=0xb63d36,aqua=0x489892,glint=0xd8fff3;
 function transparent(f,color,opacity){

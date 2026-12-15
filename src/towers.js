@@ -1,12 +1,13 @@
-import { address } from './directory.js?v=42.5';
+import { address } from './directory.js?v=54';
 import * as T from '../vendor/three.module.min.js';
-import { Figure,makeCast } from './menagerie.js?v=43.6';
+import { Figure,makeCast } from './menagerie.js?v=54';
+import { panel as plaque,lampGlow } from './scenics.js?v=54';
 import { floorShade } from './midway.js?v=32.10';
 import { visitGroup } from './rooms.js?v=38';
-import { garland } from './nightlights.js?v=43.6';
+import { garland } from './nightlights.js?v=54';
 import { lawn } from './land.js?v=43.6';
-import { balcony,balustrade } from './cabaret.js?v=42.5';
-import { hatShop, hatRoom, nearCarousel, danceParty, danceRoom, onDancer } from './clubhouse.js?v=43.6';
+import { balcony,balustrade } from './cabaret.js?v=54';
+import { hatShop, hatRoom, nearCarousel, danceParty, danceRoom, onDancer } from './clubhouse.js?v=54';
 
 const {PI,sin,cos,abs}=Math, tau=2*PI;
 const navy=0x193956,teal=0x21777e,blue=0x497db0,cream=0xfff3d6,red=0xd23541,
@@ -220,6 +221,103 @@ function waitingBay(f,s,half,bottom,front,h,colors){
   for(let j=0;j<4;j++)f.box(bronze,s*half/2,h-.269,front-.45-j*.928,half-.14,.064,.036);
 }
 
+// Sky Deck reception doubles as a tiny observatory. Build its brasswork
+// only on approach, leaving the silhouette of the tower unchanged on the map.
+function* skyReception(root,y,front){
+  const f=new Figure(root),z=front-3.21;
+  const disc=(c,x,h,d,r)=>f.rod(c,[x,h,d],[x,h,d+.024],r,r,18);
+  for(const s of [-1,1]){
+    for(const x of [1.226,1.708]){
+      f.box(brass,x*s,y+1.343,z-.115,.026,2.561,.047);
+      for(let i=0;i<9;i++)disc(cream,x*s,y+.194+.275*i,z-.081,.015);
+    }
+    for(const h of [.11,.184,.691,.744,1.596,2.61]){
+      f.box(h===.691?navy:brass,1.464*s,y+h,z-.132,.412,.024,.064);
+    }
+    for(const k of [-1,1]){
+      const x=s*1.472+k*.104;
+      f.rod(brass,[x,y+1.911,z-.133],[x,y+2.445,z-.133],.012);
+    }
+    for(let j=0;j<4;j++)f.box(j%2?brass:navy,s*(1.016+.019*j),y+2.733+j*.073,z-.02,.54-.042*j,.023,.04);
+    for(const x of [2.925,4.52]){
+      const h=3.77-.846,v=front-1.89;
+      for(const t of [-1,1])f.rod(brass,[s*x,h+t*.088,v],[s*x,h+t*.088+.021,v],.24,.24,16);
+      f.rod(bronze,[s*x,h-.293,v],[s*x,h-.216,v],.042,.105,10);
+    }
+  }
+  // A real pointer follows the car instead of another static arrow.
+  f.block(navy,0,y+2.848,z-.046,1.492,.439,.157,.142);
+  f.box(brass,0,y+2.639,z+.043,1.46,.025,.045);
+  plaque(root,0,y+2.847,z+.041,1.43,.382,0,(c,w,h)=>{
+    c.fillStyle='#112c3d';c.fillRect(0,0,w,h);
+    c.strokeStyle='#eabb72';c.lineWidth=3;c.strokeRect(4,4,w-8,h-8);
+    c.textAlign='center';c.fillStyle='#fff1c8';c.font='bold 31px Georgia';
+    c.fillText('G',61,h*.64);c.fillText('SKY',w-65,h*.64);
+    for(let i=-10;i<=10;i++){
+      const a=i*.104,r=i%5?111:97;
+      c.beginPath();c.moveTo(w/2+r*sin(a),h-11-r*.84*cos(a));
+      c.lineTo(w/2+139*sin(a),h-11-117*cos(a));c.stroke();
+    }
+  },560);
+  const needle=node(root,0,y+2.699,z+.056),n=new Figure(needle);
+  n.rod(red,[0,0,0],[0,.243,0],.018,.007);
+  n.rod(gold,[0,0,0],[0,0,.032],.03,.03,12);n.finish();
+  for(const i of [-1,0,1])f.box(i===0?navy:brass,0,y+.015,z+.038+i*.067,2.24,.019,.039);
+  lampGlow(root,[-1,1].flatMap(s=>[[1.472*s,y+2.17,z-.081,.186],
+    [2.925*s,2.924,front-1.89,.269],[4.52*s,2.924,front-1.89,.269]]));
+  f.finish();
+  yield;
+  // Miniature brass refractor on the reception counter. Its finder and
+  // three splayed feet sit behind the guest book and service bell.
+  const m=new Figure(root),x=-3.498,v=front-1.74,t=y+1.146;
+  for(let i=0;i<3;i++){
+    const a=i*tau/3;
+    m.rod(bronze,[x+.194*sin(a),t,v+.184*cos(a)],[x,t+.358,v],.019,.026,7);
+  }
+  const along=(u,h=0)=>[x+.845*u,t+.431+.417*u+h,v+.34*u];
+  m.rod(brass,[x,t+.289,v],along(0),.068,.041);
+  for(const [a,b,r,c] of [[-.399,-.23,.032,navy],[-.23,.217,.065,brass],[.217,.33,.086,teal],[.33,.366,.091,brass],[.366,.373,.071,navy]])
+    m.rod(c,along(a),along(b),r,r,12);
+  m.rod(bronze,along(-.103),along(-.103,.109),.014);
+  m.rod(teal,along(-.188,.108),along(.025,.108),.019);
+  const ax=3.036,az=front-2.13;
+  m.rod(navy,[ax,y,az],[ax,y+.071,az],.277,.246,16);
+  m.rod(brass,[ax,y+.062,az],[ax,y+.548,az],.073,.04,10);
+  m.rod(bronze,[ax,y+.518,az],[ax,y+.579,az],.409,.418,20);
+  m.rod(cream,[ax,y+.58,az],[ax,y+.612,az],.413,.39,20);
+  for(let i=0;i<3;i++){
+    const h=y+.629+i*.037,u=ax-.084+i*.048;
+    m.box([red,teal,navy][i],u,h,az,.296,.033,.349);
+    m.box(cream,u,h,az+.176,.265,.016,.004);
+    if(i===2)m.box(gold,u,h+.018,az-.056,.192,.004,.058);
+  }
+  // Framed night-sky charts on the curved side walls.
+  for(const s of [-1,1]){
+    const p=node(root,s*3.682,1.993,.037);p.rotation.y=s*.596;
+    const frame=new Figure(p);
+    frame.block(brass,0,0,0,1.072,1.45,.126,.081);frame.finish();
+    plaque(p,0,0,.069,.997,1.363,0,(c,w,h)=>{
+      c.fillStyle='#153849';c.fillRect(0,0,w,h);c.fillStyle='#ffe4a9';
+      c.textAlign='center';c.font='bold 24px Georgia';
+      c.fillText(s>0?'THE MOON':'POLARIS',w*.5,h*.84);
+      c.translate(w*.5,h*.423);c.strokeStyle='#bc975f';
+      for(const r of [64,82,107,114]){c.beginPath();c.arc(0,0,r,0,tau);c.stroke();}
+      for(let i=0;i<70;i++){
+        const a=2.4*i,r=13+93*i/70;
+        c.fillRect(r*sin(a),r*cos(a),i%5?2:4,i%5?2:4);
+      }
+      if(s>0){
+        c.beginPath();c.arc(0,0,49,0,tau);c.fill();c.fillStyle='#153849';
+        c.beginPath();c.arc(20,-12,45,0,tau);c.fill();
+      }else for(let i=0;i<8;i++){
+        c.rotate(PI/4);c.beginPath();c.moveTo(-7,0);c.lineTo(0,i%2?39:68);c.lineTo(7,0);c.fill();
+      }
+    },288);
+  }
+  m.finish();
+  return fraction=>{needle.rotation.z=1.02-2.04*fraction;};
+}
+
 // All three lifts open towards +Z on the street and -Z upstairs.
 function lobby(g,dynamic,label,front,w,h){
   const f=new Figure(g),bays=new Figure(g),colors=liveries[label],{trim,panel}=colors;
@@ -384,7 +482,7 @@ function liftCar(){
   return car;
 }
 
-function shaft(g,dynamic,z,lo,hi,height,colors){
+export function shaft(g,dynamic,z,lo,hi,height,colors){
   const casing=node(g,0,0,z),walls=new Figure(casing),lining=new Figure(casing);
   dynamic.add(casing);
   const length=hi-lo,top=hi+height;
@@ -583,6 +681,7 @@ export function towerLift(g,dynamic,animations,stop){
     cap.box(pale,0,top-.11,(far+end)/2,3.04,.24,abs(far-end));
   }
   cap.finish();
+  const receptionDetail=enclosed?null:visitGroup(g,'Sky Deck reception',root=>skyReception(root,lo,front),0);
   const moveCar=shaft(g,dynamic,center,lo,y,party?3.82:height,liveries[label]);
   const drum=enclosed?null:panorama(g,dynamic,y,height,r);
   const shop=enclosed?privateFloor(g,y,center,party):null;
@@ -649,6 +748,12 @@ export function towerLift(g,dynamic,animations,stop){
     const d=near?lift.depth(cat):Infinity,side=near?abs(lift.side(cat)):Infinity;
     const above=near&&cat.y>lift.upper-.42&&cat.y<lift.upper+height,ground=near&&cat.y<lift.lower+3.4;
     const ride=near&&lift.ride;
+    if(receptionDetail){
+      if(near||guest&&Math.hypot(guest.x-x,guest.z-z)<24){
+        const fraction=ride?(cat.y-lift.lower)/(lift.upper-lift.lower):above?1:0;
+        receptionDetail.prepare(!!ground)?.(fraction);
+      }else receptionDetail.release();
+    }
     // A walking bird can visit reception. Only the cat calls the lift.
     entrance(guest&&abs(guest.y-lift.lower)<3.4&&abs(lift.depth(guest)-5.21)<4.97&&abs(lift.side(guest))<2.88,dt);
     const ready=side<1.96&&(!ride||ride.t<.47||ride.leaving);

@@ -1,5 +1,5 @@
 import * as T from '../vendor/three.module.min.js';
-import {cos,sin,tau,sides} from './scenics.js?v=42.5';
+import {cos,sin,tau,sides} from './scenics.js?v=54';
 export const stone=0xc2c1b9,marble=0xe1ded1,shade=0xa0a29e,shadow=0x686e70,kelp=0x728778,rose=0xcc7460;
 export function band(f,c,x,y,z,r,w,n=48,vertical=false,phase=0,end=tau){
   let prev;

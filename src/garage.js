@@ -1,8 +1,8 @@
-import {bearHead} from './ursus.js?v=42.5';
+import {bearHead} from './ursus.js?v=54';
 import * as T from '../vendor/three.module.min.js';
-import { performer } from './performers.js?v=42.5';
+import { performer } from './performers.js?v=54';
 import {softenCoat} from './coat.js?v=42.5';
-import { Figure } from './menagerie.js?v=43.6';
+import { Figure } from './menagerie.js?v=54';
 
 const {sin,cos,PI}=Math;
 // Body shells share the same axles, propellers and dive planes.

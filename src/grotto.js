@@ -1,5 +1,5 @@
 import * as T from '../vendor/three.module.min.js';
-import { Figure,oval,arch } from './scenics.js?v=42.5';
+import { Figure,oval,arch } from './scenics.js?v=54';
 import { pool } from './land.js?v=43.6';
 
 const {sin,cos,PI}=Math;

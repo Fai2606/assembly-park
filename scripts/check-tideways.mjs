@@ -8,7 +8,7 @@ globalThis.document={createElement:()=>({getContext:()=>paint})};
 globalThis.Path2D=function(){return paint;};
 globalThis.matchMedia=()=>({matches:false});
 const {buildReef,snorkeller}=await import('../src/reef.js?v=45');
-const {mapPark}=await import('../src/explore.js?v=48');
+const {mapPark}=await import('../src/explore.js?v=51');
 const p=new T.Vector3(),at=(s,y,z=0)=>p.set(s.x,hatch.y+y,s.z+z);
 const marker=new T.Object3D();
 marker.position.set(78,hatch.y+18.8,76);

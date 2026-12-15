@@ -1,14 +1,14 @@
-import { cottage,houseColour,windowBays } from './cottages.js?v=43.7';
-import { address } from './directory.js?v=42.5';
+import { cottage,houseColour,windowBays } from './cottages.js?v=54';
+import { address } from './directory.js?v=54';
 import * as T from '../vendor/three.module.min.js';
 import { mobile } from './mobile.js?v=43.6';
-import { Figure } from './menagerie.js?v=43.6';
-import { armillary } from './observatory.js?v=42.5';
-import { catHead,coats } from './kittens.js?v=42.5';
-import { garland } from './nightlights.js?v=43.6';
+import { Figure } from './menagerie.js?v=54';
+import { armillary } from './observatory.js?v=54';
+import { catHead,coats } from './kittens.js?v=54';
+import { garland } from './nightlights.js?v=54';
 import { lawn } from './land.js?v=43.6';
-import { chutes,playroom,slideExtension } from './playroom.js?v=43.6';
-import { slideSteps,slideX,treeHouse } from './access.js?v=42.5';
+import { chutes,playroom,slideExtension } from './playroom.js?v=54';
+import { slideSteps,slideX,treeHouse } from './access.js?v=54';
 
 const {sin,cos,PI}=Math;
 const white=0xfff9e9,blue=0x1665b9,navy=0x163c6b,pink=0xf78fa1,rose=0xb85064,

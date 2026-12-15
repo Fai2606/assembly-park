@@ -1,7 +1,7 @@
-import {cabinBear} from './ursus.js?v=42.5';
-import { bearCoats,cabin,coachwork,caterpillars,clearGlass,comet,driver,isetta,seat,radioDish,parasol,silverWheel } from './garage.js?v=43.6';
+import {cabinBear} from './ursus.js?v=54';
+import { bearCoats,cabin,coachwork,caterpillars,clearGlass,comet,driver,isetta,seat,radioDish,parasol,silverWheel } from './garage.js?v=54';
 import * as T from '../vendor/three.module.min.js';
-import { Figure,balancingElephant,balancingBear,polarCoat } from './menagerie.js?v=43.6';
+import { Figure,balancingElephant,balancingBear,polarCoat } from './menagerie.js?v=54';
 import { roadPoint, lawn, segments, da, landHeight } from './land.js?v=43.6';
 
 const {sin,cos,PI}=Math;
@@ -458,6 +458,13 @@ export function buildTraffic(scene,blocks) {
 
 // A compact four-wheel bathyscaphe. The pressure cabin stays in place
 // while the fins deploy, the two jets telescope out and the wheels tuck in.
+// Each model has its own enamel and coachline. Slot zero is the factory finish.
+const liveries=[
+  [[0x1c60b9,0xffe047],[0xf25344,0xffeabb],[0x12b599,0x173965]],
+  [[0xfff4da,0xd04a37],[0x42b8cc,0xffebbd],[0x392e69,0xff9252]],
+  [[0xbac6ce,0xeaf1f1],[0xffb330,0x293e57],[0xb43257,0xffead8]]
+].map(row=>row.map(pair=>pair.map(c=>new T.Color(c))));
+
 export function makeRover(scene){
   const car=group(scene);car.name='Meadow roadster';
   const bodies=['Diver','Comet','Isetta'].map(name=>{
@@ -547,7 +554,7 @@ export function makeRover(scene){
   let heat=0;
   let skin=0;
   // A single set of articulated parts. Repaint its vertex colours only
-  // when switching models, even if the car is already underwater.
+  // when switching models or finishes, even if the car is underwater.
   const trim=[
     [blue,red,gold,ice,tyre,glass],
     [0xfff4da,0xd04a37,0xd04a37,0xfff4da,0x354558,0x31536a],
@@ -565,13 +572,35 @@ export function makeRover(scene){
     }
     parts.push({geometry,swatches});
   }
-  function choose(index){
+  function nextFinish(){
+    return (finishes[skin]+1)%liveries[skin].length;
+  }
+  function enamel(index,finish){
+    const pair=liveries[index][finish];
+    for(const {geometry,slots} of panels[index]){
+      const colors=geometry.attributes.color;
+      slots.forEach((vertices,k)=>{
+        const {r,g,b}=pair[k];
+        for(const j of vertices)colors.setXYZ(j,r,g,b);
+      });
+      colors.needsUpdate=true;
+    }
+    finishes[index]=finish;
+  }
+  function choose(index,finish=finishes[index]){
     skin=index;
+    if(finish!==finishes[index])enamel(index,finish);
+    const [base,accent]=liveries[skin][finish],palette=trim[skin].slice();
+    if(finish){
+      palette[0]=base;
+      palette[2]=accent;
+      if(skin===1){palette[1]=accent;palette[3]=base;}
+    }
     for(const {geometry,swatches} of parts){
       // Mobile packing replaces the float attribute with normalised bytes.
       const colors=geometry.attributes.color;
       for(let i=0;i<swatches.length;i++){
-        const {r,g,b}=trim[skin][swatches[i]];
+        const {r,g,b}=palette[swatches[i]];
         colors.setXYZ(i,r,g,b);
       }
       colors.needsUpdate=true;
@@ -627,6 +656,26 @@ export function makeRover(scene){
   pole.rod(ice,[0,.23,0],[0,.29,0],.081,.081,12);
   pole.rod(red,[0,.518,.071],[0,.518,-.228],.122,.128,12);
   pole.rod(glass,[0,.518,-.225],[0,.518,-.24],.095,.095,10);divePart(pole);
+  // Record only original enamel vertices, before mobile colour packing.
+  // Never match a new finish against the last one, glass, lights or the pilot.
+  const finishes=new Uint8Array(bodies.length);
+  const panels=bodies.map((body,i)=>{
+    const pieces=[],sample=new T.Color(),codes=liveries[i][0].map(c=>c.getHex());
+    function collect(mesh){
+      if(!mesh.isMesh||mesh.material.transparent)return;
+      const {geometry}=mesh,colors=geometry.attributes.color;
+      if(!colors)return;
+      const slots=[[],[]];
+      for(let j=0;j<colors.count;j++){
+        const k=codes.indexOf(sample.fromBufferAttribute(colors,j).getHex());
+        if(k>=0)slots[k].push(j);
+      }
+      if(slots.some(s=>s.length))pieces.push({geometry,slots});
+    }
+    body.traverse(collect);roofs[i].traverse(collect);
+    if(!i)for(const {painted} of wheels)collect(painted);
+    return pieces;
+  });
   choose(0);
   const wake=new T.InstancedMesh(new T.SphereGeometry(1,7,5),
     new T.MeshBasicMaterial({color:0xb6fff8,transparent:true,depthWrite:false,opacity:.61}),24);
@@ -692,5 +741,9 @@ export function makeRover(scene){
     }
   }
   animate(0,0,0,0);
-  return {car,pilot,animate,choose,canopy,get skin(){return skin;},carCount:bodies.length};
+  return {car,pilot,animate,choose,canopy,get skin(){return skin;},carCount:bodies.length,
+    get finish(){return finishes[skin];},
+    get nextColour(){return liveries[skin][nextFinish()][0];},
+    respray(){choose(skin,nextFinish());}
+  };
 }

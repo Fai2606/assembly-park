@@ -8,8 +8,19 @@
     <title>Assembly Park</title>
     <link rel="preload" href="./assets/eyescream-display-upright.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="icon" href="./assets/favicon.png">
-    <link rel="stylesheet" href="./style.css?v=44">
-    <script type="module" src="./src/main.js?v=48" onerror="document.getElementById('fallback').hidden=false"></script>
+    <link rel="stylesheet" href="./style.css?v=54">
+    <link rel="modulepreload" href="./src/main.js?v=54">
+    <script type="module">
+      // Bind retry before loading the game. Missing imports prevent main.js
+      // and every listener inside it from running.
+      document.getElementById('reload').onclick = () => location.reload();
+      try {
+        await import('./src/main.js?v=54');
+      } catch (error) {
+        console.error('Could not load Assembly Park modules', error);
+        document.getElementById('fallback').hidden = false;
+      }
+    </script>
   </head>
   <body>
     <main id="ride" class="ride" data-mode="welcome" data-view="toy" aria-label="Assembly Park">
@@ -90,23 +101,19 @@
         <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="m2.5 6 6.3-2.5 6.4 2.5 6.3-2.5V18l-6.3 2.5L8.8 18l-6.3 2.5ZM8.8 3.5V18m6.4-12v14.5"/></svg>
       </button>
       <dialog id="park-map" aria-label="Assembly Park street map">
-        <canvas id="plan" aria-label="Overhead view of Assembly Park. Tap a number to walk from that building or search by number."></canvas>
-        <div class="map-heading">
-          <h1>Assembly Park</h1>
-          <div>Tap a number to go</div>
-          <form id="map-search" role="search">
-            <input id="house-number" inputmode="numeric" autocomplete="off" maxlength="2" aria-label="Find building number" placeholder="Find no.">
-            <button type="submit" title="Find building" aria-label="Find building"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.7"/><path d="m16 16 5 5"/></svg></button>
-          </form>
-        </div>
+        <canvas id="plan" aria-label="Assembly Park. Choose a building on the map or from the legend."></canvas>
+        <h1 class="map-heading">Assembly Park</h1>
         <button id="map-close" type="button" aria-label="Close map" autofocus><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
-        <div class="map-key"><span>Enter</span><span>Old shop</span><span>Closed</span><span id="map-you">You</span></div>
-        <button type="button" id="map-caption" aria-live="polite" hidden></button>
-        <div class="map-tools">
-          <button id="map-fit" type="button" aria-label="Show entire island" title="Show entire island"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></svg></button>
-          <button id="map-plus" type="button" aria-label="Zoom in" title="Zoom in"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-7-7v14"/></svg></button>
-          <button id="map-minus" type="button" aria-label="Zoom out" title="Zoom out"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg></button>
+        <div class="map-directory">
+          <button id="map-legend" type="button" aria-expanded="false" aria-controls="map-list">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h1m4 0h11M4 12h1m4 0h11M4 19h1m4 0h11"/></svg>
+            Legend
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m3 6 5 5 5-5"/></svg>
+          </button>
+          <ol id="map-list" aria-label="Building numbers and destinations" hidden></ol>
         </div>
+        <div class="map-key"><span>Enter</span><span>Old shop</span><span>Closed</span><span id="map-you">You</span></div>
+        <div id="map-caption" role="status" hidden></div>
       </dialog>
       <div id="hints"></div>
       <div id="touch-actions" hidden>
@@ -153,7 +160,7 @@
         </svg>
       </div>
       <div id="fallback" class="fallback" role="alert" hidden>
-        The 3D ride needs a browser with WebGL 2. <button id="reload" type="button">Try again</button>
+        <span id="failure">Some game files couldn’t load.</span> <button id="reload" type="button">Try again</button>
       </div>
       <noscript><p class="fallback">Enable JavaScript to load the 3D ride.</p></noscript>
 

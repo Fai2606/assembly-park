@@ -1,4 +1,4 @@
-import {Figure,group,finish,drum,oval,hose,sign,arch,navy,red,coin,ribbon,bronze,petrol,wine,cream,lemon,light,sides,PI,sin,cos} from './scenics.js?v=42.5';
+import {Figure,panel,floorShade,group,finish,drum,oval,hose,sign,arch,navy,red,coin,ribbon,bronze,petrol,wine,cream,lemon,light,sides,PI,sin,cos} from './scenics.js?v=54';
 
 // The pendulum gallery is the only real floor in the little tower.
 // Above the hydraulic platform the cat enters the great movement.
@@ -78,18 +78,8 @@ export function belfry(g){
   arch(f,[petrol],0,4.05,2.42,2.56,.31,.41,38);
   arch(l,[light],0,4.05,2.644,2.46,.041,.04,38);
   for(let j=-8;j<=8;j++)oval(l,light,2.59*sin(j*PI/16),4.05+2.59*cos(j*PI/16),2.683,.056,.056,.056,7,4);
-  f.box(ox,0,5.021,2.56,3.85,.833,.21);
-  f.box(gilt,0,5.021,2.677,3.72,.732,.055);
-  sign(g,'CLOCKWORK  LIFT',0,5.021,2.721,3.61,.651,0,'#1a4042');
+  // The detailed dial, carpet and brass gallery stream in with the visit.
   f.box(ox,0,.197,4.196,3.48,.009,4.26);
-  for(const s of sides){
-    for(const u of [1.386,1.49])f.box(gilt,s*u,.204,4.196,.037,.004,4.261);
-    for(let i=0;i<18;i++){
-      const v=2.224+i*.224;
-      f.rod(cream,[s*1.2,.212,v],[s*1.34,.212,v+.103],.013);
-      f.rod(cream,[s*1.34,.212,v+.103],[s*1.2,.212,v+.214],.013);
-    }
-  }
   drum(f,bronze,x,y-.07,z,1.746,.056,1.74,48);
   ribbon(f,[gilt,navy],x,y-.011,z,1.58,.158,60);
   const circle=(i,r,h)=>[r*sin(i*PI/32),h,z+r*cos(i*PI/32)];
@@ -140,3 +130,137 @@ export function belfry(g){
   finish(f,l);
 }
 const gilt=0xd69751;
+const enamel=0x164145,coal=0x102635,edge=0xe2bc77,ivory=0xf0e4c6,oxblood=0x88332c;
+function chronometer(ctx,W,H){
+  ctx.translate(W/2,H/2);ctx.scale(W/512,H/512);ctx.textAlign='center';ctx.textBaseline='middle';
+  const disc=(r,color)=>{ctx.fillStyle=color;ctx.beginPath();ctx.arc(0,0,r,0,2*PI);ctx.fill();};
+  for(const [r,c] of [[256,'#8d623e'],[245,'#fad493'],[240,'#1c3c40'],[222,'#fbecd0'],[210,'#9b6945'],
+    [208,'#f5e1b9'],[150,'#86522b'],[148,'#fdf2dc'],[104,'#926341'],[100,'#fef0cf']])disc(r,c);
+  for(let j=0;j<60;j++){
+    const a=PI*j/30;
+    ctx.save();ctx.rotate(a);ctx.fillStyle='#412b25';ctx.fillRect(-1.8,-205,3.6,j%5?9:17);ctx.restore();
+    if(!(j%5)){
+      ctx.fillStyle='#263539';ctx.font='bold 31px Georgia';ctx.fillText(String(j/5||12),171*sin(a),-171*cos(a));
+    }
+  }
+  ctx.fillStyle='#693d33';ctx.font='bold 16px Georgia';ctx.fillText('MERIDIAN',0,-44);
+  ctx.font='13px Georgia';ctx.fillText('ASSEMBLY',0,46);
+  disc(24,'#243d43');disc(14,'#deac63');
+}
+function runner(ctx,w,h){
+  const navy='#223740',gold='#f7c98a';
+  ctx.fillStyle='#942c32';ctx.fillRect(0,0,w,h);
+  ctx.translate(w/2,0);
+  for(const s of sides){
+    for(const [u,b,c] of [[.493,.009,gold],[.463,.043,navy],[.428,.004,gold],[.347,.008,gold],[.335,.004,gold]]){
+      ctx.fillStyle=c;ctx.fillRect((s*u-b/2)*w,0,b*w,h);
+    }
+    for(let i=0;i<25;i++){
+      ctx.save();ctx.translate(w*s*.387,h*(i+.5)/25);ctx.rotate(PI/4);
+      ctx.fillStyle=i%2?gold:navy;ctx.fillRect(-9,-9,18,18);
+      ctx.fillStyle='#a55139';ctx.fillRect(-5,-5,10,10);ctx.restore();
+    }
+    for(let j=0;j<8;j++){
+      ctx.save();ctx.translate(s*.22*w,(j+.5)*h/8);ctx.rotate(PI/4);
+      ctx.strokeStyle='#b74942';ctx.lineWidth=2;ctx.strokeRect(-28,-28,56,56);ctx.restore();
+    }
+  }
+  ctx.translate(0,h*.57);
+  for(let i=0;i<36;i++){
+    ctx.rotate(PI/18);ctx.fillStyle=i%3?'#dc9670':gold;ctx.fillRect(-1.8,-w*.164,3.6,i%3?8:21);
+  }
+  ctx.strokeStyle=gold;ctx.lineWidth=4;ctx.beginPath();ctx.arc(0,0,w*.177,0,2*PI);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(-31,-53);ctx.lineTo(0,0);ctx.lineTo(54,-25);ctx.stroke();
+}
+export function* galleryFinish(room){
+  const m=new Figure(room),lit=new Figure(room),hands=[];
+  const rug=panel(room,0,.217,4.196,3.49,4.25,0,runner,768);
+  rug.rotation.x=-PI/2;
+  floorShade(room,.222,sides.flatMap(s=>[[s*2.56,2.42,.91,.83,.48],[s*3.95,-.47,1.52,1.28,.55]]));
+  // The arch is also the lift's chapter ring. Enamel voussoirs, index
+  // marks, and rosettes make the local scale clear from the entrance.
+  for(const [r,d,c] of [[2.307,.056,gilt],[2.384,.043,ivory],[2.56,.036,edge],[2.816,.067,gilt],[2.915,.054,edge]]){
+    arch(m,[c],0,4.05,2.68,r,d,.073,52);
+  }
+  for(let j=-30;j<=30;j++){
+    const a=j*PI/60;
+    const point=r=>[r*sin(a),4.05+r*cos(a),2.733];
+    m.rod(j%5?edge:ivory,point(j%5?2.709:2.659),point(2.79),j%5?.009:.019,.011,5);
+  }
+  for(let j=0;j<3;j++)m.block([gilt,coal,edge][j],0,4.816,2.6+j*.074,4.05-.174*j,.56+.125*j,.103,.048);
+  panel(room,0,4.82,2.828,3.58,.668,0,(c,w,h)=>{
+    c.fillStyle='#13373a';c.fillRect(0,0,w,h);
+    c.textAlign='center';c.textBaseline='middle';c.font='bold 71px Georgia';c.fillStyle='#ffedbc';
+    c.fillText('CLOCKWORK  LIFT',w/2,h*.43,w*.85);
+    c.font='bold 21px Georgia';c.fillStyle='#e0b078';c.fillText('M E R I D I A N     •     Nº  3 6',w/2,h*.77);
+    c.strokeStyle='#d9a565';c.lineWidth=3;c.strokeRect(9,8,w-18,h-16);
+    for(const s of sides)for(let j=0;j<3;j++)c.fillRect(w/2+s*213,h*.77+9*(j-1),s*(j===1?160:115),3);
+  },1024);
+  for(const s of sides){
+    for(let j=0;j<7;j++)m.rod(edge,[s*(.23+.77*j/7),5.12,2.5],[s*(.3+j*.208),6.28-.082*j,2.5],.012,.036,6);
+    for(const u of [1.78,1.99])m.rod(bronze,[s*u,5.08,2.66],[s*u,5.86-(u-1.78)*1.52,2.66],.026);
+    const a=s*2.56;
+    for(const y of [.38,.724,1.138,3.69,3.83,4.018,4.67]){
+      drum(m,coal,a,y,2.42,.31,.056,.299);
+      drum(m,edge,a,y+.049,2.42,.305,.026);
+    }
+    drum(m,bronze,a,1.91,2.703,.156,.841);
+    drum(lit,light,a,1.96,2.751,.144,.769);
+    for(let j=-3;j<=3;j++)drum(m,gilt,a+.157*sin(j*.48),1.91,2.751+.157*cos(j*.48),.009,.844,.009,5);
+    for(const y of [1.869,2.764])drum(m,edge,a,y,2.751,.187,.047);
+    for(let j=0;j<6;j++){
+      const v=.36+j*.58;
+      m.box(oxblood,s*2.064,.214,2.51+v,.371,.01,.56);
+      m.box(ivory,s*2.064,.221,2.51+v,.213,.008,.327);
+    }
+  }
+  finish(m,lit);yield;
+  const dial=panel(room,0,5.82,2.805,.944,.944,0,chronometer,384);
+  dial.material.transparent=true;dial.material.alphaTest=.5;
+  function clock(x,y,z,r,yaw=0){
+    const plate=dial.clone();room.add(plate);plate.position.set(x,y,z);
+    if(x===0)plate.visible=false;
+    plate.rotation.y=yaw;plate.scale.setScalar(r/.472);
+    const pivot=group(room,x+.027*sin(yaw),y,z+.027*cos(yaw),yaw);
+    for(let j=0;j<2;j++){
+      const h=group(pivot,0,0,.009+j*.014),b=new Figure(h);
+      b.rod(j?oxblood:coal,[0,-.138*r,0],[0,(j?.76:.57)*r,0],.037*r,.016*r,7);
+      if(j)oval(b,gilt,0,0,.018,.064*r,.064*r,.041,8,4);
+      finish(b);hands.push({h,j,start:x+y+j*1.9});
+    }
+  }
+  clock(0,5.82,2.805,.472);
+  for(const s of sides){
+    const f=new Figure(room),l=new Figure(room),x=3.95*s;
+    clock(x,1.5,.568,.413);
+    for(let j=0;j<3;j++)clock(7.168*s,3.57,j*2.22-.41,.522,-s*PI/2);
+    for(const u of [-.58,.58]){
+      const v=x+u;
+      drum(f,edge,v,.613,.195,.055,1.44);
+      for(let j=0;j<9;j++)drum(f,j%3?cream:coal,v,.703+j*.151,.195,.065,.031,.065,8);
+    }
+    for(const y of [.55,.618,2.07,2.51,2.608])drum(f,edge,x,y,-.47,.866,.031,.866,32);
+    // Two brass regulator cabinets on the old open side walls.
+    const a=5.77*s,z=-.71;
+    f.block(coal,a,2.44,z,1.87,4.43,.92,.119);
+    for(const y of [.26,.41,3.08,4.51,4.67])f.block(y===3.08?bronze:gilt,a,y,z,2.032,.084,1.115,.053);
+    for(const k of sides){
+      drum(f,edge,a+.854*k,.46,z+.47,.042,4.03,.042,8);
+      drum(l,light,a+.761*k,.61,z+.48,.019,3.82,.019,6);
+    }
+    clock(a,3.819,z+.515,.61);
+    for(let j=-2;j<=2;j++){
+      const u=a+.237*j;
+      drum(f,edge,u,.77+.148*Math.abs(j),z+.489,.046,2.21-.148*Math.abs(j),.046,9);
+      for(const y of [1.29,1.54,2.44])drum(f,bronze,u,y,z+.489,.076,.098,.076,10);
+      oval(f,gilt,u,.79+.148*Math.abs(j),z+.489,.096,.157,.086,9,5);
+    }
+    for(let j=0;j<6;j++){
+      const v=x+s*(j-2.5)*.163;
+      drum(f,bronze,v,3.41,-.82,.057,1.13+.14*j,.057,8);
+      drum(f,edge,v,4.48+.14*j,-.82,.089,.11,.089,9);
+    }
+    finish(f,l);yield;
+  }
+  return t=>{for(const {h,j,start} of hands)h.rotation.z=start-t*(j?.64:.053);};
+}

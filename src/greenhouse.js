@@ -1,9 +1,9 @@
-import { address } from './directory.js?v=42.5';
+import { address } from './directory.js?v=54';
 import * as T from '../vendor/three.module.min.js';
-import { Figure } from './scenics.js?v=42.5';
-import { press } from './orchid-press.js?v=45';
-import { nurseryPlants } from './botany.js?v=42.5';
-import { slidingDoors } from './towers.js?v=43.6';
+import { Figure } from './scenics.js?v=54';
+import { press } from './orchid-press.js?v=54';
+import { nurseryPlants } from './botany.js?v=54';
+import { slidingDoors } from './towers.js?v=54';
 import { visitGroup } from './rooms.js?v=38';
 import { lawn } from './land.js?v=43.6';
 

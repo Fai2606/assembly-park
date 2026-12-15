@@ -1,7 +1,7 @@
 import {Figure,group,finish,drum,oval,hose,arch,coin,ribbon,checks,performer,floorShade,
-        sin,cos,PI,tau,sides,navy,ink,petrol,sea,foam,red,wine,salmon,cream,lemon,bronze,light} from './scenics.js?v=42.5';
-import {register,lettering} from './shop-counter.js?v=47';
-import {shell,service,tile,disk,pulse,pendant,brass} from './shop-trades.js?v=48';
+        sin,cos,PI,tau,sides,navy,ink,petrol,sea,foam,red,wine,salmon,cream,lemon,bronze,light} from './scenics.js?v=54';
+import {register,lettering} from './shop-counter.js?v=54';
+import {shell,service,tile,disk,pulse,pendant,brass} from './shop-trades.js?v=54';
 import {audio} from './park-sound.js?v=48';
 
 const {abs,hypot}=Math;

@@ -1,8 +1,8 @@
 import {playNet} from './trails.js?v=43.6';
-import {galleries as maze} from './galleries.js?v=45';
+import {galleries as maze} from './galleries.js?v=54';
 import * as T from '../vendor/three.module.min.js';
 import {flush,Figure,group,finish,drum,oval,sign,panel,arch,checks,ribbon,coin,floorShade,hose,parasol,
-  navy,ink,petrol,sea,foam,red,wine,salmon,cream,lemon,nickel,ivory,bronze,light,sides,sin,cos,PI,tau} from './works.js?v=45';
+  navy,ink,petrol,sea,foam,red,wine,salmon,cream,lemon,nickel,ivory,bronze,light,sides,sin,cos,PI,tau} from './works.js?v=54';
 import {ballPit} from './ball-pit.js?v=45';
 import {bridgeStart,bridgeEnd,bridgeHeight,bridgeHalf,pitFront,inner,outer,turn,playTop,playMid,playMouth,entryZ,playHeight,slide} from './routes.js?v=45';
 import {ceiling} from './decks.js?v=45';

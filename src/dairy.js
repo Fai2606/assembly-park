@@ -1,8 +1,8 @@
 import { checks,coin,hose,ribbon,floorShade } from './midway.js?v=32.10';
-import { crewMember } from './crew.js?v=42.5';
+import { crewMember } from './crew.js?v=54';
 import * as T from '../vendor/three.module.min.js';
 import { localMaterial,visitGroup } from './rooms.js?v=38';
-import { Figure,makeCast } from './menagerie.js?v=43.6';
+import { Figure,makeCast } from './menagerie.js?v=54';
 import { lawn } from './land.js?v=43.6';
 import { travelFraction } from './motion.js?v=32.8';
 

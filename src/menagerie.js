@@ -125,7 +125,10 @@ export class Figure {
     let geometry=new T.BufferGeometry();
     geometry.setAttribute('position',new T.Float32BufferAttribute(this.xyz,3));
     geometry.setAttribute('color',new T.Float32BufferAttribute(this.rgb,3));
-    if(coat) {
+    if(coat==='zebra'){
+      // Retain the same coordinates across moving joints and static batches.
+      geometry.setAttribute('hidePosition',geometry.attributes.position.clone());
+    }else if(coat) {
       const uv=[];
       for(let i=0;i<this.xyz.length;i+=3){
         const [x,y,z]=[this.xyz[i],this.xyz[i+1],this.xyz[i+2]];
@@ -198,16 +201,6 @@ function hide(kind) {
     for(const [i,p] of [[141,202,41,61],[214,224,37,36],[298,181,52,49],[358,267,31,45],
       [89,260,24,45],[248,323,23,26],[163,317,26,23],[390,211,27,22],[195,141,32,34],
       [320,284,16,17],[267,246,18,24],[109,119,29,39]].entries())spot(...p,i*1.6);
-  }else{
-    for(let i=-2;i<31;i++) {
-      c.beginPath();
-      for(const edge of [-1,1])for(let k=0;k<=16;k++){
-        const j=edge===1?16-k:k;
-        const a=i*.59+j*.43;
-        c.lineTo(i*19+Math.cos(a)*6+(i-13)*.016*(j-6)**2+edge*(3.6+1.32*Math.cos(a)),j*32);
-      }
-      c.fill();
-    }
   }
   const map=new T.CanvasTexture(canvas);
   map.colorSpace=T.SRGBColorSpace;
@@ -217,7 +210,33 @@ function hide(kind) {
   if(kind==='giraffe')material.defines={ANIMAL_HIDE:1};
   return material;
 }
-const coats={leopard:hide('leopard'),cow:hide('cow'),giraffe:hide('giraffe'),zebra:hide('zebra')};
+// Evaluate stripes at fragment resolution. Bend the bars into chevrons
+// around the breast, where a side projection would collapse into a patch.
+function zebraHide(){
+  const material=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide});
+  material.defines={ZEBRA_STRIPES:1};
+  material.customProgramCacheKey=()=>'zebra-stripes';
+  material.onBeforeCompile=shader=>{
+    shader.vertexShader='attribute vec3 hidePosition; varying vec3 hideXYZ;\n'+shader.vertexShader.replace(
+      '#include <begin_vertex>','#include <begin_vertex>\n hideXYZ=hidePosition;');
+    shader.fragmentShader='varying vec3 hideXYZ;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
+      #include <color_fragment>
+      float u=hideXYZ.z, v=hideXYZ.y-.45*sqrt(hideXYZ.x*hideXYZ.x+.0009);
+      float breast=smoothstep(.28,.815,u);
+      float phase=8.12*u+breast*4.35*(v-1.13)+min(v-.68,0.)*5.2;
+      phase+=.17*sin(4.7*v+2.6*u)+.061*sin(10.*v-3.62*u);
+      float duty=.397+.069*cos(6.*v+3.7*u);
+      // Integrate the pulse across one pixel, including distant subpixel bands.
+      float width=max(.001,fwidth(phase));
+      vec2 edges=phase+.5*duty+vec2(-.5,.5)*width;
+      vec2 integral=floor(edges)*duty+min(fract(edges),vec2(duty));
+      float ink=mix((integral.y-integral.x)/width,duty,smoothstep(.6,1.4,width));
+      diffuseColor.rgb*=mix(vec3(1.),vec3(.043,.038,.034),ink*smoothstep(.25,.72,diffuseColor.r));
+    `);
+  };
+  return material;
+}
+const coats={leopard:hide('leopard'),cow:hide('cow'),giraffe:hide('giraffe'),zebra:zebraHide()};
 
 function hoof(m,col,x,z,h,w,fore,stride,foot=ink) {
   const zebra=m.parent.name==='zebra',piglet=m.parent.name==='pig';

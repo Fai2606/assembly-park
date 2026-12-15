@@ -1,5 +1,5 @@
-import {Figure,group,drum,oval,hose,cos,sin,tau,sides} from './scenics.js?v=42.5';
-import {stone,marble,shade,limestone} from './thalassa.js?v=42.5';
+import {Figure,group,drum,oval,hose,cos,sin,tau,sides} from './scenics.js?v=54';
+import {stone,marble,shade,limestone} from './thalassa.js?v=54';
 
 // Sweep a tapering, keeled section along the carver's strokes. The edges
 // close to a point, even when a curl turns back on itself.

@@ -1,5 +1,5 @@
 import * as T from '../vendor/three.module.min.js';
-import {Figure as Facets} from './menagerie.js?v=43.6';
+import {Figure as Facets} from './menagerie.js?v=54';
 
 // The park animals retain their faceted hides. In the works, shade a swept
 // tube across its seam without rounding its end caps or the adjacent boxes.
@@ -50,7 +50,7 @@ export function hose(f,colors,r,via,n=28){
   }
 }
 export {checks,coin,ribbon,floorShade} from './midway.js?v=32.10';
-export {performer} from './performers.js?v=42.5';
+export {performer} from './performers.js?v=54';
 export const {sin,cos,PI}=Math, tau=2*PI, sides=[-1,1];
 export const navy=0x11283d,ink=0x0c182c,petrol=0x14595c,sea=0x278983,foam=0x90cec1,
   red=0xce3c32,wine=0x832634,salmon=0xec947b,cream=0xffefd3,lemon=0xf6bc46,
@@ -59,9 +59,48 @@ const lamps=new T.MeshBasicMaterial({side:T.DoubleSide,vertexColors:true});
 export function group(parent,x=0,y=0,z=0,yaw=0){
   const g=new T.Group();g.position.set(x,y,z);g.rotation.y=yaw;parent.add(g);return g;
 }
+// The opaque shade masks the centre of each soft disc. All shades in
+// one lighting batch share a shader and a single draw call.
+const halo=new T.ShaderMaterial({
+  transparent:true,depthWrite:false,blending:T.AdditiveBlending,
+  uniforms:{height:{value:1}},
+  vertexShader:`
+    attribute float radius;
+    uniform float height;
+    varying float alpha;
+    void main(){
+      gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+      float px=height*projectionMatrix[1][1]*length(modelViewMatrix[0].xyz)*radius/max(.01,gl_Position.w);
+      gl_PointSize=clamp(4.2*px,1.,220.);
+      alpha=.32*smoothstep(.8,3.,px);
+    }`,
+  fragmentShader:`
+    varying float alpha;
+    void main(){
+      vec2 uv=2.*gl_PointCoord-1.;
+      gl_FragColor=vec4(1.,.79,.41,alpha*max(0.,exp(-4.7*dot(uv,uv))-.01));
+    }`
+});
+export function lampGlow(parent,bulbs){
+  if(!bulbs.length)return;
+  const geometry=new T.BufferGeometry();
+  geometry.setAttribute('position',new T.Float32BufferAttribute(bulbs.flatMap(([x,y,z])=>[x,y,z]),3));
+  geometry.setAttribute('radius',new T.Float32BufferAttribute(bulbs.map(b=>b[3]),1));
+  const light=new T.Points(geometry,halo);
+  light.name='Opal glow';
+  light.onBeforeRender=renderer=>{halo.uniforms.height.value=renderer.domElement.height;};
+  parent.add(light);
+}
 export function finish(f,l){
   if(f.xyz.length)f.finish();
-  if(l?.xyz.length)l.finish().children.at(-1).material=lamps;
+  if(l?.xyz.length){
+    const parent=l.finish();
+    parent.children.at(-1).material=lamps;
+    if(!l.balls?.length)return;
+    let root=parent;
+    while(root&&!root.userData.warmLamps)root=root.parent;
+    if(root)lampGlow(parent,l.balls.filter(b=>b[5]>=.055&&b[6]<2.25*b[5]&&b[7]>.45*b[5]).map(b=>b.slice(2,6)));
+  }
 }
 // Close a batch at a natural room or rail boundary so dense meshes can
 // prepare their normals and release the construction arrays between frames.

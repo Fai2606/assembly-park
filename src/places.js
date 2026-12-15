@@ -1,10 +1,10 @@
-import { address } from './directory.js?v=42.5';
+import { address } from './directory.js?v=54';
 import * as T from '../vendor/three.module.min.js';
-import { Figure } from './menagerie.js?v=43.6';
-import { ballWorks, passage, courtY, courtZ } from './sphinx-works.js?v=43.6';
-import { ballPool } from './playroom.js?v=43.6';
-import { flightDeck } from './base.js?v=43.6';
-import { grotto } from './grotto.js?v=43.6';
+import { Figure } from './menagerie.js?v=54';
+import { ballWorks, passage, courtY, courtZ } from './sphinx-works.js?v=54';
+import { ballPool } from './playroom.js?v=54';
+import { flightDeck } from './base.js?v=54';
+import { grotto } from './grotto.js?v=54';
 import { lawn, groundAt, pool } from './land.js?v=43.6';
 
 

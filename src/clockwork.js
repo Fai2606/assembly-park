@@ -1,7 +1,8 @@
-import { address } from './directory.js?v=42.5';
+import { address } from './directory.js?v=54';
 import * as T from '../vendor/three.module.min.js';
-import { belfryMap,belfry } from './belfry.js?v=42.5';
-import { Figure } from './menagerie.js?v=43.6';
+import { visitGroup } from './rooms.js?v=38';
+import { belfryMap,belfry,galleryFinish } from './belfry.js?v=54';
+import { Figure } from './menagerie.js?v=54';
 
 const {PI,cos,sin}=Math;
 const gold=0xb78c65,cream=0xfff4da,red=0xdc2b42,ink=0x142f50,sea=0x198584,pink=0xe99e95;
@@ -189,6 +190,7 @@ function movement(casework){
   const shaft=group(casework),spin=crownGear(shaft);
   shaft.name="Gallery trains";
   belfry(casework);
+  const gallery=visitGroup(casework,'Clockmakers hall',galleryFinish,0);
   for(const s of [-1,1]){
     for(let i=0;i<4;i++){
       const rr=[.78,.861,.765,.935][i],r=(i%2?20:28)*.075;
@@ -223,6 +225,11 @@ function movement(casework){
   const pose=new T.Object3D();
   return (time,inside=false,p)=>{
     pivot.rotation.z=.408*sin(PI*time*.79);
+    if(p){
+      const range=Math.hypot(p.x,p.z,p.y);
+      if(range<30)gallery.prepare(range<10)?.(time);
+      if(range>36)gallery.release();
+    }
     shaft.visible=inside;
     if(!inside)return;
     spin(time);
@@ -388,6 +395,7 @@ export function roosterClock(house,dynamic,rise=0){
 export function rooster(stage,interior=false){
   const show=group(stage,0,0,3.5),doors=[];show.name="Rooster hatch";
   const chick=group(show,0,.341,0),torso=group(chick),body=new Figure(torso);
+  chick.name='Clock rooster';
   function attach(figure){figure.finish().children.at(-1).userData.airborne=true;}
   // The same rolling shutter opens on both sides of the illusion.
   // Its slats round the eaves and lie flat above the bird, keeping the
@@ -443,13 +451,13 @@ export function rooster(stage,interior=false){
     }
     chick.visible=interior||open>.015;
     if(!chick.visible)return open;
-    const walk=ease(1.3,4.6)*(1-ease(10.25,13.6)),phase=walk*PI*10;
-    chick.position.z=-1.87+4.06*walk;
+    const walk=ease(1.3,4.6)*(1-ease(10.25,13.6)),phase=walk*PI*(interior?16:10);
+    // Even the tail clears the shutter. The gallery has a longer rail.
+    chick.position.z=interior?-4.84+7.73*walk:-1.87+4.06*walk;
     chick.rotation.y=PI*(ease(8.55,10.25)+ease(13.61,15));
     torso.rotation.x=.061*sin(phase)+.18*sin(seconds*5.3)*ease(4.6,5.3)*(1-ease(7.9,8.55));
     torso.position.y=.085*Math.abs(sin(phase));
     feet.forEach(({joint},j)=>joint.position.set(sin(j*PI-PI/2)*.286,.159*Math.max(0,sin(phase+PI*j)),.228*sin(phase+j*PI)));
-    if(interior&&open===0)torso.rotation.x=.045*sin(seconds*2.1);
     return open;
   };
 }

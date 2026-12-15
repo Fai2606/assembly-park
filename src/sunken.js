@@ -1,13 +1,13 @@
 import * as T from '../vendor/three.module.min.js';
 import {hatch} from './passage.js?v=45';
-import {elephantBody} from './menagerie.js?v=43.6';
-import {dressSeabed} from './seabed.js?v=42.5';
-import {salvage} from './salvage.js?v=45';
+import {elephantBody} from './menagerie.js?v=54';
+import {dressSeabed} from './seabed.js?v=54';
+import {salvage} from './salvage.js?v=54';
 import {visitGroup,localMaterial} from './rooms.js?v=38';
-import {tidalHalls,columns,broken} from './tidal-halls.js?v=43.6';
+import {tidalHalls,columns,broken} from './tidal-halls.js?v=54';
 import {heads,saucer,shell,tideways,bore} from './tideways.js?v=45';
-import {Figure,group,finish,drum,oval,hose,cos,sin,PI,tau,sides} from './scenics.js?v=42.5';
-import {stone,marble,shade,shadow,rose,kelp,fan,band,limestone} from './thalassa.js?v=42.5';
+import {Figure,group,finish,drum,oval,hose,cos,sin,PI,tau,sides} from './scenics.js?v=54';
+import {stone,marble,shade,shadow,rose,kelp,fan,band,limestone} from './thalassa.js?v=54';
 
 const ink=0x313943,red=0xc64034,cream=0xffe7bd,brass=0xc89455,patina=0x457871;
 

@@ -1,8 +1,8 @@
 // Geometry budgets for the underground works only. Small fittings share
 // the same smooth side normals as the large drums. Keep the end caps flat.
-import {Figure as Facets} from './menagerie.js?v=43.6';
-import {Figure as Scenic,PI,tau,sin,cos} from './scenics.js?v=42.5';
-export * from './scenics.js?v=42.5';
+import {Figure as Facets} from './menagerie.js?v=54';
+import {Figure as Scenic,PI,tau,sin,cos} from './scenics.js?v=54';
+export * from './scenics.js?v=54';
 
 export class Figure extends Scenic {
   rod(c,p,q,r,end=r,n=0){

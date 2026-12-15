@@ -1,5 +1,5 @@
 import * as T from '../vendor/three.module.min.js';
-import {Figure,flush,drum,oval,foam,cream,red,sea,lemon,bronze,sin,cos,PI,tau} from './works.js?v=45';
+import {Figure,flush,drum,oval,foam,cream,red,sea,lemon,bronze,sin,cos,PI,tau} from './works.js?v=54';
 
 
 // One continuous pneumatic route. Three polished runners show where the

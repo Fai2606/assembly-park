@@ -2,19 +2,19 @@ import { mergeGeometries } from '../vendor/BufferGeometryUtils.js';
 import { mobileRails } from './rail-mesh.js?v=30';
 import { mobile, prepareMobile } from './mobile.js?v=43.6';
 import { lakeFireworks } from './fireworks.js?v=43.6';
-import { airship } from './airship.js?v=42.5';
-import { observatory } from './observatory.js?v=42.5';
+import { airship } from './airship.js?v=54';
+import { observatory } from './observatory.js?v=54';
 import { pool } from './land.js?v=43.6';
-import { garland,lightShow } from './nightlights.js?v=43.6';
-import { parkTime,windowLight } from './daylight.js?v=42.5';
+import { garland,lightShow } from './nightlights.js?v=54';
+import { parkTime,windowLight } from './daylight.js?v=54';
 import { makeSplash } from './splash.js?v=13';
 import * as T from '../vendor/three.module.min.js';
 import { clearanceAt, frameAt, jump, lake, loopRun, trackLength, tunnels } from './track.js?v=13';
-import { createExplorers } from './explore.js?v=48';
-import { seatCats } from './kittens.js?v=42.5';
-import { buildLagoon } from './lagoon.js?v=45';
+import { createExplorers } from './explore.js?v=54';
+import { seatCats } from './kittens.js?v=54';
+import { buildLagoon } from './lagoon.js?v=54';
 import { loadScenery, paintedRamp } from './scenery.js?v=31.7';
-import { buildParade, mergeStaticScenery } from './parade.js?v=48';
+import { buildParade, mergeStaticScenery } from './parade.js?v=54';
 
 const { PI, sin, cos } = Math;
 const TAU = PI * 2;
@@ -822,6 +822,35 @@ export async function buildWorld(boardRide) {
   const show=lightShow(scene,illumination);
   const tickClock=parkTime(scene,lights,daylight,lagoon.night,illumination);
   terrain.observatory.update(tickClock());
+  // Daylight writes a fresh palette each frame. Blend across the street
+  // threshold only, then hold a fixed house light and neutral colour grade.
+  const houseLights=[
+    [lights.fill,0xfff9ee,2.06],[lights.key,0xfff1d6,1.82],[lights.rim,0xffebc6,.79]
+  ].map(([lamp,hue,power])=>[lamp,new T.Color(hue),power]);
+  const bounce=new T.Color(0xc4cdda),insideFog=new T.Color(0x354047);
+  const gallery=terrain.shops.find(g=>g.name==='Clock tower')?.gallery;
+  const palace=terrain.towers.find(b=>b.cinema);
+  function indoorLight(mode,p){
+    if(mode!=='cat'&&mode!=='drive')return;
+    const cat=explore.cat;
+    let a=mode==='cat'?(cat.chamber||cat.indoors?1:cat.clockLight):0;
+    if(!a&&mode==='cat'&&gallery){
+      const sample=gallery.sample(p.x,p.z,p.y);
+      if(sample)a=1-T.MathUtils.smoothstep(sample.r,5.5,8.1);
+    }
+    if(!a&&palace&&Math.abs(p.y-palace.lower)<6.9&&Math.abs(palace.side(p))<15.8){
+      const d=palace.depth(p);
+      if(d> -2.9)a=T.MathUtils.smoothstep(palace.front-d,-.6,2.6);
+    }
+    if(!a)a=terrain.paintworks.indoorLight(p);
+    if(!a)return;
+    for(const [lamp,c,power] of houseLights){
+      lamp.color.lerp(c,a);lamp.intensity=T.MathUtils.lerp(lamp.intensity,power,a);
+    }
+    lights.fill.groundColor.lerp(bounce,a);
+    lights.sky.twilight.value*=1-a;
+    daylight.lerp(insideFog,a);
+  }
   const graded = new Set();
   scene.traverse(node => {
     const materials = Array.isArray(node.material) ? node.material : [node.material];
@@ -831,7 +860,9 @@ export async function buildWorld(boardRide) {
       if(mat.userData.windows)mat.customProgramCacheKey=()=>'houses';
       if(mat.userData.dunes)mat.customProgramCacheKey=()=>'oasis';
       if(mat.userData.sand)mat.customProgramCacheKey=()=>'lagoon-sand';
-      mat.onBeforeCompile = shader => {
+      const prepare=mat.onBeforeCompile;
+      mat.onBeforeCompile = (shader,renderer) => {
+        prepare.call(mat,shader,renderer);
         if(mat.userData.windows)windowLight(shader,illumination);
         // Shade the actual ground so the dunes continue either side
         // of the highway without covering the road or changing wheel height.
@@ -922,6 +953,7 @@ export async function buildWorld(boardRide) {
       trainSplash(frame.point,dt,mode==='onboard'?frame:null);
       carSplash(car,dt);
       const onFoot=mode==='cat'?explore.cat.position:null;
+      indoorLight(mode,onFoot||car);
       traffic.update(dt,car,explore.blocksTraffic?explore.birdPosition:null,onFoot,terrain.arrivalLane);
       cart.position.copy(frame.point);
       frameMatrix(cart.quaternion, frame);

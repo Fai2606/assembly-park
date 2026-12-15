@@ -1,7 +1,7 @@
-import { address } from './directory.js?v=42.5';
+import { address } from './directory.js?v=54';
 import * as T from '../vendor/three.module.min.js';
-import { Figure } from './menagerie.js?v=43.6';
-import { garland } from './nightlights.js?v=43.6';
+import { Figure } from './menagerie.js?v=54';
+import { garland } from './nightlights.js?v=54';
 import { treeSpiral } from './track.js?v=13';
 import { lawn } from './land.js?v=43.6';
 

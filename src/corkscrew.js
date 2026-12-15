@@ -1,6 +1,6 @@
 import * as T from '../vendor/three.module.min.js';
 import {edge,storey,place,mailZ} from './decks.js?v=45';
-import {cream,red,bronze,light,petrol,sign} from './scenics.js?v=42.5';
+import {cream,red,bronze,light,petrol,sign} from './scenics.js?v=54';
 const {cos,sin,PI}=Math,{smoothstep}=T.MathUtils;
 const points=[[10,8.01,-3.73],[10,7.99,-4.27],[10.46,7.76,-5.74],[11,7.38,-7.19]];
 for(let i=0;i<=65;i++){

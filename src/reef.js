@@ -1,8 +1,8 @@
 import {softenCoat} from './coat.js?v=42.5';
 import * as T from '../vendor/three.module.min.js';
-import { kitten,coats } from './kittens.js?v=42.5';
-import { Figure,elephant } from './menagerie.js?v=43.6';
-export {buildReef} from './sunken.js?v=45';
+import { kitten,coats } from './kittens.js?v=54';
+import { Figure,elephant } from './menagerie.js?v=54';
+export {buildReef} from './sunken.js?v=54';
 import { lake } from './track.js?v=13';
 const {cos,sin,PI,atan2,hypot}=Math, tau=2*PI;
 const sand=0xffdb8c,cream=0xfff5cd,ink=0x24263a,gold=0xffbb28,aqua=0x20caba,blue=0x1a678f;

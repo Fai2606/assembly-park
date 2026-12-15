@@ -7,12 +7,12 @@ globalThis.Path2D=function(){return paint;};
 globalThis.matchMedia=()=>({matches:false});
 const {streetShops,frontage}=await import('../src/high-street.js?v=48');
 const {belfryMap}=await import('../src/belfry.js?v=42.5');
-const {catRooms}=await import('../src/cat-rooms.js?v=43.6');
-const {playableCat}=await import('../src/bobtail.js?v=43.7');
+const {catRooms}=await import('../src/cat-rooms.js?v=53');
+const {playableCat}=await import('../src/bobtail.js?v=53');
 // The lids move on the face while the iris remains fixed. Sample each pose
 // and the intermediate frames so a hole or invalid projection cannot hide.
 {
-  const tabby=playableCat(new T.Group(),5);
+  const tabby=playableCat(new T.Group(),4);
   const eye=tabby.eyes.children[0].geometry,attr=eye.attributes;
   const heights=[];
   for(const amount of [-1,-.5,0,.5,1]){
@@ -39,7 +39,12 @@ const entries=[
   ['books',33.12,122,'Open the atlas','Paper midway'],
   ['records',17.03,122,'Spin the record','Turntable'],
   ['wool',194,18.03,'Weave a scarf','Woven scarf',Math.PI/2],
-  ['flowers',168,-105,'Open the flower','Bloom',Math.PI]
+  ['flowers',168,-105,'Open the flower','Bloom',Math.PI],
+  ['tea',194,-70.97,'Pour the tea','Tilt kettle',Math.PI/2],
+  ['rain',-61,2.03,'Test the umbrella','Rain canopy',-Math.PI/2],
+  ['socks',-61,52.03,'Spin the wash','Sock carousel',-Math.PI/2],
+  ['photo',-61,34.09,'Take a portrait','Portrait print',-Math.PI/2],
+  ['balloons',194,50.09,'Inflate a fish','Flying fish',Math.PI/2]
 ].map(([id,x,z,badge,part,angle=0])=>({name:id,parlour:id,x,z,badge,part,y:-.5,angle}));
 park.add(root);root.add(mark);
 const rooms=catRooms(park,{shops:[tower,...entries]},root,mark,[]);
@@ -59,7 +64,7 @@ for(const e of entries){
   const p=root.position;
   const u=Math.sin(e.angle),v=Math.cos(e.angle);
   p.set(e.x+9*u,e.y,e.z+9*v);
-  const advance=()=>shops.update(1/60,camera.position,p);
+  const advance=()=>shops.update(1/60,camera.position,p,2);
   for(let j=0;j<90;j++)advance();
   assert(!rooms.check());
   assert(!shops.clear(e.x+2*v+3.5*u,e.z-2*u+3.5*v,e.y));
@@ -74,14 +79,27 @@ for(const e of entries){
   assert(shops.action(p));assert(!rooms.check());assert.equal(root.parent,park);
   const s=shops.active(p);assert(s.slot.current);
   for(let j=0;j<12;j++)advance();
-  assert(s.room.getObjectByName('Service plunger').position.y<-.055);
+  assert(s.room.getObjectByName('Opal glow'),e.name+' has gentle lamp halos');
+  const plate=s.room.getObjectByName('Service plate');
+  assert(plate&&plate.getObjectByName(e.name+' emblem')&&!s.room.getObjectByName('Service plunger'));
   if(e.part){
     const prop=s.room.getObjectByName(e.part);
     const state=()=>[...prop.position,...prop.scale,...prop.quaternion,prop.visible];
     const rest=state();
-    const actor={records:'zebra',wool:'sheep',flowers:'stag'}[e.name];
+    const actor={records:'zebra',wool:'sheep',flowers:'stag',socks:'rabbit'}[e.name];
+    if(e.name==='records'){
+      let hides=0;
+      s.room.getObjectByName(actor).traverse(m=>{
+        if(!m.material?.defines?.ZEBRA_STRIPES)return;
+        assert(!m.material.map);
+        const a=m.geometry.attributes;
+        assert.equal(a.hidePosition.count,a.position.count);
+        hides++;
+      });
+      assert(hides>=3,'Continuous zebra pattern across head, neck and breast');
+    }
     const head=actor&&s.room.getObjectByName(actor).getObjectByName('Head');
-    const top={records:1.355,wool:1.166,flowers:1.215}[e.name];
+    const top={records:1.355,wool:1.166,flowers:1.215,socks:1.151}[e.name];
     const clearance=new T.Box3();
     for(let j=0;j<222;j++){
       advance();
@@ -91,11 +109,17 @@ for(const e of entries){
       }
     }
     assert.notDeepEqual(state(),rest,e.name+' delivers on contact');
+    if(e.name==='photo')assert.equal(prop.userData.coat,2,'Printed portrait matches the visitor');
+    if(s.slot.current.counterSign){
+      assert(shops.counterView(p,-e.angle,1.72)>.9);
+      assert.equal(shops.counterView(p,-e.angle,.46),0);
+      assert.equal(shops.counterView(p,Math.PI-e.angle,1.72),0);
+    }
     for(let j=0;j<396;j++)advance();
-    assert.equal(s.room.getObjectByName('Service plunger').position.y,.038);
+    assert.equal(plate.position.y,.022);
     assert(shops.action(p));
     for(let j=0;j<12;j++)advance();
-    assert(s.room.getObjectByName('Service plunger').position.y<-.055,'second cycle');
+    assert.equal(plate.position.y,.022,'no bouncing or flashing on a second cycle');
   }
   let verts=0;s.room.updateMatrixWorld(true);
   s.room.traverse(o=>{
@@ -134,13 +158,71 @@ assert(!first.slot.current&&!second.slot.current);
 assert.equal(second.glass.opacity,1);
 root.position.set(...tower.gallery.point([0,.244,.62]));
 assert.equal(rooms.check(),'clockwork');
-rooms.open('clockwork','',camera);tick(.94);assert(!rooms.private);tick(6.3);assert(rooms.private);
-assert.equal(rooms.title,'Climb to the dial');
-rooms.action();tick(2);assert.equal(rooms.title,'Stop here');
-rooms.action();tick(.4);rooms.action();tick(39);
-assert.equal(rooms.title,'');
+rooms.open('clockwork','',camera);tick(.94);assert(!rooms.private);
+tick(2.01);
+const cabin=root.parent;
+assert(rooms.private&&cabin.getObjectByName('Meridian express')&&!cabin.getObjectByName('clockwork'));
+tick(1.51);
+assert.equal(root.parent,cabin,'only the cabin and passenger cross the change of coordinates');
+tick(1.23);assert(rooms.private&&root.parent!==cabin);
+rooms.pad({force:1,direction:0});rooms.scroll(-100);
+let peak=0;
+for(let i=0;i<138;i++){
+  const prev=root.position.clone();tick(1/60);
+  peak=Math.max(peak,root.position.distanceTo(prev)*60);
+}
+assert(peak<5.5,'gentle lift exit');
+const rest=root.position.clone();tick(.55);
+assert(root.position.distanceTo(rest)<.01,'no stale drag after the doors open');
+assert.equal(rooms.title,'Ride up');
+rooms.action();tick(2);
+const onBelt=root.position.clone();
+rooms.release();rooms.reverse();rooms.scroll(1);tick(2,-1,0);
+assert(root.position.y>onBelt.y,'belt carries the rider uphill without input or on reverse');
+tick(13);
+assert.equal(rooms.title,'Ride down');
 assert(camera.position.distanceTo(root.position)>7.95);
 tick(.05,0,-1);tick(10);assert(rooms.active);tick(10);
 assert(!rooms.active);assert.equal(root.parent,park);
 assert(Math.abs(Math.hypot(root.position.x-tower.x,root.position.z-tower.z)-4.56)<.001);
-console.log('Cat rooms - eight shops, service pads, release, climb, descent and return passed.');
+for(const aspect of [.46,1.65]){
+  camera.aspect=aspect;camera.fov=aspect<.85?86:75;camera.updateProjectionMatrix();
+  rooms.open('clockwork','gearwalk');
+  const pad={direction:0,force:1};
+  rooms.pad(pad);
+  for(let j=0;j<1200&&rooms.title!=='Ride down';j++)tick(1/60);
+  assert.equal(rooms.title,'Ride down');
+  const spot=root.position.clone(),site=root.parent;
+  const hand=site.getObjectByName('Dial minute'),bird=site.getObjectByName('Clock rooster');
+  const pos=new T.Vector3(),clip=()=>{
+    camera.updateMatrixWorld();
+    return bird.getWorldPosition(pos).add(new T.Vector3(0,1.3,0)).project(camera);
+  };
+  tick(1.42);
+  assert(Math.abs(hand.rotation.z+Math.PI*5/3)<.02);
+  assert(bird.visible&&bird.position.z<0,'bird waits indoors');
+  pad.direction=Math.PI;rooms.scroll(1);rooms.reverse();tick(3.6);
+  assert(bird.visible&&bird.position.z<0&&Math.abs(hand.rotation.z+Math.PI*2)<.045);
+  tick(.5);assert(bird.visible&&bird.position.z<0);
+  tick(3);
+  assert(bird.getWorldPosition(pos).z< -26.61*.8,'the whole body walks out past the shutter');
+  const projected=clip();
+  assert(Math.max(Math.abs(projected.x),Math.abs(projected.y))<.72&&Math.abs(projected.z)<1);
+  assert(root.position.distanceTo(spot)<.001,'held stick and reverse cannot undo the climb');
+  if(aspect<1){
+    // The beak comes closest to the edge when the bird leans forward.
+    tick(.8);camera.updateMatrixWorld();bird.updateWorldMatrix(true,true);
+    const beak=bird.children[0].localToWorld(new T.Vector3(0,2.36,1.531)).project(camera);
+    assert(Math.abs(beak.x)<.9,'keep beak inside portrait view');
+  }else{
+    tick(10);assert(bird.position.z<0,'returns indoors behind the shutter');
+    tick(10);assert(bird.visible&&bird.position.z>2.8,'the rooster returns at the next hour');
+  }
+  rooms.release();tick(.08);
+  if(aspect<1)pad.direction=0;
+  if(aspect<1)rooms.pad(pad);else rooms.action();
+  tick(.2);
+  assert(root.position.x<spot.x-.25,'return slide');
+  tick(20);assert(!rooms.active);
+}
+console.log('Cat rooms - thirteen shops, lift speed, landing, dial, rooster and return passed.');
