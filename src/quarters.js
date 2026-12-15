@@ -1,15 +1,15 @@
-import {survey,islands,specimen} from './survey.js?v=45';
-import {pocketPark} from './fairground-model.js?v=45';
-import {automat} from './automat.js?v=45';
-import {orchestrion} from './orchestrion.js?v=45';
-import {soundDesk,pennyRow} from './instruments.js?v=45';
-import {readingRoom} from './reading.js?v=45';
+import {survey,islands,specimen} from './survey.js?v=54';
+import {pocketPark} from './fairground-model.js?v=54';
+import {automat} from './automat.js?v=54';
+import {orchestrion} from './orchestrion.js?v=54';
+import {soundDesk,pennyRow} from './instruments.js?v=54';
+import {readingRoom} from './reading.js?v=54';
 import * as T from '../vendor/three.module.min.js';
 import {ceiling,sofas,delegates} from './decks.js?v=45';
 import {Figure,parasol,group,finish,flush,drum,oval,sign,panel,checks,ribbon,coin,floorShade,hose,performer,lamp,
-  navy,ink,petrol,sea,foam,red,wine,salmon,cream,lemon,nickel,ivory,bronze,light,sides,sin,cos,PI,tau} from './works.js?v=45';
+  navy,ink,petrol,sea,foam,red,wine,salmon,cream,lemon,nickel,ivory,bronze,light,sides,sin,cos,PI,tau} from './works.js?v=54';
 
-import {rinseWorks} from './rinse-works.js?v=45';
+import {rinseWorks} from './rinse-works.js?v=54';
 
 function rotors(parent,x,y,z,count,c,span){
   const g=group(parent,x,y,z),m=new Figure(g);

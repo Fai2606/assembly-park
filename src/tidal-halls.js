@@ -1,6 +1,6 @@
-import {Figure,drum,cos,sin,tau,sides} from './scenics.js?v=42.5';
-import {limestone,stone,marble,shade,shadow,kelp,rose,band,fan} from './thalassa.js?v=42.5';
-import {sanctuary} from './sea-king.js?v=43.6';
+import {Figure,drum,cos,sin,tau,sides} from './scenics.js?v=54';
+import {limestone,stone,marble,shade,shadow,kelp,rose,band,fan} from './thalassa.js?v=54';
+import {sanctuary} from './sea-king.js?v=54';
 
 export const columns=sides.flatMap(s=>[...[8.3,15.6,22.9].flatMap(x=>[13,-13].map(z=>[x*s,z])),
   ...[-6.5,0,6.5].map(z=>[22.9*s,z])]);

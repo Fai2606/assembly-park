@@ -1,18 +1,18 @@
-import {curtains} from './curtain.js?v=43.6';
-import {traveller,attraction,passageRules} from './handoff.js?v=43.6';
-import { parkMap } from './park-map.js?v=42.5';
+import {curtains} from './curtain.js?v=53';
+import {traveller,attraction,passageRules} from './handoff.js?v=53';
+import { parkMap,findAddress } from './park-map.js?v=54';
 import * as T from '../vendor/three.module.min.js';
 import { mobile } from './mobile.js?v=43.6';
 import { wordmarkContrast } from './wordmark.js?v=27';
 import {hatch} from './passage.js?v=45';
-import { frameAt,lake, jump, pointAt, trackLength } from './track.js?v=13';
+import { frameAt,lake, jump, pointAt, trackLength, tunnels } from './track.js?v=13';
 import { Ride } from './ride.js?v=31';
 import { stops as deckStops } from './decks.js?v=45';
 import { unlock } from './park-sound.js?v=48';
-import { buildWorld } from './world.js?v=48';
+import { buildWorld } from './world.js?v=54';
 import { createLook, createLookStick, pitchLimit } from './look.js?v=43.6';
 import { createDiorama } from './diorama.js?v=43.6';
-import { hintPanel } from './hints.js?v=46';
+import { hintPanel } from './hints.js?v=49';
 
 document.addEventListener('contextmenu',event=>event.preventDefault());
 const element = id => document.getElementById(id);
@@ -30,7 +30,7 @@ const opening = element('opening');
 const reduce = matchMedia('(prefers-reduced-motion: reduce)');
 const { clamp } = T.MathUtils;
 
-element('reload').addEventListener('click', () => location.reload());
+const failure = element('failure');
 
 async function run() {
   const params = new URLSearchParams(location.search);
@@ -56,7 +56,7 @@ async function run() {
   viewport.append(renderer.domElement);
   renderer.domElement.addEventListener('webglcontextlost', event => {
     event.preventDefault();
-    fallback.firstChild.textContent = 'The 3D connection was interrupted. ';
+    failure.textContent = 'The 3D connection was interrupted.';
     lost = true;
     fallback.hidden = false;
   });
@@ -147,22 +147,52 @@ async function run() {
     options.setAttribute('aria-hidden', String(!open));
     views.setAttribute('aria-expanded',String(open));
   }
+  function privateAddress(){
+    if(mode!=='cat')return;
+    const id=world.explore.cat.screening?8:world.explore.cat.chamber?36:null;
+    if(id)return world.addresses.find(a=>a.id===id);
+  }
+  function departureRoof(){
+    if(mode==='onboard'){
+      // The roof of a tunnel and the lawn above the submerged track
+      // are solid. Start the exterior move above their footprint.
+      if(tunnels.some(bore=>model.distance>=bore.start-4&&model.distance<=bore.end+4)||
+          camera.position.y<lake.level){
+        const roof=camera.position.clone();
+        roof.y=Math.max(2,roof.y+7);
+        return roof;
+      }
+      return;
+    }
+    if(mode!=='cat')return;
+    const {visitor,addresses}=world;
+    const room=privateAddress()??addresses.find(a=>{
+      const x=visitor.x-a.x,z=visitor.z-a.z,c=Math.cos(a.angle),s=Math.sin(a.angle);
+      return Math.abs(x*c-z*s)<a.w/2&&Math.abs(x*s+z*c)<a.d/2;
+    });
+    if(room||cat.indoors||cat.chamber)
+      return new T.Vector3(room?.x??visitor.x,Math.max(8,cat.chamber?35:visitor.y+6),room?.z??visitor.z);
+  }
   const guide=parkMap(world.addresses,world.mapTrees,()=>{
     menu(false);
     lookStick.stop();
     if(exploring())world.explore.release();
     if(lookingAtToy||inVault())return null;
-    // The private clockwork scene uses a local origin, not park coordinates.
-    const at=mode==='cat'&&world.explore.cat.chamber?world.addresses.find(a=>a.id===36):world.visitor;
+    // An interior set can extend outside its public footprint.
+    const at=privateAddress()??world.visitor;
     const facing=camera.getWorldDirection(new T.Vector3());
     const n=Math.hypot(facing.x,facing.z);
     return n>.0001?{x:at.x,z:at.z,dx:facing.x/n,dz:facing.z/n}:at;
   },focusView,address=>{
     if(inVault()||transition.busy||returnToToy)return;
     leavingPlatform=false;
-    if(pass.enter('cat',world.explore.diving))world.explore.recallCar();
-    switchView('cat');
-    cat.visit(address);
+    if(address.driveIn&&mode==='drive'){
+      world.explore.visit('paintworks');
+    }else{
+      if(pass.enter('cat',world.explore.diving))world.explore.recallCar();
+      switchView('cat');
+      cat.visit(address);
+    }
     updateHud();
   });
   views.addEventListener('click',()=>menu(options.inert));
@@ -255,7 +285,7 @@ async function run() {
     if(repeat||old!==next&&(rideChange||traveller(old)&&traveller(next))) {
       lookStick.stop();
       if(traveller(old))explore.release();
-      transition.start(samePlace,cut);
+      transition.start(samePlace,cut,{from:old,to:next,nearby:platformTrip,roof:!samePlace&&departureRoof()});
     }else cut(false);
   }
   for(const button of modes)button.addEventListener('click',()=>chooseView(button.dataset.camera));
@@ -354,7 +384,7 @@ async function run() {
   function leaveRide(){
     if(!canLeave())return;
     if(mode==='carousel'){
-      transition.start(false,()=>switchView('cat'),true);
+      transition.start(false,()=>switchView('cat'),{fade:true});
     }else chooseView('cat',true);
   }
   const hintBox=element('hints'),showHints=hintPanel(hintBox);
@@ -398,7 +428,8 @@ async function run() {
     travelMenu();
     const diving=mode==='drive'&&world.explore.diving;
     const state=world.explore.walking?'cat':diving?'sub':mode==='fly'&&world.explore.landed?(world.explore.birdIndoors?'indoors':'landed'):mode;
-    touchControls(mode==='cat'&&cat.gliding?'glide':state);
+    const screening=mode==='cat'&&cat.screening;
+    touchControls(screening?'indoors':mode==='cat'&&cat.gliding?'glide':state);
     const ride=platform();
     const tap=touch.matches?'Tap':'Click';
     let hint;
@@ -418,8 +449,8 @@ async function run() {
         (touch.matches?'Tap the sphere':'Click the sphere')+' - '+world.explore.skyPrompt;
     }
     let action=mode==='drive'?world.explore.prompt:mode==='cat'&&cat.door;
-    root.classList.toggle('has-room-action',mode==='cat'&&(cat.chamber||action==='Ride to the clockwork'));
-    if(mode==='cat'&&cat.gliding&&!cat.kiteSteering)hint='';
+    root.classList.toggle('has-room-action',mode==='cat'&&(cat.chamber||action==='Front row'||action==='Auditorium'||action==='Ride to the clockwork'));
+    if(screening||mode==='cat'&&cat.gliding&&!cat.kiteSteering)hint='';
     if(action==='Launch')hint=tap+' the cannon - Fly';
     if(ready(ride)){
       const target=ride==='wheel'?'empty cabin':'train';
@@ -445,7 +476,7 @@ async function run() {
         action.startsWith('Up to')?'M4 15l8-8 8 8':action.startsWith('Down to')?'M4 9l8 8 8-8':
         action==='Get out'?'M11 4H4v16h7m-2-8h12m-5-5 5 5-5 5':
         action==='Launch'?'M12 2l8 6-8 11L4 8ZM4 8h16M12 2v17q1 3 5 3':
-        ['Treetop circus','Sky deck','Hat works','Disco','Rooftop'].includes(action)?'M4 12l8-7 8 7M4 20l8-7 8 7':
+        ['Treetop circus','Sky deck','Hat works','Disco','Auditorium','Rooftop'].includes(action)?'M4 12l8-7 8 7M4 20l8-7 8 7':
         ['Ride down','Downstairs'].includes(action)?'M4 4l8 7 8-7M4 12l8 7 8-7':
         action==='Resume coaster'?'M7 4v16l12-8Z':action==='Slide'?
         'M3 6h4c5 0 4 12 12 12h2M4 10v10m0-5h5M12 4a2 2 0 1 0 4 0 2 2 0 1 0-4 0m2 4 3 5h4':
@@ -511,6 +542,7 @@ async function run() {
   const logo=document.querySelector('.park-logo');
   const updateLogo=mobile ? null : wordmarkContrast(renderer,logo);
   function drawVisitor(){
+    if(transition.draw(renderer,world,camera))return;
     if(toyView?.approaching){
       const target=mode==='fly'?world.explore.birdPosition:
         mode==='cat'?cat.position:mode==='drive'?world.explore.carPosition:null;
@@ -521,22 +553,19 @@ async function run() {
   }
   let frameStep=0;
   function present(darkRoom=false) {
+    transition.capture(renderer.domElement);
     if(mobile&&darkRoom&&!logo.dataset.ink)logo.dataset.ink='white';
     if(mobile&&!darkRoom&&logo.dataset.ink)delete logo.dataset.ink;
     if(!opening.isConnected)updateLogo?.(elapsed);
     if(returnToToy){
       returnToToy=false;
-      const {explore,visitor,addresses}=world;
+      const {explore,visitor}=world;
       const underground=mode==='drive'&&(explore.belowGround||explore.inPassage);
       const submerged=mode==='drive'&&explore.diving;
-      const anchor=visitor.clone();
-      const room=mode==='cat'&&(cat.chamber?addresses.find(a=>a.id===36):addresses.find(a=>{
-        const x=anchor.x-a.x,z=anchor.z-a.z,c=Math.cos(a.angle),s=Math.sin(a.angle);
-        return Math.abs(x*c-z*s)<a.w/2&&Math.abs(x*s+z*c)<a.d/2;
-      }));
+      const room=departureRoof();
+      const anchor=room??visitor.clone();
       if(underground)anchor.set(hatch.x,lake.level,hatch.z);
       else if(submerged)anchor.y=lake.level;
-      if(room)anchor.set(room.x,Math.max(8,cat.chamber?35:anchor.y+6),room.z);
       toyView??=createDiorama(renderer,toyBounds);
       toyView.depart(toyLook,camera,anchor,!!room||submerged||underground);
       switchView('toy');
@@ -579,7 +608,7 @@ async function run() {
   }
 
   function render(time) {
-    if(guide.open){previousTime=time;return;}
+    if(guide.open){if(mode==='cat')world.explore.cat.pauseScreening();previousTime=time;return;}
     const frameTime = Math.max(0, (time - previousTime) / 1000);
     if (lost || document.hidden || (mobile && frameTime < .031)) return;
     const dt = Math.min(frameTime, .12);
@@ -619,15 +648,15 @@ async function run() {
     }
     if(!rendered&&destination){
       if(mode==='cat'&&/^\d{1,2}$/.test(destination)){
-        const house=world.addresses.find(a=>a.id===Number(destination));
+        const house=findAddress(world.addresses,destination);
         if(house)cat.visit(house);
       }
       if(mode==='drive'&&(Object.hasOwn(deckStops,destination)||
-        ['road','pilot','giant','parade','manatees','penguins','divers','elephant','stone','shops','temple','maze','leftwing','rightwing','ruins','moai','scallop','king','kelp','whales','ship','wreck','passage','base','descent','coil','gate'].includes(destination))){
+        ['road','pilot','paintworks','giant','parade','manatees','penguins','divers','elephant','stone','shops','temple','maze','leftwing','rightwing','ruins','moai','scallop','king','kelp','whales','ship','wreck','passage','base','descent','coil','gate'].includes(destination))){
         world.explore.visit(destination);
       }
       if(mode==='fly')world.explore.visit(destination);
-      if(mode==='cat'&&['carousel','steps','gate','bear','tree','hollow','treetop','slides','pool','shops','toyfront','bakery','toys','post','gelato','books','records','wool','flowers','clock','clockstairs','chimes','gearwalk','rooster','sphinx','court','ballworks','lagoon','pyramid','base','lift','lobby','circus','rabbit','seal','fish','juggler','moon','brass','hat','shoal','stars','blue','gold','skydeck','panorama','hatworks','hatshop','hatdisplay','disco','party','balcony','ufo','dairy','orchid','orchidroof'].includes(destination))cat.visit(destination);
+      if(mode==='cat'&&['carousel','steps','gate','bear','tree','hollow','treetop','slides','pool','shops','toyfront','bakery','toys','post','gelato','books','records','wool','flowers','tea','rain','socks','photo','balloons','clock','clockstairs','chimes','gearwalk','rooster','sphinx','court','ballworks','lagoon','pyramid','base','lift','lobby','circus','rabbit','seal','fish','juggler','moon','brass','hat','shoal','stars','blue','gold','skydeck','panorama','hatworks','hatshop','hatdisplay','cinema','foyer','screening','disco','party','balcony','ufo','dairy','orchid','orchidroof'].includes(destination))cat.visit(destination);
       if(mode==='cat')cat.portrait(params.get('portrait'));
       updateHud();
     }
@@ -735,5 +764,8 @@ try {
   console.error('Could not start Assembly Park', error);
   preloader.remove();
   opening.remove();
+  failure.textContent = /^Error creating WebGL context/.test(error.message)
+    ? 'The browser couldn’t start WebGL 2.'
+    : 'Assembly Park couldn’t start.';
   fallback.hidden = false;
 }

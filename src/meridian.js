@@ -1,9 +1,9 @@
 import * as T from '../vendor/three.module.min.js';
-import {Figure,group,finish,drum,oval,hose,arch,panel,coin,cos,sin,PI,tau,sides} from './scenics.js?v=42.5';
+import {Figure,group,finish,drum,oval,hose,arch,panel,coin,cos,sin,PI,tau,sides} from './scenics.js?v=54';
 import {localMaterial} from './rooms.js?v=38';
 import {mobile} from './mobile.js?v=43.6';
-import {rooster} from './clockwork.js?v=43.6';
-import {band} from './thalassa.js?v=42.5';
+import {rooster} from './clockwork.js?v=54';
+import {band} from './thalassa.js?v=54';
 const brass=0xae8061,light=0xfaead4,white=0xfff6e8,ox=0x773d34,bronze=0x795441,teal=0x255557,
  iron=0x273034,black=0x151f2b,ink=0x102538,wood=0x80523d,gilt=0xc7a78a,red=0x962e28;
 const V=(x,y,z)=>new T.Vector3(x,y,z);
@@ -28,7 +28,7 @@ for(let i=0;i<=33;i++){
   const a=-1.96+i*.38,r=19.36+.27*cos(3*a);
   drain.push(V(r*sin(a),32.2-i*.91,r*cos(a)));
 }
-drain.push(V(-18.38,1.64,4.26),V(-14.08,.91,14.1),V(-6,0,18),V(0,0,18));
+drain.push(V(-18.38,1.64,4.26),V(-14.08,.91,14.1),V(-6,0,18),V(-3.4,0,18),V(0,0,18));
 const tubePath=new T.CatmullRomCurve3(drain);
 tubePath.arcLengthDivisions=1200;
 export const scale=.8,run=stairLength*scale;
@@ -71,7 +71,8 @@ function casting(n,hollow,metal){
   }
   for(const z of [-.046,.046]){
     band(f,gilt,0,0,z,hub,.026,n*2,true);band(f,iron,0,0,z,.89,.016,n*2,true);band(f,gilt,0,0,z,.918,.021,n*2,true);
-    if(hollow)band(l,light,0,0,z,.803,.014,64,true);
+    // Seat the luminous inlay outside the gilt lip, clear of the rivets.
+    if(hollow)band(l,light,0,0,z,.821,.012,n*2,true);
   }
   if(!hollow){
     for(let k=0;k<8;k++){
@@ -96,8 +97,63 @@ function works(p,metal,spins){
     k.scale.setScalar(r);g.add(k);spins.push(t=>{k.rotation.z=t*rate;});return g;
   };
 }
-function stairway(parent,metal,wheel){
+// Sample each curved edge once. One draw for the whole moving flight,
+// shared end points even through the tight turns. The first and last
+// treads emerge from under fixed brass comb plates.
+function travellingSteps(parent,n,spins){
+  const count=n-11,rows=[],geo=new T.BufferGeometry(),uv=[],index=[];
+  for(let j=0;j<=count;j++){
+    const {p,v}=rawStep((4+j)*stairLength/n),u=V(-v.z,0,v.x).normalize();
+    rows.push([p.x-1.264*u.x,p.z-1.264*u.z,p.x+1.264*u.x,p.z+1.264*u.z,p.y]);
+    for(let k=0;k<2;k++){
+      const i=8*j+k*4;
+      index.push(i,i+1,i+2,i,i+2,i+3);
+      uv.push(0,k*.5,1,k*.5,1,.5+k*.5,0,.5+k*.5);
+    }
+  }
+  const verts=new T.BufferAttribute(new Float32Array((count+1)*24),3).setUsage(T.DynamicDrawUsage);
+  geo.setIndex(index);geo.setAttribute('position',verts);
+  geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+  const cv=document.createElement('canvas');cv.width=512;cv.height=256;
+  const c=cv.getContext('2d');
+  c.fillStyle='#203338';c.fillRect(0,0,512,256);
+  for(let i=0;i<48;i++){
+    c.fillStyle='#324a4c';c.fillRect(5+i*10.5,0,6,128);
+    c.fillStyle='#9c7955';c.fillRect(5+i*10.5,128,8,128);
+    c.fillStyle='#c69f73';c.fillRect(5+i*10.5,128,2,128);
+  }
+  c.fillStyle='#f6cc80';c.fillRect(0,128,512,8);
+  const map=new T.CanvasTexture(cv);map.colorSpace=T.SRGBColorSpace;
+  const belt=new T.Mesh(geo,new T.MeshBasicMaterial({map,side:T.DoubleSide}));
+  belt.userData.visitPanel=true;belt.name='Meridian escalator';parent.add(belt);
+  let previous=-1;
+  const row=new Float32Array(5),next=new Float32Array(5);
+  function interpolate(x,out){
+    const i=Math.min(count-1,Math.floor(x));
+    for(let k=0;k<5;k++)out[k]=T.MathUtils.lerp(rows[i][k],rows[i+1][k],x-i);
+  }
+  function move(time,k){
+    const phase=k*n%1;
+    if(phase===previous)return;
+    previous=phase;
+    let h=rows[0][4];
+    interpolate(0,row);
+    for(let j=0;j<=count;j++){
+      interpolate(Math.min(count,j+phase),next);
+      const y=(row[4]+next[4])*.5,i=j*8;
+      verts.setXYZ(i,row[0],y,row[1]);verts.setXYZ(i+1,row[2],y,row[3]);
+      verts.setXYZ(i+2,next[2],y,next[3]);verts.setXYZ(i+3,next[0],y,next[1]);
+      verts.setXYZ(i+4,row[0],h,row[1]);verts.setXYZ(i+5,row[2],h,row[3]);
+      verts.setXYZ(i+6,row[2],y,row[3]);verts.setXYZ(i+7,row[0],y,row[1]);
+      h=y;row.set(next);
+    }
+    verts.needsUpdate=true;
+  }
+  move(0,0);spins.push(move);
+}
+function stairway(parent,metal,wheel,spins){
   const f=new Figure(parent),l=new Figure(parent),n=Math.ceil(stairLength/.57);
+  travellingSteps(parent,n,spins);
   let last;
   for(let j=0;j<=n-3;j++){
     const {p,v}=rawStep(j*stairLength/n),u=V(-v.z,0,v.x).normalize();
@@ -113,7 +169,14 @@ function stairway(parent,metal,wheel){
           if(j%9===0)oval(l,light,...at(h,1.14),.088,.109,.088,6,4);
         }
       }
-      const a=last(-1.36),b=last(1.36),c=at(1.36),d=at(-1.36);// Use the centre height of each tread, so paws never sink a full riser.
+      if(j>=5&&j<=n-7){
+        for(const s of sides){
+          const h=1.295*s;
+          f.rod(teal,last(h,-.056),at(h,-.056),.093,.093,6);
+          f.rod(white,last(h,.064),at(h,.064),.031,.031,5);
+        }
+      }else{
+      const a=last(-1.36),b=last(1.36),c=at(1.36),d=at(-1.36);
       a[1]=b[1]=c[1]=d[1]=(a[1]+c[1])*.5;
       const col=j%2?0xb1754a:0x955b3b;
       f.tri(col,a,b,c);f.tri(col,a,c,d);
@@ -121,6 +184,7 @@ function stairway(parent,metal,wheel){
       f.tri(iron,a,b,k);f.tri(iron,a,e,k);
       f.tri(iron,e,k,at(1.36,-.119));f.tri(iron,e,at(-1.36,-.119),at(1.36,-.119));
       f.rod(brass,a,b,.025,.025,5);
+      }
     }
     if(j%23===17){
       const a=Math.atan2(p.x,p.z),r=Math.hypot(p.x,p.z);
@@ -456,7 +520,13 @@ function casing(parent,metal,spins){
   f.box(black,0,-14.38,0,55,.5,55);
   for(const s of sides){
     f.box(ink,26.4*s,24,1.49,.42,79,56);
-    f.box(black,0,24,s>0?29.42:-26.4,53,79,.42);
+    if(s>0)f.box(black,0,24,29.42,53,79,.42);
+    else{
+      // Pierced facade, not a painted black wall behind the shutter.
+      f.box(black,0,20.81,-26.4,53,72.62,.42);
+      for(const k of sides)f.box(black,k*14.29,60.31,-26.4,24.42,6.38,.42);
+      f.box(black,0,62.67,-26.4,4.16,1.66,.42);
+    }
     for(const z of [-22,-12,0,12,22]){
       const p=group(parent,25.84*s,0,z,-s*PI/2),b=new Figure(p),g=new Figure(p);
       for(let j=0;j<5;j++){
@@ -475,21 +545,27 @@ function casing(parent,metal,spins){
   }
   for(let j=0;j<16;j++){
     const a=j*tau/16;
-    f.rod(iron,[0,63,0],[26*sin(a),62,26*cos(a)],.343);
-    for(let i=0;i<3;i++)oval(l,light,(8+5*i)*sin(a),62,(8+5*i)*cos(a),.28);
+    // Terminate the centre rib at the inner ring, clear of the loft roof.
+    const reach=j===8?13:26;
+    f.rod(iron,[0,63,0],[reach*sin(a),63-reach/26,reach*cos(a)],.343);
+    for(let r=8;r<reach;r+=5)oval(l,light,r*sin(a),62,r*cos(a),.28);
   }
   for(let i=0;i<9;i++)band(i%2?l:f,i%2?light:brass,0,62.42,0,3+i*2.5,.22);
   f.box(ink,0,63.71,0,54,.4,54);
   // A narrow bridge meets the open capsule. No floor spans the shaft.
-  f.box(iron,0,-.19,21.94,3.572,.348,7.996);
-  for(let j=0;j<20;j++)f.box(j%2?wood:ox,0,-.033,18.2+j*.35,3.46,.063,.338);
+  // End the bridge at the curved sill, never inside the rising car.
+  const edge=18+(6.05-1.86)/scale;
+  f.box(iron,0,-.19,(edge+17.94)/2,3.572,.348,edge-17.94);
+  for(let j=0;j<15;j++)f.box(j%2?wood:ox,0,-.033,18.2+j*.35,3.46,.063,.338);
   for(const s of sides){
     const x=s*1.754;
-    for(let j=0;j<=8;j++){
-      drum(f,teal,x,-.308,18.24+j*.727,.067,1.497);
-      if(j%2===0)oval(l,light,x,1.216,18.24+j*.727,.094);
+    // Leave the full width of the return chute open on the left.
+    const first=s<0?3:0;
+    for(let j=first;j<=8;j++){
+      drum(f,teal,x,-.308,18.24+j*.612,.067,1.497);
+      if(j%2===0)oval(l,light,x,1.216,18.24+j*.612,.094);
     }
-    for(const y of [.061,.431,1.137])f.rod(brass,[x,y,18.23],[x,y,24.14],.047);
+    for(const y of [.061,.431,1.137])f.rod(brass,[x,y,18.23+first*.612],[x,y,edge],.047);
     drum(f,brass,s*2.68,-14,25.56,.098,23.2);
   }
   const lift=group(parent,0,0,25.56),pl=new Figure(lift);
@@ -528,13 +604,13 @@ function pneumatic(parent,metal){
     const a=V(-v.z,0,v.x).normalize(),b=a.clone().cross(v).normalize();
     const at=(u,y,z=0)=>p.clone().addScaledVector(a,u).addScaledVector(b,y).addScaledVector(v,z).toArray();
     const rim=(k,r=2.09)=>at(r*sin(k*tau/16),1.49+r*cos(k*tau/16));
-    if(j>3&&j<n-4&&j%6===0){
+    if(j>3&&j<n-7&&j%6===0){
       for(let k=0;k<16;k++){
         f.rod(j%12?brass:teal,rim(k),rim(k+1),.114,.114,6);
         if(k<3||k>12)l.rod(light,rim(k,1.93),rim(k+1,1.93),.042,.043,5);
       }
     }
-    if(edge&&j<n-2){
+    if(edge&&j<=n-2){
       const [prev,old]=edge;
       for(const s of sides){
         f.rod(iron,prev(1.41*s,0),at(1.41*s,0),.12,.12,5);
@@ -545,7 +621,7 @@ function pneumatic(parent,metal){
         }
       }
       for(let k=0;k<16;k++){
-        if(j<6||k>=5&&k<=11)continue;
+        if(j<6||j>n-7||k>=5&&k<=11)continue;
         if(k>1&&k<15&&Math.floor(j/12)%3!==1)continue;
         const c=j%13===0?brass:k%2?teal:ink;
         f.tri(c,rim(k),rim(k+1),old(k));f.tri(c,old(k),old(k+1),rim(k+1));
@@ -579,6 +655,7 @@ function sweep(parent,metal,spins){
     for(let j=1;j<5;j++)part.box(teal,0,-j,0,.84,.214,.213);
     if(i===1){
       const moving=group(frame),h=new Figure(moving);
+      moving.name="Clock press";
       for(const j of [-1,0,1]){
         const x=2.17*j;
         drum(h,brass,x,3.33,0,.224,5.87);
@@ -586,76 +663,97 @@ function sweep(parent,metal,spins){
         for(const y of [3.22,3.58,4.49])drum(h,gilt,x,y,0,.811,.115);
         drum(h,ink,x,3.13,0,.622,.15);
       }
-      cast(h,null,metal);spins.push(t=>moving.position.y=.831*sin(t*3.11));
+      cast(h,null,metal);spins.push((t,k)=>moving.position.y=-.79*cos((k-progress)*run*.51+1.65));
     }else{
       for(const [r,z,c] of [[1.28,.32,teal],[1.212,.404,brass],[1.072,.473,bronze],[.829,.527,i?red:teal],[.331,.556,gilt]]){
-        part.rod(c,[0,-5.16,-z],[0,-5.16,z],r,r,40);
+        part.rod(c,[0,-5.57,-z],[0,-5.57,z],r,r,40);
       }
-      for(const s of sides)for(let i=0;i<16;i++)oval(lamps,light,.957*sin(i*PI/8),-5.16+.957*cos(i*PI/8),.49*s,.048);
-      spins.push(t=>joint.rotation.z=.698*sin(t*1.69+i));
+      for(const s of sides)for(let i=0;i<16;i++)oval(lamps,light,.957*sin(i*PI/8),-5.57+.957*cos(i*PI/8),.49*s,.048);
+      // The bob crosses the centre line while it is still ahead of the
+      // rider, then swings out of the camera's path. Idle at either end.
+      joint.name='Sweep '+i;
+      spins.push((t,k)=>{
+        const offset=(k-progress)*run+3.65;
+        const lock=1-T.MathUtils.smootherstep(Math.abs(offset),8,14);
+        const phase=T.MathUtils.lerp(sin(1.69*t+i),sin(offset*.345)*(i?-1:1),lock);
+        joint.rotation.z=.728*phase;
+      });
     }
     cast(f,l,metal);cast(part,lamps,metal);
   }
 }
 
-function loft(parent,metal,spins,clock){
-  const g=group(parent,0,57.65,-18.2,PI),f=new Figure(g),l=new Figure(g);
-  g.name='Rooster loft';g.scale.setScalar(1.15);
+function loft(parent,metal,spins,clock,wheel){
+  // Local +Z points outdoors. The back of the works is open to the gallery.
+  const g=group(parent,0,57.08,-22.38,PI),f=new Figure(g),l=new Figure(g);
+  g.name='Rooster loft';
   const march=rooster(g,true);
-  // On the dial's axis, just clear of XII. A pair of narrow walking rails
-  // instead of a solid platform keeps the bird visible through the floor.
+  f.box(wood,0,.19,2.1,3.97,.25,11.78);
+  f.box(teal,0,.02,2.1,4.32,.23,11.92);
+  f.box(gilt,0,-.11,2.1,4.44,.087,12);
+  f.box(teal,0,4.48,3.65,4.75,.38,1.02);
+  for(let i=0;i<9;i++)f.box(i%2?brass:bronze,0,.32,-3.38+i*1.28,3.88,.014,.035);
   for(const s of sides){
-    f.box(wood,s*.288,.254,3.66,.316,.147,5.82);
-    f.box(bronze,s*1.898,.151,3.69,.14,.247,5.88);
-    f.box(teal,s*2.16,2.32,6.51,.4,4.73,.63);
-    f.box(brass,s*1.95,2.32,6.22,.11,4.61,.14);
-    for(const z of s>0?[.67,3.68,6.35]:[6.35])drum(f,brass,s*2.01,.02,z,.105,4.38);
-    for(let i=0;i<9;i++)oval(l,white,s*2.17,.52+i*.44,6.16,.057);
-    for(const z of [1.25,3.68,6.31]){
-      f.rod(bronze,[s*1.92,.12,z],[s*2.81,-.65,z+.28],.101);
-      f.rod(teal,[s*2.81,-.65,z+.28],[s*2.81,-.65,6.71],.126);
+    f.box(teal,s*2.16,2.29,3.78,.32,4.29,.82);
+    f.box(brass,s*2.09,2.29,3.31,.32,4.33,.15);
+    for(let i=0;i<9;i++)oval(l,white,s*2.09,.53+i*.44,3.21,.064);
+    f.rod(bronze,[s*1.81,-.09,-3.56],[s*1.81,-1.04,2.91],.095);
+    for(const z of [-3.64,-1.48,.72,2.84,4.12,5.94,7.63]){
+      drum(f,brass,s*1.89,.31,z,.047,.47);
+      oval(l,light,s*1.89,.8,z,.069);
     }
-    drum(f,iron,s*2.08,4.43,1,.11,.84);
-    f.rod(bronze,[s*1.9,.12,1.25],[s*2.08,1.43,.68],.068);
-    f.box(wood,s*2.1,4.32,3.55,.38,.36,6.13);
-    f.box(gilt,s*2.31,4.32,3.55,.085,.14,6.13);
+    f.rod(gilt,[s*1.89,.72,-3.64],[s*1.89,.72,7.63],.038);
+    // A pair of winding drums lifts the shutter via exposed cranks.
+    const x=4.24*s;
+    const gear=wheel(x,58.96,-24.54,1.81,0,0),pinion=wheel(6.92*s,58.96,-24.54,.88,0,0);
+    f.rod(iron,[x,1.88,2.2],[x,1.88,3.94],.23);
+    for(const a of [-.34,.34])f.rod(brass,[x+a,-.88,2.81],[x+a,4.68,2.81],.065);
+    f.rod(bronze,[s*2,4.36,2.82],[x,4.36,2.82],.16);
+    const weight=group(g,x,0,2.81),v=new Figure(weight);
+    drum(v,red,0,0,0,.46,.86);
+    for(const y of [0,.72])drum(v,brass,0,y,0,.48,.13);
+    cast(v,null,metal);
+    spins.push(()=>{
+      const t=clock.seconds??-1,open=T.MathUtils.smootherstep(t,0,1.45)*(1-T.MathUtils.smootherstep(t,13.55,15));
+      gear.rotation.z=s*open*2.26;pinion.rotation.z=-s*open*4.65;
+      weight.position.y=3.35-3.74*open;
+    });
   }
-  f.box(teal,0,4.61,3.55,4.76,.362,6.35);
-  for(const z of [.67,3.68,6.35]){
-    f.box(gilt,0,4.32,z,4.61,.116,.26);
-    f.box(bronze,0,.119,z,3.92,.12,.173);
-  }
-  for(const y of [.08,4.49])f.box(teal,0,y,6.47,4.96,.51,.58);
+  for(let j=-5;j<=5;j++)oval(l,light,.403*j,4.48,3.09,.071);
   cast(f,l,metal);
-  const sky=new T.Mesh(new T.PlaneGeometry(4.25,4.35),localMaterial(new T.MeshBasicMaterial({color:0x98d2ef,fog:false,side:T.DoubleSide})));
-  const daylight=group(g);
-  daylight.name='Loft daylight';
-  daylight.visible=false;
-  sky.position.set(0,2.21,6.55);daylight.add(sky);
-  for(const s of sides){
-    const view=sky.clone();view.scale.x=.652;view.rotation.y=-PI/2;
-    view.position.set(s*2.114,2.21,5.17);daylight.add(view);
-  }
-  spins.push(t=>{
-    const aperture=march(clock?.seconds??(t%20));
-    daylight.visible=aperture>.002;
-    daylight.scale.y=aperture;
-    if(clock?.sky)sky.material.color.copy(clock.sky);
-  });
+  // A small slice of the park beyond the opening gives the bird a
+  // readable destination. Only the skylight outside changes with time.
+  const sky=panel(parent,0,60,-35,21,14,0,(c,w,h)=>{
+    c.fillStyle='#f9fcff';c.fillRect(0,0,w,h);
+    c.fillStyle='#91b1bd';
+    for(let i=0;i<19;i++)c.fillRect(i*w/19,h*(.41+.15*sin(73*i)),w/18,h);
+    c.strokeStyle='#526f80';c.lineWidth=4;c.translate(.55*w,.53*h);
+    c.beginPath();c.arc(0,0,w*.149,0,tau);c.stroke();
+    for(let i=0;i<16;i++){
+      c.rotate(PI/8);c.beginPath();c.moveTo(0,0);c.lineTo(0,w*.149);c.stroke();
+      c.fillStyle=i%2?'#973b39':'#ffc06c';c.fillRect(-11,w*.145,22,16);
+    }
+  },512);
+  sky.material.fog=false;
+  spins.push(t=>{march(clock.seconds??(t%20));if(clock.sky)sky.material.color.copy(clock.sky);});
 }
 export function* meridian(parent,clock){
   parent.scale.setScalar(scale);
   const metal=metallurgy(),spins=[],wheel=works(parent,metal,spins);
   const lift=casing(parent,metal,spins);yield;
-  clockface(parent,metal,spins,clock);loft(parent,metal,spins,clock);yield;
+  // The private dial stages a short performance without changing park time.
+  const dial={};
+  clockface(parent,metal,spins,dial);loft(parent,metal,spins,dial,wheel);yield;
   engine(parent,metal,wheel,spins);yield;
   for(const s of sides)for(const y of [4.51,29.68])wheel(s*6.07,y,0,1.46,PI/2,-1.11);
   weightTrain(parent,metal,spins);yield;
-  stairway(parent,metal,wheel);yield;
+  stairway(parent,metal,wheel,spins);yield;
   workshops(parent,metal,spins);yield;
   sweep(parent,metal,spins);yield;
   pneumatic(parent,metal);
-  return (time,d,heave,riding=false)=>{
+  return (time,d,heave,riding=false,show=null)=>{
+    dial.sky=clock?.sky;dial.hr=show?.hr??clock?.hr;
+    dial.seconds=show?.seconds??clock?.seconds;
     lift.visible=!riding;
     lift.position.y=heave;
     for(const spin of spins)spin(time,d/run);

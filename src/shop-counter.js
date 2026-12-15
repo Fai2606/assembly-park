@@ -1,9 +1,6 @@
-import * as T from '../vendor/three.module.min.js';
-import {Figure,group,finish,drum,oval,ribbon,panel,sin,cos,PI,tau,sides,navy,ink,foam,wine,cream,lemon,bronze} from './scenics.js?v=42.5';
-import {localMaterial} from './rooms.js?v=38';
+import {Figure,group,finish,drum,oval,ribbon,panel,tau,sides,navy,ink,cream,bronze} from './scenics.js?v=54';
 import {mobile} from './mobile.js?v=43.6';
 const walnut=0x623329,cocoa=0x472323,ochre=0xd89647,brass=0xe0ad64;
-const smooth=T.MathUtils.smootherstep;
 
 export function register(p,x,y,z){
   const f=new Figure(p);
@@ -30,39 +27,74 @@ export function register(p,x,y,z){
   finish(d);
   return u=>drawer.position.z=z+.423*u;
 }
-// The shops share a spring switch. The lamps stay on for
-// the service cycle, independently of whether the paw is still on it.
-export function feature(p,x,z,tint,duration=tint===wine?4:15){
-  const base=group(p,x,.022,z),f=new Figure(base),plunger=group(base),m=new Figure(plunger);
-  plunger.name='Service plunger';
-  drum(f,navy,0,-.014,0,.907,.042,.865,48);
-  ribbon(f,[brass,cream],0,.03,0,.721,.141,36);
-  drum(m,tint,0,-.053,0,.709,.164,.659,36);
-  ribbon(m,[brass],0,.114,0,.588,.041,36);
-  for(const s of sides)for(let j=0;j<2;j++)m.rod(cream,[s*.32,.122,.28-.29*j],[0,.122,.032-.29*j],.032);
-  finish(f);finish(m);
-  const crown=group(base),bulbs=new Figure(crown),echo=group(base),arc=new Figure(echo);
-  for(let i=0;i<24;i++)oval(bulbs,cream,.796*sin(i*PI/12),.071,.796*cos(i*PI/12),.055,.04,.055,7,4);
-  ribbon(arc,[cream,lemon],0,.062,0,.824,.103,48);
-  const lamps=bulbs.finish().children.at(-1),wave=arc.finish().children.at(-1);
-  lamps.material=localMaterial(new T.MeshBasicMaterial());
-  wave.material=localMaterial(new T.MeshBasicMaterial({color:0xffdf8c,side:T.DoubleSide,transparent:true,depthWrite:false}));
-  const burst=group(base),confetti=new Figure(burst);
-  for(let j=0;j<21;j++){
-    const a=j*2.4,r=.62+.08*(j%4);
-    confetti.rod([cream,lemon,foam][j%3],[r*sin(a),.41+.19*(j%5),r*cos(a)],
-      [(r+.145)*sin(a),.53+.19*(j%5),(r+.145)*cos(a)],.057,.009,5);
+// Each visit group is named for its trade. A single inlaid pictogram
+// identifies the service even before the cat is close enough for the hint.
+function emblem(c,id){
+  c.translate(128,128);
+  const ivory='#fff3d6',gold='#ffcf43',ink='#13434a';
+  c.strokeStyle=ivory;c.lineJoin='round';c.lineCap='round';c.lineWidth=12;
+  const dot=(x,y,r,t=ivory)=>{c.beginPath();c.arc(x,y,r,0,tau);c.fillStyle=t;c.fill();};
+  function line(...points){
+    c.beginPath();c.moveTo(...points[0]);for(const p of points.slice(1))c.lineTo(...p);c.stroke();
   }
-  finish(new Figure(burst),confetti);
-  return t=>{
-    const press=smooth(t,0,.123)*(1-smooth(t,.92,1.21)),k=smooth(t,.02,.96);
-    plunger.position.y=.038-.104*press;
-    lamps.material.color.setHex(t<duration?0x79ffcf:0xb37539);
-    echo.visible=burst.visible=t>=0&&k<1;
-    wave.material.opacity=1-k;echo.scale.setScalar(1.04+1.028*k);
-    burst.scale.set(1+.51*k,.021+1.06*sin(PI*k),1+.51*k);
-    burst.rotation.y=k*.8;
-  };
+  switch(id){
+    case 'rain':
+      line([0,-92],[0,-74]);c.beginPath();c.arc(0,12,85,Math.PI,tau);c.stroke();
+      line([-85,12],[-42,-1],[0,12],[42,-1],[85,12]);c.strokeStyle=gold;
+      line([0,13],[0,67]);c.beginPath();c.arc(-21,67,21,0,Math.PI);c.stroke();break;
+    case 'photo':
+      line([-85,61],[85,61],[85,-46],[39,-46],[23,-69],[-26,-69],[-39,-46],[-85,-46],[-85,61]);
+      dot(0,8,40);dot(0,8,28,ink);dot(9,-2,11,gold);dot(59,-23,8,gold);break;
+    case 'socks':
+      line([-29,-76],[43,-76],[43,52],[23,78],[-48,78],[-71,63],[-71,32],[-29,5],[-29,-76]);
+      c.strokeStyle=gold;line([-27,-47],[41,-47]);line([5,72],[11,50],[39,39]);break;
+    case 'tea':
+      line([-66,3],[47,3],[47,37],[28,63],[-44,63],[-66,37],[-66,3]);line([-73,80],[62,80]);
+      c.beginPath();c.arc(52,25,23,-1.7,1.6);c.stroke();c.strokeStyle=gold;
+      for(const a of [-38,-7,24])line([a,-23],[a-8,-49],[a+3,-76]);break;
+    case 'balloons':
+      c.beginPath();c.ellipse(0,-25,54,65,0,0,tau);c.stroke();
+      line([0,42],[-9,55],[9,55],[0,42]);c.strokeStyle=gold;
+      line([-28,-44],[-18,-59]);line([0,60],[8,72],[-6,87]);break;
+    case 'flowers':
+      for(let i=0;i<6;i++){dot(0,-68,30);c.rotate(tau/6);}
+      dot(0,0,29,gold);break;
+    case 'post':
+      line([-88,-58],[88,-58],[88,58],[-88,58],[-88,-58],[0,9],[88,-58]);
+      dot(0,8,17,gold);break;
+    case 'gelato':
+      line([-48,4],[0,93],[48,4],[-48,4]);dot(0,-31,53);
+      dot(29,-78,17,gold);break;
+    case 'books':
+      for(const s of sides)line([0,64],[s*40,46],[s*87,46],[s*87,-65],[s*40,-65],[0,-48],[0,64]);
+      c.fillStyle=gold;c.fillRect(37,-67,23,53);break;
+    case 'records':
+      dot(0,0,91);dot(0,0,76,ink);dot(0,0,37,gold);dot(0,0,12,ink);
+      c.beginPath();c.arc(0,0,57,3.4,4.47);c.stroke();break;
+    case 'wool':
+      c.beginPath();c.arc(0,10,71,0,tau);c.stroke();
+      for(const d of [-29,0,29])line([-52+d*.42,-28-d*.6],[30+d*.53,63-d*.61]);
+      c.strokeStyle=gold;line([17,-43],[69,-83]);dot(70,-84,13,gold);
+      line([45,-25],[87,-51]);dot(87,-51,13,gold);break;
+    case 'toys':
+      line([-86,30],[75,30],[75,-64],[5,-64],[5,-7],[-67,-7],[-67,30]);
+      line([-50,-8],[-50,-49],[-32,-49],[-32,-8]);line([-4,-65],[85,-65]);
+      for(const x of [-49,-2,49])dot(x,62,18,gold);break;
+    case 'bakery':
+      line([-89,66],[89,66]);line([-69,65],[-69,-23],[69,-23],[69,65]);
+      line([-69,6],[-34,25],[0,6],[34,25],[69,6]);line([0,-24],[0,-55]);dot(0,-81,15,gold);break;
+  }
+}
+export function feature(p,x,z,tint){
+  const base=group(p,x,.022,z),f=new Figure(base);
+  base.name='Service plate';
+  drum(f,navy,0,-.021,0,.909,.037,.906,48);
+  ribbon(f,[0xbe3038,0xffdc78],0,.018,0,.738,.17,36);
+  drum(f,tint,0,.016,0,.763,.085,.744,48);
+  finish(f);
+  const icon=panel(base,0,.105,0,1.26,1.26,0,c=>emblem(c,p.name),256);
+  icon.rotation.x=-Math.PI/2;icon.material.alphaTest=.42;
+  icon.name=p.name+' emblem';
 }
 export function lettering(p,text,sub,x,y,z,w,h,bg){
   return panel(p,x,y,z,w,h,0,(ctx,W,H)=>{

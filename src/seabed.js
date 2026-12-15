@@ -1,6 +1,6 @@
-import {Figure} from './menagerie.js?v=43.6';
-import {group,sin,cos,tau,sides} from './scenics.js?v=42.5';
-import {fan} from './thalassa.js?v=42.5';
+import {Figure} from './menagerie.js?v=54';
+import {group,sin,cos,tau,sides} from './scenics.js?v=54';
+import {fan} from './thalassa.js?v=54';
 
 // A handful of landmarks along the dives. Coordinates here and in the
 // corresponding contact volumes are relative to each local patch of sand.

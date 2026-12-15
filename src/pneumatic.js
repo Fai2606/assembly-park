@@ -1,7 +1,7 @@
 import * as T from '../vendor/three.module.min.js';
 import {hall} from './passage.js?v=45';
 import {edge,storey,mailX,mailZ,outlet,place} from './decks.js?v=45';
-import {Figure,group,finish,flush,drum,oval,sign,ribbon,cream,red,wine,petrol,bronze,ink,light,foam} from './works.js?v=45';
+import {Figure,group,finish,flush,drum,oval,sign,ribbon,cream,red,wine,petrol,bronze,ink,light,foam} from './works.js?v=54';
 
 const {PI,sin,cos,abs}=Math,{clamp,smoothstep}=T.MathUtils;
 const hub=-11.1,half=2.31,exit=hub+half,back=mailZ-half,r=1.54,lift=1.18;

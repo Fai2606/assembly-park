@@ -1,17 +1,17 @@
 import * as T from '../vendor/three.module.min.js';
-import {makeBird} from './aviary.js?v=42.5';
-import {circusPlayer} from './fairground.js?v=43.7';
-import {makeCast} from './menagerie.js?v=43.6';
-import {seaCast} from './reef.js?v=45';
-import {lagoonCast} from './lagoon.js?v=45';
-import {fritillary} from './arboretum.js?v=45';
-import {otter} from './otters.js?v=42.5';
-import {kitten,coats} from './kittens.js?v=42.5';
+import {makeBird} from './aviary.js?v=54';
+import {circusPlayer} from './fairground.js?v=54';
+import {makeCast} from './menagerie.js?v=54';
+import {seaCast} from './reef.js?v=54';
+import {lagoonCast} from './lagoon.js?v=54';
+import {fritillary} from './arboretum.js?v=54';
+import {otter} from './otters.js?v=54';
+import {kitten,coats} from './kittens.js?v=54';
 import {lake} from './track.js?v=13';
 import {stageFloor} from './encore.js?v=45';
 import {roof} from './decks.js?v=45';
 import {Figure,group,finish,drum,oval,coin,ribbon,panel,floorShade,
-  sin,cos,PI,tau,navy,ink,petrol,sea,foam,red,wine,cream,lemon,bronze,light} from './works.js?v=45';
+  sin,cos,PI,tau,navy,ink,petrol,sea,foam,red,wine,cream,lemon,bronze,light} from './works.js?v=54';
 
 const point=(a,r,y)=>[r*sin(a),y,r*cos(a)];
 function strip(f,c,a,b,d,e){
@@ -112,14 +112,17 @@ function castCircle(g){
     cast(g,name,pos,size,PI+a,'watch');
     shade.push([pos[0],pos[2],.82*size,1.16*size,.58,a]);
   }
+  const acts=[1.38,2.68,5.14,.19];
   const cats=coats.map((_,i)=>{
-    const a=(i+.62)*tau/coats.length,pos=point(a,5.68,0);
+    // Place each cat between two acts, keeping their silhouettes clear.
+    const prev=acts.at(i-1),next=acts[i];
+    const a=(prev+next+(next<prev?tau:0))*.5,pos=point(a,5.68,0);
     const cat=kitten(g,i);cat.root.position.set(...pos);cat.root.rotation.y=PI+a;cat.root.scale.setScalar(.76);
     shade.push([pos[0],pos[2],.51,.91,.44,a]);return cat;
   });
   // Leave the centre of the stage open. Four of the tent acts occupy
   // the gaps between the cats, with the aviary on elevated perches.
-  for(const [i,a] of [1.38,2.68,5.14,.19].entries()){
+  for(const [i,a] of acts.entries()){
     const stage=group(g,...point(a,6.37,0),a+PI);
     stage.scale.setScalar([.76,.84,.58,.73][i]);
     moves.push(circusPlayer(stage,i));

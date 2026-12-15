@@ -1,6 +1,6 @@
 import {softenCoat} from './coat.js?v=42.5';
 import * as T from '../vendor/three.module.min.js';
-import {Figure} from './menagerie.js?v=43.6';
+import {Figure} from './menagerie.js?v=54';
 
 const dark=0x241c1b,red=0xb82f30;
 // Both the driver and the walker have the same skull and long muzzle.

@@ -3,7 +3,7 @@ import { pointAt,trackLength,lake } from './track.js?v=13';
 
 const {PI,sin,cos,hypot,min,max}=Math;
 const clamp=(v,lo,hi)=>max(lo,min(v,hi));
-const paper='#fff7df',ink='#18464e',pinInk='#053331';
+const paper='#fff7df',ink='#18464e',pinInk='#000';
 const circle=(c,x,y,r,color)=>{
   c.beginPath();c.arc(x,y,r,0,PI*2);c.fillStyle=color;c.fill();
 };
@@ -85,9 +85,7 @@ function chart(addresses,trees){
 // Keep the true position and draw a leader when a marker has shifted.
 export function layout(list,k,r,place){
   const markers=list.map(a=>({a,x:k*a.x,y:k*a.z,dx:0,dy:0}));
-  // Reserve the dot and the camera pointer separately, whatever the zoom.
   const pins=place?[{x:place.x*k,y:place.z*k}]:[];
-  if(place?.dx!=null)pins.push({x:pins[0].x+place.dx*13,y:pins[0].y+place.dz*13});
   const gap=2*r+1.35;
   // Spread each little terrace along its own street before resolving
   // collisions with other blocks. Keep the numbers in street order.
@@ -111,7 +109,7 @@ export function layout(list,k,r,place){
     }
     for(const pin of pins)for(const p of markers){
       const x=p.x+p.dx-pin.x,y=p.y+p.dy-pin.y;
-      const d=hypot(x,y),push=r+8-d;
+      const d=hypot(x,y),push=r+12-d;
       if(push<=0)continue;
       overlap=max(overlap,push);
       p.dx+=d?x*push/d:0;p.dy+=d?y*push/d:-push;
@@ -121,10 +119,17 @@ export function layout(list,k,r,place){
   return markers;
 }
 
+// Older bookmarks still lead to the shared doors.
+export function findAddress(list,number){
+  const id=Number(number);
+  if(!Number.isInteger(id))return;
+  const current=id>=9&&id<=11?8:id===31||id===32?30:id;
+  return list.find(a=>a.id===current);
+}
 export function parkMap(list,trees,locate,resume,visit){
   const el=id=>document.getElementById(id);
   const dialog=el('park-map'),canvas=el('plan'),key=el('map-open'),caption=el('map-caption');
-  const search=el('map-search'),field=el('house-number');
+  const toggle=el('map-legend'),directory=el('map-list');
   const touches=new Map();
   let w,h,pixel,k,fit,x,y,anchorX,anchorY,r,sites,draw,place,selected,queued,press;
   function paint(){
@@ -152,18 +157,16 @@ export function parkMap(list,trees,locate,resume,visit){
     }
     if(place){
       const u=place.x*k,v=place.z*k;
+      c.save();c.translate(u,v);c.rotate(place.dx==null?-PI/2:Math.atan2(place.dz,place.dx));
       if(place.dx!=null){
-        c.save();c.translate(u,v);c.rotate(Math.atan2(place.dz,place.dx));
         const fan=c.createRadialGradient(0,0,5,0,0,41);
         fan.addColorStop(0,'#007b63c9');fan.addColorStop(1,'#007b6300');
         c.beginPath();c.moveTo(0,0);c.arc(0,0,41,-.57,.57);c.fillStyle=fan;c.fill();
-        c.beginPath();c.moveTo(19,0);c.lineTo(5,-6);c.lineTo(5,6);c.closePath();
-        c.lineJoin='round';c.strokeStyle=paper;c.lineWidth=3;c.stroke();c.fillStyle=pinInk;c.fill();c.restore();
       }
-      circle(c,u,v,7,paper);circle(c,u,v,5.6,pinInk);circle(c,u,v,1.9,paper);
+      c.beginPath();c.moveTo(11,0);c.lineTo(-7,-8);c.lineTo(-7,8);c.closePath();
+      c.lineJoin='round';c.strokeStyle=paper;c.lineWidth=3;c.stroke();c.fillStyle=pinInk;c.fill();c.restore();
     }
     c.restore();
-    el('map-minus').disabled=k<=fit+.001;el('map-plus').disabled=k>=fit*7.99;
   }
   function redraw(){
     if(!queued)queued=requestAnimationFrame(paint);
@@ -177,40 +180,89 @@ export function parkMap(list,trees,locate,resume,visit){
     pan(0,0);
   }
   function pan(dx,dy){
+    highlight(null);
     const a=anchorX-coast.x*k,b=anchorY-coast.z*k;
     const limit=(k-fit)*216;
     x=clamp(x+dx,a-limit,a+limit);y=clamp(y+dy,b-limit,b+limit);redraw();
   }
-  function label(title=''){
-    caption.hidden=!title;caption.textContent=title;
+  function identify(node,a){
+    const badge=document.createElement('span');
+    badge.className=a.open?'map-number':'map-number closed';
+    badge.style.backgroundColor=a.sign;
+    badge.textContent=a.number;
+    node.replaceChildren(badge,' '+a.name);
+  }
+  function highlight(a,onMap=false){
+    if(a===selected&&caption.hidden===!(a&&onMap))return;
+    selected=a;
+    caption.hidden=!(a&&onMap);
+    if(!caption.hidden)identify(caption,a);
+    if(dialog.open)redraw();
+  }
+  function buildList(){
+    const rows=document.createDocumentFragment();
+    for(const a of list){
+      const row=document.createElement('li'),button=document.createElement('button');
+      button.type='button';
+      identify(button,a);
+      const status=!a.open?'Closed':a.legacy?'Old shop':'Enter';
+      button.setAttribute('aria-label',a.number+' '+a.name+', '+status);
+      button.onclick=()=>travel(a);
+      button.onfocus=()=>highlight(a);
+      button.onpointerenter=e=>{if(e.pointerType==='mouse')highlight(a);};
+      button.onblur=button.onpointerleave=()=>{if(selected===a)highlight(null);};
+      row.append(button);rows.append(row);
+    }
+    directory.append(rows);
   }
   function reset(){
-    selected=null;label();field.value='';scale(fit);
+    scale(fit);
   }
   function size(){
     if(!dialog.open)return;
     w=canvas.clientWidth;h=canvas.clientHeight;
     if(!w||!h)return;
     pixel=min(devicePixelRatio||1,2,Math.sqrt(2450000/(w*h)));
-    canvas.width=Math.round(w*pixel);canvas.height=Math.round(h*pixel);
+    const width=Math.round(w*pixel),height=Math.round(h*pixel);
+    if(canvas.width!==width||canvas.height!==height){canvas.width=width;canvas.height=height;}
+    // Keep the whole island accessible next to the list, or below it on a phone.
+    const prev=fit?k/fit:1;
     const narrow=w/h<1.2,space=narrow?min(h*.28,186):10;
-    const prev=fit? k/fit:1;
     fit=min((w-12)/443,(h-space)/441);
     anchorX=w*.5;anchorY=h*.5+(narrow?min(19,h*.03):0);
+    if(!directory.hidden){
+      const box=directory.getBoundingClientRect(),map=canvas.getBoundingClientRect();
+      if(box.width>w*.75){
+        const top=box.bottom-map.top+6,available=max(80,h-top-48);
+        fit=min(fit,available/441);
+        anchorY=max(anchorY,top+fit*220.5);
+      }else{
+        const left=box.right-map.left+6;
+        fit=min(fit,max(80,w-left-6)/443);
+        anchorX=max(anchorX,left+fit*221.5);
+      }
+    }
     k=prev*fit;
-    x=anchorX-k*(selected?.x??coast.x);y=anchorY-k*(selected?.z??coast.z);
+    x=anchorX-k*coast.x;y=anchorY-k*coast.z;
     scale(k);
+  }
+  function legend(open){
+    if(open&&!directory.childElementCount)buildList();
+    toggle.setAttribute('aria-expanded',String(open));
+    directory.hidden=!open;
+    if(dialog.open)size();
   }
   const observer=new ResizeObserver(size);
   function show(){
     if(key.hidden||key.disabled||dialog.open||getComputedStyle(key).visibility==='hidden')return;
     place=locate();el('map-you').hidden=!place;
     draw??=chart(list,trees);
-    selected=null;label();field.value='';fit=0;
+    fit=0;
     dialog.showModal();size();observer.observe(canvas);
   }
   dialog.addEventListener('close',()=>{
-    observer.disconnect();touches.clear();press=null;canvas.width=canvas.height=1;resume();
+    observer.disconnect();touches.clear();press=null;canvas.width=canvas.height=1;
+    highlight(null);legend(false);resume();
   });
   function travel(a){
     if(!a||!dialog.open)return;
@@ -218,24 +270,11 @@ export function parkMap(list,trees,locate,resume,visit){
     dialog.close();
     visit(a);
   }
-  caption.onclick=()=>travel(selected);
-  function find(a){
-    selected=a;
-    if(!a){label('Choose 01–'+list.length);return;}
-    field.blur();field.value=a.number;
-    label('Go to  '+a.number+'  ·  '+a.name+'   →');
-    if(k<fit*2.65)scale(fit*2.65);
-    pan(anchorX-k*a.x-x,anchorY-k*a.z-y);
-  }
-  search.onsubmit=e=>{
-    e.preventDefault();
-    const a=list.find(a=>a.id===Number(field.value));
-    if(a&&a===selected)travel(a);else find(a);
-  };
-  field.onfocus=()=>field.select();
   key.onclick=show;el('map-close').onclick=()=>dialog.close();
-  el('map-plus').onclick=()=>scale(k*1.48);el('map-minus').onclick=()=>scale(k/1.48);
-  el('map-fit').onclick=reset;
+  toggle.onclick=()=>legend(directory.hidden);
+  dialog.addEventListener('cancel',e=>{
+    if(!directory.hidden){e.preventDefault();legend(false);toggle.focus();}
+  });
   dialog.addEventListener('click',e=>{if(e.target===dialog)dialog.close();});
   canvas.addEventListener('wheel',e=>{
     e.preventDefault();scale(k*Math.exp(clamp(-e.deltaY*.002,-.36,.36)),e.offsetX,e.offsetY);
@@ -256,11 +295,16 @@ export function parkMap(list,trees,locate,resume,visit){
   }
   canvas.onpointerdown=e=>{
     if(e.button!==0)return;
+    highlight(null);
     canvas.setPointerCapture(e.pointerId);touches.set(e.pointerId,point(e));
     press=touches.size===1?point(e):null;
   };
   canvas.onpointermove=e=>{
-    if(!touches.has(e.pointerId)){canvas.style.cursor=hit(point(e))?'pointer':'grab';return;}
+    if(!touches.has(e.pointerId)){
+      if(e.pointerType==='touch'||touches.size)return;
+      const a=hit(point(e));
+      canvas.style.cursor=a?'pointer':'grab';highlight(a,true);return;
+    }
     const p=centre();touches.set(e.pointerId,point(e));const q=centre();
     if(press&&hypot(q.x-press.x,q.y-press.y)>5)press=null;
     if(p.d&&q.d)scale(k*q.d/p.d,p.x,p.y);
@@ -271,17 +315,23 @@ export function parkMap(list,trees,locate,resume,visit){
     const nearest=hit(press);
     press=null;
     if(nearest&&hit(point(e))===nearest)travel(nearest);
-    else{selected=null;label();field.value='';}
+    else if(!nearest&&!directory.hidden)legend(false);
   };
+  canvas.onpointerleave=()=>highlight(null);
   canvas.onlostpointercapture=canvas.onpointercancel=e=>{if(touches.delete(e.pointerId))press=null;};
   window.addEventListener('keydown',e=>{
     if(e.ctrlKey||e.metaKey||e.altKey)return;
-    if(e.code==='KeyM'&&e.target!==field&&!key.disabled){
+    if(e.code==='KeyM'&&!key.disabled){
       e.preventDefault();e.stopImmediatePropagation();
       if(!e.repeat)dialog.open?dialog.close():show();
     }else if(dialog.open){
       e.stopImmediatePropagation();
-      if(e.target===field)return;
+      if(directory.contains(e.target)&&['ArrowUp','ArrowDown','Home','End'].includes(e.code)){
+        const row=e.target.closest('li');
+        const target=e.code==='Home'?directory.firstElementChild:e.code==='End'?directory.lastElementChild:
+          e.code==='ArrowDown'?row?.nextElementSibling:row?.previousElementSibling;
+        target?.firstElementChild.focus();e.preventDefault();return;
+      }
       const jog={ArrowLeft:[48,0],ArrowUp:[0,48],ArrowRight:[-48,0],ArrowDown:[0,-48]};
       if(jog[e.code])pan(...jog[e.code]);
       else if(e.key==='+'||e.key==='=')scale(k*1.35);

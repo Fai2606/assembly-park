@@ -1,29 +1,31 @@
-import { address,buildings,hangSigns,streetWindows } from './directory.js?v=42.5';
-import {doorways} from './doorways.js?v=43.6';
-import { carousel } from './carousel.js?v=43.6';
+import { address,buildings,hangSigns,streetWindows } from './directory.js?v=54';
+import {doorways} from './doorways.js?v=51';
+import { carousel } from './carousel.js?v=54';
 import { mobile, packSurface } from './mobile.js?v=43.6';
-import { clockGallery,roosterClock } from './clockwork.js?v=43.6';
-import { towerLift } from './towers.js?v=43.6';
-import { orchidHouse } from './greenhouse.js?v=45';
-import { buildFairground } from './fairground.js?v=43.7';
-import { buildEntrances } from './access.js?v=42.5';
-import { garland } from './nightlights.js?v=43.6';
-import { wildlife } from './wildlife.js?v=43.6';
+import { clockGallery,roosterClock } from './clockwork.js?v=54';
+import { colourWorks } from './paintworks.js?v=54';
+import { palaceCinema } from './cinema.js?v=54';
+import { towerLift } from './towers.js?v=54';
+import { orchidHouse } from './greenhouse.js?v=54';
+import { buildFairground } from './fairground.js?v=54';
+import { buildEntrances } from './access.js?v=54';
+import { garland } from './nightlights.js?v=54';
+import { wildlife } from './wildlife.js?v=54';
 import * as T from '../vendor/three.module.min.js';
 import { mergeGeometries } from '../vendor/BufferGeometryUtils.js';
-import { waterfront } from './esplanade.js?v=42.5';
+import { waterfront } from './esplanade.js?v=54';
 import { da,roadPoint } from './land.js?v=43.6';
 import { lawn,makeGround,groundAt,margin,shorePoint } from './land.js?v=43.6';
-import { mapPark } from './explore.js?v=48';
-import { buildTraffic } from './traffic.js?v=44';
-import { town,facade,streetLevel } from './village.js?v=48';
-import { avenues,nearRoad } from './avenues.js?v=42.5';
-import { desert } from './places.js?v=43.6';
-import { plantGarden, orchard, orchardSpheres, winterGarden, dandelions } from './botany.js?v=42.5';
-import { Figure, makeCast } from './menagerie.js?v=43.6';
+import { mapPark } from './explore.js?v=54';
+import { buildTraffic } from './traffic.js?v=54';
+import { town,facade,streetLevel } from './village.js?v=54';
+import { avenues,nearRoad } from './avenues.js?v=54';
+import { desert } from './places.js?v=54';
+import { plantGarden, orchard, orchardSpheres, winterGarden, dandelions } from './botany.js?v=54';
+import { Figure, makeCast } from './menagerie.js?v=54';
 import { clearanceAt, treeSpiral } from './track.js?v=13';
-import { streetWalker } from './walker.js?v=42.5';
-import { hollow } from './kite.js?v=42.5';
+import { streetWalker } from './walker.js?v=54';
+import { hollow } from './kite.js?v=54';
 
 const { sin, cos, PI } = Math;
 const TAU = PI * 2;
@@ -1472,7 +1474,8 @@ export function buildParade(scene, supports, shells, night) {
   dynamic.add(globe.mesh);
   animations.push(globe.update);
   const towers=[towerLift(skyDeck,dynamic,animations,'skydeck'),towerLift(gallery,dynamic,animations,'hatworks'),
-    towerLift(danceHall,dynamic,animations,'disco')];
+    towerLift(danceHall,dynamic,animations,'disco'),palaceCinema(park,dynamic,animations)];
+  const paintworks=colourWorks(park,dynamic);
   dynamic.add(mill.rotor);
   dynamic.add(mill.runners);
   animations.push(mill.run);
@@ -1516,7 +1519,7 @@ export function buildParade(scene, supports, shells, night) {
     // Give the long tail a strip of lawn away from the tunnel and the avenue.
     if(name==='saurian')p=[122,lawn,161.8];
     else if(k===304||k===467||nearRoad(p[0],p[2],size*1.62)){
-      const clearings={170:[-16,151.4],175:[-26,151.8],467:[181,-80],193:[-78,101],
+      const clearings={170:[-16,151.4],175:[-26,151.8],467:[175,-83],193:[-78,101],
         187:[-44,116],304:[-58,-67],353:[-5,-150],359:[10,-151],365:[23,-153]};
       const q=clearings[k];
       if(q)p=[q[0],groundAt(q[0],q[1]),q[1]];
@@ -1535,7 +1538,7 @@ export function buildParade(scene, supports, shells, night) {
   // Leave the entire jumping circuits open, even between animation frames.
   // Keep the southern herd west of the giant's entire 32-second patrol.
   const kangarooRuns=[[94,70,161],[321,-43,-50],[22,223,-19]];
-  const clearings=[ponies.approach,forecourt,greenhouse.approach,...towers.map(t=>t.approach)];
+  const clearings=[ponies.approach,forecourt,greenhouse.approach,paintworks.approach,...towers.map(t=>t.approach)];
   for(const [,x,z] of kangarooRuns){
     // Reserve the full circuit for both herd placement and future walks.
     // The outer lane reaches 8.28 units before allowing for heads and tails.
@@ -1644,6 +1647,7 @@ export function buildParade(scene, supports, shells, night) {
   terrain.mapTrees=park.children.filter(g=>['Orchard','Coast pine','Canopy tree'].includes(g.name))
     .map(g=>[g.position.x,g.position.z]);
   terrain.towers=towers;
+  terrain.paintworks=paintworks;
   terrain.greenhouse=greenhouse;
   terrain.saucer=tractor;
   terrain.launchers=launchers;
@@ -1679,6 +1683,7 @@ export function buildParade(scene, supports, shells, night) {
     const pedestrianGuest=cat||walkingBird;
     greenhouse.update(visitor,pedestrianGuest,mode,dt);
     for(const {mesh,origin} of interiors)mesh.visible=mode!=='toy'&&origin.distanceToSquared(visitor)<65*65;
+    paintworks.update(time,dt,visitor,mode==='drive'?car:pedestrianGuest,mode);
     updateWindows(visitor,mode,step);
     const walker=mode==='cat'?cat:mode==='drive'?car:null;
     scatter(walker,mode==='drive',dt>0);

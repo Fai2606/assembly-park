@@ -1,8 +1,8 @@
 import * as T from '../vendor/three.module.min.js';
-import { Figure } from './menagerie.js?v=43.6';
-import { slideSteps,slideX } from './access.js?v=42.5';
+import { Figure } from './menagerie.js?v=54';
+import { slideSteps,slideX } from './access.js?v=54';
 import { lawn } from './land.js?v=43.6';
-import { garland } from './nightlights.js?v=43.6';
+import { garland } from './nightlights.js?v=54';
 
 const {sin,cos,abs,PI}=Math;
 const {clamp,lerp,smoothstep}=T.MathUtils;
@@ -226,8 +226,11 @@ export function playroom(g,f,animations){
 
 const ballGeometry=new T.SphereGeometry(1,12,8),ballFinish=new T.MeshLambertMaterial();
 export const poolColors=[blue,rose,white,aqua,gold,0x87d8f3,red];
-export function poolBalls(count){
-  const batch=new T.InstancedMesh(ballGeometry,ballFinish,count);
+export function poolBalls(count,radius=1){
+  // Moving lines leave with their room. Give those batches local geometry
+  // so unloading one cannot dispose the permanent pool's shared unit sphere.
+  const geometry=radius===1?ballGeometry:new T.SphereGeometry(radius,12,8);
+  const batch=new T.InstancedMesh(geometry,ballFinish,count);
   batch.userData.airborne=true;
   batch.instanceMatrix.setUsage(T.DynamicDrawUsage);
   return batch;
@@ -256,7 +259,7 @@ export function ballPool(g,width,depth,y,z0=0){
   batch.name='Ball pool';batch.userData.airborne=batch.userData.interior=true;
   const dummy=new T.Object3D(),tint=new T.Color();
   balls.forEach((b,i)=>{
-    batch.setColorAt(i,tint.setHex(poolColors[Math.floor(371.4+338.3*sin(i*12.12))%7]));
+    batch.setColorAt(i,tint.setHex(poolColors[Math.floor(371.4+338.3*sin(i*12.12))%poolColors.length]));
   });
   g.add(batch);
   batch.frustumCulled=false;

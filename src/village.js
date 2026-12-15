@@ -1,13 +1,13 @@
 import {audio,unlock} from './park-sound.js?v=48';
-import { address } from './directory.js?v=42.5';
-import {frontage} from './high-street.js?v=48';
+import { address } from './directory.js?v=54';
+import {frontage} from './high-street.js?v=54';
 import * as T from '../vendor/three.module.min.js';
 import { mobile } from './mobile.js?v=43.6';
-import { mouseMill } from './clockwork.js?v=43.6';
-import { Figure } from './menagerie.js?v=43.6';
-import { garland } from './nightlights.js?v=43.6';
+import { mouseMill } from './clockwork.js?v=54';
+import { Figure } from './menagerie.js?v=54';
+import { garland } from './nightlights.js?v=54';
 import { lawn } from './land.js?v=43.6';
-import { poolBalls,poolColors } from './playroom.js?v=43.6';
+import { poolBalls,poolColors } from './playroom.js?v=54';
 
 const cream=0xfff6db, ink=0x294457, brass=0xf3ad40, leaf=0x308261;
 // Pastel ceramic panels, with a different awning at each shop.
@@ -539,7 +539,8 @@ function tower(park,x,z,k,n){
     return {skyDeck:g};
   }
   const id=[58,null,59,60,61,62,63,64,65,66][k];
-  address(g,id,k===9?'Generator tower':'Assembly tower',false,w-.42,d-.5);
+  if(k===2||k===3)g.scale.z=.74; // Rear service lane behind Palace Cinema
+  address(g,id,k===9?'Generator tower':'Assembly tower',false,w-.42,(d-.5)*g.scale.z);
   streetLevel(g,w-.42,d-.5,3.36,k,base,edge);
   m.box(edge,0,3.57,0,w+.46,.42,d+.52);
   if([2,3,5,6,7,9].includes(k)){
@@ -672,9 +673,9 @@ export function town(park){
   // Street frontage uses one scale throughout. Height comes from floors.
   // The first house number on each row stays fixed as blocks are rebuilt.
   const rows=[
-    [71.08,98,0,1,3],[55,118,Math.PI,3,4],[102,98,0,1,7],[101,118,Math.PI,4,8],
+    [71.08,98,0,1,3],[55,118,Math.PI,3,4],[102,98,0,1,7],
     [155,98,0,3,12],[21,122,0,2,15],[-61,6,-Math.PI/2,4,17],[-61,56,-Math.PI/2,3,21],
-    [194,-67,Math.PI/2,2,24],[194,22,Math.PI/2,4,26],[114,-105,Math.PI,3,30],
+    [194,-67,Math.PI/2,2,24],[194,22,Math.PI/2,4,26],
     [168,-105,Math.PI,1,33],[49,-127,Math.PI,2,34]
   ];
   const doubleFront={front:3.5,centre:-4.51,side:-1.55,reach:2.23,high:2.58};
@@ -683,6 +684,11 @@ export function town(park){
   // Leave the passage between the two original shops at its actual width.
   // Extended corner stores use the free end of their row, preserving the next door.
   const newFronts=new Map([
+    [24,['tea','One Lump',194,-70.97,15.8]],
+    [17,['rain','Rain Check',-61,2.03,15.8]],
+    [21,['socks','Odd Socks',-61,52.03,15.8]],
+    [20,['photo','Still Life',-61,34.09,15.8]],
+    [29,['balloons','Light Air',194,50.09,15.8]],
     [3,['post','Air Mail',71.08,98,7.86]],
     [7,['gelato','Bella Gelato',105.8,98,15.8]],
     [15,['records','Side B',17.03,122,15.8]],
@@ -710,7 +716,7 @@ export function town(park){
     packPanels(shops,true);
     packPanels(shops,false);
   }
-  const towers=[[57,131,4],[72,131,6],[109,131,7],[124,131,10],[160,119,6],
+  const towers=[[57,131,4],[72,131,6],[109,134.62,7],[124,134.62,10],[160,119,6],
     [99,-126,7],[114,-126,11],[129,-126,6],[-56,84,4],[184,68,5]];
   let bell,mill,skyDeck,globe;
   towers.forEach(([x,z,n],k)=>{

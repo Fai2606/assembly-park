@@ -1,5 +1,5 @@
 import * as T from '../vendor/three.module.min.js';
-import { Figure,makeCast } from './menagerie.js?v=43.6';
+import { Figure,makeCast } from './menagerie.js?v=54';
 
 const {sin,cos,PI}=Math,cream=0xfff3d9,navy=0x193651,red=0xde393d;
 

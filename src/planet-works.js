@@ -1,8 +1,8 @@
 import * as T from '../vendor/three.module.min.js';
-import {Figure,group,oval,hose,arch,drum,PI,tau,sin,cos,sides,ribbon,floorShade,sign} from './scenics.js?v=42.5';
-import {crewMember} from './crew.js?v=42.5';
+import {Figure,group,oval,hose,arch,drum,PI,tau,sin,cos,sides,ribbon,floorShade,sign} from './scenics.js?v=54';
+import {crewMember} from './crew.js?v=54';
 import {localMaterial} from './rooms.js?v=38';
-import {ink,midnight,teal,green,foam,gold,bronze,red,wine,cream,bulb,ring,flywheel,gallery,cast,sconce,tile,ticket,rails} from './foundry.js?v=43.6';
+import {ink,midnight,teal,green,foam,gold,bronze,red,wine,cream,bulb,ring,flywheel,gallery,cast,sconce,tile,ticket,rails} from './foundry.js?v=54';
 
 const colors=[0x559b98,0xe79889,0xb36551,0x96b9bc,0xe2b370,0xb64b4b];
 export const deck=11.32;

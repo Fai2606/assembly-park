@@ -1,4 +1,4 @@
-import {Figure,group,finish,flush,oval,bronze,wine,cream,foam,light,petrol,sin,cos,PI,tau} from './works.js?v=45';
+import {Figure,group,finish,flush,oval,bronze,wine,cream,foam,light,petrol,sin,cos,PI,tau} from './works.js?v=54';
 
 // A fixed bridge through two nested optical drums. The striped, pearled
 // liner rolls around the walker while the deck and both handrails stay put.

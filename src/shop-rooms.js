@@ -1,9 +1,10 @@
-import {register,feature,lettering} from './shop-counter.js?v=47';
-import {records,wool,flowers} from './shop-windows.js?v=48';
-import {post,gelato,books} from './shop-trades.js?v=48';
+import {register,feature,lettering} from './shop-counter.js?v=54';
+import {records,wool,flowers} from './shop-windows.js?v=54';
+import {rain,photo,socks,tea,balloons} from './curiosities.js?v=54';
+import {post,gelato,books} from './shop-trades.js?v=54';
 import * as T from '../vendor/three.module.min.js';
 import {Figure,group,finish,drum,oval,hose,arch,coin,ribbon,checks,parasol,performer,panel,sign,
-        cos,sin,PI,tau,sides,navy,ink,petrol,sea,foam,red,wine,salmon,cream,lemon,bronze,light} from './scenics.js?v=42.5';
+        cos,sin,PI,tau,sides,navy,ink,petrol,sea,foam,red,wine,salmon,cream,lemon,bronze,light} from './scenics.js?v=54';
 import {localMaterial} from './rooms.js?v=38';
 import {mobile} from './mobile.js?v=43.6';
 const walnut=0x623329,cherry=0x954b37,cocoa=0x472323,ochre=0xd89647,brass=0xe0ad64,rose=0xd18077;
@@ -270,7 +271,7 @@ function* bakery(parent){
     }
     oval(f,bronze,x,4.41,.52,.186,.49,.186);oval(l,light,x,3.96,.52,.094);
   }
-  finish(f,l);const bell=feature(parent,0,-1.111,wine);yield;
+  finish(f,l);feature(parent,0,-1.111,wine);yield;
   let clock=0,last=-20,armed=true;
   const ring=()=>{if(clock-last>4.7)last=clock;return true;};
   const near=p=>hypot(p.x,p.z+1.11)<2.55;
@@ -286,7 +287,6 @@ function* bakery(parent){
       const d=hypot(p.x,p.z+1.11);
       if(armed&&d<.836){ring();armed=false;}else if(d>1.51)armed=true;
       const u=t-last,call=smooth(u,0,.44)*(1-smooth(u,.45,1.33));
-      bell(u);
       neck.rotation.x=.29+.52*call+.04*sin(t*2);head.rotation.x=.1+.265*call;
       head.rotation.y=.07+.39*Math.tanh(p.x*.42);
       till(smooth(u,.18,.58)*(1-smooth(u,1.11,1.31)));
@@ -497,7 +497,7 @@ function* toys(parent){
     for(const s of sides)f.rod(i?0xa1ffd5:0xff6d57,[s*1.334,1.763-.353*i,2.46],[s*1.334,1.763-.353*i,2.49],.139,.139,18);
     finish(new Figure(p),f);return p;
   });
-  const bell=feature(parent,0,2.24,sea);
+  feature(parent,0,2.24,sea);
   sign(parent,'DISPATCH',0,.023,3.48,1.911,.426,0,'#102e39').rotation.x=-PI/2;
   let clock=0,last=-40,distance=5.7,armed=true;
   const dispatch=()=>{if(clock-last>2.1)last=clock;return true;};
@@ -513,7 +513,6 @@ function* toys(parent){
       const d=hypot(p.x,p.z-2.24);
       if(armed&&d<.875){dispatch();armed=false;}else if(d>1.42)armed=true;
       const u=t-last,start=smooth(u,0,1.207),run=start*(1-smooth(u,14,16.4));
-      bell(u);
       dots[0].visible=run<=.1;dots[1].visible=!dots[0].visible;
       distance+=dt*run*4.91;
       train(distance);round(t*.174+distance*.098);
@@ -523,4 +522,4 @@ function* toys(parent){
     }
   };
 }
-export const shops={bakery,toys,post,gelato,books,records,wool,flowers};
+export const shops={bakery,toys,post,gelato,books,records,wool,flowers,rain,photo,socks,tea,balloons};

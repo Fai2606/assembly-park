@@ -1,7 +1,7 @@
 import * as T from '../vendor/three.module.min.js';
 import {Figure,group,finish,drum,oval,hose,arch,coin,ribbon,checks,performer,panel,sign,floorShade,
-        sin,cos,PI,tau,sides,navy,ink,petrol,sea,foam,red,wine,salmon,cream,lemon,bronze,light} from './scenics.js?v=42.5';
-import {register,feature,lettering} from './shop-counter.js?v=47';
+        sin,cos,PI,tau,sides,navy,ink,petrol,sea,foam,red,wine,salmon,cream,lemon,bronze,light} from './scenics.js?v=54';
+import {register,feature,lettering} from './shop-counter.js?v=54';
 import {mobile} from './mobile.js?v=43.6';
 
 const brass=0xe3b05e,blue=0x204867,claret=0x922e39,walnut=0x61342b,pine=0x18463f;
@@ -18,7 +18,7 @@ export {shell,service,tile,disk,pulse,pendant,brass};
 // Both the contact switch and the action button start the same mechanical
 // cycle. Walking off mid-stroke leaves the machine to finish its delivery.
 function service(parent,{padZ,label,tint,duration,aisle,play}){
-  const key=feature(parent,0,padZ,tint,duration);
+  feature(parent,0,padZ,tint);
   let time=0,started=-100,armed=true;
   const distance=p=>hypot(p.x,p.z-padZ);
   function start(){
@@ -26,16 +26,16 @@ function service(parent,{padZ,label,tint,duration,aisle,play}){
     return true;
   }
   return {
+    counterSign:!!parent.userData.counterSign,
     padZ,clear:(x,z)=>z<7.36&&aisle(x,z,.42),sight:(x,z)=>aisle(x,z,.126),
     title:p=>distance(p)<2.74?label:'Exit',
     action:p=>distance(p)<2.74&&start(),
-    animate(t,p){
+    animate(t,p,coat){
       time=t;
       const d=distance(p);
       if(armed&&d<.858){start();armed=false;}
       if(d>1.46)armed=true;
-      key(t-started);
-      play(t,t-started,Math.tanh(p.x*.39));
+      play(t,t-started,Math.tanh(p.x*.39),coat);
     }
   };
 }
@@ -495,14 +495,14 @@ const leather=[0xb04a39,0x356861,0xdaa253,0x6b8890,0x753047,0x94683d,0x2a4051,0x
 // drawn as flat gilt strips on the spine, including on the light renderer.
 function stacks(parent,x,z,yaw,n){
   const p=group(parent,x,0,z,yaw),f=new Figure(p),l=new Figure(p);
-  const bay=2.529,w=n*bay,count=mobile?10:12;
+  const bay=2.529,w=n*bay,count=mobile?12:14;
   f.box(0x322123,0,3.259,0,w,6.51,.19);
-  for(let j=0;j<7;j++){
-    const y=.29+j*.817;
+  for(let j=0;j<5;j++){
+    const y=.29+j*.976;
     f.box(walnut,0,y,.431,w,.094,.784);
     f.box(brass,0,y-.031,.831,w,.021,.031);
     for(let b=0;b<n;b++)for(let i=0;i<count;i++){
-      const k=i+b*13+j*19,h=.456+.213*(.5+.5*sin(33.441*k)),d=.495+.09*cos(k*12.776);
+      const k=i+b*17+j*23,h=.677+.189*(.5+.5*sin(33.441*k)),d=.495+.09*cos(k*12.776);
       const pitch=(bay-.256)/count,u=(b-n/2)*bay+.128+(i+.5)*pitch;
       if(k%17===2)continue;
       f.box(leather[(k*3+Math.floor(k/4))%8],u,y+.052+h/2,d,pitch-.016,h,.381);
