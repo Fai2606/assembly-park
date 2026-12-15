@@ -1,9 +1,9 @@
 import * as T from '../vendor/three.module.min.js';
 import { checks,coin,ribbon,hose,floorShade } from './midway.js?v=32.10';
-import { Figure,oval,sign } from './scenics.js?v=42.5';
+import { Figure,oval,sign } from './scenics.js?v=54';
 import { localMaterial } from './rooms.js?v=38';
-import { milliner } from './performers.js?v=42.5';
-export { danceParty,danceRoom,onDancer } from './cabaret.js?v=42.5';
+import { milliner } from './performers.js?v=54';
+export { danceParty,danceRoom,onDancer } from './cabaret.js?v=54';
 import { travelFraction } from './motion.js?v=32.8';
 
 const {sin,cos,PI,abs}=Math,tau=2*PI,{lerp,smoothstep}=T.MathUtils;

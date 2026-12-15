@@ -1,9 +1,9 @@
-import { address } from './directory.js?v=42.5';
-import { gates,nearRoad } from './avenues.js?v=42.5';
-import { garland } from './nightlights.js?v=43.6';
+import { address } from './directory.js?v=54';
+import { gates,nearRoad } from './avenues.js?v=54';
+import { garland } from './nightlights.js?v=54';
 import * as T from '../vendor/three.module.min.js';
-import { Figure } from './menagerie.js?v=43.6';
-import { controlRoom } from './control-room.js?v=42.5';
+import { Figure } from './menagerie.js?v=54';
+import { controlRoom } from './control-room.js?v=54';
 import { da,segments,roadPoint,hillRoof,bridge,tunnel,lawn,groundAt } from './land.js?v=43.6';
 
 const {sin,cos,PI}=Math;

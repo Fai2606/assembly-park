@@ -1,9 +1,9 @@
 import {softenCoat,softness} from './coat.js?v=42.5';
-import {playableCat} from './bobtail.js?v=43.7';
+import {playableCat} from './bobtail.js?v=54';
 import {parquet,prints} from './cottage-prints.js?v=43.6';
 import {mobile,packSurface} from './mobile.js?v=43.6';
 import * as T from '../vendor/three.module.min.js';
-import {Figure,group,arch,hose,drum,oval,performer,sides,sin,cos,PI} from './scenics.js?v=42.5';
+import {Figure,group,arch,hose,drum,oval,performer,sides,sin,cos,PI} from './scenics.js?v=54';
 
 const milk=0xfff0cf,peach=0xe1a6ac,oak=0x946357,walnut=0x563737,navy=0x183045,teal=0x216560,
   straw=0xe9ce87,brass=0xc1a16c,red=0xaa3446,sage=0x568675,linen=0xfff9e7;

@@ -1,20 +1,20 @@
-import { courtFloor, courtClear, passageWall, courtY, courtZ } from './sphinx-works.js?v=43.6';
-import {shuffled} from './handoff.js?v=43.6';
-import {streetShops} from './high-street.js?v=48';
-import {catRooms} from './cat-rooms.js?v=43.6';
+import { courtFloor, courtClear, passageWall, courtY, courtZ } from './sphinx-works.js?v=54';
+import {shuffled} from './handoff.js?v=53';
+import {streetShops} from './high-street.js?v=54';
+import {catRooms} from './cat-rooms.js?v=54';
 import * as T from '../vendor/three.module.min.js';
-import { chutes,inRoom,nearSteps,slideFloor,slidePick,slideRide,slideExit,slideBack } from './playroom.js?v=43.6';
+import { chutes,inRoom,nearSteps,slideFloor,slidePick,slideRide,slideExit,slideBack } from './playroom.js?v=54';
 import { catWalk } from './catwalk.js?v=47';
-import { solo } from './clubhouse.js?v=43.6';
-import { dairyVisit } from './dairy.js?v=42.5';
+import { solo } from './clubhouse.js?v=54';
+import { dairyVisit } from './dairy.js?v=54';
 import { travelFraction,followLag,followDrag } from './motion.js?v=32.8';
-import { joint, coats } from './kittens.js?v=42.5';
-import { playableCat } from './bobtail.js?v=43.7';
-import { swimRing } from './menagerie.js?v=43.6';
-import { kiteRide } from './kite.js?v=42.5';
+import { joint, coats } from './kittens.js?v=54';
+import { playableCat } from './bobtail.js?v=54';
+import { swimRing } from './menagerie.js?v=54';
+import { kiteRide } from './kite.js?v=54';
 import { lake } from './track.js?v=13';
 import { pool,poolRadius,lawn,roadSide,streetPlan,beachHeight,outsideDeck } from './land.js?v=43.6';
-import { stairs,wheelGate,treeHouse,slideSteps,slideX,accessFloor,boarding } from './access.js?v=42.5';
+import { stairs,wheelGate,treeHouse,slideSteps,slideX,accessFloor,boarding } from './access.js?v=54';
 
 const {sin,cos,PI,abs,max,min}=Math;
 const {damp,clamp,lerp}=T.MathUtils;
@@ -72,8 +72,9 @@ export function createCat(scene,terrain,car){
     if(!t)return;
     const d=t.depth(p),a=abs(t.side(p));
     if(abs(p.y-t.lower)<.24){
-      if(d>4.94&&d<10.48&&a<3.43)return {title:'Enter',path:[t.point(6.29),t.point(3.19)]};
-      if(d>1&&d<=4.94&&a<2.48)return {title:t.label,path:[t.point(2.69),t.point(1.11)]};
+      const front=t.front??5.21;
+      if(d>front-.27&&d<front+5.27&&a<3.43)return {title:'Enter',path:[t.point(front+1.08),t.point(t.foyer??front-2.02)]};
+      if(d>1&&d<=front-.27&&a<2.48)return {title:t.label,path:[t.point(2.69),t.point(1.11)]};
     }else if(abs(p.y-t.upper)<.24){
       if(t.revolving&&Math.hypot(a,d)<6.96){
         // Once the floor has turned, walk around the fixed lift core
@@ -87,7 +88,8 @@ export function createCat(scene,terrain,car){
         path.push(t.point(-3.61),t.point(-1.11));
         return {title:'Ride down',path};
       }
-      if(d<-1&&d>(t.party?t.dance-1.26:-4.99)&&a<2.53){
+      if(t.cinema&&d<-2.28&&!t.inPlace(p))return {title:'Front row',path:[t.point(t.frontRow)]};
+      if(d<-1&&d>(t.party?t.dance-1.26:t.cinema?t.frontRow-1:-4.99)&&a<2.53){
         return {title:'Ride down',path:[t.point(-2.66),t.point(-1.11)]};
       }
     }
@@ -295,7 +297,7 @@ export function createCat(scene,terrain,car){
     const parlour=terrain.shops.find(d=>d.parlour&&d.parlour===which);
     const tent=terrain.shops.find(d=>d.tent&&d.tent.stop===which);
     const clock=['clock','chimes','clockstairs','gearwalk','rooster'].includes(which)&&terrain.shops.find(d=>d.name==='Clock tower');
-    const tower=towers.find(t=>t.room===which||t.stop===which||which==='balcony'&&t.party||which==='hatdisplay'&&t.workshop);
+    const tower=towers.find(t=>t.room===which||t.stop===which||which==='balcony'&&t.party||which==='hatdisplay'&&t.workshop||which==='foyer'&&t.cinema);
     if(arrival){p.copy(arrival.start);yaw=arrival.angle;}
     else if(site?.id===78||which==='carousel'||which==='carouselExit')yaw=terrain.carousel.place(p,which==='carouselExit');
     else if(which==='doorstep')doorstep(site);
@@ -307,7 +309,7 @@ export function createCat(scene,terrain,car){
       p.set(a,top?garden.upper:lawn,b);yaw=(top?PI/2:0)-garden.angle;
     }else if(tower){
       const above=which==='balcony',display=which==='hatdisplay',top=which===tower.room||above||display;
-      const [a,b]=above?tower.point(tower.dance-5.18,2.89):display?tower.point(-2.2,6.64):tower.point(top?tower.landing:9.34);
+      const [a,b]=above?tower.point(tower.dance-5.18,2.89):display?tower.point(-2.2,6.64):tower.point(top?tower.landing:which==='foyer'?tower.foyer:(tower.front??5.21)+4.13);
       p.set(a,above?tower.floor(a,b,tower.upper):top?tower.upper:lawn,b);
       yaw=(above?PI+1.31:display?.77:0)-tower.angle;
       if(top)tower.prepare(true);
@@ -319,7 +321,7 @@ export function createCat(scene,terrain,car){
     }else if(which==='lift'&&lift){p.set(lift.x,lift.lower,lift.z+3.22);yaw=0;}
     else if(which==='lobby'){p.set(135,lawn,131);yaw=-PI/2;}
     else if(which==='hollow'){p.set(treeHouse.lowerX,lawn,treeHouse.lowerZ-12.36);yaw=0;}
-    else if(which==='court'){p.set(pool.x,lawn,pool.z-29);yaw=PI;}
+    else if(which==='court'){p.set(pool.x,lawn,pool.z-28.12);yaw=PI;}
     else if(which==='ballworks'){p.set(pool.x,lawn+courtY,pool.z+courtZ-7.27);yaw=PI;}
     else if(which==='pool'){p.set(slideX+2.65,slideSteps.height,37);yaw=PI/2;}
     else if(clock){
@@ -359,6 +361,7 @@ export function createCat(scene,terrain,car){
     if(passage!=null)return passage;
     if(onTree()&&deckDistance(x,z)>treeHouse.radius-.57)return false;
     const t=nearTower();
+    if(t?.cinema&&p.y<t.lower+3.4&&t.obstructed(t.side({x,z}),t.depth({x,z})))return false;
     if(t&&p.y>=t.upper-.17&&p.y<t.upper+(t.party?6.6:3.66)){
       const h=t.floor(p.x,p.z,p.y);
       if(h!=null){
@@ -496,7 +499,7 @@ export function createCat(scene,terrain,car){
     if(chambers.active){
       const out=chambers.update(dt,camera,cat,pedal,steer);
       if(out==null)return;
-      cancel();speed=rise=buffer=bodyLag=lag=0;bearing=yaw=out;arm=4.2;tilt=0;
+      cancel();speed=rise=buffer=bodyLag=lag=0;bearing=yaw=out;arm=2.81;tilt=0;
       eyeY=p.y;safe.copy(p);
     }
     if(kite.active){
@@ -693,9 +696,26 @@ export function createCat(scene,terrain,car){
     const eye=max(eyeY+(dairy.inside?2.92:2.09)+sin(boom)*3.7-cameraLean*.89,swimming?surface(p.x,p.z)+1.74:-Infinity);
     const building=nearTower(),landing=building&&abs(p.y-building.upper)<(building.party?6.6:3.47);
     const inSuite=landing&&building.inside(p);
+    // Use the player's clock so opening titles, map and hidden tabs pause the show.
+    if(inSuite&&building.cinema&&!trip)building.tick(dt,p);
+    if(inSuite&&building.cinema&&!trip&&!walking&&!looking&&building.inPlace(p)&&
+      cos(bearing+building.angle)>.94&&abs(tilt)<.14){
+      building.frame(camera);
+      return;
+    }
     const lobby=building&&abs(p.y-building.lower)<.34&&abs(building.side(p))<2.14&&building.depth(p)>0?
-      T.MathUtils.smoothstep(5.37-building.depth(p),0,1.74)*Math.max(0,cos(bearing+building.angle))*(1-cabin):0;
-    if(lobby)reach=min(reach,lerp(4.2,2.04,lobby));
+      T.MathUtils.smoothstep((building.front??5.21)+.16-building.depth(p),0,1.74)*Math.max(0,cos(bearing+building.angle))*(1-cabin):0;
+    // Open the view gradually at the Palace so the bulbs and both ticket
+    // counters fit. Keep the Sky Deck dial below the title at reception.
+    const palace=building?.cinema&&!trip&&abs(p.y-building.lower)<.36?
+      max(0,cos(bearing+building.angle))*(1-T.MathUtils.smoothstep(abs(building.side(p)),1,4))*
+      T.MathUtils.smoothstep(building.depth(p),1.6,4.5)*(1-T.MathUtils.smoothstep(building.depth(p),13,16)):0;
+    const reception=building?.revolving?lobby*T.MathUtils.smoothstep(building.depth(p),1.46,2.9):0;
+    if(palace||reception){
+      camera.fov=lerp(camera.fov,camera.aspect<.85?98:80,palace||reception);
+      camera.updateProjectionMatrix();
+    }
+    if(lobby)reach=min(reach,lerp(4.2,building.cinema?2.68:2.04,lobby));
     const wall=(x,y,z)=>cottageWall(x,y,z,.123,true)||passageWall(x,y,z)?true:dairy.inside?dairy.wall(x,z,y):inGarden?garden.wall(x,y,z):inClock?belfry.wall(x,y,z):inSuite?building.roomWall(x,y,z):
       street.wall(x,y,z)??terrain.blocked(x,y,z,.165,true,null,false,true);
     const blockDoor=building&&!riding&&(landing||abs(p.y-building.lower)<3.14);
@@ -745,7 +765,13 @@ export function createCat(scene,terrain,car){
     const foundry=lift&&abs(p.x-lift.x)<14&&p.y<lift.upper-2&&p.z>lift.centerZ-14 ? 1-T.MathUtils.smoothstep(p.z-lift.centerZ,9.43,14):0;
     const court=abs(p.x-pool.x)<11&&abs(p.z-pool.z-courtZ)<9.5&&abs(p.y-lawn-courtY)<2.2?
       T.MathUtils.smoothstep(p.z-pool.z,-10.47,-8.21):0;
-    const elevation=clamp(lerp(pitch-tilt,incline,stair)+.216*foundry+.189*court+(dairy.inside?.24:0)+(inClock&&p.y<0?.177:0)+(inGarden?min(cameraLean*.72,.16):0)+.23*cabin+.105*lobby+.184*interior+.175*street.fascia(p,bearing),-1.51,1.51);
+    // A short camera arm near the tail used to aim almost straight at
+    // the sand. Retain a view of the arch when walking up to the gate.
+    const approachZ=p.z-pool.z;
+    const gateView=(1-T.MathUtils.smoothstep(abs(p.x-pool.x),1.42,3.6))*
+      (1-T.MathUtils.smoothstep(abs(approachZ+27),3.18,5.37))*T.MathUtils.smoothstep(-cos(bearing),.8,1);
+    const gatePitch=Math.atan2(p.y+1.32-camera.position.y,Math.max(1,distance-22.42-approachZ));
+    const elevation=clamp(lerp(lerp(pitch,gatePitch,gateView*(1-.5*close))-tilt,incline,stair)+.216*foundry+.189*court+(dairy.inside?.24:0)+(inClock&&p.y<0?.177:0)+(inGarden?min(cameraLean*.72,.16):0)+.23*cabin+.105*lobby+.19*palace+.055*reception+.184*interior+.175*street.fascia(p,bearing)+.174*street.counterView(p,bearing,camera.aspect),-1.51,1.51);
     // Watch from one corner on the ride so the tail clears the dial.
     const offset=trip ? .53*T.MathUtils.smoothstep(trip.t,.48,1.34)*(1-T.MathUtils.smoothstep(trip.t,4.19,5.15)) : 0;
     camera.position.x-=dz*offset;camera.position.z+=dx*offset;
@@ -867,7 +893,7 @@ export function createCat(scene,terrain,car){
         hip.scale.y=(cat.body.position.y-.031)/.619*(1-.31*jump);
       }
     },
-    updateShops(dt,camera,walking,bird=null){street.update(dt,camera.position,walking?p:bird);},
+    updateShops(dt,camera,walking,bird=null){street.update(dt,camera.position,walking?p:bird,cats.indexOf(cat));},
     birdStep(x,z,y){
       if(cottageWall(x,y+.29,z,.207))return false;
       if(!courtClear(x,z,y,.36,terrain.rearGate))return false;
@@ -883,12 +909,19 @@ export function createCat(scene,terrain,car){
       const tower=nearTower(x,z);
       if(tower&&tower.floor(x,z,y)!=null){
         const point={x,z};
+        if(tower.obstructed?.(tower.side(point),tower.depth(point)))return false;
         if(abs(tower.side(point))<1.61&&abs(tower.depth(point))<1.56)return false;
       }
     },
     shopWall(x,y,z){return cottageWall(x,y,z,.12,true)||street.wall(x,y,z);},
     get chamber(){return chambers.private;},
+    get clockLight(){return chambers.active?1:0;},
     renderChamber:chambers.render,
+    pauseScreening(){towers.find(t=>t.cinema)?.pause();},
+    get screening(){
+      const t=nearTower();
+      return t?.cinema&&t.inside(p);
+    },
     get indoors(){
       if(dairy.inside)return true;
       const t=nearTower();
@@ -898,6 +931,8 @@ export function createCat(scene,terrain,car){
     pick(camera,x,y){
       if(chambers.active)return chambers.pick(camera,x,y);
       if(sliding||riding||kite.active)return;
+      const building=nearTower();
+      if(building?.cinema&&building.inside(p)&&building.pick(camera,x,y))return;
       if(!air&&kite.ready&&kite.picked(camera,x,y))return launch();
       const hit=slidePick(camera,x,y,p);
       if(hit==='entry')return goToPool();

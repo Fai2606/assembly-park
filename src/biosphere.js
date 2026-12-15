@@ -1,7 +1,7 @@
 import * as T from '../vendor/three.module.min.js';
 import {ceiling} from './decks.js?v=45';
 import {Figure,group,finish,ribbon,performer,
-  foam,cream,ivory,sin,cos,PI} from './works.js?v=45';
+  foam,cream,ivory,sin,cos,PI} from './works.js?v=54';
 
 // Self-lit porcelain with a soft edge. Each group of drifting orbs shares
 // one instanced surface and one camera-facing halo, with no point lights.

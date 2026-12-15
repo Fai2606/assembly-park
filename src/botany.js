@@ -1,10 +1,10 @@
 import * as T from '../vendor/three.module.min.js';
 import { mobile } from './mobile.js?v=43.6';
 import { mergeGeometries } from '../vendor/BufferGeometryUtils.js';
-import { Figure } from './menagerie.js?v=43.6';
+import { Figure } from './menagerie.js?v=54';
 import { groundAt,margin } from './land.js?v=43.6';
 import { clearanceAt } from './track.js?v=13';
-import { nearRoad } from './avenues.js?v=42.5';
+import { nearRoad } from './avenues.js?v=54';
 
 const {PI,sin,cos}=Math;
 const greens=[0x1e7755,0x44a456,0x91c044,0x0d825e],blue=[0x428e81,0x67b5a1,0x276b65];
@@ -150,7 +150,8 @@ function papyrus(f){
 const species=[['Blue agave',agave,1.7,2],['Torch lily',poker,1.31,3],['Travellers palm',fan,6.5,9],
   ['Saguaro',cactus,1.76,6],['Papyrus',papyrus,1.9,4],['Prickly pear',pricklyPear,1.49,2.87]];
 export const nurseryPlants={agave,poker,fan,cactus,papyrus,pricklyPear};
-// Faceted clusters have darker undersides and scalloped edges. Each
+// Shared ring vertices give each lobe a continuous normal and a soft
+// colour ramp from the shaded underside to the sunlit crown. Each
 // fork starts on the trunk rather than at the bottom of the canopy.
 export function orchard(tree,r,seed,berries){
   const f=new Figure(tree);
@@ -165,50 +166,74 @@ export function orchard(tree,r,seed,berries){
   const h=3.06+.51*r;
   const polar=(a,d,y)=>[d*sin(a),y,d*cos(a)];
   tree.rotation.y=seed;
-  for(let j=0;j<6;j++)
-    f.rod(bark,[0,.51,0],polar(j*2.4,.56+.13*sin(j),.05),.21,.064,5);
-  f.rod(bark,[0,0,0],[.12,1.11,-.08],.32,.22,8);
-  f.rod(bark,[.12,1.02,-.08],[-.13,2.29,0],.24,.16,8);
-  f.rod(trunk,[-.13,2.22,0],[.17,h,.06],.17,.1);
-  const foliage=new Figure(tree),crowns=[],spots=[];
+  // Continuous tapered trunk, flared roots and a soft bend at each fork.
+  let base;
+  for(const [x,y,z,radius] of [[0,0,0,.4],[.026,.23,-.018,.313],[.09,.74,-.07,.247],
+    [.107,1.11,-.08,.227],[-.043,1.75,-.036,.196],[-.119,2.29,0,.165],[.17,h,.06,.098]]){
+    const ring=Array.from({length:12},(_,i)=>[x+radius*sin(i*PI/6),y,z+radius*cos(i*PI/6)]);
+    if(base)f.join(bark,ring,base);
+    base=ring;
+  }
+  for(let j=0;j<6;j++)f.rod(bark,[.05,.49,-.03],polar(j*2.4,.56+.13*sin(j),.018),.171,.059,8);
+  const crowns=[],spots=[],xyz=[],rgb=[],indices=[],steps=mobile?12:16;
+  const tint=palette.map(c=>new T.Color(c)),shade=new T.Color();
   for(let i=0;i<9;i++){
     const a=i*2.4,d=i===8?.05:r*(i<5?.76:.43),s=r*(i<5?.65:.71);
     const [x,y,z]=polar(a,d,h+(i<5?-.41:i===8?1:.34)*r+.19*cos(i*2.7+seed));
     crowns.push({x,y,z,s});
     const elbow=polar(a-.32,d*.7,y-.77*r);
-    f.rod(bark,[-.06,1.47+.12*i,0],elbow,.12,.086,6);
-    f.rod(trunk,elbow,[x,y,z],.091,.049,6);
+    const fork=[-.06,1.47+.12*i,0],tip=[x,y,z];
+    const bend=(point,t)=>point.map((v,j)=>elbow[j]+t*(v-elbow[j]));
+    const mid=bend(fork,.18),end=bend(tip,.21);
+    f.rod(bark,fork,mid,.121,.094,8);
+    f.rod(bark,mid,end,.099,.089,8);
+    f.rod(trunk,end,tip,.091,.044,8);
+    const bottom=xyz.length/3;
+    xyz.push(x,y-.788*s,z);rgb.push(...tint[0].toArray());
     let prev;
-    for(const [k,[low,scale]] of [[-.74,.26],[-.37,.92],[.09,1],[.59,.73],[.86,.26]].entries()){
+    const levels=[[-.669,.484],[-.42,.824],[-.132,.979],[.155,1],[.461,.86],[.7,.587],[.818,.31]];
+    for(const [k,[low,size]] of levels.entries()){
       const ring=[];
-      for(let j=0;j<9;j++){
-        const u=a+j*PI*2/9+k*.16,w=scale*s*(1+.108*sin(4*u+seed));
-        ring.push([x+w*sin(u),y+s*(low+.106*sin(3*u+i)),z+w*cos(u)]);
+      for(let j=0;j<steps;j++){
+        const u=a+j*PI*2/steps+.043*k;
+        const w=size*s*(1+.057*sin(3*u+seed)+.029*cos(5*u+i));
+        const pt=[x+w*sin(u),y+s*(low+.064*size*sin(3*u+i)),z+w*cos(u)];
+        ring.push(pt);xyz.push(...pt);
+        const tone=T.MathUtils.clamp((low+.7)*1.86+.13*sin(u*2+i),0,2.99);
+        const n=Math.floor(tone);
+        shade.copy(tint[n]).lerp(tint[n+1],tone-n).toArray(rgb,rgb.length);
+        const p=bottom+1+k*steps+j,q=bottom+1+k*steps+(j+1)%steps;
+        if(k===0)indices.push(bottom,q,p);
+        else indices.push(p-steps,q-steps,p,q-steps,q,p);
+        if(k===levels.length-1)indices.push(p,q,bottom+1+steps*levels.length);
       }
-      if(prev)foliage.join(palette[k-1],prev,ring);
-      if(k===0||k===4)for(let j=1;j<8;j++)foliage.tri(palette[k?3:0],ring[0],ring[j],ring[j+1]);
-      // Pick actual surface points between adjacent rings, so only the
-      // back of each sphere touches the uneven crown.
-      if(k===2||k===3)for(const j of (k===2?[0,7]:[8])){
-        const p=new T.Vector3(...ring[j]).lerp(new T.Vector3(...prev[(j+1)%9]),.54);
+      if(k===3||k===4)for(const j of (k===3?[0,steps-3]:[steps-2])){
+        const p=new T.Vector3(...ring[j]).lerp(new T.Vector3(...prev[(j+1)%steps]),.48);
         const radius=.152+.022*cos(seed+i*3+j);
-        p.addScaledVector(p.clone().sub(new T.Vector3(x,y,z)).normalize(),radius*.62);
+        p.addScaledVector(p.clone().sub(new T.Vector3(x,y,z)).normalize(),radius*.53);
         spots.push({p,radius,i});
       }
       prev=ring;
     }
+    xyz.push(x,y+.871*s,z);rgb.push(...tint[3].toArray());
   }
   tree.updateMatrix();
   for(const {p,radius,i} of spots){
     if(crowns.some(({x,y,z,s},k)=>i!==k&&Math.hypot(p.x-x,(p.y-y)*1.2,p.z-z)<s*1.07+radius))continue;
     berries.push({p:p.applyMatrix4(tree.matrix),radius,color:[0xe64044,0xffa5ba,0xfff6de,0xffd641][kind]});
   }
-  f.finish();
-  foliage.finish().children.at(-1).userData.airborne=true;
+  f.smooth=true;
+  const wood=f.finish().children.at(-1);
+  const geometry=new T.BufferGeometry();
+  geometry.setAttribute('position',new T.Float32BufferAttribute(xyz,3));
+  geometry.setAttribute('color',new T.Float32BufferAttribute(rgb,3));
+  geometry.setIndex(indices);geometry.computeVertexNormals();
+  const crown=new T.Mesh(geometry,wood.material);
+  crown.userData.airborne=true;tree.add(crown);
 }
 
 export function orchardSpheres(park,berries){
-  const shape=new T.SphereGeometry(1,mobile?8:12,mobile?6:8);
+  const shape=new T.SphereGeometry(1,mobile?10:14,mobile?7:10);
   const fruit=new T.InstancedMesh(shape,new T.MeshLambertMaterial(),berries.length);
   fruit.name='Orchard spheres';fruit.userData.airborne=true;
   const matrix=new T.Matrix4(),tint=new T.Color();

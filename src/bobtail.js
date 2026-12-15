@@ -1,7 +1,7 @@
 import {softenCoat} from './coat.js?v=42.5';
 import * as T from '../vendor/three.module.min.js';
-import { Figure } from './menagerie.js?v=43.6';
-import { joint,coats,catTail } from './kittens.js?v=42.5';
+import { Figure } from './menagerie.js?v=54';
+import { joint,coats,catTail } from './kittens.js?v=54';
 
 const white=0xfff9ec, sable=0x81674e, brown=0x584335, dark=0x392c26;
 const {PI,sin,cos}=Math;
@@ -99,7 +99,6 @@ const builds=[
   [.737,1.05,.94,.96,.97],    // tall tuxedo
   [.548,.84,.88,.87,.91],     // petite calico
   [.676,1.12,1.09,1.06,1],    // long silver tabby
-  [.704,.97,.82,.89,.92],     // fine-boned Siamese
   [.652,1.105,1.24,1.145,.956] // short-tailed tabby
 ];
 function markings(index,head){
@@ -109,8 +108,7 @@ function markings(index,head){
     ctx.fillStyle=color(fur);ctx.fillRect(0,0,512,256);
     const spot=color(mark),milk='#fff9e9';
     if(head){
-      if(index===4)patch(spot,'M0 0 Q99 4 128 122 Q111 213 55 256 H0Z');
-      else if(index===1)patch(milk,'M0 103 Q9 172 83 216 L110 256 H0Z');
+      if(index===1)patch(milk,'M0 103 Q9 172 83 216 L110 256 H0Z');
       else if(index===2){
         patch(spot,'M10 0 H234 Q219 109 107 163 Q38 180 16 126Z');
         patch('#282536','M120 0 H256 V178 Q142 127 120 0Z');
@@ -119,8 +117,6 @@ function markings(index,head){
         patch(spot,'M49 120 Q98 115 151 86 Q118 126 48 133 M53 152 Q115 143 159 124 Q120 165 53 163Z');
         patch(milk,'M0 177 Q51 180 95 233 L111 256 H0Z');
       }
-    }else if(index===4){
-      patch(spot,'M0 0 H12 Q53 51 0 109Z');
     }else if(index===1){
       patch(milk,'M0 234 Q252 221 341 193 Q408 179 456 55 L512 7 V256 H0Z');
     }else if(index===2){
@@ -260,7 +256,7 @@ function tabbyFace(face){
 }
 
 function playerHead(body,index,length,depth,scale){
-  const own=index===5,point=index===4;
+  const own=index===coats.length;
   const [,fur,mark]=coats[index]??['',sable,brown];
   const head=joint(body,0,.362*depth,.485*length),face=new Figure(head);
   head.scale.setScalar(scale);
@@ -276,8 +272,8 @@ function playerHead(body,index,length,depth,scale){
     tabbyFace(face);face.finish();
     return {head,eyes,lids};
   }
-  const muzzle=point?0x937469:white,nose=point?mark:index===1||index===2?white:fur;
-  const iris=[0xaece89,0xe6b350,0xaac880,0x9ec794,0x8accec][index];
+  const muzzle=white,nose=index===1||index===2?white:fur;
+  const iris=[0xaece89,0xe6b350,0xaac880,0x9ec794][index];
   coat(head,true,[
     [-.183,.056,.074,.103,256],[-.155,.034,.143,.154,226],
     [-.08,.009,.201,.196,179],[.005,0,.226,.21,124],
@@ -321,11 +317,11 @@ function playerHead(body,index,length,depth,scale){
   return {head,eyes};
 }
 
-// All six use the same contours and joints. The one-off coat keeps the
+// All five use the same contours and joints. The one-off coat keeps the
 // asymmetrical socks and short tail from the reference photographs.
 export function playableCat(parent,index){
   const [height,length,girth,depth,scale]=builds[index];
-  const own=index===5;
+  const own=index===coats.length;
   const [name,fur,mark,sock]=coats[index]??['Short-tailed tabby',sable,brown,white];
   const root=joint(parent),body=joint(root,0,height,0);
   root.name=name;
@@ -373,12 +369,12 @@ export function playableCat(parent,index){
       const bend=front<0?-.066:.026;
       const coat=index===2&&side===front?mark:fur;
       const foot=index===2?white:sock;
-      const stripe=index===0||index===3||index===4?mark:coat;
+      const stripe=index===0||index===3?mark:coat;
       paw.form(foot,0,0,0,[[-.59,.105,.135,.01],[-.488,.093,.103,bend],
-        [-.38,.096,.109,bend,0,index===4?mark:coat],[-.323,.105,.12,bend*.53,0,stripe],
+        [-.38,.096,.109,bend,0,coat],[-.323,.105,.12,bend*.53,0,stripe],
         [-.211,.124,.144,-bend*.65,0,coat],[-.075,.153,front<0?.24:.149,0,0,coat],
         [.05,.103,.124,0,-side*.024,coat]],.4,coat);
-      paw.form(index===4?mark:white,0,0,.049,[[-.619,.108,.154],[-.602,.13,.178],
+      paw.form(white,0,0,.049,[[-.619,.108,.154],[-.602,.13,.178],
         [-.563,.126,.168],[-.538,.087,.103,-.027]],.44);
     }
     paw.smooth=true; paw.finish();

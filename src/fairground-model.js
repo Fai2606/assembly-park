@@ -1,8 +1,8 @@
 import * as T from '../vendor/three.module.min.js';
 import {midwayKey,midwayKeys,midwayZ} from './decks.js?v=45';
-import {treadle} from './treadles.js?v=42.5';
+import {treadle} from './treadles.js?v=54';
 import {Figure,group,finish,flush,drum,oval,sign,parasol,arch,performer,
-  navy,ink,petrol,sea,foam,red,wine,salmon,cream,lemon,ivory,bronze,light,sides,sin,cos,PI,tau} from './works.js?v=45';
+  navy,ink,petrol,sea,foam,red,wine,salmon,cream,lemon,ivory,bronze,light,sides,sin,cos,PI,tau} from './works.js?v=54';
 
 const brass=0xcf9851,claret=0x993943,dark=0x244c4c,leaf=0x477962;
 const {smoothstep}=T.MathUtils;

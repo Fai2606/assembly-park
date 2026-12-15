@@ -1,8 +1,8 @@
 import * as T from '../vendor/three.module.min.js';
-import {Figure,group,finish,drum,oval,panel,cos,sin,PI,sides,navy,petrol,sea,cream,red,wine,light} from './scenics.js?v=42.5';
-import {garland} from './nightlights.js?v=43.6';
+import {Figure,group,finish,drum,oval,panel,cos,sin,PI,sides,navy,petrol,sea,cream,red,wine,light,lemon,foam} from './scenics.js?v=54';
+import {garland} from './nightlights.js?v=54';
 import {visitGroup} from './rooms.js?v=38';
-import {shops} from './shop-rooms.js?v=48';
+import {shops} from './shop-rooms.js?v=54';
 import {mobile} from './mobile.js?v=43.6';
 const brass=0xd49c58, scale=.90, door=3.5, halfDepth=8.9*scale;
 const {abs,hypot}=Math, {smootherstep:smooth,damp}=T.MathUtils;
@@ -22,6 +22,11 @@ function canopy(f,x,w,clr,n){
 }
 
 const fronts={
+  tea:[0x144e49,0x52a49b,0xffcbb2,0x213e3d,0xd04438,'One Lump','TEA MERCHANT','PORCELAIN'],
+  rain:[0x143d70,0xd84a3a,0xa5d6df,0x1a3051,0xf8bf2e,'Rain Check','UMBRELLAS','REPAIRS'],
+  socks:[0xa52c40,0x509b9b,0xfad08e,0x2a4c53,0x168a91,'Odd Socks','LAUNDRY','PRESSING'],
+  photo:[0x382b48,0xce7951,0xe2b499,0x312737,0x8c3750,'Still Life','PORTRAITS','FILM LAB'],
+  balloons:[0x165776,0xd83d42,0x9cdcca,0x1a2e55,0xe34953,'Light Air','BALLOONS','GAS WORKS'],
   bakery:[wine,0xb75943,0xeabf96,0x502529,red,'The Bakehouse','PATISSERIE','BOULANGERIE'],
   toys:[petrol,sea,0x8bc0ae,navy,petrol,'Toy Railway','CLOCKWORK','MINIATURES'],
   post:[0x1c4263,0xbf3b37,0xf4d39a,navy,red,'Air Mail'],
@@ -36,7 +41,42 @@ const hex=n=>'#'+n.toString(16).padStart(6,'0');
 // Roof ornaments are part of the building, visible before the displays load.
 function finial(f,id,x,frame,trim){
   const z=2.22;
-  if(id==='bakery'){
+  if(id==='rain'){
+    drum(f,brass,x,7,z,.048,1.94);
+    for(let j=0;j<16;j++){
+      const p=u=>[x+.969*sin(u*PI/8),8.14,z+.969*cos(u*PI/8)];
+      f.tri(j%2?lemon:cream,[x,8.793,z],p(j),p(j+1));
+    }
+    oval(f,trim,x,8.94,z,.093);
+  }else if(id==='socks'){
+    drum(f,frame,x,7,z,.45,.38);
+    f.block(cream,x+.139,8.018,z,.67,1.553,.515);
+    f.block(trim,x-.097,7.534,z,1.14,.612,.521,.32);
+    oval(f,frame,x-.624,7.549,z,.344,.303,.267);
+    for(const y of [8.42,8.65])f.box(frame,x+.139,y,z,.692,.091,.526);
+  }else if(id==='photo'){
+    drum(f,brass,x,7,z,.345,.334);
+    f.block(frame,x,7.958,z,1.944,1.296,.726);
+    f.block(trim,x,8.643,z,.829,.301,.54);
+    for(const [i,c] of [brass,navy,sea,navy].entries())f.rod(c,[x,7.94,z+.32+i*.092],[x,7.94,z+.426+i*.092],.56-.121*i,.56-.121*i,20);
+    oval(f,cream,x+.642,8.355,z+.398,.114);
+  }else if(id==='tea'){
+    drum(f,brass,x,7,z,.459,.36);
+    drum(f,cream,x,7.339,z,1.016,.134);
+    drum(f,trim,x,7.471,z,.461,.89,.818);
+    drum(f,cream,x,8.346,z,.842,.109);
+    drum(f,0x693223,x,8.456,z,.738,.012);
+    for(let i=0;i<12;i++){
+      const pt=j=>[x+Math.sign(x)*(.71+.36*sin(j*PI/12)),7.98+.291*cos(j*PI/12),z];
+      f.rod(cream,pt(i),pt(i+1),.073);
+    }
+  }else if(id==='balloons'){
+    for(let i=-1;i<=1;i++){
+      const u=x+i*.53,h=8.58-Math.abs(i)*.63;
+      f.rod(brass,[x,7,z],[u,h,z],.024);
+      oval(f,[lemon,trim,foam][i+1],u,h,z,.436,.602,.436,12,7);
+    }
+  }else if(id==='bakery'){
     f.box(trim,x,7.68,1.85,.78,1.55,.86);
     for(const h of [7.52,8.23,8.42])f.box(cream,x,h,1.85,.95,.113,1.02);
     drum(f,frame,x,8.45,1.85,.32,.52,.22);
@@ -178,7 +218,10 @@ function shopWindow(park,entry){
   const side=(x,z)=>(x-q.x)*v-(z-q.z)*u,depth=(x,z)=>(x-q.x)*u+(z-q.z)*v;
   const point=(a,b)=>[q.x+scale*(v*a+u*b),q.z+scale*(v*b-u*a)];
   room.scale.setScalar(scale);
-  const slot=visitGroup(room,id,shops[id],0);
+  const slot=visitGroup(room,id,root=>{
+    root.userData.warmLamps=true;
+    return shops[id](root);
+  },0);
   const glass=new T.MeshBasicMaterial({color:0x9cc9d8,transparent:true,side:T.DoubleSide,depthWrite:false});
   glass.forceSinglePass=true;
   // Soft oblique highlights make even fully clear shop glass legible.
@@ -214,7 +257,7 @@ export function streetShops(park,entries){
     return sites.find(s=>abs(s.side(x,z))<s.half+.09&&abs(s.depth(x,z))<halfDepth+.76&&abs(y-s.room.position.y)<5.92);
   }
   function coords(s,p){return local.set(s.side(p.x,p.z),p.y-s.room.position.y,s.depth(p.x,p.z)).divideScalar(scale);}
-  function update(dt,eye,cat){
+  function update(dt,eye,cat,coat){
     clock+=dt;
     const viewer=cat||eye;
     for(const s of sites){
@@ -234,7 +277,7 @@ export function streetShops(park,entries){
       const tint=near&&slot.current?(inside?.067:.077+.923*smooth(d,9,mobile?19:26)):1;
       s.opacity=damp(s.opacity,tint,9.2,dt);glass.opacity=s.opacity>.996?1:s.opacity;
       if(!near&&(glass.opacity===1||d>36||mobile&&glass.opacity>=.972))slot.release();
-      if(slot.current)slot.current.animate(clock,cat?coords(s,cat):empty);
+      if(slot.current)slot.current.animate(clock,cat?coords(s,cat):empty,coat);
       const gap=cat&&s.depth(cat.x,cat.z)-halfDepth;
       const arriving=cat&&abs(cat.y-e.y)<2.55&&abs(s.side(cat.x,cat.z))<2.49&&gap> -4.52&&gap<3.76;
       s.open=damp(s.open,arriving&&slot.current?1:0,12.6,dt);
@@ -272,6 +315,15 @@ export function streetShops(park,entries){
     return s&&s.depth(p.x,p.z)<halfDepth?s:null;
   }
   return {update,clear,floor,wall,visit,active,
+    // The suspended signs sit above the service counters. In landscape,
+    // tilt gently as the cat approaches so they clear the two-line logo.
+    counterView(p,bearing,aspect){
+      const s=nearest;
+      if(!s?.slot.current?.counterSign||abs(p.y-s.room.position.y)>2.3)return 0;
+      const depth=s.depth(p.x,p.z)/scale;
+      return smooth(aspect,.68,1.35)*smooth(cos(bearing+s.angle),.64,.988)*
+        (1-smooth(abs(s.side(p.x,p.z)),1.67,4.9))*smooth(depth,-3.4,-.82)*(1-smooth(depth,1.21,6.72));
+    },
     release(){
       for(const s of sites){
         s.slot.release();

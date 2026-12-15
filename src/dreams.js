@@ -1,12 +1,12 @@
 import * as T from '../vendor/three.module.min.js';
-import {spiralSlide} from './corkscrew.js?v=45';
+import {spiralSlide} from './corkscrew.js?v=54';
 import {Figure,group,finish,flush,drum,oval,sign,panel,arch,checks,ribbon,coin,floorShade,hose,performer,
-  navy,ink,sea,red,wine,cream,lemon,nickel,ivory,bronze,light,sides,sin,cos,PI,tau} from './works.js?v=45';
-import {ceilingToys} from './pendulums.js?v=45';
+  navy,ink,sea,red,wine,cream,lemon,nickel,ivory,bronze,light,sides,sin,cos,PI,tau} from './works.js?v=54';
+import {ceilingToys} from './pendulums.js?v=54';
 import {prismNet} from './trails.js?v=43.6';
-import {galleries} from './galleries.js?v=45';
+import {galleries} from './galleries.js?v=54';
 import {switches,spectators} from './routes.js?v=45';
-import {playhouse} from './playhouse.js?v=45';
+import {playhouse} from './playhouse.js?v=54';
 import {pads,swell,ceiling} from './decks.js?v=45';
 
 function trampoline(f,p,c){

@@ -1,6 +1,6 @@
 import * as T from '../vendor/three.module.min.js';
-import { Figure } from './menagerie.js?v=43.6';
-import { garland } from './nightlights.js?v=43.6';
+import { Figure } from './menagerie.js?v=54';
+import { garland } from './nightlights.js?v=54';
 import { da,tunnel,bridge,landHeight,roadPoint,streetPlan } from './land.js?v=43.6';
 import { rounded } from './streets.js?v=17';
 
@@ -33,7 +33,7 @@ function lanes(points,closed){
 // All the halos share a draw call. The road receives one soft pool per
 // lamp using a height sampled fan, including on the sloped approaches.
 function streetLights(park,night){
-  const shopFronts=park.children.filter(g=>g.userData.shop);
+  const shopFronts=park.children.filter(g=>g.userData.shop||g.userData.address?.driveIn);
   const bulbs=[],bases=[],positions=[],strength=[];
   const glow=new T.MeshLambertMaterial({color:0xf1f6f9,emissive:0xe8f2ff,emissiveIntensity:0});
   const steel=0xc8ced0,band=0xa4afb4;
@@ -42,7 +42,7 @@ function streetLights(park,night){
     if(bases.some(p=>hypot(p[0]-x,p[2]-z)<11))return false;
     // Leave the full storefront approach clear, including the diagonal
     // walk from the far corner of the pavement to the entrance.
-    if(shopFronts.some(g=>hypot(g.position.x-x,g.position.z-z)<(g.userData.parlour?10.3:7.35)))return false;
+    if(shopFronts.some(g=>hypot(g.position.x-x,g.position.z-z)<(g.userData.address?.driveIn?12.8:g.userData.parlour?10.3:7.35)))return false;
     const dx=target[0]-x,dz=target[2]-z;
     const g=new T.Group();g.name='Street light';g.position.set(x,y,z);park.add(g);
     g.rotation.y=Math.atan2(dx,dz);

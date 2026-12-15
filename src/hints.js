@@ -1,4 +1,4 @@
-import {lockDegrees,hubOffset} from './steering.js?v=46';
+import {lockDegrees,hubOffset} from './steering.js?v=49';
 const steerHint='Slide or turn the wheel';
 const reverseHint='Pull down for R · Angle in from the sides';
 const driveHint='Push up for D · Angle in from the sides';

@@ -1,6 +1,6 @@
 import {softenCoat} from './coat.js?v=42.5';
 import * as T from '../vendor/three.module.min.js';
-import { Figure } from './menagerie.js?v=43.6';
+import { Figure } from './menagerie.js?v=54';
 const {sin,cos,PI}=Math;
 export const birdScale=.57;
 const group=(parent,x=0,y=0,z=0)=>{

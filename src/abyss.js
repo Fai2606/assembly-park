@@ -1,10 +1,10 @@
-import {exchange} from './exchange.js?v=45';
+import {exchange} from './exchange.js?v=54';
 import * as T from '../vendor/three.module.min.js';
-import { Figure } from './works.js?v=45';
+import { Figure } from './works.js?v=54';
 import { mobile, packSurface } from './mobile.js?v=43.6';
 import { hatch, hall, sample, dock, dry, landing, waterline } from './passage.js?v=45';
 import {storey,levels} from './decks.js?v=45';
-import { operations } from './operations.js?v=45';
+import { operations } from './operations.js?v=54';
 
 const {PI,sin,cos}=Math, tau=PI*2;
 const shell=0x365c60,ink=0x13293b,steel=0x83a69f,brass=0xce9051,

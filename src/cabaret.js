@@ -1,8 +1,8 @@
 import * as T from '../vendor/three.module.min.js';
 import {Figure,group,finish,drum,oval,arch,ribbon,coin,hose,checks,performer,panel,floorShade,
-  ink,petrol,sea,bronze,red,wine,cream,foam,salmon,light,sides,PI,sin,cos,tau} from './scenics.js?v=42.5';
+  ink,petrol,sea,bronze,red,wine,cream,foam,salmon,light,sides,PI,sin,cos,tau} from './scenics.js?v=54';
 import {localMaterial} from './rooms.js?v=38';
-import {band} from './thalassa.js?v=42.5';
+import {band} from './thalassa.js?v=54';
 import {mobile} from './mobile.js?v=43.6';
 
 // The Night Shift. A working record press doubles as the DJ's console.

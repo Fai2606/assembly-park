@@ -1,15 +1,15 @@
-import {pneumaticPost} from './pneumatic.js?v=45';
-import {dispatch} from './pageant.js?v=45';
+import {pneumaticPost} from './pneumatic.js?v=54';
+import {dispatch} from './pageant.js?v=54';
 import * as T from '../vendor/three.module.min.js';
 import {hall,wayfinding} from './passage.js?v=45';
 import {levels,storey,flight,flightAngle,ports,bridges,edge,width,span,roof,ceiling,crown,mailZ} from './decks.js?v=45';
 import {Figure,parasol,group,finish,flush,hose,drum,oval,sign,panel,rail,checks,floorShade,
-  navy,ink,petrol,sea,foam,red,wine,cream,lemon,nickel,ivory,bronze,light,sides,sin,cos,PI,tau} from './works.js?v=45';
-import {wash,briefing,canteen,arcade} from './quarters.js?v=45';
-import {springPark,prism} from './dreams.js?v=45';
-import {vortex} from './vortex.js?v=45';
-import {nightOrbit} from './biosphere.js?v=45';
-import {botanicalGarden} from './botanical.js?v=45';
+  navy,ink,petrol,sea,foam,red,wine,cream,lemon,nickel,ivory,bronze,light,sides,sin,cos,PI,tau} from './works.js?v=54';
+import {wash,briefing,canteen,arcade} from './quarters.js?v=54';
+import {springPark,prism} from './dreams.js?v=54';
+import {vortex} from './vortex.js?v=54';
+import {nightOrbit} from './biosphere.js?v=54';
+import {botanicalGarden} from './botanical.js?v=54';
 
 const directory=[
   ['01   /   RINSE PARADE','01   /   BRIEFING'],

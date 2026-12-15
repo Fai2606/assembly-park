@@ -161,7 +161,8 @@ export function parkTime(scene,lights,fog,night,illumination){
     const distance=Math.abs(hr-12);
     rose=blend(rose,smoothstep(distance,4.31,5.76));
     blue=blend(blue,smoothstep(distance,5.83,7.32));
-    sky.twilight.value=rose*(1-blue);
+    const warmth=.6*rose;
+    sky.twilight.value=warmth*(1-blue);
     nightfall=blend(nightfall,smoothstep(distance,6.47,8.15));
     dark=blend(dark,smoothstep(distance,5.61,7.89));
     sky.night.value=night.value=dark;
@@ -169,7 +170,7 @@ export function parkTime(scene,lights,fog,night,illumination){
     shade.set(-cos(a),Math.max(.036,Math.abs(sin(a))*.84),-.66).normalize();
     sky.lightDir.value.lerp(shade,mix).normalize();
     for(const [out,day,warm,cool,moon] of palette)
-      out.copy(day).lerp(warm,rose).lerp(cool,blue).lerp(moon,nightfall).convertSRGBToLinear();
+      out.copy(day).lerp(warm,warmth).lerp(cool,blue).lerp(moon,nightfall).convertSRGBToLinear();
     updateRooster((hr%1)*cycleMs/24000,hr,sky.horizon.value);
     fill.intensity=lerp(2.31,1.65,dark);
     key.intensity=lerp(1.82-.33*sky.twilight.value,1.08,dark);

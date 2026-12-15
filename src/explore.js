@@ -1,21 +1,21 @@
-import {arrivalRoute,submarineRoute,approachShot,shuffled,driveOff} from './handoff.js?v=43.6';
-import {HybridWheel,hubOffset} from './steering.js?v=46';
+import {arrivalRoute,submarineRoute,approachShot,shuffled,driveOff,retireParked} from './handoff.js?v=53';
+import {HybridWheel,hubOffset} from './steering.js?v=49';
 import {DriveDash,holdThrottle,speedLines} from './dash.js?v=44';
-import {motorist} from './motorist.js?v=45';
+import {motorist} from './motorist.js?v=54';
 import {stops} from './decks.js?v=45';
 import * as T from '../vendor/three.module.min.js';
 import {coast,margin,lawn,beachHeight,landHeight,tunnelHeight,outsideDeck,roadPoint,roadSide,da} from './land.js?v=43.6';
-import { dragGuide } from './hints.js?v=46';
-import { createCat } from './cat.js?v=48';
+import { dragGuide } from './hints.js?v=49';
+import { createCat } from './cat.js?v=54';
 import { travelFraction,followLag } from './motion.js?v=32.8';
 import {heads,saucer,shell,crossing} from './tideways.js?v=45';
 import { hatch, sample, hall, obstructs, waterline, dock, dry, coil, radius as turnRadius, landing, end, rollRamp, clearRampLens, bayZ } from './passage.js?v=45';
-import { underground, tidalShaft } from './abyss.js?v=45';
+import { underground, tidalShaft } from './abyss.js?v=54';
 import { parkingTable,reception,reboarding,departure } from './motor-pool.js?v=45';
-import { makeRover } from './traffic.js?v=44';
-import { birdScale,makeBird } from './aviary.js?v=42.5';
+import { makeRover } from './traffic.js?v=54';
+import { birdScale,makeBird } from './aviary.js?v=54';
 import { animalPerches,wingTrails } from './flight.js?v=25';
-import { treeHouse } from './access.js?v=42.5';
+import { treeHouse } from './access.js?v=54';
 import { jump, lake, pointAt, trackLength } from './track.js?v=13';
 
 const {sin,cos,PI}=Math;
@@ -36,7 +36,7 @@ export function mapPark(park,groundAt,supports,shells=[],traffic,dynamic=new Set
   const point=vector(),nearest=vector(),triangle=new T.Triangle(),normal=vector();
   let stamp=0;
   const bounds=new T.Box3();
-  const buildings=new Set(['Miniature street','Shop','Sphinx','Pyramid','Assembly tower','Skyline','Lido lookout','Pavilion','Clock arcade','Pipe organ promenade','Palm house','Orchid house','High aviary','Slide Park','Big Top']);
+  const buildings=new Set(['Miniature street','Shop','Colour Works','Palace Cinema','Sphinx','Pyramid','Assembly tower','Skyline','Lido lookout','Pavilion','Clock arcade','Pipe organ promenade','Palm house','Orchid house','High aviary','Slide Park','Big Top']);
   function insert(bounds,geometry,matrix,solid=true,roof=false,stair=false,moving=null,barrier=false) {
     const {min,max}=bounds;
     if(max.y<lake.floor)return;
@@ -322,7 +322,7 @@ const footHeight=.315*birdScale,birdClearance=.64*birdScale;
 export function createExplorers(scene,terrain,canvas,boardRide,zeppelin,surface) {
   const rover=makeRover(scene);
   const {car,pilot,animate,choose,canopy,carCount}=rover;
-  const table=parkingTable(car);
+  const table=parkingTable(car),works=terrain.paintworks;
   const tube=tidalShaft(scene),gate=surface.gate;
   const cat=createCat(scene,terrain,car);
   const wheel=new HybridWheel();
@@ -337,7 +337,9 @@ export function createExplorers(scene,terrain,canvas,boardRide,zeppelin,surface)
   function cycle(view,vehicle){
     if(view==='cat')cat.change();
     else if(view==='drive'){
+      parkedCars.delete(car);
       if(walking)mount(true);
+      works.reset();
       const selected=['diver','comet','isetta'].indexOf(vehicle);
       choose(drawCar(selected));
       animate(0,sub,steer,speed);
@@ -491,6 +493,7 @@ export function createExplorers(scene,terrain,canvas,boardRide,zeppelin,surface)
     if(walking)mount();
     if(which==='cat')cat.visit('lake');
     if(which==='drive') {
+      works.reset();
       gate.leave();courseWarning=0;passage=null;atBase=releaseHatch=false;parking=null;table.reset();canopy(0,0);
       carShadow.material.opacity=.22;
       if(car.parent!==scene)scene.add(car,carShadow);
@@ -1154,7 +1157,18 @@ export function createExplorers(scene,terrain,canvas,boardRide,zeppelin,surface)
         embark(true);return;
       }
     }
-    else driveLand(dt,pedal,escaping);
+    else {
+      if(!works.active){
+        const previousZ=p.z;
+        driveLand(dt,pedal,escaping);
+        works.enter(p,previousZ,yaw,rover);
+      }
+      if(works.active){
+        speed=steer=kick=cooldown=carOrbit=carTilt=backTime=pilotView=0;
+        crestReady=false;airSpeed=airTime=clearance=0;rebound=null;dash.cancel();
+        yaw=works.advance(dt,p,rover);
+      }
+    }
     const gap=-margin(p.x,p.z,true);
     const bump=sin(kick*PI/kickDuration);
     if(!diving) {
@@ -1489,7 +1503,7 @@ export function createExplorers(scene,terrain,canvas,boardRide,zeppelin,surface)
   }
   function chase(camera,dt,driving) {
     const p=driving?car.position:bird.position;
-    const targetYaw=driving?yaw+carOrbit:heading+orbit;
+    const targetYaw=driving?(works.active?works.viewYaw:yaw+carOrbit):heading+orbit;
     const beach=driving && diving && p.y>-15 && -margin(p.x,p.z,true)<18;
     const deck=terrain.controlDeck;
     const atWindow=!driving&&perched&&Math.abs(p.y-deck.y)<1.2&&Math.hypot(p.x-deck.x,p.z-deck.z)<13;
@@ -1499,13 +1513,14 @@ export function createExplorers(scene,terrain,canvas,boardRide,zeppelin,surface)
     const hallView=driving&&diving?(1-T.MathUtils.smoothstep(Math.hypot(p.x-hatch.x,p.z-hatch.z),58,92))*
       (1-T.MathUtils.smoothstep(p.y-hatch.y,16,33)):0;
     const inspection=driving&&diving?gate.framing:0;
-    const offset=driving?.115+.08*sub+Math.max(.151*hallView,.155*inspection):inTent?.26:perched?.044:.135;
+    const booth=driving?works.framing:0;
+    const offset=driving?.115+.085*booth+.08*sub+Math.max(.151*hallView,.155*inspection):inTent?.26:perched?.044:.135;
     const basePitch=driving?(atBase?-.245:beach?-.85:slope*.79*cos(carOrbit)-.39+.17*sub-Math.max(.225*hallView,.48*inspection)):
       (perched?(inTent?-.13:-.28):pitch*.73*cos(orbit)-.39);
-    const targetPitch=clamp(basePitch+(driving?carTilt:tilt),-1.51-offset,1.51-offset);
+    const targetPitch=clamp(lerp(basePitch+(driving?carTilt:tilt),-.235,booth),-1.51-offset,1.51-offset);
     const narrow=camera.aspect<.9;
     const targetLength=driving?lerp(narrow?7.65:6.68,narrow?5.22:3.92,pilotView)+sub*1.63+Math.max(2.62*hallView,1.65*inspection):perched?4.24:(narrow?6.66:5.4)+boost*.38+rush*.48;
-    const anchor=driving?1.1:inTent?.97:birdScale*(perched?.39:.19);
+    const anchor=driving?1.1+.49*booth:inTent?.97:birdScale*(perched?.39:.19);
     if(!pathTime) {
       followYaw=targetYaw;followPitch=targetPitch;
       arm=targetLength;cameraHeight=anchor;lift=0;
@@ -1526,7 +1541,8 @@ export function createExplorers(scene,terrain,canvas,boardRide,zeppelin,surface)
     // an automatic camera lift reversing the user's vertical drag.
     const grounded=driving?!diving:perched;
     const boomPitch=clamp(followPitch,-1.5,grounded?-.038:1.5);
-    const baseLimit=probeArm(boomPitch,ax,az,targetLength+lag);
+    const bayLimit=driving?works.cameraReach(p,az):Infinity;
+    const baseLimit=Math.min(bayLimit,probeArm(boomPitch,ax,az,targetLength+lag));
     let targetLift=0;
     if(baseLimit<3.8+lift&&!(driving?carTilt:flightLooking)) {
       let best=baseLimit;
@@ -1553,7 +1569,11 @@ export function createExplorers(scene,terrain,canvas,boardRide,zeppelin,surface)
     }
     ray.set(-ax*cos(angle),-sin(angle),-az*cos(angle));
     arm=Math.min(limit,damp(arm,targetLength,4.7,dt));
-    camera.position.copy(goal).addScaledVector(ray,Math.min(limit,arm+lag));
+    camera.position.copy(goal).addScaledVector(ray,Math.min(limit,arm+lag,bayLimit));
+    if(booth&&narrow){
+      camera.fov=lerp(86,Math.min(108,Math.max(86,360/PI*Math.atan(.407/camera.aspect))),booth);
+      camera.updateProjectionMatrix();
+    }
     if(!atBase&&!diving&&driving&&margin(camera.position.x,camera.position.z,true)>0){
       camera.position.y=Math.max(camera.position.y,landHeight(camera.position.x,camera.position.z)+.64);
     }
@@ -1739,6 +1759,12 @@ export function createExplorers(scene,terrain,canvas,boardRide,zeppelin,surface)
       }
     }else if(place==='shops'){
       p.set(66,beachHeight(66,108),108);yaw=PI/2;
+    }else if(place==='paintworks'){
+      const {x,z}=works.approach;
+      // Leave room behind the car for the approach shot. If the avenue
+      // is occupied, start on the apron, clear of passing traffic.
+      const road=terrain.hitsCar(x,z-14,PI,normal)?z-9.9:z-14;
+      p.set(x,beachHeight(x,road),road);yaw=PI;carTilt=.275;
     }else if(place==='road'||place==='pilot'){
       if(place==='pilot'){carOrbit=-1.84;carTilt=.296;pilotView=1;}
       // Pick an empty stretch, including room behind the car for the view.
@@ -1815,6 +1841,7 @@ export function createExplorers(scene,terrain,canvas,boardRide,zeppelin,surface)
     }
     return true;
   }
+  const parkedCars=new Map();
   let shot=null;
   let departingRover;
   function leaveCopy(route,camera){
@@ -1825,11 +1852,12 @@ export function createExplorers(scene,terrain,canvas,boardRide,zeppelin,surface)
       // cockpit's changing paint buffer nor the wheel and propeller joints.
       departingRover??={...makeRover(scene),shade:shadow(1.67)};
       const {car:out,shade,choose,animate}=departingRover;
-      choose(rover.skin);
+      parkedCars.delete(out);
+      choose(rover.skin,rover.finish);
       out.visible=true;out.position.copy(car.position);out.quaternion.copy(car.quaternion);
       shade.visible=!route.underwater;shade.position.copy(carShadow.position);shade.quaternion.copy(carShadow.quaternion);
       animate(0,route.underwater?1:0,steer,speed);
-      route.depart=driveOff(terrain,out,shade,animate,route,camera);
+      route.depart=driveOff(terrain,out,shade,animate,route,camera,parkedCars);
     }else{
       const out=bird,wings=joints,angle=heading,q=bird.position.clone();
       let age=0;
@@ -1877,7 +1905,7 @@ export function createExplorers(scene,terrain,canvas,boardRide,zeppelin,surface)
     }
     terrain.arrivalLane=route.lane;
     const leaving=route.depart??(from==='cat'?cat.runOff(route,camera):
-      from==='drive'?driveOff(terrain,car,carShadow,animate,route,camera):null);
+      from==='drive'?driveOff(terrain,car,carShadow,animate,route,camera,parkedCars):null);
     if(from==='fly')bird.visible=true;
     const frame=approachShot(camera,mode,route,blocked,leaving?.4:0);
     shot=dt=>{
@@ -1915,13 +1943,14 @@ export function createExplorers(scene,terrain,canvas,boardRide,zeppelin,surface)
     get arriving(){return !!shot;},
     driverAction,
     get walking(){return walking;},
-    get inTransit(){return !!parking||walking&&bear.inTransit;},
+    get inTransit(){return !!parking||works.active||walking&&bear.inTransit;},
     get inFinale(){return walking&&bear.root.userData.prize.busy;},
     get prismMeter(){return walking?bear.root.userData.prize.meter:null;},
     get tideProgress(){
       return diving&&!passage&&gate.mask?gate.mask:null;
     },
     get baseHint(){
+      if(works.active)return 'Colour Works · Automatic respray';
       if(diving&&!passage&&courseWarning>0)return 'Move clear, then try again';
       if(current)return current.lane===3?'Diving to the ruins':'The secret passage';
       return walking?bear.hint:'';
@@ -1954,12 +1983,13 @@ export function createExplorers(scene,terrain,canvas,boardRide,zeppelin,surface)
       if(walking)mount();
       if(mode==='drive'&&atBase)parking='turn';
       if(mode==='drive'){
+        works.reset();
         speed=heave=steer=0;
         animate(0,sub,0,0);
       }
       if(mode==='fly')levelOff();
       release();mode=next;cat.active(next==='cat');
-      if(mode==='drive'){car.visible=true;carShadow.visible=!diving;}
+      if(mode==='drive'){parkedCars.delete(car);car.visible=true;carShadow.visible=!diving;}
       if(mode==='cat')catWaiting=false;
       if(mode==='fly')birdWaiting=false;
       if(mode==='fly')terrain.bell.unlock();
@@ -2018,6 +2048,7 @@ export function createExplorers(scene,terrain,canvas,boardRide,zeppelin,surface)
     get velocity(){return mode==='drive'?speed:perched?0:12+Math.max(boost*9.4,rush*14.5);},
     update(dt,camera) {
       viewCamera=camera;
+      if(parkedCars.size&&!cat.chamber)retireParked(parkedCars,camera);
       if(shot){shot(dt);return;}
       refreshHover();
       const driving=mode==='drive';

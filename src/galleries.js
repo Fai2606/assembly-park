@@ -1,5 +1,5 @@
 import {flush,drum,oval,ribbon,coin,parasol,
-  navy,petrol,wine,cream,ivory,bronze,light,sides,sin,cos,PI,tau} from './works.js?v=45';
+  navy,petrol,wine,cream,ivory,bronze,light,sides,sin,cos,PI,tau} from './works.js?v=54';
 const gold=0xd3a364,turquoise=0x4f958a,rust=0xb34439,coral=0xd17c6c;
 const colours=[rust,petrol,wine,0x386478,turquoise];
 function quad(m,c,a,b,d,e){

@@ -1,7 +1,7 @@
 import * as T from '../vendor/three.module.min.js';
 import {edge,place,storey,menu} from './decks.js?v=45';
-import {treadle} from './treadles.js?v=42.5';
-import {Figure,group,finish,drum,oval,ribbon,hose,sign,bronze,light,navy,petrol,sea,wine,red,cream,lemon,foam,ivory,nickel,PI,sin,cos,tau,sides} from './works.js?v=45';
+import {treadle} from './treadles.js?v=54';
+import {Figure,group,finish,drum,oval,ribbon,hose,sign,bronze,light,navy,petrol,sea,wine,red,cream,lemon,foam,ivory,nickel,PI,sin,cos,tau,sides} from './works.js?v=54';
 
 const {lerp,smoothstep}=T.MathUtils;
 const brass=0xc58d46,cx=19,cz=-8;

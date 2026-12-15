@@ -1,11 +1,12 @@
 import * as T from '../vendor/three.module.min.js';
-import {Figure,group,finish,drum,oval,petrol,cream,bronze,light,wine,sides,sin,cos,PI,ribbon} from './scenics.js?v=42.5';
-import {platform} from './belfry.js?v=42.5';
-import {scale} from './meridian.js?v=43.6';
+import {Figure,group,finish,drum,oval,petrol,cream,bronze,light,wine,sides,sin,cos,PI,ribbon} from './scenics.js?v=54';
+import {travelFraction} from './motion.js?v=32.8';
+import {platform} from './belfry.js?v=54';
+import {scale} from './meridian.js?v=54';
 const {smootherstep:smooth,lerp}=T.MathUtils;
 // Cabin motion has its own clock. The doors are fully shut for the whole journey.
 export const departure=2.42,arrival=departure+2.6,transfer=(departure+arrival)/2;
-export const disembark=arrival+.68,travelTime=disembark+1.27,landingZ=18*scale+6.05;
+export const disembark=arrival+.68,travelTime=disembark+2.12,landingZ=18*scale+6.05;
 
 // An actual circular cabin. Both doors retract round the outside of the
 // hull. The camera orbits inside its back wall, never behind a screen mask.
@@ -79,7 +80,7 @@ function capsule(parent){
     finish(v);finish(m,l);return leaf;
   });
   finish(shell,lit);
-  const metal=new T.MeshPhongMaterial({side:T.DoubleSide,vertexColors:true,specular:0xc3b0a0,shininess:22});
+  const metal=new T.MeshPhongMaterial({side:T.DoubleSide,vertexColors:true,specular:0x483e31,shininess:21});
   g.traverse(m=>{if(m.material&&!m.material.isMeshBasicMaterial)m.material=metal;});
   const set=(gap,rise=0)=>leaves.forEach((l,i)=>{
     l.rotation.y=sides[i]*gap*.929;needles[i].rotation.z=(rise-.5)*PI*1.42;
@@ -89,6 +90,14 @@ function capsule(parent){
 
 export function clockLift(park,site,tower){
   const origin=new T.Vector3(...tower.gallery.point(platform)),{g,set}=capsule(park);
+  // A sealed cabin has no sightline to the world. Keep its passengers
+  // and fixed house lights in a private scene until a landing is reached.
+  const cabin=new T.Scene();
+  cabin.background=new T.Color(0x142e36);
+  const sky=new T.HemisphereLight(0xfff9ee,0xc4cdda,2.06);
+  const key=new T.DirectionalLight(0xfff1d6,1.82),rim=new T.DirectionalLight(0xffebc6,.79);
+  cabin.add(sky,key,rim);
+  const vertical=new T.Vector3(0,1,0);
   const p0=new T.Vector3(),eye=new T.Vector3(),rot=new T.Quaternion(),look=new T.Vector3();
   const exit=new T.Vector3(...tower.gallery.point([0,.192,4.56]));
   function hide(){
@@ -96,13 +105,17 @@ export function clockLift(park,site,tower){
     g.position.copy(origin);g.rotation.y=tower.angle;set(1);
   }
   hide();
-  return {hide,
+  return {hide,cabin,
     start(p,camera){hide();p0.copy(p);eye.copy(camera.position);rot.copy(camera.quaternion);},
     render(t,p,camera,returning){
-      const above=t>=transfer,room=above?site:park;
+      const above=t>=transfer,room=t>=departure&&t<=arrival?cabin:above?site:park;
       if(g.parent!==room)room.add(g);
       const a=g.rotation.y=above?PI:tower.angle;
-      const slide=smooth(t,0,.59),spin=smooth(t,.59,1.81),walk=smooth(t,disembark,travelTime);
+      if(room===cabin){
+        key.position.set(113,197,-64).applyAxisAngle(vertical,a-PI);
+        rim.position.set(-138,90,8).applyAxisAngle(vertical,a-PI);
+      }
+      const slide=returning?travelFraction(t/1.77,.26,.28):smooth(t,0,.59),spin=smooth(t,.59,1.81),walk=smooth(t,disembark,travelTime);
       const rise=smooth(t,departure,arrival);
       set(1-smooth(t,1.724,departure)+smooth(t,arrival,disembark),rise);
       if(above)g.position.set(0,-12.76*(1-rise),landingZ);
@@ -122,8 +135,8 @@ export function clockLift(park,site,tower){
       }else if(returning&&t<1.81){
         // Hold the view facing the street while the cat walks off the car.
         const u=1-slide;
-        camera.position.set(p.x-(1.34+u*.91)*sin(a),p.y+1.357+u*.86,p.z-(1.34+u*.91)*cos(a));
-        look.set(p.x+sin(a),p.y+1.08,p.z+cos(a));
+        camera.position.set(p.x-(1.34+u*1.47)*sin(a),p.y+1.357+u*.78,p.z-(1.34+u*1.47)*cos(a));
+        look.set(p.x+sin(a),p.y+1.08+.53*u,p.z+cos(a));
       }
       camera.lookAt(look);
       if(!above&&!returning){

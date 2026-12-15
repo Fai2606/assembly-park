@@ -3,7 +3,7 @@ import {lawn} from './land.js?v=43.6';
 // Frontages are surveyed in world metres. Keep the car's barrier separate
 // from the glass animation and from the collision probes of the camera.
 export function doorways(addresses){
-  const lots=addresses.filter(a=>a.open&&(a.id<=52||a.id===54||a.id===55)).map(a=>({
+  const lots=addresses.filter(a=>a.open&&!a.driveIn&&(a.id<=52||a.id===54||a.id===55)).map(a=>({
     id:a.id,x:a.x,z:a.z,u:Math.sin(a.angle),v:Math.cos(a.angle),width:a.id===55?2.3:a.id===54?2.08:a.id>=41?Math.min(3.96,a.w*.22):a.w/2,span:a.w/2,
     back:a.d/2,front:a.front-a.centre,round:a.round
   }));

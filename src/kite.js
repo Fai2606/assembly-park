@@ -1,6 +1,6 @@
 import * as T from '../vendor/three.module.min.js';
-import { Figure } from './menagerie.js?v=43.6';
-import { garland } from './nightlights.js?v=43.6';
+import { Figure } from './menagerie.js?v=54';
+import { garland } from './nightlights.js?v=54';
 import { treeSpiral } from './track.js?v=13';
 import { lawn,outsideDeck } from './land.js?v=43.6';
 
