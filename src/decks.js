@@ -1,9 +1,9 @@
 // All plans use the view at the end of the drive. X points to starboard,
 // Z back to the road. The same spiral is sampled for steps and passengers.
-import {prismHeight,prismSolid,playHeight,playSolid,upper} from './routes.js?v=43.6';
-import {hall,rounded,touchesPost,touchesDirectory} from './passage.js?v=42.5';
+import {prismHeight,prismSolid,playHeight,playSolid,upper} from './routes.js?v=45';
+import {hall,rounded,touchesPost,touchesDirectory} from './passage.js?v=45';
 const {sin,cos,PI,abs,hypot}=Math;
-export const storey=14.4, edge=17, length=35, width=16, bridges=[0,14,-9,13],levels=bridges.length;
+export const storey=14.4, edge=17, length=35, width=16, bridges=[0,14,-5.7,13],levels=bridges.length;
 export const ceiling=storey-.602, roof=storey*levels-.5;
 // Paired balcony intakes and the single lobby outlet, in hall coordinates.
 export const mailZ=-13.68,mailX=-5.13,outlet=-14.35;
@@ -228,5 +228,6 @@ export const stops={
   orbit:[23,0,3,0],prism:[-21,0,3,PI],spiral:[-27,.68,3,-PI/2,8.01],prismtunnel:[-34,-10.1,3,PI,3.64],vortex:[-14,13,3,0],bounce:[22,3,2,.03],
   summit:[-42,.5,3,PI,upper],playcentre:[75,-1.34,2,PI/2,.076],maze:[59.88,-11.245,2,0,3.16],loft:[101,0,2,PI,8.22],playhouse:[49.8,2.77,2,-.098,0,-.126],
   slide:[73.61,0,2,PI,6.55],pool:[55.66,0,2,PI,0,-.044],arrival:[10.15,18.6,0,.968,0,-.383],
-  stairs:[-19,ports[1],0,0],bridge:[0,14,1,Math.PI]
+  stairs:[-19,ports[1],0,0],bridge:[0,14,1,Math.PI],
+  gardenbridge:[-18.6,bridges[2],2,0],springbridge:[11.3,bridges[2],2,0]
 };

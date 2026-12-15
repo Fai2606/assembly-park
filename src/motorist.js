@@ -1,15 +1,15 @@
-import {slideTrip} from './corkscrew.js?v=43.6';
+import {slideTrip} from './corkscrew.js?v=45';
 import * as T from '../vendor/three.module.min.js';
 import {followDrag,followLag} from './motion.js?v=32.8';
-import {hall} from './passage.js?v=42.5';
-import {turn as slideStart,playTop,playMouth,inner,slide,prismTunnel} from './routes.js?v=43.6';
-import {atTube,sofas,edge,ceiling,storey,bridges,local,place,landingAt,solid,flight,flightAngle,inSpace,cushion,midwayKey,surface} from './decks.js?v=43.6';
-import {encore,seat} from './encore.js?v=43.6';
+import {hall} from './passage.js?v=45';
+import {turn as slideStart,playTop,playMouth,inner,slide,prismTunnel} from './routes.js?v=45';
+import {atTube,sofas,edge,ceiling,storey,bridges,local,place,landingAt,solid,flight,flightAngle,inSpace,cushion,midwayKey,surface} from './decks.js?v=45';
+import {encore,seat} from './encore.js?v=45';
 import {pedestrianBear} from './ursus.js?v=42.5';
-import {orderAt,meal} from './automat.js?v=42.5';
+import {orderAt,meal} from './automat.js?v=45';
 import {intake,washQueue} from './washline.js?v=36.2';
-import {rinseRide} from './rinse-ride.js?v=42.5';
-import {tubeTrip} from './pneumatic.js?v=43.6';
+import {rinseRide} from './rinse-ride.js?v=45';
+import {tubeTrip} from './pneumatic.js?v=45';
 
 const {PI,sin,cos,abs,hypot}=Math,{damp,clamp,lerp,smoothstep}=T.MathUtils;
 const delta=(a,b)=>Math.atan2(sin(b-a),cos(b-a));

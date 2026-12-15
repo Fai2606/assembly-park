@@ -1,5 +1,5 @@
 import {Figure,group,finish,drum,oval,hose,panel,floorShade,
-  navy,ink,petrol,sea,foam,red,wine,cream,ivory,bronze,light,sides,sin,cos,PI,tau} from './scenics.js?v=42.5';
+  navy,ink,petrol,sea,foam,red,wine,cream,ivory,bronze,light,sides,sin,cos,PI,tau} from './works.js?v=45';
 
 // Lacquered gramophone, backlit station scale and a folded acoustic manifold.
 export function orchestrion(parent){

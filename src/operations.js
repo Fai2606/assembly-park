@@ -1,13 +1,13 @@
 import * as T from '../vendor/three.module.min.js';
-import { roof } from './decks.js?v=43.6';
-import { concourse } from './concourse.js?v=43.6';
-import { Figure,oval,hose,drum,arch,sign,floorShade } from './scenics.js?v=42.5';
-import {rotunda} from './rotunda.js?v=43.7';
-import {receiving} from './arrivals.js?v=42.5';
+import { roof } from './decks.js?v=45';
+import { concourse } from './concourse.js?v=45';
+import { Figure,flush,oval,hose,drum,arch,sign,floorShade } from './works.js?v=45';
+import {rotunda} from './rotunda.js?v=45';
+import {receiving} from './arrivals.js?v=45';
 import { switchboard } from './performers.js?v=42.5';
 import { displayFeed } from './feeds.js?v=32.1';
 import { mobile } from './mobile.js?v=43.6';
-import { hall, stations } from './passage.js?v=42.5';
+import { aperture,hall,stations } from './passage.js?v=45';
 
 const {sin,cos,PI}=Math, tau=PI*2, sides=[-1,1];
 const black=0x0a1930,ink=0x182e46,blue=0x3e6176,steel=0x7c9aa5,ivory=0xf6edd8,
@@ -129,18 +129,24 @@ function terrazzo(room){
     ctx.beginPath();ctx.moveTo(-10.01,z);ctx.lineTo(10.01,z);stroke('#244c4c',.449);stroke('#d9bc83',.046);
   }
   let seed=137;const rand=()=>((seed=seed*48271%2147483647)/2147483647);
+  const tile=document.createElement('canvas');
+  tile.width=tile.height=10*scale;
+  const chips=tile.getContext('2d');
   for(const c of ['#173b3d40','#2b414338','#c4cac62e','#fff5d52a']){
-    ctx.fillStyle=c;
-    for(let i=0;i<12500;i++){
-      const d=.021+.059*rand();ctx.fillRect(54*rand()-27,56*rand()-26,d,d*.72);
+    chips.fillStyle=c;
+    for(let i=0;i<414;i++){
+      const d=(.021+.059*rand())*scale;
+      chips.fillRect(tile.width*rand(),tile.height*rand(),d,d*.72);
     }
   }
+  ctx.resetTransform();ctx.fillStyle=ctx.createPattern(tile,'repeat');
+  ctx.fillRect(0,0,canvas.width,canvas.height);
   const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;
   const floor=panel(room,0,.004,2,54,56,new T.MeshLambertMaterial({map,alphaTest:.6}));
   floor.rotation.x=-PI/2;
 }
-function gallery(room){
-  terrazzo(room);
+function* gallery(room){
+  terrazzo(room);yield;
   const f=new Figure(room),l=new Figure(room);
   f.box(0x476969,0,-.42,0,34,.84,32);
   for(const s of sides)f.box(0x476969,0,-.42,s*23,56,.84,14);
@@ -208,6 +214,8 @@ function gallery(room){
       }
       l.rod(ivory,p((j+.1)/n,14.55),p((j+.9)/n,14.55),.106,.106,6);
     }
+    if(f.xyz.length>30000)flush(f,l);
+    yield;
   }
   floorShade(room,.042,[[-18.45,23.1,4.75,2.13,.5,.785],[18.45,23.1,4.75,2.13,.5,-.785],
     [-10,-9.6,4.2,2.86],[0,-9.6,4.2,2.86],[10,-9.6,4.2,2.86]]);
@@ -486,8 +494,46 @@ export function* operations(scene,surface,warm){
   const room=group(scene,hall.x,hall.y,hall.z,PI/2);
   room.name='Assembly Park · sublevel operations';
   room.visible=false;
-  gallery(room);yield;
-  const gate=receiving(room);yield;
+  const lock=group(scene,hall.x,hall.y,hall.z,PI/2);
+  lock.name='Motor pool';lock.visible=false;
+  const gate=yield* receiving(lock);
+  const frustum=new T.Frustum(),matrix=new T.Matrix4();
+  const portal=new T.Frustum(),eye=new T.Matrix4(),hidden=[];
+  // On approach the moving opening is much smaller than the screen.
+  // Cull only meshes entirely outside the view through both jambs.
+  function throughDoor(view,distance){
+    const {x,y,z}=view.position,d=x-hall.x-36;
+    if(d<=.3)return;
+    const w=7.22*aperture(distance)+.24,u=hall.z-z,v=y-hall.y;
+    matrix.makePerspective(-w-u,w-u,10.86-v,-v-.15,d,d+140);
+    eye.makeRotationY(PI/2).setPosition(view.position).invert();
+    portal.setFromProjectionMatrix(matrix.multiply(eye));
+    room.updateMatrixWorld();
+    room.traverseVisible(o=>{
+      if(o.isMesh&&o.frustumCulled&&!portal.intersectsObject(o)){
+        hidden.push(o);o.visible=false;
+      }
+    });
+  }
+  // The shutter and the parking bay have their own timeline. A very slow
+  // device can show the approach even while balcony work is in progress.
+  const control={update(time,visible,view,bear,car,renderer){
+    lock.visible=visible;
+    const distance=car.position.x-hall.x-36;
+    room.visible=visible&&distance<20;
+    if(!visible)return;
+    view.updateMatrixWorld();
+    frustum.setFromProjectionMatrix(matrix.multiplyMatrices(view.projectionMatrix,view.matrixWorldInverse));
+    if(room.visible)control.animate?.(time,view,bear);
+    gate(car.userData.tableAngle||0,distance,renderer,view,frustum,time,room);
+    if(room.visible)throughDoor(view,distance);
+  },restore(){
+    for(const o of hidden)o.visible=true;
+    hidden.length=0;
+  }};
+  yield {control};
+  warm(lock);yield;
+  yield* gallery(room);warm(room);yield;
   const finale=rotunda(room);
   yield;
   const feeds=[];
@@ -520,19 +566,13 @@ export function* operations(scene,surface,warm){
     yield;
   }
   warm(room);
-  const runDecks=yield* concourse(room,warm);
-  const frustum=new T.Frustum(),matrix=new T.Matrix4();
+  const {runDecks,interiors}=yield* concourse(room,warm);
   let next=0,index=0;
-  return {update(time,visible,view,bear,car,renderer){
-    room.visible=visible;
-    if(!visible)return;
-    view.updateMatrixWorld();
-    frustum.setFromProjectionMatrix(matrix.multiplyMatrices(view.projectionMatrix,view.matrixWorldInverse));
+  control.animate=(time,view,bear)=>{
     finale(time,bear?.userData.prize,view.position);
     runDecks(time,view,bear,frustum);
     for(const job of jobs)job(time);
     charts.update(time);
-    gate(car.userData.tableAngle||0,car.position.x-hall.x-36,renderer,view,frustum);
     // Stagger low-resolution exposures and skip displays behind the driver.
     if(time<next)return;
     next=time+(mobile?.074:.045);
@@ -542,5 +582,8 @@ export function* operations(scene,surface,warm){
       feed.update();
       break;
     }
-  }};
+  };
+  yield {lobby:true};
+  yield* interiors();
+  return control;
 }

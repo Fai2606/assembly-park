@@ -1,15 +1,15 @@
-import {pneumaticPost} from './pneumatic.js?v=43.6';
-import {dispatch} from './pageant.js?v=42.5';
+import {pneumaticPost} from './pneumatic.js?v=45';
+import {dispatch} from './pageant.js?v=45';
 import * as T from '../vendor/three.module.min.js';
-import {hall,wayfinding} from './passage.js?v=42.5';
-import {levels,storey,flight,flightAngle,ports,bridges,edge,width,span,roof,ceiling,crown,mailZ} from './decks.js?v=43.6';
-import {Figure,parasol,group,finish,hose,drum,oval,sign,panel,rail,checks,floorShade,
-  navy,ink,petrol,sea,foam,red,wine,cream,lemon,nickel,ivory,bronze,light,sides,sin,cos,PI,tau} from './scenics.js?v=42.5';
-import {wash,briefing,canteen,arcade} from './quarters.js?v=43.6';
-import {springPark,prism} from './dreams.js?v=43.6';
-import {vortex} from './vortex.js?v=42.5';
-import {nightOrbit} from './biosphere.js?v=43.6';
-import {botanicalGarden} from './botanical.js?v=42.5';
+import {hall,wayfinding} from './passage.js?v=45';
+import {levels,storey,flight,flightAngle,ports,bridges,edge,width,span,roof,ceiling,crown,mailZ} from './decks.js?v=45';
+import {Figure,parasol,group,finish,flush,hose,drum,oval,sign,panel,rail,checks,floorShade,
+  navy,ink,petrol,sea,foam,red,wine,cream,lemon,nickel,ivory,bronze,light,sides,sin,cos,PI,tau} from './works.js?v=45';
+import {wash,briefing,canteen,arcade} from './quarters.js?v=45';
+import {springPark,prism} from './dreams.js?v=45';
+import {vortex} from './vortex.js?v=45';
+import {nightOrbit} from './biosphere.js?v=45';
+import {botanicalGarden} from './botanical.js?v=45';
 
 const directory=[
   ['01   /   RINSE PARADE','01   /   BRIEFING'],
@@ -128,12 +128,12 @@ function* escalator(room,side){
     for(let i=0;i<12;i++){
       const a=i*tau/12+j*.46;
       const p=(k,r)=>[r*sin(a+k*.087),y+.545+k*.62,r*cos(a+k*.087)];
-      for(let k=0;k<8;k++)works.rod(i%2?accent:cream,p(k,1.91),p(k+1,1.91),.151,.151,10);
+      for(let k=0;k<8;k+=2)works.rod(i%2?accent:cream,p(k,1.91),p(k+2,1.91),.151);
       for(const t of [0,8])works.rod(bronze,p(t,1.91),p(t+(t?-.19:.19),1.91),.179);
     }
     drum(works,accent,0,y+5.46,0,2.1,.65,2.48);
     drum(works,bronze,0,y+6.13,0,2.49,.28);
-    if(j%2)yield;
+    if(j%2){flush(works,lit);yield;}
   }
   drum(works,bronze,0,52.72,0,.32,.624);
   parasol(f,x,53.8,4,3.64,2.52);
@@ -141,7 +141,13 @@ function* escalator(room,side){
   floorShade(room,.033,[[x,4,6.5,6.5,.42]]);
   const count=64,matrix=new T.Matrix4(),model=new T.Group(),step=new Figure(model);
   step.box(0x223742,0,-.17,0,2.54,.33,.82);
-  for(let i=-6;i<=6;i++)step.box(0x546675,i*.183,.005,0,.08,.017,.76);
+  // Flush tread inserts. The 384 steps only need the visible top of
+  // each narrow groove, not a separate closed box for every strip.
+  for(let i=-6;i<=6;i++){
+    const x=i*.183,p=(s,t)=>[x+s*.04,.011,t*.38];
+    step.tri(0x546675,p(-1,-1),p(-1,1),p(1,1));
+    step.tri(0x546675,p(1,1),p(1,-1),p(-1,-1));
+  }
   step.box(lemon,0,.02,.32,2.48,.038,.072);
   step.finish();
   const mesh=model.children[0],batch=new T.InstancedMesh(mesh.geometry,mesh.material,count*(levels-1));
@@ -153,7 +159,7 @@ function* escalator(room,side){
       const shape=t=>[point(t,r-.115,-.69),point(t,r+.115,-.69),point(t,r+.115,.37),point(t,r-.115,.37)];
       let prev=shape(0);
       for(const [mat,color,h,thickness] of [[f,cream,1.25,.094],[l,0xffda85,.31,.036]]){
-        hose(mat,[color],thickness,Array.from({length:count+1},(_,i)=>point(i/count,r,h)),count*2);
+        hose(mat,[color],thickness,Array.from({length:count+1},(_,i)=>point(i/count,r,h)),count);
       }
       for(let i=1;i<=count;i++){
         const v=i/count,next=shape(v);
@@ -169,9 +175,9 @@ function* escalator(room,side){
       const [u,y,v]=point(t,5.5,0);
       f.box(navy,u+.03*side,y-.18,v,.35,.33,2.54);
     }
+    flush(f,l);
     yield;
   }
-  finish(f,l);
   // The stairs share the rider's clock. An unoccupied tread stays parked
   // at the comb plate, including the unoccupied flights on the same shaft.
   const phase=Array(levels-1).fill(-1);
@@ -230,7 +236,7 @@ function* atrium(room){
         f.rod(petrol,[x,h(x)-.32,z+v*1.6],[s*17,y-2.48,z+v*1.6],.18);
       }
     }
-    yield;
+    flush(f,l);yield;
   }
   const clock=group(room,0,23.16,-24.8);
   clock.scale.setScalar(.82);
@@ -246,7 +252,7 @@ function* atrium(room){
     m.rod(i===2?red:ink,[0,-.55,0],[0,r,0],i===2?.057:.16,.045,6);m.finish();
     return hand;
   });
-  dial.rod(red,[0,0,.91],[0,0,1.26],.25,.25,12);dial.finish();
+  dial.rod(red,[0,0,.91],[0,0,1.26],.25,.25,12);dial.finish();yield;
   for(const s of sides){
     for(const [j,c] of [wine,cream,sea,lemon].entries()){
       const y=21.93+j*.69;
@@ -292,53 +298,76 @@ function* atrium(room){
         ctx.fillText(directory[levels-1-n][Number(s>0)].split('/')[1].trim(),50,y+105,w-100);
       }
     });
-    const reverse=board.clone();reverse.rotation.y=PI;reverse.position.z=-.079;post.add(reverse);
+    const reverse=board.clone();reverse.rotation.y=PI;reverse.position.z=-.079;post.add(reverse);yield;
   }
   finish(f,l);
   return t=>{hands[0].rotation.z=-1.14-t*.003;hands[1].rotation.z=.72-t*.00025;hands[2].rotation.z=-Math.floor(t)*PI/30;};
 }
 
 export function* concourse(room,warm){
-  const jobs=[yield* atrium(room)],wings=[];yield;
-  jobs.push(yield* vortex(room,3*storey,bridges[3]));yield;
-  const shutter=yield* pneumaticPost(room);yield;
+  const jobs=[yield* atrium(room)],wings=[];warm(room);yield;
+  jobs.push(yield* vortex(room,3*storey,bridges[3]));warm(room);yield;
+  const shutter=yield* pneumaticPost(room);warm(room);yield;
   // Move the parcel circuit to the parking side, clear of the passenger line.
   jobs.push(yield* dispatch(room,[
     [-13,17,-14],[-14,23,-13],[-12,28,-15],[-6,28,-18],
     [0,27,-19],[6,28,-18],[12,28,-15],[14,22,-13],[13,17,-14],
     [7,15,-16],[0,16,-16],[-7,15,-16]].map(([x,y,z])=>[x,y*storey/9.6,4-z]),176,12,28));
   yield;
-  for(const side of sides){jobs.push(yield* escalator(room,side));yield;}
+  for(const side of sides){jobs.push(yield* escalator(room,side));warm(room);yield;}
   const plans=[[wash,briefing],[canteen,arcade],[botanicalGarden,springPark],[prism,nightOrbit]];
   for(let l=0;l<levels;l++){
     for(const side of sides){
       const deck=architecture(room,l,side);
       yield;
-      const build=plans[l][Number(side>0)];
-      const run=yield* build(deck);
       // Fixed limits include the balcony lip and the full range of moving props.
       const length=span(l,side),mid=hall.z-side*(edge+length/2);
       const bounds=new T.Box3(
         new T.Vector3(hall.x-width-1,hall.y+l*storey-1,mid-length/2-1),
         new T.Vector3(hall.x+width+1,hall.y+(l+1)*storey+1,mid+length/2+1));
-      wings.push({deck,side,l,run,bounds});yield;
+      const doorway=bounds.clone();
+      doorway.min.z=hall.z-side*edge-.45;doorway.max.z=hall.z-side*edge+.45;
+      wings.push({deck,side,l,bounds,doorway});yield;
     }
     warm(room);yield;
   }
-  return (time,view,bear,frustum)=>{
+  // The fronts, balconies and signs are visible across the atrium from
+  // the start. Attach the contents only once a complete wing is ready.
+  function* interiors(){
+    for(const wing of wings){
+      const {l,side,deck}=wing,content=new T.Group();
+      const build=plans[l][Number(side>0)];
+      content.name=deck.name+' interior';
+      const sequence=build(content);
+      let step;
+      do{
+        step=sequence.next();
+        warm(content);
+        yield;
+      }while(!step.done);
+      const run=step.value;
+      deck.add(content);wing.run=run;wing.content=content;
+      if(side>0)yield {floor:l};
+    }
+  }
+  function runDecks(time,view,bear,frustum){
     const x=hall.z-view.position.z,y=view.position.y-hall.y;
     shutter(bear?.userData.outletOpen||0);
     for(const job of jobs)job(time,bear?.userData.ride);
-    for(const {deck,side,l,run,bounds} of wings){
+    for(const {deck,side,l,run,bounds,doorway,content} of wings){
       // Only a solid slab between the lens and its own wing can hide a
       // level. The opposite balconies remain visible through the atrium.
       deck.visible=(x*side<edge+.1||y>l*storey-.66&&y<(l+1)*storey+.1)
-        &&frustum.intersectsBox(bounds);
-      if(deck.visible){
+        &&frustum.intersectsBox(bounds)
+        &&(x*side>=edge-.5||frustum.intersectsBox(doorway));
+      if(deck.visible&&content){
+        content.visible=y>=(l-1)*storey-1&&y<(l+2)*storey+1;
+        if(!content.visible)continue;
         const p=bear?.position;
         const present=p&&p.y>=hall.y+l*storey-.1&&p.y<hall.y+(l+1)*storey;
         run(time,present?side*(hall.z-p.z)-edge:-100,present?p.x-hall.x:0,present?p.y-hall.y-l*storey:0,present?bear.userData:null,present?bear.rotation:null);
       }
     }
-  };
+  }
+  return {runDecks,interiors};
 }

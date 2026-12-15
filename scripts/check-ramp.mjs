@@ -1,11 +1,16 @@
 // node scripts/check-ramp.mjs
 import assert from 'node:assert/strict';
-import {dry,coil,landing,end,sample,widthAt,onRamp,rollRamp,clearRampLens,parked,bayZ,aperture,hatch,hall} from '../src/passage.js?v=42.5';
+import {dry,coil,landing,end,sample,widthAt,onRamp,rollRamp,clearRampLens,parked,bayZ,aperture,hatch,hall} from '../src/passage.js?v=45';
 import * as T from '../vendor/three.module.min.js';
-import {parkingTable,reception,reboarding,departure,clearance} from '../src/motor-pool.js?v=43.6';
+import {parkingTable,reception,reboarding,departure,clearance} from '../src/motor-pool.js?v=45';
 const {abs,sin,cos,PI}=Math;
-assert(Math.abs(landing-coil-3*PI*22)<1e-6);
-assert.equal(widthAt(coil),9.2);
+assert(Math.abs(landing-coil-3*PI*19.5)<1e-6);
+assert.equal(widthAt(coil),6.5);
+for(const s of [dry,coil,landing]){
+  const a=sample(s-1e-5),b=sample(s+1e-5);
+  assert(Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z)<.00003);
+  assert(abs(widthAt(s-1e-5)-widthAt(s+1e-5))<1e-5);
+}
 assert(abs(widthAt(end)-6.7)<1e-6);
 assert(abs(sample(coil+80).pitch)>.19);
 for(let s=dry;s<=end;s+=.11){

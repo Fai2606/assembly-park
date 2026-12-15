@@ -1,7 +1,7 @@
 import {flush,Figure,group,finish,drum,oval,hose,
-  navy,ink,petrol,sea,foam,red,wine,salmon,cream,lemon,nickel,ivory,bronze,light,sides,sin,cos,PI,tau} from './scenics.js?v=42.5';
-import {sample,dry,coil,axis,radius,landing,end,deck,widthAt} from './passage.js?v=42.5';
-import {dispatch} from './pageant.js?v=42.5';
+  navy,ink,petrol,sea,foam,red,wine,salmon,cream,lemon,nickel,ivory,bronze,light,sides,sin,cos,PI,tau} from './works.js?v=45';
+import {sample,dry,coil,axis,radius,landing,end,deck,widthAt} from './passage.js?v=45';
+import {dispatch} from './pageant.js?v=45';
 
 const enamel=0x306664,asphalt=0x485761,celadon=0x82b8ae;
 function face(f,c,a,b,d,e){f.tri(c,a,b,d);f.tri(c,a,d,e);}
@@ -13,17 +13,10 @@ function section(s){
 // Longitudinal joints meet at the same frame as the physics surface.
 // Narrow inlays replace the asphalt, so the road never shows through them.
 function* roadway(root,approach){
-  const pieces=[[dry,coil,16],[coil,landing,192],[landing,end,36]];
+  const pieces=[[dry,coil,12],[coil,landing,144],[landing,end,32]];
   for(const [from,to,n] of pieces){
     const parent=from===landing?approach:root;
     let f=new Figure(parent),l=new Figure(parent);
-    for(const side of sides)for(const h of [.72,1.09]){
-      const line=Array.from({length:n+1},(_,i)=>{
-        const s=from+(to-from)*i/n;
-        return section(s)(side*(widthAt(s)-.18),h);
-      });
-      hose(f,[h>1?cream:bronze],h>1?.065:.031,line,n);
-    }
     for(let i=0;i<n;i++){
       const s=from+(to-from)*i/n,t=from+(to-from)*(i+1)/n;
       const a=section(s),b=section(t),w=widthAt(s),v=widthAt(t);
@@ -38,6 +31,11 @@ function* roadway(root,approach){
         const beam=(u,h,k,j,c,mat=f)=>face(mat,c,at(u,h),at(k,j),next(k,j),next(u,h));
         beam(0,0,0,-.24,wine);beam(0,-.24,.35,-.89,petrol);beam(.35,-.89,.35,-1.05,ivory);
         beam(.18,.23,.18,.51,enamel);beam(.18,.51,.18,.568,light,l);
+        // Rail rings share the road stations, including at the batch seams.
+        for(const [h,r,c] of [[.72,.031,bronze],[1.09,.065,cream]]){
+          const ring=point=>Array.from({length:6},(_,k)=>point(.18+side*r*cos(k*PI/3),h+r*sin(k*PI/3)));
+          f.join(c,ring(at),ring(next));
+        }
 
         if(i%2===0){
           f.rod(navy,at(.18,-.04),at(.18,1.1),.076);
@@ -53,13 +51,13 @@ function* roadway(root,approach){
           face(f,ivory,p(-.76*dir,u+side*.91),p(-.33*dir,u+side*.91),p(.51*dir,u),p(.08*dir,u));
         }
       }
-      if(i%16===8&&from===coil){
+      if(i%12===6&&from===coil){
         // Set the support columns outside the roadway. Nothing cuts
         // across the lifts or the two straight, tangential approaches.
-        const [x,,z]=a(-11.86);
-        if(i<128)drum(f,petrol,x,-58.44,z,.44,56.36);
-        f.rod(navy,a(-11.86,-1.24),a(8.6,-1.24),.26,.24,8);
-        f.rod(cream,a(-11.86,-4.89),a(8.4,-1.34),.25,.16);
+        const outside=-w-2.66,[x,,z]=a(outside);
+        if(i<2*n/3)drum(f,petrol,x,-58.44,z,.44,56.36);
+        f.rod(navy,a(outside,-1.24),a(w-.6,-1.24),.26,.24,8);
+        f.rod(cream,a(outside,-4.89),a(w-.8,-1.34),.25,.16);
         f.rod(bronze,a(-5.21,-3.88),a(-5.21,-1.22),.112);
         f.rod(red,a(-6.24,-1.42),a(5.32,-1.42),.105);
       }
@@ -103,9 +101,10 @@ function* shell(parent,jobs){
   f.box(petrol,38.42,-30,0,.84,57,77);
   for(const s of sides)f.box(enamel,0,-30,38.38*s,76,57,.76);
   const wall=(y,Y,z,Z)=>f.box(petrol,-38.25,(y+Y)*.5,(z+Z)*.5,.5,Y-y,Z-z);
-  wall(-59,-2,-38,-28);wall(-59,-2,-16,15);wall(-59,-2,29,38);
-  wall(-59,-30.8,-28,-16);wall(-5,-2,-28,-16);
-  wall(-59,deck,15,29);wall(deck+11,-2,15,29);
+  const k=parent.scale.z,a=(-radius-6)/k,b=(-radius+6)/k,c=(radius-7)/k,d=(radius+7)/k;
+  wall(-59,-2,-38,a);wall(-59,-2,b,c);wall(-59,-2,d,38);
+  wall(-59,-30.8,a,b);wall(-5,-2,a,b);
+  wall(-59,deck,c,d);wall(deck+11,-2,c,d);
   for(let i=0;i<4;i++){
     const b=i*PI/2,pt=(x,y,z)=>[x*cos(b)-z*sin(b),y,x*sin(b)+z*cos(b)];
     for(let j=-4;j<=4;j++){
@@ -124,13 +123,14 @@ function* shell(parent,jobs){
       f.rod(lemon,pt(-37,y+.97,-35.7),pt(37,y+.97,-35.7),.095);
       for(let j=-2;j<=2;j++)f.rod(bronze,pt(12.33*j,y,-35.7),pt(12.33*j+.17,y,-35.7),.736);
     }
+    yield;
     const elbow=(x,y,z)=>pt(x,y,z);
     for(let k=0;k<3;k++){
       const u=29.8+2.17*k;
       const pipe=[elbow(u,-58,-u),elbow(u,-13,-u),elbow(u-1,-7,-u+2),elbow(u-8,-6.6+k*1.8,-u+8),elbow(4,-6.6+k*1.8,-4)];
-      hose(f,[[red,cream],[foam,ivory],[bronze]][k],.84-k*.13,pipe,52);
+      hose(f,[[red,cream],[foam,ivory],[bronze]][k],.84-k*.13,pipe,42);
     }
-    if(i%2)flush(f,l);
+    flush(f,l);
     yield;
   }
   // Suspended maintenance walks beneath the blowers. In plan these are
@@ -146,14 +146,14 @@ function* shell(parent,jobs){
       if(i%4===2)m.rod(petrol,p(i,-.46),p(i,-3.55,.14),.11);
     }
     for(const h of [.46,1.28])hose(m,[lemon],.063,Array.from({length:33},(_,i)=>p(i,h)),36);
-    m.finish();
+    m.finish();yield;
   }
   finish(f,l);yield;
   const fans=[];
   for(const [x,y,z,a,r,c] of [[0,-23,-35.4,0,6.2,red],[35.4,-40,0,-PI/2,5.9,sea],
     [-11,-23,35.4,PI,6.72,red],[11,-40,35.4,PI,5.41,wine],[-35.4,-31,1,PI/2,7.16,red]]){
     fans.push(turbine(parent,x,y,z,a,r,c));
-    if(fans.length%2===0)yield;
+    yield;
   }
   jobs.push(t=>fans.forEach((w,i)=>w.rotation.z=(i%2?-1:1)*t*(.34+.12*i)));
   yield;
@@ -212,7 +212,7 @@ function* engine(parent,jobs){
       const a=i*PI/16+side*PI/2;
       pts.push([12.53*sin(a),-8.4-i*.447,12.53*cos(a)]);
     }
-    hose(pipes,side>0?[red,ivory]:[sea,ivory],.63,pts,195);
+    hose(pipes,side>0?[red,ivory]:[sea,ivory],.63,pts,156);yield;
   }
   pipes.finish();yield;
   for(let i=0;i<=64;i++){
@@ -220,7 +220,7 @@ function* engine(parent,jobs){
     route.push([13.96*sin(a),-6-i*.746,-13.96*cos(a)]);
   }
   route.push([3,-55,-13.56],[4.6,-56.2,-12.23],[4,-56.3,-11],[1,-55.6,-11.4],[0,-52,-11.15],[0,-8,-11.15],[-.34,-5.6,-11.61],[-2,-4.6,-12.37],[-2.64,-5.13,-13.71]);
-  jobs.push(yield* dispatch(parent,route,284,32,39));
+  jobs.push(yield* dispatch(parent,route,220,32,39));
   yield;
 }
 
@@ -228,9 +228,11 @@ export function* exchange(root,jobs,approach=root){
   const shaft=group(root,axis,0,radius);
   shaft.name='Pneumatic exchange';
   yield* roadway(root,approach);
-  yield* shell(shaft,jobs);
-  // Leave room for the wider inside lane and its chase camera.
+  // Keep the west wall at the end of the siphon (x=40).
+  const casing=group(shaft),scale=(axis-40)/38;
+  casing.scale.set(scale,1,scale);
+  yield* shell(casing,jobs);
   const machine=group(shaft);
-  machine.scale.set(.763,1,.763);
+  machine.scale.set(.74,1,.74);
   yield* engine(machine,jobs);
 }

@@ -2,7 +2,7 @@
 // including both ways across each bridge and the exit from each moving stair.
 import {playNet,prismNet} from '../src/trails.js?v=43.6';
 import assert from 'node:assert/strict';
-import {levels,bridges,local,ports,edge,surface,inSpace,flight,landingAt,solid,stops,storey} from '../src/decks.js?v=43.6';
+import {levels,bridges,local,ports,edge,surface,inSpace,flight,landingAt,solid,stops,storey} from '../src/decks.js?v=45';
 
 const cell=(x,z)=>Math.round(x*2)*256+Math.round(z*2);
 function explore(level){
@@ -46,8 +46,8 @@ console.log('All '+Object.keys(stops).length+' stops and both staircases are con
 const paint=new Proxy({},{get:()=>()=>{}});
 globalThis.document={createElement:()=>({getContext:()=>paint})};
 const T=await import('../vendor/three.module.min.js');
-const {motorist}=await import('../src/motorist.js?v=43.6');
-const {hall,bayZ}=await import('../src/passage.js?v=42.5');
+const {motorist}=await import('../src/motorist.js?v=45');
+const {hall,bayZ}=await import('../src/passage.js?v=45');
 const car=new T.Group(),pilot=new T.Group(),cam=new T.PerspectiveCamera();
 car.position.set(hall.x+bayZ,hall.y,hall.z);
 car.rotation.y=Math.PI/2;pilot.userData.coat=new T.Color();

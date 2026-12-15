@@ -9,7 +9,7 @@ const {meridian,stepAt,run,returnWay}=await import('../src/meridian.js?v=43.6');
 const {balcony,balustrade,onDancer}=await import('../src/cabaret.js?v=42.5');
 const {clockGallery}=await import('../src/clockwork.js?v=43.6');
 const {towerLift}=await import('../src/towers.js?v=43.6');
-const {orchidHouse}=await import('../src/greenhouse.js?v=42.5');
+const {orchidHouse}=await import('../src/greenhouse.js?v=45');
 const {controlRoom}=await import('../src/control-room.js?v=42.5');
 function check(g){
   g.updateMatrixWorld(true);

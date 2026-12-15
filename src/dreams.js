@@ -1,13 +1,13 @@
 import * as T from '../vendor/three.module.min.js';
-import {spiralSlide} from './corkscrew.js?v=43.6';
+import {spiralSlide} from './corkscrew.js?v=45';
 import {Figure,group,finish,flush,drum,oval,sign,panel,arch,checks,ribbon,coin,floorShade,hose,performer,
-  navy,ink,sea,red,wine,cream,lemon,nickel,ivory,bronze,light,sides,sin,cos,PI,tau} from './scenics.js?v=42.5';
-import {ceilingToys} from './pendulums.js?v=43.6';
-import {prismNet,playNet} from './trails.js?v=43.6';
-import {galleries} from './galleries.js?v=43.6';
-import {switches} from './routes.js?v=43.6';
-import {playhouse} from './playhouse.js?v=43.6';
-import {pads,swell,ceiling} from './decks.js?v=43.6';
+  navy,ink,sea,red,wine,cream,lemon,nickel,ivory,bronze,light,sides,sin,cos,PI,tau} from './works.js?v=45';
+import {ceilingToys} from './pendulums.js?v=45';
+import {prismNet} from './trails.js?v=43.6';
+import {galleries} from './galleries.js?v=45';
+import {switches,spectators} from './routes.js?v=45';
+import {playhouse} from './playhouse.js?v=45';
+import {pads,swell,ceiling} from './decks.js?v=45';
 
 function trampoline(f,p,c){
   const [x,z,r,h]=p,y=h+.05;
@@ -92,15 +92,13 @@ export function* springPark(parent){
   }
   // Keep the through lanes to the slide open. Spectators sit in the
   // unused edges of the round landings, well off both bridge axes.
-  const audience=[];
-  for(const [idx,kind,u,v,size] of [[4,'goose',-2.46,0,1.18],[7,'pig',1.94,-1.88,1.08],
-    [7,'koala',1.84,1.94,1.41],[10,'sheep',2.8,.12,1.27]]){
-    const {x,y,z}=playNet.rooms[idx],{body,head}=performer(parent,kind,size,idx);
-    const a=Math.atan2(-u,-v);
-    body.position.set(x+u,y+.068,z+v);body.rotation.y=a;
-    floorShade(parent,y+.053,[[x+u,z+v,.61,.6,.35]]);
-    audience.push({body,head,x:x+u,z:z+v,h:y,a});
-  }
+  const audience=spectators.map(({idx,kind,x,y,z,size,a})=>{
+    const {body,head}=performer(parent,kind,size,idx);
+    body.name='Gallery spectator '+kind;
+    body.position.set(x,y+.023,z);body.rotation.y=a;
+    floorShade(parent,y+.026,[[x,z,.59,.64,.35,a]]);
+    return {head,x};
+  });
   let last=0;
   const gauges=[];
   for(const s of sides){
@@ -150,14 +148,7 @@ export function* springPark(parent){
       if(k>=0)beds[k].hit=t;
     }
     pendants(Math.min(.08,Math.max(0,t-last)),0,x,z,y,rotation);last=t;
-    for(const pet of audience){
-      const near=Math.hypot(x-pet.x,z-pet.z,y-pet.h);
-      const nod=.5+.5*sin(t*2.21+pet.x);
-      pet.body.rotation.y=pet.a+.19*sin(t*1.39+pet.z);
-      if(pet.head)pet.head.rotation.y=.24*sin(t*2.08+pet.x);
-      // A visitor against the rail can pass under a startled little hop.
-      pet.body.position.y=pet.h+.068+.08*nod+2.16*(1-T.MathUtils.smoothstep(near,.76,2.28));
-    }
+    for(const pet of audience)if(pet.head)pet.head.rotation.y=.17*sin(t*2.08+pet.x);
     beds.forEach(({bed,hit},j)=>{
       const body=pets[j],[u,v,,h]=pads[j],hz=.69+.052*j,a=(t*hz+j*.29)%1;
       const clear=1-T.MathUtils.smoothstep(Math.hypot(u-x,v-z),1.65,3.1);

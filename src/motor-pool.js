@@ -1,5 +1,5 @@
 import * as T from '../vendor/three.module.min.js';
-import {hall,bayZ} from './passage.js?v=42.5';
+import {hall,bayZ} from './passage.js?v=45';
 const {PI,hypot,atan2,sin,cos}=Math,{smoothstep:smooth,lerp}=T.MathUtils;
 const stop=hall.x+bayZ,straight=-PI/2;
 export const clearance=4.86;

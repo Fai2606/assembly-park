@@ -1,5 +1,5 @@
 import {flush,drum,oval,ribbon,coin,parasol,
-  navy,petrol,wine,cream,ivory,bronze,light,sides,sin,cos,PI,tau} from './scenics.js?v=42.5';
+  navy,petrol,wine,cream,ivory,bronze,light,sides,sin,cos,PI,tau} from './works.js?v=45';
 const gold=0xd3a364,turquoise=0x4f958a,rust=0xb34439,coral=0xd17c6c;
 const colours=[rust,petrol,wine,0x386478,turquoise];
 function quad(m,c,a,b,d,e){
@@ -16,10 +16,18 @@ function rail(f,l,a,b,c,post,play,curve=false){
   if(play){
     // A woven diamond net lets the interior of one chamber be seen
     // through the next, in contrast with the opaque acoustic tubes.
+    // Two crossed strips keep a round thread's silhouette from inside
+    // and outside the chamber. Knot ends are buried in the next strand.
+    const dx=b[0]-a[0],dz=b[2]-a[2],r=.014/Math.max(.001,Math.hypot(dx,dz));
+    const strand=(u,v,h)=>{
+      for(const [x,y,z] of [[0,.016,0],[dz*r,0,-dx*r]]){
+        const p=(o,k,t)=>[o[0]+t*x,o[1]+k+t*y,o[2]+t*z];
+        quad(f,0xeabf8f,p(u,h,-1),p(u,h,1),p(v,h+.87,-1),p(v,h+.87,1));
+      }
+    };
     for(let j=0;j<4;j++){
       const h=.19+j*.879;
-      f.rod(0xeabf8f,at(a,h),at(b,h+.87),.014);
-      f.rod(0xeabf8f,at(b,h),at(a,h+.87),.014);
+      strand(a,b,h);strand(b,a,h);
     }
     f.rod(c,at(a,3.72),at(b,3.72),.091);
     if(post)f.rod(c,at(a,1.16),at(a,3.72),.061);
@@ -58,7 +66,8 @@ export function* galleries(net,parent,f,l,play){
       for(const [h,d,c] of [[-.174,.159,tint],[.124,.082,tint],[.537,.031,bronze],[1.12,.068,gold]]){
         let previous;
         for(const {p} of frames){
-          const section=Array.from({length:10},(_,i)=>p(s*w+d*cos(i*tau/10),h+d*sin(i*tau/10)));
+          const count=d>.1?8:6;
+          const section=Array.from({length:count},(_,i)=>p(s*w+d*cos(i*tau/count),h+d*sin(i*tau/count)));
           if(previous)f.join(c,previous,section);
           previous=section;
         }

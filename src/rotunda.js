@@ -2,16 +2,16 @@ import * as T from '../vendor/three.module.min.js';
 import {makeBird} from './aviary.js?v=42.5';
 import {circusPlayer} from './fairground.js?v=43.7';
 import {makeCast} from './menagerie.js?v=43.6';
-import {seaCast} from './reef.js?v=43.6';
-import {lagoonCast} from './lagoon.js?v=43.6';
-import {fritillary} from './arboretum.js?v=42.5';
+import {seaCast} from './reef.js?v=45';
+import {lagoonCast} from './lagoon.js?v=45';
+import {fritillary} from './arboretum.js?v=45';
 import {otter} from './otters.js?v=42.5';
 import {kitten,coats} from './kittens.js?v=42.5';
 import {lake} from './track.js?v=13';
-import {stageFloor} from './encore.js?v=43.6';
-import {roof} from './decks.js?v=43.6';
+import {stageFloor} from './encore.js?v=45';
+import {roof} from './decks.js?v=45';
 import {Figure,group,finish,drum,oval,coin,ribbon,panel,floorShade,
-  sin,cos,PI,tau,navy,ink,petrol,sea,foam,red,wine,cream,lemon,bronze,light} from './scenics.js?v=42.5';
+  sin,cos,PI,tau,navy,ink,petrol,sea,foam,red,wine,cream,lemon,bronze,light} from './works.js?v=45';
 
 const point=(a,r,y)=>[r*sin(a),y,r*cos(a)];
 function strip(f,c,a,b,d,e){

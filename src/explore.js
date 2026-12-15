@@ -1,17 +1,17 @@
 import {arrivalRoute,submarineRoute,approachShot,shuffled,driveOff} from './handoff.js?v=43.6';
-import {HybridWheel,hubOffset} from './steering.js?v=44';
+import {HybridWheel,hubOffset} from './steering.js?v=46';
 import {DriveDash,holdThrottle,speedLines} from './dash.js?v=44';
-import {motorist} from './motorist.js?v=43.6';
-import {stops} from './decks.js?v=43.6';
+import {motorist} from './motorist.js?v=45';
+import {stops} from './decks.js?v=45';
 import * as T from '../vendor/three.module.min.js';
 import {coast,margin,lawn,beachHeight,landHeight,tunnelHeight,outsideDeck,roadPoint,roadSide,da} from './land.js?v=43.6';
-import { dragGuide } from './hints.js?v=44';
+import { dragGuide } from './hints.js?v=46';
 import { createCat } from './cat.js?v=43.8';
 import { travelFraction,followLag } from './motion.js?v=32.8';
-import {heads,saucer,shell,crossing} from './tideways.js?v=42.5';
-import { hatch, sample, hall, obstructs, waterline, dock, dry, coil, radius as turnRadius, landing, end, rollRamp, clearRampLens, bayZ } from './passage.js?v=42.5';
-import { underground, tidalShaft } from './abyss.js?v=43.7';
-import { parkingTable,reception,reboarding,departure } from './motor-pool.js?v=43.6';
+import {heads,saucer,shell,crossing} from './tideways.js?v=45';
+import { hatch, sample, hall, obstructs, waterline, dock, dry, coil, radius as turnRadius, landing, end, rollRamp, clearRampLens, bayZ } from './passage.js?v=45';
+import { underground, tidalShaft } from './abyss.js?v=45';
+import { parkingTable,reception,reboarding,departure } from './motor-pool.js?v=45';
 import { makeRover } from './traffic.js?v=44';
 import { birdScale,makeBird } from './aviary.js?v=42.5';
 import { animalPerches,wingTrails } from './flight.js?v=25';
@@ -1985,9 +1985,15 @@ export function createExplorers(scene,terrain,canvas,boardRide,zeppelin,surface)
     get inPassage(){return !!passage;},
     get belowGround(){return atBase||!!passage&&passage.s>(passage.direction>0?17:33);},
     renderBelow(renderer,camera,time){
+      // Prime the submerged chamber on the approach, before crossing the lip.
+      if(!passage&&!atBase&&diving&&gate.open&&!releaseHatch&&
+        Math.hypot(car.position.x-hatch.x,car.position.z-hatch.z)<24&&car.position.y<hatch.y+21){
+        below??=underground(tube,surface);
+        below.prepare(renderer,time,-1);
+      }
       if(atBase||passage){
         below??=underground(tube,surface);
-        below.prepare(renderer,time,atBase?end:passage.s);
+        below.prepare(renderer,time,atBase?end:passage.s,walking?bear.root:null);
         if(atBase||passage.s>coil)bear??=motorist(car,pilot);
       }
       if(!this.belowGround){

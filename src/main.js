@@ -4,14 +4,14 @@ import { parkMap } from './park-map.js?v=42.5';
 import * as T from '../vendor/three.module.min.js';
 import { mobile } from './mobile.js?v=43.6';
 import { wordmarkContrast } from './wordmark.js?v=27';
-import {hatch} from './passage.js?v=42.5';
+import {hatch} from './passage.js?v=45';
 import { frameAt,lake, jump, pointAt, trackLength } from './track.js?v=13';
 import { Ride } from './ride.js?v=31';
-import { stops as deckStops } from './decks.js?v=43.6';
-import { buildWorld } from './world.js?v=44';
+import { stops as deckStops } from './decks.js?v=45';
+import { buildWorld } from './world.js?v=46';
 import { createLook, createLookStick, pitchLimit } from './look.js?v=43.6';
 import { createDiorama } from './diorama.js?v=43.6';
-import { hintPanel } from './hints.js?v=44';
+import { hintPanel } from './hints.js?v=46';
 
 document.addEventListener('contextmenu',event=>event.preventDefault());
 const element = id => document.getElementById(id);

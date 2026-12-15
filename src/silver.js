@@ -1,5 +1,5 @@
 import * as T from '../vendor/three.module.min.js';
-import {hall} from './passage.js?v=42.5';
+import {hall} from './passage.js?v=45';
 import {mobile} from './mobile.js?v=43.6';
 
 // Both moving leaves share one fixed reflecting plane. Frame just the
@@ -38,27 +38,33 @@ export function silver(gate){
     }`
   });
   const pane=new T.PlaneGeometry(7.04,10.58);
+  let next=-1;
   return {
+    target,
     skin(leaf,side,dir){
       const mesh=new T.Mesh(pane,steel);
       mesh.position.set(3.533*side,5.293,.21*dir);mesh.rotation.y=dir>0?0:Math.PI;
       leaf.add(mesh);
     },
-    reflect(renderer,camera,frustum,open){
+    reflect(renderer,camera,frustum,open,time,interior){
       uniforms.strength.value=0;
       if(!renderer||open>.992||!frustum.intersectsBox(bounds))return;
       const {x,y,z}=camera.position,dir=x>centre.x?1:-1,plane=centre.x+.21*dir,d=(x-plane)*dir;
       if(d<.5||d>42||Math.abs(z-centre.z)>19||y-centre.y>16)return;
+      if(time<next&&uniforms.face.value===dir){uniforms.strength.value=1;return;}
+      next=time+1/(mobile?15:24);
       const a=(hall.z-z)*dir,b=hall.y-y;
       mirror.position.set(2*plane-x,y,z);mirror.lookAt(2*plane-x+dir,y,z);
-      mirror.projectionMatrix.makePerspective(a-7.2,a+7.2,b+10.6,b,d,d+90);
+      mirror.projectionMatrix.makePerspective(a-7.2,a+7.2,b+10.6,b,d,d+54);
       mirror.projectionMatrixInverse.copy(mirror.projectionMatrix).invert();
-      const last=renderer.getRenderTarget();
+      const last=renderer.getRenderTarget(),visible=interior.visible;
+      // On approach the mirror can see the road and car only.
+      if(dir>0)interior.visible=false;
       gate.visible=false;
       try{
         renderer.setRenderTarget(target);renderer.render(gate.parent.parent,mirror);
         uniforms.face.value=dir;uniforms.strength.value=1;
-      }finally{renderer.setRenderTarget(last);gate.visible=true;}
+      }finally{renderer.setRenderTarget(last);gate.visible=true;interior.visible=visible;}
     }
   };
 }

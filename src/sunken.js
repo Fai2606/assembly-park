@@ -1,11 +1,11 @@
 import * as T from '../vendor/three.module.min.js';
-import {hatch} from './passage.js?v=42.5';
+import {hatch} from './passage.js?v=45';
 import {elephantBody} from './menagerie.js?v=43.6';
 import {dressSeabed} from './seabed.js?v=42.5';
-import {salvage} from './salvage.js?v=42.5';
+import {salvage} from './salvage.js?v=45';
 import {visitGroup,localMaterial} from './rooms.js?v=38';
 import {tidalHalls,columns,broken} from './tidal-halls.js?v=43.6';
-import {heads,saucer,shell,tideways,bore} from './tideways.js?v=42.5';
+import {heads,saucer,shell,tideways,bore} from './tideways.js?v=45';
 import {Figure,group,finish,drum,oval,hose,cos,sin,PI,tau,sides} from './scenics.js?v=42.5';
 import {stone,marble,shade,shadow,rose,kelp,fan,band,limestone} from './thalassa.js?v=42.5';
 

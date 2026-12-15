@@ -2,9 +2,9 @@ import * as T from '../vendor/three.module.min.js';
 import { mobile } from './mobile.js?v=43.6';
 import { lake, clearanceAt } from './track.js?v=13';
 import { coast, shorePoint, ribbon, margin, segments, strata } from './land.js?v=43.6';
-import {sitesClear} from './tideways.js?v=42.5';
-import { buildReef, oceanLife, escape, sandWalk, snorkeller } from './reef.js?v=43.6';
-import { hatch } from './passage.js?v=42.5';
+import {sitesClear} from './tideways.js?v=45';
+import { buildReef, oceanLife, escape, sandWalk, snorkeller } from './reef.js?v=45';
+import { hatch } from './passage.js?v=45';
 import { otters } from './otters.js?v=42.5';
 import { Figure,bearRig,polarCoat,swimRing } from './menagerie.js?v=43.6';
 

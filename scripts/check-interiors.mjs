@@ -14,11 +14,11 @@ globalThis.document={createElement:()=>({getContext:()=>paint})};
 globalThis.Path2D=function(){return paint;};
 globalThis.location={search:process.argv.includes('--lite')?'?quality=lite':'?quality=full'};
 
-const {operations}=await import('../src/operations.js?v=43.7');
-const {storey,stops,place,surface,roof}=await import('../src/decks.js?v=43.6');
-const {switches}=await import('../src/routes.js?v=43.6');
-const {encore}=await import('../src/encore.js?v=43.6');
-const {driftField}=await import('../src/biosphere.js?v=43.6');
+const {operations}=await import('../src/operations.js?v=45');
+const {storey,stops,place,surface,roof,bridges}=await import('../src/decks.js?v=45');
+const {switches}=await import('../src/routes.js?v=45');
+const {encore}=await import('../src/encore.js?v=45');
+const {driftField}=await import('../src/biosphere.js?v=45');
 
 const world=new T.Scene(),cam=new T.PerspectiveCamera(70,1.7,.16,180);
 const park={lights:{sky:{night:{value:.5}}},wheel:0,distance:0,time:1};
@@ -48,6 +48,19 @@ for(const monitor of monitors){
 // A moulding on the outside of the octagon used to poke through both
 // walls. Test in the hall frame, excluding the directory and stair landings.
 const vertex=new T.Vector3(),matrix=new T.Matrix4();
+// Inspect the finished hoop, glass, runner and trim, including the east
+// feeds above the crossing. Protect the full span and both handrails.
+room.getObjectByName('Pneumatic line · 04 to 01').traverse(m=>{
+  if(!m.isMesh)return;
+  matrix.multiplyMatrices(inverse,m.matrixWorld);
+  const pos=m.geometry.attributes.position;
+  for(let i=0;i<pos.count;i++){
+    vertex.fromBufferAttribute(pos,i).applyMatrix4(matrix);
+    const dy=vertex.y-storey*2;
+    if(Math.abs(vertex.x)<17.1&&Math.abs(vertex.z-bridges[2])<2.04&&dy>-.55&&dy<3.35)
+      assert.fail('Post crossed the floor 03 footbridge at '+vertex.toArray());
+  }
+});
 for(const piece of room.children){
   if(!piece.isMesh||piece.isInstancedMesh)continue;
   matrix.multiplyMatrices(inverse,piece.matrixWorld);

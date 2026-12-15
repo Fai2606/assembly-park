@@ -1,5 +1,5 @@
 import * as T from '../vendor/three.module.min.js';
-import {foliage,fritillary} from './arboretum.js?v=42.5';
+import {foliage,fritillary} from './arboretum.js?v=45';
 import {Figure,group,finish,drum,oval,arch,hose,ribbon,checks,coin,sign,performer,
   bronze,ink,petrol,sea,wine,red,cream,light,lemon,salmon,foam,sides,PI,sin,cos,tau} from './scenics.js?v=42.5';
 

@@ -1,7 +1,7 @@
 import * as T from '../vendor/three.module.min.js';
 import {prismNet,playNet} from './trails.js?v=43.6';
-import {Figure,group,drum,oval,bronze,cream,ink,petrol} from './scenics.js?v=42.5';
-import {ceiling} from './decks.js?v=43.6';
+import {Figure,group,drum,oval,bronze,cream,ink,petrol} from './works.js?v=45';
+import {ceiling} from './decks.js?v=45';
 
 const {PI,sin,cos,sqrt,hypot,min,max}=Math,down=new T.Vector3(0,-1,0);
 const gold=0xdab477,clay=0xb84f4b;

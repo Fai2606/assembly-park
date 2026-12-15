@@ -1,7 +1,7 @@
 import * as T from '../vendor/three.module.min.js';
 import {makeCast} from './menagerie.js?v=43.6';
 import {Figure,group,hose,drum,floorShade,sides,sin,cos,PI} from './scenics.js?v=42.5';
-import {gardeners,bedHeight,terrace,stairStart} from './decks.js?v=43.6';
+import {gardeners,bedHeight,terrace,stairStart} from './decks.js?v=45';
 
 const colours=[0x29604c,0x548057,0x7a994f,0x335a43,0x406c54,0x69945e];
 export function foliage(parent,x,z,size,kind,y=(x>stairStart?terrace:0)+bedHeight(x,z)){

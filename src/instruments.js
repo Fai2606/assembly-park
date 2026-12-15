@@ -1,5 +1,5 @@
 import {Figure,group,finish,drum,oval,hose,sign,panel,ink,petrol,sea,foam,red,wine,
-  cream,ivory,bronze,nickel,light,sides,sin,cos,PI,tau} from './scenics.js?v=42.5';
+  cream,ivory,bronze,nickel,light,sides,sin,cos,PI,tau} from './works.js?v=45';
 
 const brass=0xc69858,walnut=0x743b32,bakelite=0x352523,linen=0xe1d2af;
 
@@ -26,7 +26,7 @@ function counter(f,x,y,z,w,d,r,bands){
 
 // Three sections of the recorder share one continuous phosphor chart.
 // Moving a paw past an input changes that channel's gain and needle.
-export function soundDesk(parent){
+export function* soundDesk(parent){
   const desk=group(parent,18,0,12,PI),f=new Figure(desk),l=new Figure(desk);
   const channels=[],stations=[-6.1,0,6.1];
   // A copper waveguide links the three moving chart drums on the wall.
@@ -49,7 +49,7 @@ export function soundDesk(parent){
     body.rod(brass,[0,0,.323],[0,0,.511],.105);
     const pointer=group(casework,0,0,.42),needle=new Figure(pointer);
     needle.rod(wine,[0,-.208,0],[0,.957,0],.043,.012);
-    needle.finish();clocks.push(pointer);body.finish();
+    needle.finish();clocks.push(pointer);body.finish();yield;
     for(const s of sides){
       const u=x+s*1.86;
       for(let k=0;k<2;k++){
@@ -135,7 +135,7 @@ export function soundDesk(parent){
       for(let q=0;q<2;q++)f.block([ivory,sea,ivory,ivory,red][(k+q+j)%5],u,1.526,.695+q*.191,.178,.095,.156,.28);
     }
     finish(m,lit);
-    channels.push({x:18-x,sweep,needles,chart});
+    channels.push({x:18-x,sweep,needles,chart});yield;
   }
   finish(f,l);
   return (t,x,z)=>channels.forEach((item,j)=>{
