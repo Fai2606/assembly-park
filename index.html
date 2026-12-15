@@ -8,8 +8,8 @@
     <title>Assembly Park</title>
     <link rel="preload" href="./assets/eyescream-display-upright.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="icon" href="./assets/favicon.png">
-    <link rel="stylesheet" href="./style.css?v=43.9">
-    <script type="module" src="./src/main.js?v=43.8" onerror="document.getElementById('fallback').hidden=false"></script>
+    <link rel="stylesheet" href="./style.css?v=44">
+    <script type="module" src="./src/main.js?v=44" onerror="document.getElementById('fallback').hidden=false"></script>
   </head>
   <body>
     <main id="ride" class="ride" data-mode="welcome" data-view="toy" aria-label="Assembly Park">
@@ -134,21 +134,20 @@
           <path class="tip" d="M-3 -5 2 0 -3 5" fill="none" stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
         </svg>
         <svg class="steering-wheel" width="220" height="220" viewBox="-110 -110 220 220" overflow="visible" fill="white">
-          <circle class="travel" r="122" pathLength="360" fill="none" stroke="#ffed96" stroke-width="8" stroke-linecap="round" stroke-dasharray="0 360"/>
-          <g class="side-guide" fill="none" stroke-linecap="round" stroke-width="10">
+          <g class="side-guide" fill="none" stroke-linecap="round" stroke-width="8">
             <path d="M-188 -112 Q-94 -166 0 -166 T188 -112" stroke="#808187"/>
             <path class="side-travel" d="M0 -166 Q94 -166 188 -112" pathLength="270" stroke="#ffeb43" stroke-dasharray="0 360"/>
           </g>
           <g class="rim">
-          <circle class="rim-back" r="98" fill="#102947" fill-opacity=".35" stroke="#102947" stroke-width="20"/>
+          <circle r="98" fill="#102947" fill-opacity=".35"/>
           <path d="M-94 -18 Q0 -7 94 -18 L94 -1 Q12 6 11 35 L9 96 H-9 L-11 35 Q-12 6 -94 -1Z"/>
           <circle r="98" fill="none" stroke="white" stroke-width="13"/>
           <path d="M-10 -97.5Q0 -98.5 10 -97.5" fill="none" stroke="currentColor" stroke-width="18"/>
           <circle r="24" fill="#102947" stroke="white" stroke-width="7"/>
           <circle r="11" fill="currentColor"/>
           </g>
-          <g class="reverse-gear" visibility="hidden">
-            <circle r="32" fill="#ffe474" stroke="#102947" stroke-width="4"/>
+          <g class="reverse-gear" transform="scale(.75)" visibility="hidden">
+            <circle r="32" fill="#ffe474"/>
             <text y="16" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="44" font-weight="700" fill="#102947">R</text>
           </g>
         </svg>

@@ -1,17 +1,17 @@
 import assert from 'node:assert/strict';
-import {DriveDash} from '../src/dash.js?v=43.6';
+import {DriveDash} from '../src/dash.js?v=44';
 
 // Use the same substeps as the game on an unobstructed straight.
-for(const method of ['A','B','C']){
-  const car=new DriveDash(method);
+{
+  const car=new DriveDash();
   const reverse=car.groundSpeed(0,-1,2,true);
-  assert(Math.abs(reverse+(method==='C'?6:10))<.001);
+  assert(Math.abs(reverse+6)<.001);
   assert(Math.abs(car.groundSpeed(0,1,3,false)-20)<.001);
 }
 for(const fps of [30,60,120]){
   const steps=fps*Math.ceil(1/fps/.012),dt=1/steps;
-  for(const method of ['B','C'])for(const start of [0,20]){
-    const dash=new DriveDash(method);
+  for(const start of [0,20]){
+    const dash=new DriveDash();
     dash.start(start,false);
     assert.equal(dash.left,1.78);
     let speed=start,distance=0,furthestBack=0,peak=0;

@@ -1,18 +1,18 @@
 import {arrivalRoute,submarineRoute,approachShot,shuffled,driveOff} from './handoff.js?v=43.6';
-import {SteeringWheel,HorizontalWheel,HybridWheel,steeringMethod,driftEnabled} from './steering.js?v=43.6';
-import {DriveDash,holdThrottle,speedLines} from './dash.js?v=43.6';
+import {HybridWheel,hubOffset} from './steering.js?v=44';
+import {DriveDash,holdThrottle,speedLines} from './dash.js?v=44';
 import {motorist} from './motorist.js?v=43.6';
 import {stops} from './decks.js?v=43.6';
 import * as T from '../vendor/three.module.min.js';
 import {coast,margin,lawn,beachHeight,landHeight,tunnelHeight,outsideDeck,roadPoint,roadSide,da} from './land.js?v=43.6';
-import { dragGuide,hubOffset } from './hints.js?v=43.6';
+import { dragGuide } from './hints.js?v=44';
 import { createCat } from './cat.js?v=43.8';
 import { travelFraction,followLag } from './motion.js?v=32.8';
 import {heads,saucer,shell,crossing} from './tideways.js?v=42.5';
 import { hatch, sample, hall, obstructs, waterline, dock, dry, coil, radius as turnRadius, landing, end, rollRamp, clearRampLens, bayZ } from './passage.js?v=42.5';
 import { underground, tidalShaft } from './abyss.js?v=43.7';
 import { parkingTable,reception,reboarding,departure } from './motor-pool.js?v=43.6';
-import { makeRover } from './traffic.js?v=43.6';
+import { makeRover } from './traffic.js?v=44';
 import { birdScale,makeBird } from './aviary.js?v=42.5';
 import { animalPerches,wingTrails } from './flight.js?v=25';
 import { treeHouse } from './access.js?v=42.5';
@@ -319,13 +319,12 @@ export function mapPark(park,groundAt,supports,shells=[],traffic,dynamic=new Set
 // contact shadow and approach clearance all follow the model scale.
 const footHeight=.315*birdScale,birdClearance=.64*birdScale;
 export function createExplorers(scene,terrain,canvas,boardRide,zeppelin,surface) {
-  const rover=makeRover(scene,driftEnabled);
+  const rover=makeRover(scene);
   const {car,pilot,animate,choose,canopy,carCount}=rover;
   const table=parkingTable(car);
   const tube=tidalShaft(scene),gate=surface.gate;
   const cat=createCat(scene,terrain,car);
-  const wheel=steeringMethod==='A'?new SteeringWheel():
-    steeringMethod==='C'?new HybridWheel():new HorizontalWheel();
+  const wheel=new HybridWheel();
   let bear;
   let walking=false,walker=cat;
   const onFoot=()=>walking||mode==='cat';
@@ -371,11 +370,10 @@ export function createExplorers(scene,terrain,canvas,boardRide,zeppelin,surface)
   const keys=new Set();
   let carOrbit=0,carTilt=0,backTime=0,birdTurn=0,pilotView=0;
   let rebound=null;
-  const driftDuration=.46,reverseDuration=.6;
-  const dash=new DriveDash(steeringMethod),streaks=speedLines(car);
+  const reverseDuration=.6;
+  const dash=new DriveDash(),streaks=speedLines(car);
   const reduceMotion=matchMedia('(prefers-reduced-motion: reduce)');
-  let driftWeight=0,lag=0,hopIn=0,hopOut=0;
-  let driftTime=0,driftSign=1;
+  let lag=0,hopIn=0,hopOut=0;
   let autoLand=false,avoidTime=0,avoidTurn=0,hopBack=0,hopGoal=null;
   let crestReady=false,airTime=0,airSpeed=0,clearance=0;
   let mode='',pointer=0,horizontal=0,vertical=0,throttle=0;
@@ -497,7 +495,7 @@ export function createExplorers(scene,terrain,canvas,boardRide,zeppelin,surface)
       if(car.parent!==scene)scene.add(car,carShadow);
       diving=launchDive=false;sub=heave=slope=0;
       animate(0,0,0,0);carShadow.visible=true;
-      carOrbit=carTilt=backTime=pilotView=0;wheel.side=1;wheel.center();
+      carOrbit=carTilt=backTime=pilotView=0;wheel.center();
       crestReady=false;airTime=airSpeed=clearance=0;
       cooldown=0;rebound=null;yaw=spawn.a;
       speed=kick=steer=0;
@@ -541,7 +539,7 @@ export function createExplorers(scene,terrain,canvas,boardRide,zeppelin,surface)
     if(gesture?.touch&&mode==='drive'&&!walking&&!kick){speed*=.18;heave*=.21;steer=0;}
     if(mode==='drive'&&!walking&&gesture&&!gesture.pan&&!diving)steer=0;
     horizontal=vertical=0;
-    gesture=null;pointer=throttle=0;wheel.center(steeringMethod==='B');
+    gesture=null;pointer=throttle=0;wheel.center();
     if(spring)guide.release();else guide.end();
     canvas.classList.remove('panning');
     walker.releasePad();
@@ -549,9 +547,9 @@ export function createExplorers(scene,terrain,canvas,boardRide,zeppelin,surface)
   function release(){
     current=null;
     clearHover();
-    letGo();walker.halt();backTime=driftTime=hopBack=0;
+    letGo();walker.halt();backTime=hopBack=0;
     dash.cancel();streaks(0,0,0);
-    driftWeight=lag=0;
+    lag=0;
     autoLand=false;hopGoal=null;
     horizontal=vertical=0;
     keys.clear();
@@ -622,11 +620,6 @@ export function createExplorers(scene,terrain,canvas,boardRide,zeppelin,surface)
     return mode==='fly'?perched&&observatory.inside(bird.position):
       mode==='cat'&&observatory.inside(cat.position);
   }
-  function drift(){
-    if(!driftEnabled||mode!=='drive'||diving||driftTime||kick||airTime||backTime||speed<4||Math.abs(steer)<.07)return;
-    driftSign=Math.sign(steer);
-    driftTime=driftDuration;
-  }
   function scroll(delta){
     if(mode==='drive'&&parking)return;
     if(onFoot())walker.scroll(delta);
@@ -636,7 +629,7 @@ export function createExplorers(scene,terrain,canvas,boardRide,zeppelin,surface)
         if(!kick)dash.start(speed,diving);
       }
       else {
-        dash.cancel();driftTime=0;
+        dash.cancel();
         backTime=diving?Math.min(.63,backTime+.0036*delta+.025):reverseDuration;
       }
     }else if(mode==='fly'){
@@ -698,18 +691,13 @@ export function createExplorers(scene,terrain,canvas,boardRide,zeppelin,surface)
       throttle=g.touch?clamp((distance-7)/(span-7),0,1):1;
       return;
     }
-    let backing=false;
-    if(steeringMethod==='A')horizontal=wheel.turn(dx,dy-hubOffset,g.touch?7:4);
-    else{
-      const width=canvas.clientWidth;
-      // Use actual input time even when a slow frame delivers several
-      // samples together. The pan gesture alone updates g.sample.
-      const samples=event?.getCoalescedEvents?.();
-      if(samples)for(const p of samples)wheel.drag(p.clientX-g.x,p.clientY-g.y,g.touch,width,(p.timeStamp-g.sample)*.001);
-      backing=wheel.drag(dx,dy,g.touch,width,(event?event.timeStamp-g.sample:performance.now()-g.at)*.001);
-      horizontal=wheel.value;
-      if(backing)backTime=driftTime=0;
-    }
+    const width=canvas.clientWidth;
+    // A frame can contain the return to centre and the entire next pull.
+    const samples=event?.getCoalescedEvents?.();
+    if(samples)for(const p of samples)wheel.drag(p.clientX-g.x,p.clientY-g.y,g.touch,width);
+    const backing=wheel.drag(dx,dy,g.touch,width);
+    horizontal=wheel.value;
+    if(backing)backTime=0;
     const reach=Math.max(0,Math.hypot(dx,dy-hubOffset)-hubOffset);
     guide.wheel(horizontal,Math.min(1,reach/span),g.touch,backing);
     vertical=0;
@@ -739,7 +727,7 @@ export function createExplorers(scene,terrain,canvas,boardRide,zeppelin,surface)
     gesture={x,y,lastX:x,lastY:y,pan,touch,ground,glide,moved:false,at:performance.now(),
       base:onFoot()?walker.bearing:followYaw,force:0,sample:event.timeStamp,velocity:0};
     if(onFoot())walker.halt();
-    if(mode==='drive'&&!walking&&!pan&&(diving||steeringMethod!=='A'))backTime=0;
+    if(mode==='drive'&&!walking&&!pan)backTime=0;
     if(!pan)guide.start(gesture);
     if(pan){guide.end();horizontal=vertical=0;canvas.classList.add('panning');return;}
     horizontal=vertical=0;
@@ -765,11 +753,11 @@ export function createExplorers(scene,terrain,canvas,boardRide,zeppelin,surface)
     const g=gesture,dx=e.clientX-g.x,dy=e.clientY-g.y;
     if(Math.hypot(dx,dy)>(g.touch?7:4))g.moved=true;
     // With left held, the secondary button changes arrive as pointermove.
-    // A quick right click can still jump or drift during a continuous drag.
+    // A quick right click can still jump during a continuous drag.
     if(mode==='drive'&&!walking&&!g.touch&&!g.pan&&g.chord&&!(e.buttons&1)){
       // Releasing the accelerator before the look button is a pointermove.
       throttle=horizontal=vertical=0;
-      if(steeringMethod==='C')wheel.center();
+      wheel.center();
       guide.end();
       g.pan=g.moved=true;g.chord=null;
       g.lastX=e.clientX;g.lastY=e.clientY;
@@ -779,10 +767,7 @@ export function createExplorers(scene,terrain,canvas,boardRide,zeppelin,surface)
       if(e.buttons&2)g.chord={x:e.clientX,y:e.clientY};
       else if(g.chord){
         if(onFoot())walker.jump();
-        if(mode==='drive'&&!walking){
-          if(g.chord.looking)g.freeLook=false;
-          else drift();
-        }
+        if(mode==='drive'&&!walking&&g.chord.looking)g.freeLook=false;
         if(mode==='fly'&&perched)beat();
         g.chord=null;
       }
@@ -842,7 +827,6 @@ export function createExplorers(scene,terrain,canvas,boardRide,zeppelin,surface)
       }
     }
     if(g.glide&&!g.moved&&!perched&&mode==='fly'&&e.pointerType!=='touch')beat();
-    if(g.pan&&!g.moved&&mode==='drive'&&!walking)drift();
     if(g.ground){
       horizontal=vertical=0;
       if(perched&&g.pan&&!g.moved)beat();
@@ -908,7 +892,7 @@ export function createExplorers(scene,terrain,canvas,boardRide,zeppelin,surface)
     const duration=kickDuration+Math.max(0,Math.abs(turn)-.4)*.27;
     rebound={nx,nz,distance,turn,duration,age:0,sign};
     speed*=.76*(1-approach*approach);
-    kick=kickDuration;cooldown=duration+.38;driftTime=0;dash.cancel();
+    kick=kickDuration;cooldown=duration+.38;dash.cancel();
     return true;
   }
   function driveLand(dt,pedal,escaping) {
@@ -935,20 +919,14 @@ export function createExplorers(scene,terrain,canvas,boardRide,zeppelin,surface)
     // Steering eases off at speed. Reverse follows the actual wheel travel
     // even while coasting. A parked car can't pivot under a hovering mouse.
     const turnRate=2.93-.94*T.MathUtils.smoothstep(Math.abs(speed),5,20);
-    // The nose rotates first. Momentum carries the car sideways until
-    // the tyres regain grip, with the same collision checks as driving.
-    if(kick||airTime||speed<3.5||pedal<0||steer*driftSign<.04)driftTime=0;
-    driftWeight=T.MathUtils.smoothstep(driftDuration-driftTime,0,.055)*
-      T.MathUtils.smoothstep(driftTime,0,.14);
-    const slip=steer*.3*driftWeight;
-    const step=steer*turnRate*(1+driftWeight)*dt*clamp(speed/4.35,-1,1)*(kick?.22:1);
+    const step=steer*turnRate*dt*clamp(speed/4.35,-1,1)*(kick?.22:1);
     if(step){
       const hit=carContact(p.x,p.z,yaw+step,normal,escaping);
       if(!hit)yaw+=step;
       else if(hit==='barrier')hitBarrier();
     }
     if(!atBase&&!kick)terrain.wildlife.startle(p,yaw,speed,dt);
-    let vx=sin(yaw-slip)*speed*dt,vz=-cos(yaw-slip)*speed*dt;
+    let vx=sin(yaw)*speed*dt,vz=-cos(yaw)*speed*dt;
     if(rebound){
       const inward=Math.min(0,vx*rebound.nx+vz*rebound.nz);
       vx-=inward*rebound.nx;vz-=inward*rebound.nz;
@@ -974,7 +952,7 @@ export function createExplorers(scene,terrain,canvas,boardRide,zeppelin,surface)
         if(barrier)cooldown=Math.max(cooldown,.18);
       }else if(!cooldown && Math.abs(speed)>1.75) {
         speed=-Math.sign(speed)*clamp(Math.abs(speed)*.32,2.7,5.4);
-        kick=kickDuration;cooldown=.56;driftTime=0;dash.cancel();
+        kick=kickDuration;cooldown=.56;dash.cancel();
       }else speed=0;
     }
   }
@@ -1070,7 +1048,7 @@ export function createExplorers(scene,terrain,canvas,boardRide,zeppelin,surface)
       shift:inbound?0:hall.z-car.position.z,heading:yaw,free:!inbound,age:0,from:car.position.clone(),
       yaw,pitch:slope,eye:viewCamera.position.clone(),aim:viewCamera.quaternion.clone()};
     atBase=false;rebound=null;
-    carOrbit=carTilt=heave=kick=driftWeight=driftTime=steer=0;
+    carOrbit=carTilt=heave=kick=steer=0;
     if(gesture)gesture.freeLook=false;
     refreshDrivePad();
   }
@@ -1154,9 +1132,8 @@ export function createExplorers(scene,terrain,canvas,boardRide,zeppelin,surface)
     if(parking||atBase)return;
     const p=car.position;
     const reversePedal=diving?-1:-T.MathUtils.smoothstep(backTime,0,.42);
-    const choosing=steeringMethod!=='A'&&!diving&&gesture&&!gesture.pan&&wheel.choosing;
+    const choosing=!diving&&gesture&&!gesture.pan&&wheel.choosing;
     const pedal=dash.advance(dt,axis('ArrowUp','ArrowDown')||(backTime>0?reversePedal:choosing?0:throttle));
-    driftTime=Math.max(0,driftTime-dt);
     if(backTime>0){rise=0;backTime=Math.max(0,backTime-dt);}
     if(passage){runPassage(dt,turn,pedal);return;}
     if(pilotView&&(pedal||pilotView<1))pilotView=Math.max(0,pilotView-dt*1.55);
@@ -1205,7 +1182,7 @@ export function createExplorers(scene,terrain,canvas,boardRide,zeppelin,surface)
       p.y=p.y<y-.48?damp(p.y,y,15,dt):y;
       slope=damp(slope,Math.atan2(front-back,1.68),17,dt);
       if(gap<0&&!airTime)terrain.wildlife.hit(p,yaw,speed);
-      if(gap>10.98){diving=launchDive=true;kick=driftTime=0;rebound=null;heave=-3.8;dash.cancel();refreshDrivePad();}
+      if(gap>10.98){diving=launchDive=true;kick=0;rebound=null;heave=-3.8;dash.cancel();refreshDrivePad();}
     }
     sub=damp(sub,atBase?0:diving?1:T.MathUtils.smoothstep(gap,4,10),7.3,dt);
     const rock=reduceMotion.matches?0:.04*(dash.thrust*(1-T.MathUtils.smoothstep(speed,17,32))-dash.load);
@@ -1213,8 +1190,7 @@ export function createExplorers(scene,terrain,canvas,boardRide,zeppelin,surface)
     carShadow.visible=atBase||!diving && gap<.17 && p.y>lake.level;
     carShadow.position.set(p.x,p.y+.044-clearance,p.z);
     carShadow.rotation.set(-PI*.5+slope,-yaw,0,'YXZ');
-    if(diving||airTime||kick||speed<3.5||gap>0)driftTime=driftWeight=0;
-    animate(dt,sub,steer,speed,driftWeight);
+    animate(dt,sub,steer,speed);
   }
 
   function syncPerch(){
@@ -1846,7 +1822,7 @@ export function createExplorers(scene,terrain,canvas,boardRide,zeppelin,surface)
     }else if(mode==='drive'){
       // Built only on the first exchange. A duplicate shares neither the
       // cockpit's changing paint buffer nor the wheel and propeller joints.
-      departingRover??={...makeRover(scene,false),shade:shadow(1.67)};
+      departingRover??={...makeRover(scene),shade:shadow(1.67)};
       const {car:out,shade,choose,animate}=departingRover;
       choose(rover.skin);
       out.visible=true;out.position.copy(car.position);out.quaternion.copy(car.quaternion);
@@ -2065,7 +2041,7 @@ export function createExplorers(scene,terrain,canvas,boardRide,zeppelin,surface)
         if(walking&&bear.root.userData.prize.mask>before)terrain.bell.signal(bear.root.userData.prize.mask);
         return;
       }
-      if(driving&&!diving&&steeringMethod!=='A'&&gesture&&!gesture.pan){
+      if(driving&&!diving&&gesture&&!gesture.pan){
         const value=wheel.advance(dt,(performance.now()-gesture.at)*.001);
         if(horizontal!==value){horizontal=value;guide.indicate(value);}
       }

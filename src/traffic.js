@@ -13,35 +13,6 @@ function group(parent,x=0,y=0,z=0) {
   const g=new T.Group();g.position.set(x,y,z);parent.add(g);return g;
 }
 
-// Two curved brush strokes and a glint, fixed to the tyre contact patch.
-function driftFlash(){
-  const flash=new T.Group();
-  flash.name='Drift flash';
-  flash.visible=false;
-  const stroke=new T.Shape();
-  stroke.moveTo(0,0);
-  stroke.quadraticCurveTo(.32,.015,.63,.42);
-  stroke.quadraticCurveTo(.51,.06,0,0);
-  const sweep=new T.Shape();
-  sweep.moveTo(.08,0);
-  sweep.quadraticCurveTo(.47,.05,.9,.22);
-  sweep.quadraticCurveTo(.48,-.045,.08,0);
-  const star=new T.Shape();
-  star.moveTo(.69,.61);
-  star.quadraticCurveTo(.705,.42,.85,.39);
-  star.quadraticCurveTo(.7,.37,.67,.2);
-  star.quadraticCurveTo(.66,.37,.53,.39);
-  star.quadraticCurveTo(.67,.42,.69,.61);
-  const goldInk=new T.MeshBasicMaterial({color:0xffdc38,side:T.DoubleSide,toneMapped:false});
-  const paper=new T.MeshBasicMaterial({color:0xfffceb,side:T.DoubleSide,toneMapped:false});
-  const highlight=new T.Mesh(new T.ShapeGeometry([stroke,star],6),paper);
-  highlight.scale.set(.84,.83,1);
-  highlight.position.set(.11,.068,.012);
-  flash.add(new T.Mesh(new T.ShapeGeometry([stroke,sweep,star],6),goldInk),highlight);
-  flash.rotation.x=.36;
-  return flash;
-}
-
 function streetCar(k) {
   const car=new T.Group();
   car.name=['Coupe','Estate','Shuttle'][k%3];
@@ -487,7 +458,7 @@ export function buildTraffic(scene,blocks) {
 
 // A compact four-wheel bathyscaphe. The pressure cabin stays in place
 // while the fins deploy, the two jets telescope out and the wheels tuck in.
-export function makeRover(scene,driftEnabled=true){
+export function makeRover(scene){
   const car=group(scene);car.name='Meadow roadster';
   const bodies=['Diver','Comet','Isetta'].map(name=>{
     const body=group(car);body.name=name;
@@ -618,8 +589,6 @@ export function makeRover(scene,driftEnabled=true){
     }
   }
   const wheels=[],fins=[],jets=[];
-  const artwork=driftEnabled?driftFlash():null;
-  let flashTime=0;
   for(const s of sides){
     for(const f of sides) {
       const wheel=group(car,s*.816,.376,f*.838),w=new Figure(wheel);
@@ -630,10 +599,8 @@ export function makeRover(scene,driftEnabled=true){
         const a=j*PI/3;
         w.rod(chrome,[.171*s,.124*sin(a),.124*cos(a)],[.187*s,.124*sin(a),.124*cos(a)],.021);
       }
-      const flash=f>0&&artwork?artwork.clone():null;
-      if(flash)car.add(flash);
       const painted=w.finish().children.at(-1),silver=silverWheel(wheel,s,tyre);
-      wheels.push({wheel,s,front:f<0,flash,painted,silver});
+      wheels.push({wheel,s,front:f<0,painted,silver});
     }
     const fin=group(car,s*.69,.722,.113);
     const f=new Figure(fin);
@@ -666,8 +633,7 @@ export function makeRover(scene,driftEnabled=true){
   car.add(wake);wake.frustumCulled=false;
   const bubble=new T.Object3D();
   let clock=0,breath=0,spin=0;
-  function animate(dt,amount,steer,speed,drift=0) {
-    flashTime=drift?flashTime+dt:0;
+  function animate(dt,amount,steer,speed) {
     breath+=dt;nod(steer,breath);
     if(skin===1)tracks(dt,amount,speed,steer);
     exhaust.visible=skin===1 && amount<.012 && speed>.31;
@@ -680,21 +646,13 @@ export function makeRover(scene,driftEnabled=true){
         jet.rotation.x=.05*sin(heat*22+i);
       });
     }
-    for(const {wheel,s,front,flash} of wheels){
+    for(const {wheel,s,front} of wheels){
       wheel.position.x=s*T.MathUtils.lerp(skin===2?(front?.815:.361):.816,.727,amount);
       wheel.position.z=(front?-1:1)*(skin===2?.751:.838)*cabins[skin][3];
       wheel.position.y=.376+.15*amount;
       wheel.rotation.order='YXZ';
       wheel.rotation.x-=speed*dt/.376*(1-amount*.87);
       wheel.rotation.y=front?-steer*.49*(1-amount):0;
-      if(flash){
-        flash.visible=drift>.01;
-        if(flash.visible){
-          const k=drift*(1-.18*s*steer)*(1+.065*sin(32*flashTime+s));
-          flash.position.set(wheel.position.x+s*.06,.092,wheel.position.z+.31);
-          flash.scale.set(s*k,k,k);
-        }
-      }
     }
     for(const fin of fins){
       fin.visible=skin===0||amount>.08;
