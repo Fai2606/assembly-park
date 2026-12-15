@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
-import {HybridWheel,hubOffset} from '../src/steering.js?v=46';
-import {dragGuide,hintPanel} from '../src/hints.js?v=46';
+import {HybridWheel,hubOffset} from '../src/steering.js?v=49';
+import {dragGuide,hintPanel} from '../src/hints.js?v=49';
 import {DriveDash,holdThrottle} from '../src/dash.js?v=44';
 
 const elements=new Map(),classes=new Set();
@@ -43,42 +43,89 @@ for(const sign of [-1,1]){
   assert.equal(side.style.visibility,'hidden');
   assert(pad.hidden);
 }
+// Trace the two outside sweeps from the 590 px phone screenshot, relative
+// to the press at twelve. Mirror across the wheel and across D/R.
+const outsideTurns=[
+  [[112,-88],[127,-75],[136,-29],[139,28],[133,84],[121,138],[101,174]],
+  [[181,-58],[207,-8],[216,31],[214,66],[198,121],[163,157]]
+];
+for(const width of [320,375,390,430]){
+  for(const sign of [-1,1]){
+    const limit=width/3;
+    const slider=new HybridWheel();
+    const angle=x=>{
+      slider.drag(sign*x,0,true,width);
+      return sign*slider.target*270;
+    };
+    assert(angle(14)===0);
+    assert.equal(angle(30),20);
+    let prior=0;
+    for(let x=15;x<limit;x++){
+      const deg=angle(x);
+      assert(deg>prior&&deg<270);
+      prior=deg;
+    }
+    assert.equal(angle(limit),270);
+    assert.equal(angle(limit+30),270);
+    assert(angle(0)===0);
+    for(const path of outsideTurns)for(const backing of [false,true])for(const samples of [1,2,8,36]){
+      const wheel=new HybridWheel();
+      const start=backing?70:0;
+      assert.equal(wheel.drag(0,start,true,width),backing);
+      let x=0,y=0;
+      for(const [a,b] of path){
+        for(let i=1;i<=samples;i++){
+          const px=sign*(x+(a-x)*i/samples)*width/590;
+          const py=start+(backing?-1:1)*(y+(b-y)*i/samples)*width/590;
+          for(let repeat=0;repeat<2;repeat++){
+            assert.equal(wheel.drag(px,py,true,width),backing,'Keep gear on outside sweeps');
+            assert(!wheel.pulling,'The turn must not cut power');
+          }
+          wheel.advance(.016);
+        }
+        x=a;y=b;
+      }
+      assert.equal(wheel.target,sign);
+      assert.equal(wheel.advance(1),sign);
+    }
+  }
+}
 for(const touch of [false,true]){
-  const scale=touch?.7:1,dead=touch?5:3,span=touch?34:48;
+  const scale=touch?.7:1;
   for(const sign of [-1,1]){
     const wheel=new HybridWheel();
-    const move=(x,width=850)=>wheel.drag(scale*x,0,touch,width);
-    const grip=t=>move(sign*4*(dead+t*span));
-    grip(0);assert.equal(wheel.advance(.05),0);
-    move(sign*(touch?117:153));
+    const move=(x,width=850)=>wheel.drag(sign*x,0,touch,width);
+    const first=touch?73:204,limit=touch?144:684;
+    move(touch?14:12);assert.equal(wheel.advance(.05),0);
+    move(touch?60:153);
     assert(Math.abs(wheel.target*270)<90);
-    move(sign*(touch?156:204));
-    assert(Math.abs(wheel.target*270-sign*120)<1e-6);
-    grip(1);assert(Math.abs(wheel.target*270-sign*120)<1e-6);
+    move(first);
+    const expected=wheel.target*270;
+    assert(Math.abs(expected-sign*120)<(touch?2:1e-6));
     const moving=wheel.advance(1/60);
     assert(moving*sign>0&&Math.abs(moving)<Math.abs(wheel.target));
     for(let i=0;i<41;i++)wheel.advance(1/60);
-    assert(Math.abs(wheel.value*270-sign*120)<1e-6);
-    let angle=120,previous=120;
-    for(const step of [1.5,2,2.5,3,3.5]){
-      grip(step);
+    assert(Math.abs(wheel.value*270-expected)<1e-6);
+    let angle=Math.abs(expected),previous=120;
+    for(let step=1;step<=5;step++){
+      move(first+(limit-first)*step/5);
       const next=sign*wheel.target*270;
       assert(next>angle&&next-angle<previous);
       previous=next-angle;angle=next;
     }
     assert.equal(angle,270);
-    grip(8);assert.equal(wheel.target,sign);
-    wheel.advance(.8);grip(-1);assert.equal(Math.sign(wheel.advance(.12)),-sign);
+    move(limit*2);assert.equal(wheel.target,sign);
+    wheel.advance(.8);move(-first);assert.equal(Math.sign(wheel.advance(.12)),-sign);
     move(0,360);
     assert.equal(wheel.advance(.8),0);
-    move(sign*162,360);
+    move(touch?60:162,360);
     assert(Math.abs(wheel.target)<.65);
-    move(sign*648,360);
+    move(touch?120:648,360);
     assert.equal(wheel.target,sign);
     wheel.center();assert.equal(wheel.advance(.1),0);
     const run=fps=>{
       wheel.center();
-      for(let i=0;i<fps/10;i++){grip(2);wheel.advance(1/fps);}
+      for(let i=0;i<fps/10;i++){move((first+limit)/2);wheel.advance(1/fps);}
       return wheel.value;
     };
     assert(Math.abs(run(30)-run(120))<1e-6);

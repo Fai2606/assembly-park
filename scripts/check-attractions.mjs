@@ -20,18 +20,18 @@ globalThis.document={createElement:()=>({getContext:()=>paint})};
 globalThis.Path2D=function(){return paint;};
 globalThis.location={search:process.argv.includes('--lite')?'?quality=lite':'?quality=full'};
 
-const {springPark}=await import('../src/dreams.js?v=45');
-const {ceilingToys}=await import('../src/pendulums.js?v=45');
-const {motorist}=await import('../src/motorist.js?v=45');
+const {springPark}=await import('../src/dreams.js?v=54');
+const {ceilingToys}=await import('../src/pendulums.js?v=54');
+const {motorist}=await import('../src/motorist.js?v=54');
 function build(stages){
   let step;
   do{step=stages.next();}while(!step.done);
   return step.value;
 }
-const {rinseWorks}=await import('../src/rinse-works.js?v=45');
-const {automat,railPoint}=await import('../src/automat.js?v=45');
-const {pocketPark}=await import('../src/fairground-model.js?v=45');
-const {makeRover}=await import('../src/traffic.js?v=44');
+const {rinseWorks}=await import('../src/rinse-works.js?v=54');
+const {automat,railPoint}=await import('../src/automat.js?v=54');
+const {pocketPark}=await import('../src/fairground-model.js?v=54');
+const {makeRover}=await import('../src/traffic.js?v=51');
 {
   const {car,pilot,choose,canopy,animate}=makeRover(new T.Group());
   animate(1/60,0,.8,14);

@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import * as T from '../vendor/three.module.min.js';
-import {shuffled,passageRules,arrivalRoute,approachShot} from '../src/handoff.js?v=43.6';
+import {shuffled,passageRules,arrivalRoute,approachShot,driveOff,retireParked} from '../src/handoff.js?v=53';
 import {ballPit} from '../src/ball-pit.js?v=45';
 import {bridgeHeight,pitFront,bridgeStart,bridgeEnd,playSolid} from '../src/routes.js?v=45';
 
-for(const n of [3,6]){
+for(const n of [3,5]){
   const draw=shuffled(n);
   let prev=-1;
   for(let i=0;i<120;i++){
@@ -28,6 +28,21 @@ for(const ride of ['wheel','onboard'])for(const other of ['cat','fly']){
 }
 const terrain={driveable:()=>true,hitsCar:()=>false,blocked:()=>false};
 const source=new T.Vector3(0,0,0);
+{
+  const car=new T.Mesh(),shadow=new T.Mesh(),camera=new T.PerspectiveCamera(70,1,.05,900);
+  const blocked={hitsCar:()=>true},parked=new Map(),paint=car.material;
+  shadow.material.opacity=.22;
+  camera.position.set(0,2,7);camera.lookAt(source);
+  const leaving=driveOff(blocked,car,shadow,()=>{},{end:source.clone(),angle:0},camera,parked);
+  for(let frame=0;frame<=180;frame++){
+    leaving(1/60,frame===180);
+    assert(car.visible&&shadow.visible&&car.material===paint&&paint.opacity===1&&shadow.material.opacity===.22);
+    assert(car.position.length()===0,'no move into wall');
+  }
+  retireParked(parked,camera);assert(parked.size===1&&car.visible);
+  camera.lookAt(0,2,12);retireParked(parked,camera);
+  assert(!parked.size&&!car.visible&&!shadow.visible);
+}
 for(const mode of ['cat','drive','fly']){
   const route=arrivalRoute(terrain,source,1.1,mode,source);
   assert(Math.hypot(route.end.x,route.end.z)<6);

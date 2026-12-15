@@ -1,23 +1,28 @@
 import assert from 'node:assert/strict';
 import * as T from '../vendor/three.module.min.js';
 const paint=new Proxy(function(){return paint;},{get(_,k){return k===Symbol.toPrimitive?()=>0:paint;}});
-globalThis.document={createElement:()=>({getContext:()=>paint})};
+const filmPlayer={
+  plays:0,paused:true,
+  play(){this.plays++;this.paused=false;this.onplaying();return Promise.resolve();},
+  pause(){this.paused=true;},removeAttribute(key){delete this[key];},load(){}
+};
+globalThis.document={createElement:type=>type==='video'?filmPlayer:{getContext:()=>paint}};
 globalThis.location={search:process.argv.includes('--lite')?'?quality=lite':'?quality=full'};
 globalThis.Path2D=function(){return paint;};
 globalThis.matchMedia=()=>({matches:false});
 
-const {buildParade}=await import('../src/parade.js?v=48');
+const {buildParade}=await import('../src/parade.js?v=51');
 const scene=new T.Scene();
 const {terrain,animateParade}=buildParade(scene,[],[],{value:0});
 const list=terrain.addresses;
-const {layout}=await import('../src/park-map.js?v=42.5');
-assert.deepEqual(list.map(a=>a.id),Array.from({length:80},(_,i)=>i+1));
-assert.equal(list.filter(a=>a.open).length,60);
-const oldShopNumbers=Array.from({length:33},(_,i)=>i+3).filter(i=>![3,7,15,16,26,33].includes(i));
+const {layout,findAddress}=await import('../src/park-map.js?v=54');
+assert.deepEqual(list.map(a=>a.id),Array.from({length:80},(_,i)=>i+1).filter(id=>![9,10,11,31,32].includes(id)));
+assert.equal(list.filter(a=>a.open).length,55);
+const oldShopNumbers=Array.from({length:33},(_,i)=>i+3).filter(i=>![3,7,8,9,10,11,15,16,17,20,21,24,26,29,30,31,32,33].includes(i));
 assert.deepEqual(list.filter(a=>a.legacy&&a.open&&a.sign==='#bf343c').map(a=>a.id),oldShopNumbers);
-assert.equal(list.filter(a=>a.sign==='#1259b2').length,33);
+assert.equal(list.filter(a=>a.sign==='#1259b2').length,40);
 assert.equal(list.filter(a=>a.sign==='#bfc5c7').length,20);
-assert.equal(list[35].name,'Clock Tower');
+assert.equal(list.find(a=>a.id===36).name,'Clock Tower');
 assert.equal(list[1].name,'Bakery');
 for(const a of list) {
   assert([a.x,a.z,a.px,a.py,a.pz,a.angle].every(Number.isFinite),a.name);
@@ -46,7 +51,7 @@ for(const k of [.61,.78,1.44,2.32,3.7,7.22]){
 const position=new T.Vector3(),passenger=new T.Vector3(0,20,0);
 let time=0;
 function visit(id,dist,frames=8,mode='cat'){
-  const a=list[id-1],d=a.front-a.centre+dist;
+  const a=list.find(a=>a.id===id),d=a.front-a.centre+dist;
   position.set(a.x+Math.sin(a.angle)*d,-4.54,a.z+Math.cos(a.angle)*d);
   const viewer=position.clone();viewer.y+=.98;
   for(let j=0;j<frames;j++)animateParade(time+=.1,.1,viewer,0,passenger,.1,null,position,mode);
@@ -55,8 +60,8 @@ const park=scene.getObjectByName('Parade scenery');
 // Include merged scenery. Looking only at the individual buildings misses
 // props such as the rear foot of the observation wheel in the record bins.
 park.updateMatrixWorld(true);
-for(const id of [15,26,33]){
-  const a=list[id-1],point=new T.Vector3(),bounds=new T.Box3();
+for(const id of [15,17,20,21,24,26,29,33]){
+  const a=list.find(a=>a.id===id),point=new T.Vector3(),bounds=new T.Box3();
   const inside=new T.Box3().setFromCenterAndSize(new T.Vector3(a.x,-1.54,a.z),new T.Vector3(14.8,5.78,14.8));
   park.traverse(o=>{
     if(!o.isMesh)return;
@@ -79,8 +84,8 @@ const glass=id=>{
 const opacity=i=>bank.geometry.attributes.color.getW(12*oldShopNumbers.indexOf(i));
 const goods=i=>park.children.find(g=>g.userData.address?.id===i).children.filter(n=>n.userData.interior);
 visit(4,4);
-assert(opacity(4)<.1&&opacity(24)===1);
-assert(goods(4).length&&goods(4).every(n=>n.visible)&&goods(24).every(n=>!n.visible));
+assert(opacity(4)<.1&&opacity(25)===1);
+assert(goods(4).length&&goods(4).every(n=>n.visible)&&goods(25).every(n=>!n.visible));
 visit(4,15);
 assert(opacity(4)>.1&&opacity(4)<.99&&goods(4).every(n=>n.visible));
 visit(4,40);
@@ -106,9 +111,9 @@ visit(37,15,1);
 if(!nursery.userData.windowReady())assert.equal(glass(37).opacity,1);
 visit(37,6);assert(nursery.userData.windowReady()&&glass(37).opacity<.1);
 visit(37,4,1,'toy');assert(!nursery.userData.windowReady()&&glass(37).opacity===1);
-console.log('Street map and 80 addresses, independent shop windows, lobbies and streamed nursery passed.');
+console.log('Street map and 75 addresses, independent shop windows, lobbies and streamed nursery passed.');
 
-const {createCat}=await import('../src/cat.js?v=48');
+const {createCat}=await import('../src/cat.js?v=50');
 const player=createCat(scene,terrain,new T.Group()),eye=new T.PerspectiveCamera(75,1.6,.06,800);
 player.change('bobtail');
 player.active(true);
@@ -137,8 +142,13 @@ console.log('Bobtail portraits, jump, landing and street surface passed.');
 // Visit via house number, rather than the interior preview shortcut. This
 // crosses the real kerb, sliding door, room floor and auto-exit path.
 for(const [id,name,action] of [[3,'Air Mail','Send a letter'],[7,'Bella Gelato','Order gelato'],[16,'The Long Page','Open the atlas'],
-  [15,'Side B','Spin the record'],[26,'Wool & Weft','Weave a scarf'],[33,'Bloom & Co.','Open the flower']]){
-  const a=list[id-1];
+  [15,'Side B','Spin the record'],[26,'Wool & Weft','Weave a scarf'],[33,'Bloom & Co.','Open the flower'],
+  [24,'One Lump','Pour the tea'],
+  [17,'Rain Check','Test the umbrella'],
+  [21,'Odd Socks','Spin the wash'],
+  [20,'Still Life','Take a portrait'],
+  [29,'Light Air','Inflate a fish']]){
+  const a=list.find(a=>a.id===id);
   assert.equal(a.name,name);
   assert.equal(a.sign,'#1259b2');
   const advance=(frames,go=0)=>{
@@ -202,8 +212,9 @@ for(let i=0;i<12;i++){
   leave(dt,true);
   assert(actor.parent===player.root&&!actor.visible&&player.root.getObjectByName(player.name).visible);
 }
-assert.equal(exchanges.size,6);
-console.log('All six coats turn before departure and run nose first on both sides of the camera.');
+assert.equal(exchanges.size,5);
+assert(!exchanges.has('Siamese'));
+console.log('All five coats turn before departure and run nose first on both sides of the camera.');
 
 for(const a of list){
   player.visit(a);
@@ -227,7 +238,70 @@ function walk(frames,step,drive=frames){
   }
   return q;
 }
-for(const a of list.slice(40,52)){
+const garage=findAddress(list,30);
+assert(garage.driveIn&&garage.name==='Colour Works');
+for(const id of [31,32])assert.equal(findAddress(list,id),garage);
+player.visit(garage);
+const insideWorks=walk(104,()=>{
+  assert(!terrain.paintworks.active,'Walking into the garage cannot start a paint cycle');
+  assert.equal(scene.getObjectByName('Enamel turntable').rotation.y,0);
+});
+assert(Math.abs(insideWorks.z-garage.z)<3,'Cat can walk through the wide bay');
+console.log('Colour Works on foot and former street numbers passed.');
+const cinema=terrain.towers.find(t=>t.cinema);
+const entrance=list.find(a=>a.id===8);
+assert.equal(entrance.name,'Palace Cinema');
+for(const number of ['08','09','10','11'])assert.equal(findAddress(list,number),entrance);
+assert.equal(findAddress(list,80).id,80);
+assert.equal(entrance.sign,'#1259b2');
+assert(!scene.getObjectByName('Palace auditorium'));
+player.visit(entrance);
+walk(24,null,0);
+assert.equal(player.door,'Enter');
+player.cross();walk(161,null,0);
+assert.equal(player.door,'Auditorium');
+assert(scene.getObjectByName('Palace foyer'));
+assert(!scene.getObjectByName('Palace auditorium'));
+player.cross();walk(512,null,0);
+assert(player.indoors);
+assert.equal(player.door,'Front row');
+assert.equal(filmPlayer.plays,0);
+const auditorium=scene.getObjectByName('Palace auditorium');
+assert.equal(auditorium.children.filter(o=>o.userData.audience).length,32);
+auditorium.updateWorldMatrix(true,true);
+const probe=new T.Raycaster(new T.Vector3(cinema.x,cinema.upper+1.7,cinema.z),new T.Vector3(0,-1,0),0,2.4);
+probe.layers.set(3);
+assert.equal(probe.intersectObject(auditorium,true).length,0,'No auditorium floor in lift shaft');
+player.cross();walk(209,null,0);
+assert.equal(player.door,'Ride down');
+assert.equal(filmPlayer.plays,1);
+assert(Math.abs(player.position.y-cinema.upper)<.01);
+const film=scene.getObjectByName('Gugu & Micky');
+assert(film&&film.layers.mask===8);
+for(const aspect of [.46,1.6,2.2]){
+  eye.aspect=aspect;
+  walk(1,null,0);eye.updateMatrixWorld();film.updateWorldMatrix(true,false);
+  for(const x of [-5.36,5.36])for(const y of [-3.015,3.015]){
+    const corner=new T.Vector3(x,y,0).applyMatrix4(film.matrixWorld).project(eye);
+    assert(Math.abs(corner.x)<.99&&Math.abs(corner.y)<.99&&Math.abs(corner.z)<1,'screen fits at '+aspect);
+  }
+}
+assert(film.material.map.isVideoTexture);
+assert(filmPlayer.src.endsWith(process.argv.includes('--lite')?'-540p.mp4':'micky.mp4'));
+await new Promise(resolve=>setImmediate(resolve));
+filmPlayer.pause();filmPlayer.onended();
+assert(film.material.map.isCanvasTexture);
+player.pick(eye,0,0);
+assert.equal(filmPlayer.plays,2,'replay');
+assert(film.material.map.isVideoTexture);
+eye.aspect=1.6;
+player.cross();walk(705,null,0);
+assert(!player.indoors);
+assert(!filmPlayer.src&&filmPlayer.paused);
+assert(Math.abs(player.position.y-cinema.lower)<.01);
+assert(!scene.getObjectByName('Palace auditorium'));
+console.log('Palace Cinema entry, foyer, lift, screen, replay, return and release passed.');
+for(const a of list.filter(a=>a.id>=41&&a.id<=52)){
   const g=park.children.find(g=>g.userData.address?.id===a.id);
   const panes=g.getObjectsByProperty('name','Cottage glass');
   assert.equal(panes.length,2,a.name+' casements');
@@ -247,7 +321,17 @@ player.visit('court');
 const atSun=walk(310);
 assert(atSun.z>pool.z+courtZ+5&&Math.abs(atSun.y-lawn-courtY)<.12,'walk from the tail through the inclined passage');
 assert.equal(scene.getObjectsByProperty('name','Little sphinx').length,2);
-assert.equal(scene.getObjectsByProperty('name','Bucket line').length,2);
+const lines=scene.getObjectsByProperty('name','Bucket line');
+assert.equal(lines.length,2);
+const poolBatch=scene.getObjectByName('Sphinx play court').getObjectByName('Ball pool');
+const {poolColors}=await import('../src/playroom.js?v=54');
+for(const line of lines){
+  assert.equal(line.material,poolBatch.material);
+  const colors=new Set(),color=new T.Color();
+  for(let i=0;i<line.count;i++){line.getColorAt(i,color);colors.add(color.getHex());}
+  assert.deepEqual(colors,new Set(poolColors));
+  assert.notEqual(line.geometry,poolBatch.geometry);
+}
 player.visit('pyramid');
 const leaves=scene.getObjectByName('Planet Works • airlock').children.slice(0,2);
 assert(leaves.every(n=>n.children.some(c=>c.isMesh)),'door panels must remain attached to the moving leaves');
