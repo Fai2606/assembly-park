@@ -87,6 +87,10 @@ Open the [street map](?rev=42.5&view=cat&stop=shops&map=1) with M or the map ico
 
 On [Miniature Street](?rev=39&view=cat&stop=shops), walk up to the shop windows. The glass clears and the doors slide apart. Meet the crane at [The Bakehouse](?rev=39&view=cat&stop=bakery) or the elephant at [Toy Railway](?rev=39&view=cat&stop=toyfront). Step on the floor button or press E nearby to ring for cake or dispatch the overhead train. Walk back outside or choose Exit.
 
+Three more blue addresses have working counters. Send a letter with the goose at [03 Air Mail](?rev=47&view=cat&stop=post), order a triple scoop from the cow at [07 Bella Gelato](?rev=47&view=cat&stop=gelato) or open the giraffe’s pop-up atlas at [16 The Long Page](?rev=47&view=cat&stop=books). Step off the button and return after the mechanism resets to play it again.
+
+The street now has eight working shops. Spin the zebra’s gramophone at [15 Side B](?rev=48&view=cat&stop=records), run the sheep’s loom at [26 Wool & Weft](?rev=48&view=cat&stop=wool), or wake the stag’s clockwork flower at [33 Bloom & Co.](?rev=48&view=cat&stop=flowers). All three can also be reached by their blue house numbers.
+
 For local tests, append `&rehearse=1` to a preview URL on localhost, 127.0.0.1 or [::1]. This skips the timed bars after the first render. Public builds always play the opening.
 
 Run `node scripts/check-steering.mjs` to check straight and curved steering, touch sensitivity, continuous D and R changes, inward hooks and steering around the rim. Run `node scripts/profile-entries.mjs` or `node scripts/profile-entries.mjs --lite --fps=30` to measure how much JavaScript scene construction occurs during each part of the drive to the base. The simulation excludes GPU rendering and canvas painting. The surfacing interval overlaps the end of the dive and start of the transition. Run `node scripts/check-streaming.mjs` and `node scripts/check-streaming.mjs --lite` for a cold drive, parking, progressive floor visits and a return trip. The bridge, spectator and wash clearances are covered by `check-interiors.mjs` and `check-attractions.mjs`.

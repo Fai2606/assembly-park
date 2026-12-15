@@ -8,7 +8,8 @@ import {hatch} from './passage.js?v=45';
 import { frameAt,lake, jump, pointAt, trackLength } from './track.js?v=13';
 import { Ride } from './ride.js?v=31';
 import { stops as deckStops } from './decks.js?v=45';
-import { buildWorld } from './world.js?v=46';
+import { unlock } from './park-sound.js?v=48';
+import { buildWorld } from './world.js?v=48';
 import { createLook, createLookStick, pitchLimit } from './look.js?v=43.6';
 import { createDiorama } from './diorama.js?v=43.6';
 import { hintPanel } from './hints.js?v=46';
@@ -344,7 +345,7 @@ async function run() {
     if(mode!=='cat')return;
     if(platform()){
       if(!boardRide()&&platform()==='onboard'&&model.paused)model.togglePause();
-    }else cat.cross();
+    }else {unlock();cat.cross();}
     focusView();
   });
   function canLeave(){
@@ -626,7 +627,7 @@ async function run() {
         world.explore.visit(destination);
       }
       if(mode==='fly')world.explore.visit(destination);
-      if(mode==='cat'&&['carousel','steps','gate','bear','tree','hollow','treetop','slides','pool','shops','toyfront','bakery','toys','clock','clockstairs','chimes','gearwalk','rooster','sphinx','court','ballworks','lagoon','pyramid','base','lift','lobby','circus','rabbit','seal','fish','juggler','moon','brass','hat','shoal','stars','blue','gold','skydeck','panorama','hatworks','hatshop','hatdisplay','disco','party','balcony','ufo','dairy','orchid','orchidroof'].includes(destination))cat.visit(destination);
+      if(mode==='cat'&&['carousel','steps','gate','bear','tree','hollow','treetop','slides','pool','shops','toyfront','bakery','toys','post','gelato','books','records','wool','flowers','clock','clockstairs','chimes','gearwalk','rooster','sphinx','court','ballworks','lagoon','pyramid','base','lift','lobby','circus','rabbit','seal','fish','juggler','moon','brass','hat','shoal','stars','blue','gold','skydeck','panorama','hatworks','hatshop','hatdisplay','disco','party','balcony','ufo','dairy','orchid','orchidroof'].includes(destination))cat.visit(destination);
       if(mode==='cat')cat.portrait(params.get('portrait'));
       updateHud();
     }

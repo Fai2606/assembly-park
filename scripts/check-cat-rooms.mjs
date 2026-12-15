@@ -5,7 +5,7 @@ globalThis.document={createElement:()=>({getContext:()=>paint})};
 globalThis.location={search:process.argv.includes('--lite')?'?quality=lite':'?quality=full'};
 globalThis.Path2D=function(){return paint;};
 globalThis.matchMedia=()=>({matches:false});
-const {streetShops,frontage}=await import('../src/high-street.js?v=42.5');
+const {streetShops,frontage}=await import('../src/high-street.js?v=48');
 const {belfryMap}=await import('../src/belfry.js?v=42.5');
 const {catRooms}=await import('../src/cat-rooms.js?v=43.6');
 const {playableCat}=await import('../src/bobtail.js?v=43.7');
@@ -32,7 +32,15 @@ const park=new T.Scene(),root=new T.Group(),camera=new T.PerspectiveCamera(75,16
 const cat=playableCat(root,0),mark=new T.Mesh(new T.CircleGeometry(1,20));
 const tower={name:'Clock tower',x:38,y:-.5,z:4,angle:.7};
 const house=new T.Group();house.position.set(tower.x,tower.y,tower.z);house.rotation.y=tower.angle;tower.gallery=belfryMap(house);
-const entries=['bakery','toys'].map((id,j)=>({name:id,parlour:id,x:83.14-24.12*j,z:98,y:-.5,angle:0}));
+const entries=[
+  ['bakery',83.14,98,'Ring for cake'],['toys',59.02,98,'Dispatch train'],
+  ['post',71.08,98,'Send a letter','Air mail carriage'],
+  ['gelato',105.8,98,'Order gelato','Sundae trolley'],
+  ['books',33.12,122,'Open the atlas','Paper midway'],
+  ['records',17.03,122,'Spin the record','Turntable'],
+  ['wool',194,18.03,'Weave a scarf','Woven scarf',Math.PI/2],
+  ['flowers',168,-105,'Open the flower','Bloom',Math.PI]
+].map(([id,x,z,badge,part,angle=0])=>({name:id,parlour:id,x,z,badge,part,y:-.5,angle}));
 park.add(root);root.add(mark);
 const rooms=catRooms(park,{shops:[tower,...entries]},root,mark,[]);
 const tick=(t,pedal=0,turn=0)=>{
@@ -44,20 +52,22 @@ const tick=(t,pedal=0,turn=0)=>{
 };
 
 for(const e of entries){
-  const g=new T.Group();g.position.set(e.x,e.y,e.z);park.add(g);frontage(g,e.parlour);
+  const g=new T.Group();g.position.set(e.x,e.y,e.z);g.rotation.y=e.angle;park.add(g);frontage(g,e.parlour);
 }
 const shops=streetShops(park,entries);
 for(const e of entries){
   const p=root.position;
-  p.set(e.x,e.y,e.z+9);
+  const u=Math.sin(e.angle),v=Math.cos(e.angle);
+  p.set(e.x+9*u,e.y,e.z+9*v);
   const advance=()=>shops.update(1/60,camera.position,p);
   for(let j=0;j<90;j++)advance();
   assert(!rooms.check());
-  assert(!shops.clear(e.x+2,e.z+3.5,e.y));
-  const badge=e.parlour==='bakery'?'Ring for cake':'Dispatch train';
+  assert(!shops.clear(e.x+2*v+3.5*u,e.z-2*u+3.5*v,e.y));
+  assert(shops.fascia(p,-e.angle)>.95,e.name+' faces the approach');
+  const {badge}=e;
   for(let j=0;j<245;j++){
-    p.z-=.06;advance();p.y=shops.floor(p.x,p.z,p.y)??e.y;
-    if(p.z<e.z+3.95)assert(shops.clear(p.x,p.z,p.y),p.z);
+    p.x-=u*.06;p.z-=v*.06;advance();p.y=shops.floor(p.x,p.z,p.y)??e.y;
+    if((p.x-e.x)*u+(p.z-e.z)*v<3.95)assert(shops.clear(p.x,p.z,p.y),p.z);
     if(shops.title(p)===badge&&p.y>e.y+.16)break;
   }
   assert.equal(shops.title(p),badge);assert(p.y>e.y+.16);
@@ -65,6 +75,28 @@ for(const e of entries){
   const s=shops.active(p);assert(s.slot.current);
   for(let j=0;j<12;j++)advance();
   assert(s.room.getObjectByName('Service plunger').position.y<-.055);
+  if(e.part){
+    const prop=s.room.getObjectByName(e.part);
+    const state=()=>[...prop.position,...prop.scale,...prop.quaternion,prop.visible];
+    const rest=state();
+    const actor={records:'zebra',wool:'sheep',flowers:'stag'}[e.name];
+    const head=actor&&s.room.getObjectByName(actor).getObjectByName('Head');
+    const top={records:1.355,wool:1.166,flowers:1.215}[e.name];
+    const clearance=new T.Box3();
+    for(let j=0;j<222;j++){
+      advance();
+      if(head&&j%12===0){
+        s.room.updateMatrixWorld(true);
+        assert(clearance.setFromObject(head,true).min.y>s.room.position.y+top*s.room.scale.y,e.name+' head clears counter');
+      }
+    }
+    assert.notDeepEqual(state(),rest,e.name+' delivers on contact');
+    for(let j=0;j<396;j++)advance();
+    assert.equal(s.room.getObjectByName('Service plunger').position.y,.038);
+    assert(shops.action(p));
+    for(let j=0;j<12;j++)advance();
+    assert(s.room.getObjectByName('Service plunger').position.y<-.055,'second cycle');
+  }
   let verts=0;s.room.updateMatrixWorld(true);
   s.room.traverse(o=>{
     assert(o.matrixWorld.elements.every(Number.isFinite));
@@ -76,11 +108,11 @@ for(const e of entries){
   });
   assert(verts>5000);console.log(e.name,verts,'vertices');
   shops.visit(p,e.parlour);assert.equal(shops.title(p),'Exit');
-  let route;shops.action(p,{follow:a=>route=a});assert(route.at(-1)[1]>101.5);
+  let route;shops.action(p,{follow:a=>route=a});const [x,z]=route.at(-1);assert((x-e.x)*u+(z-e.z)*v>3.5);
   p.set(0,0,0);for(let i=0;i<100;i++)advance();
   assert(!s.slot.current);assert(!s.room.children.length);
 }
-// Cross both shop fronts without leaving the block or changing scenes.
+// Cross the post office between both original shops without changing scenes.
 const p=root.position;
 p.set(entries[0].x,entries[0].y,98);
 shops.visit(p,'bakery');
@@ -111,4 +143,4 @@ assert(camera.position.distanceTo(root.position)>7.95);
 tick(.05,0,-1);tick(10);assert(rooms.active);tick(10);
 assert(!rooms.active);assert.equal(root.parent,park);
 assert(Math.abs(Math.hypot(root.position.x-tower.x,root.position.z-tower.z)-4.56)<.001);
-console.log('Cat rooms - both entrances, service pads, release, climb, descent and return passed.');
+console.log('Cat rooms - eight shops, service pads, release, climb, descent and return passed.');

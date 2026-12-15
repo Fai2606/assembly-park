@@ -1,5 +1,6 @@
+import {audio,unlock} from './park-sound.js?v=48';
 import { address } from './directory.js?v=42.5';
-import {frontage} from './high-street.js?v=42.5';
+import {frontage} from './high-street.js?v=48';
 import * as T from '../vendor/three.module.min.js';
 import { mobile } from './mobile.js?v=43.6';
 import { mouseMill } from './clockwork.js?v=43.6';
@@ -312,13 +313,8 @@ function hangBell(tower,top){
   hammer.rod(shade,[0,-3.96,0],[0,-4.43,0],.21,.491,14);
   hammer.rod(gold,[0,-4.43,0],[0,-4.87,0],.491,.177,14);
   bell.finish();hammer.finish();
-  let audio,age=10;
+  let age=10;
   const axis=new T.Vector3();
-  function unlock(){
-    if(!window.AudioContext||!navigator.userActivation?.isActive)return;
-    audio??=new AudioContext();
-    if(audio.state==='suspended')audio.resume().catch(()=>{});
-  }
   function strike(direction){
     if(age<1.25)return;
     age=0;
@@ -684,11 +680,27 @@ export function town(park){
   const doubleFront={front:3.5,centre:-4.51,side:-1.55,reach:2.23,high:2.58};
   frontage(address(group(park,'Shop',59.02,98),1,'Toy Shop',true,15.8,16.56,doubleFront),'toys');
   frontage(address(group(park,'Shop',83.14,98),2,'Bakery',true,15.8,16.56,doubleFront),'bakery');
+  // Leave the passage between the two original shops at its actual width.
+  // Extended corner stores use the free end of their row, preserving the next door.
+  const newFronts=new Map([
+    [3,['post','Air Mail',71.08,98,7.86]],
+    [7,['gelato','Bella Gelato',105.8,98,15.8]],
+    [15,['records','Side B',17.03,122,15.8]],
+    [16,['books','The Long Page',33.12,122,15.8]],
+    [26,['wool','Wool & Weft',194,18.03,15.8]],
+    [33,['flowers','Bloom & Co.',168,-105,15.8]]
+  ]);
   const shops=[];
   for(const [x,z,a,n,first] of rows){
     for(let i=0;i<n;i++){
-      const style=(shops.length*5+4)%8;
-      const g=shop(park,x+8.04*i*Math.abs(Math.cos(a)),z+8.04*i*Math.abs(Math.sin(a)),a,style,1+((shops.length+1)%3));
+      const id=first+i,trade=newFronts.get(id);
+      if(trade){
+        const [key,name,u,v,w]=trade;
+        frontage(address(group(park,'Shop',u,v,a),id,name,true,w,16.56,doubleFront),key);
+        continue;
+      }
+      const style=((id-3)*5+4)%8;
+      const g=shop(park,x+8.04*i*Math.abs(Math.cos(a)),z+8.04*i*Math.abs(Math.sin(a)),a,style,1+((id-2)%3));
       address(g,first+i,g.userData.shop,true,7.98,7,{side:-1.2,high:2.29,reach:2.05,legacy:true});
       g.userData.address.row=i-(n-1)*.5;
       shops.push(g);

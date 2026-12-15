@@ -14,9 +14,9 @@ import { mergeGeometries } from '../vendor/BufferGeometryUtils.js';
 import { waterfront } from './esplanade.js?v=42.5';
 import { da,roadPoint } from './land.js?v=43.6';
 import { lawn,makeGround,groundAt,margin,shorePoint } from './land.js?v=43.6';
-import { mapPark } from './explore.js?v=46';
+import { mapPark } from './explore.js?v=48';
 import { buildTraffic } from './traffic.js?v=44';
-import { town,facade,streetLevel } from './village.js?v=42.5';
+import { town,facade,streetLevel } from './village.js?v=48';
 import { avenues,nearRoad } from './avenues.js?v=42.5';
 import { desert } from './places.js?v=43.6';
 import { plantGarden, orchard, orchardSpheres, winterGarden, dandelions } from './botany.js?v=42.5';
@@ -882,7 +882,10 @@ function wheelGarden(parent, position, heading, animate, animal, dynamic) {
   candy.userData.afterDark=.91;frost.userData.afterDark=1.02;
   const point=(a,rad,z)=>[cos(a)*rad,sin(a)*rad,z];
   for(const side of [-1,1]) {
-    for(const foot of [-17,17]) {
+    // Tuck the back pair of footings inside the gap beside shop 15.
+    // Keep the boarding side and both ends of the axle fixed.
+    const span=side<0?12.45:17;
+    for(const foot of [-span,span]) {
       const footZ=side<0?-10:5.7;
       stroke(park,[[foot,0,footZ],[foot*.5,25.3,footZ],[0,50.6,side<0?-8.6:4]],1,turquoise,6);
       put(park,box,maize,[foot,.6,footZ],[4,1.83,4]);
