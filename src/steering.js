@@ -1,69 +1,47 @@
 export const lockDegrees=270;
-const lock=lockDegrees*Math.PI/180;
-// Method A. Integrate the short arc between pointer samples. At six
-// o'clock the angle changes sign, but the displacement stays continuous.
-export class SteeringWheel {
-  constructor(){
-    this.side=1;
-    this.center();
-  }
-  center(){
-    this.x=this.y=this.angle=0;
-  }
-  turn(x,y,dead){
-    const radius=Math.hypot(x,y);
-    if(radius<=dead){this.center();return 0;}
-    const dot=this.x*x+this.y*y,cross=this.x*y-this.y*x;
-    // A straight drag across the hub may skip the whole dead zone between
-    // events. Start a fresh grip there, just as if we sampled the centre.
-    const throughHub=dot<0&&Math.abs(cross)<dead*Math.hypot(x-this.x,y-this.y);
-    if((!this.x&&!this.y)||throughHub){
-      this.angle=!x&&y>0?this.side*Math.PI:Math.atan2(x,-y);
-    }else{
-      this.angle+=Math.atan2(cross,dot);
-    }
-    this.x=x;this.y=y;
-    if(Math.abs(this.angle)>.05)this.side=Math.sign(this.angle);
-    // A physical stop absorbs overrun. The first reverse motion unwinds it.
-    this.angle=Math.max(-lock,Math.min(lock,this.angle));
-    const t=Math.min(1,(radius-dead)/(16-dead));
-    return (this.angle/lock)*t*t*(3-2*t);
-  }
-}
-
-const requested=new URLSearchParams(globalThis.location?.search).get('steering')?.toUpperCase();
-export const steeringMethod=requested==='A'||requested==='C'?requested:'B';
-
-export const driftEnabled=steeringMethod!=='C';
-
+export const hubOffset=33;
 const reverseEdge=Math.tan(20*Math.PI/180);
-// Method B. Four times the original horizontal travel per degree.
-// The quadratic tail starts at the same slope and ends at rest at full lock.
-// Vertical travel still controls the accelerator, independently of this grip.
 const knee=120,tail=2*(lockDegrees-knee)/knee,travelScale=4;
-export class HorizontalWheel {
+const touchTravel=.7;
+
+// The first grip is at twelve. After steering or accelerating, the driver
+// can start another downward stroke from there or from the visible hub.
+export class HybridWheel {
   constructor(){this.center();}
-  center(keepGear=false){
-    this.value=this.target=0;
-    if(!keepGear)this.backing=false;
-    this.locked=this.pulling=false;
-    this.age=0;
+  center(){
+    this.value=this.target=this.age=0;
+    this.x=this.y=this.travel=0;
+    this.backing=this.turning=this.pulling=false;
+    this.shiftFrom=0;
+    this.reverseGrip=null;
   }
-  // B retains the last gear until a fresh pull in the opposite cone.
   gear(x,y,touch){
-    if(this.locked||Math.hypot(x,y)<=(touch?7:4))return this.backing;
-    const pull=this.backing?-y:y;
-    if(Math.abs(x)>pull*reverseEdge)this.locked=true;
-    else if(pull>=(touch?22:18)){
-      this.backing=!this.backing;
-      this.locked=true;
-    }else this.pulling=true;
+    if(this.backing)return true;
+    const slack=touch?12:7;
+    if(Math.hypot(x,y)<=slack){
+      this.shiftFrom=0;
+      this.turning=false;
+    }else if(this.shiftFrom===null&&Math.hypot(x,y-hubOffset)<=slack){
+      this.shiftFrom=hubOffset;
+      this.turning=false;
+    }
+    if(this.shiftFrom===null)return false;
+
+    // Ignore small thumb movements, then check the whole stroke against the
+    // vertical. Resting or retracing a few pixels never adds to the pull.
+    const down=y-this.shiftFrom;
+    this.pulling=false;
+    if(down < -slack||Math.abs(x)>Math.max(slack,down*reverseEdge)){
+      this.shiftFrom=null;
+    }else if(down>=(touch?56:48)){
+      this.backing=true;
+    }else this.pulling=down>=(touch?16:12);
     return this.backing;
   }
-  get choosing(){return !this.locked;}
-  drag(dx,dy,touch,width){
-    this.aim(dx,touch,width);
-    return this.gear(dx,dy,touch);
+  get choosing(){
+    // The short start delay applies only to power. A deliberate partial
+    // pull brakes the car until the driver completes or cancels the stroke.
+    return !this.backing&&this.shiftFrom!==null&&(this.age<.15||this.pulling);
   }
   aim(dx,touch,width){
     const dead=touch?5:3;
@@ -73,14 +51,8 @@ export class HorizontalWheel {
     const angle=t<=1?t*knee:knee+(lockDegrees-knee)*u*(2-u);
     this.target=angle?Math.sign(dx)*angle/lockDegrees:0;
   }
-  advance(dt){
-    if(!this.locked){
-      this.age+=dt;
-      if(this.age>=(this.pulling?.4:.15))this.locked=true;
-    }
-    return this.smooth(dt);
-  }
-  smooth(dt){
+  advance(dt,elapsed=this.age+dt){
+    this.age=elapsed;
     // The wheel and the front tyres use the same filtered value. Run once
     // per frame so holding a still pointer lets the rim catch up.
     const amount=Math.abs(this.target);
@@ -90,41 +62,9 @@ export class HorizontalWheel {
     if(Math.abs(this.target-this.value)<.0002)this.value=this.target;
     return this.value;
   }
-}
-
-// Method C. Use B's response in pixels, counting travel around a bend too.
-// Keep a single previous sample so long drives need no gesture history.
-const reverseWindow=1;
-export class HybridWheel extends HorizontalWheel {
-  center(){
-    super.center();
-    this.x=this.y=this.travel=0;
-    this.turning=false;
-    this.reverseGrip=null;
-  }
-  // Each press starts in D. Judge the path from the press, including
-  // samples batched between frames. Small repeated motions cannot add up.
-  gear(x,y,touch,elapsed=this.age){
-    if(elapsed>reverseWindow)this.locked=true;
-    if(this.locked)return this.backing;
-    if(Math.hypot(x,y)<=(touch?7:4)){this.pulling=false;return false;}
-    if(Math.abs(x)>y*reverseEdge)this.locked=true;
-    else if(y>=(touch?56:48))this.backing=this.locked=true;
-    else this.pulling=y>=(touch?16:12);
-    return this.backing;
-  }
-  get choosing(){
-    // Preserve the short start delay for an ordinary hold. Give a
-    // deliberate downward stroke time to finish before applying power.
-    return !this.locked&&this.age<(this.pulling?reverseWindow:.15);
-  }
-  advance(dt,elapsed=this.age+dt){
-    this.age=elapsed;
-    return this.smooth(dt);
-  }
-  drag(x,y,touch,width,elapsed){
+  drag(x,y,touch,width){
     const grip=touch?9:6;
-    const reverse=this.gear(x,y,touch,elapsed);
+    const reverse=this.gear(x,y,touch);
     if(reverse){
       // Start at the bottom of the shift stroke. A longer pull can finish
       // past the R threshold before the first sideways or upward movement.
@@ -144,6 +84,9 @@ export class HybridWheel extends HorizontalWheel {
       x-=origin.x;
       y=origin.y-y;
     }
+    // Scale both axes of the steering stroke, including curves and reverse.
+    // Gear selection above stays in screen pixels.
+    if(touch){x/=touchTravel;y/=touchTravel;}
     const radius=Math.hypot(x,y);
     if(radius<=grip||y<=0)this.turning=false;
     const vx=x-this.x,vy=y-this.y,step=Math.hypot(vx,vy);

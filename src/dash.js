@@ -7,9 +7,8 @@ export const holdThrottle=.6;
 // One scroll gesture loads the suspension once. Further wheel ticks can
 // extend the run, without putting the car back into reverse mid-sprint.
 export class DriveDash {
-  constructor(method){
-    // C measures reverse against a stationary press at normal driving speed.
-    this.reverseSpeed=cruise*.5*(method==='C'?holdThrottle:1);
+  constructor(){
+    this.reverseSpeed=cruise*.5*holdThrottle;
     this.cancel();
   }
   cancel(){
