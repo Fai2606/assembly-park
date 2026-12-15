@@ -2,11 +2,11 @@
 // controller against the same moving props and clocks that run in the game.
 import assert from 'node:assert/strict';
 import * as T from '../vendor/three.module.min.js';
-import {edge,storey,stops,local,surface,pads} from '../src/decks.js?v=43.6';
-import {hall} from '../src/passage.js?v=42.5';
-import {switches} from '../src/routes.js?v=43.6';
-import {prismNet} from '../src/trails.js?v=43.6';
-import {encore} from '../src/encore.js?v=43.6';
+import {edge,storey,stops,local,surface,pads} from '../src/decks.js?v=45';
+import {hall} from '../src/passage.js?v=45';
+import {switches,spectators,playSolid} from '../src/routes.js?v=45';
+import {prismNet,playNet} from '../src/trails.js?v=43.6';
+import {encore} from '../src/encore.js?v=45';
 import {bed,pipeIn,period,ramZ,ramHeight,washQueue} from '../src/washline.js?v=36.2';
 
 const paint=new Proxy(function(){return paint;},{
@@ -20,17 +20,17 @@ globalThis.document={createElement:()=>({getContext:()=>paint})};
 globalThis.Path2D=function(){return paint;};
 globalThis.location={search:process.argv.includes('--lite')?'?quality=lite':'?quality=full'};
 
-const {springPark}=await import('../src/dreams.js?v=43.6');
-const {ceilingToys}=await import('../src/pendulums.js?v=43.6');
-const {motorist}=await import('../src/motorist.js?v=43.6');
+const {springPark}=await import('../src/dreams.js?v=45');
+const {ceilingToys}=await import('../src/pendulums.js?v=45');
+const {motorist}=await import('../src/motorist.js?v=45');
 function build(stages){
   let step;
   do{step=stages.next();}while(!step.done);
   return step.value;
 }
-const {rinseWorks}=await import('../src/rinse-works.js?v=43.6');
-const {automat,railPoint}=await import('../src/automat.js?v=42.5');
-const {pocketPark}=await import('../src/fairground-model.js?v=43.6');
+const {rinseWorks}=await import('../src/rinse-works.js?v=45');
+const {automat,railPoint}=await import('../src/automat.js?v=45');
+const {pocketPark}=await import('../src/fairground-model.js?v=45');
 const {makeRover}=await import('../src/traffic.js?v=44');
 {
   const {car,pilot,choose,canopy,animate}=makeRover(new T.Group());
@@ -98,6 +98,27 @@ for(const side of [-1,1]){
     swing=Math.max(swing,Math.abs(first.quaternion.z));
   }
   assert(swing>.075);
+  for(const {kind,x,y,z,idx} of spectators){
+    const actor=room.getObjectByName('Gallery spectator '+kind);
+    const centre=playNet.rooms[idx],vertex=new T.Vector3();
+    assert(playSolid(x,z,.53,0,y));
+    assert(!playSolid(centre.x,centre.z,.53,0,y),'Blocked landing '+idx);
+    for(let j=0;j<9;j++){
+      run(2+j*.26,x,z,y,{}, {y:0});
+      near(actor.position.y,y+.023);
+      actor.updateMatrixWorld(true);
+      actor.traverse(o=>{
+        if(!o.isMesh)return;
+        const attr=o.geometry.attributes.position;
+        for(let i=0;i<attr.count;i++){
+          vertex.fromBufferAttribute(attr,i).applyMatrix4(o.matrixWorld);
+          const radius=Math.hypot(vertex.x-centre.x,vertex.z-centre.z);
+          assert(radius<centre.r-.12&&radius>1.85,kind+' crossed net or walking lane');
+          assert(vertex.y<y+3.41,kind+' crossed canopy');
+        }
+      });
+    }
+  }
   for(const [i,[x,z,,h]] of pads.entries()){
     const bed=room.getObjectByName('Trampoline '+(i+1));
     bear.dismount(0,[edge+x,z,2,0]);
@@ -251,6 +272,8 @@ for(let i=0;i<36;i++){
 {
   const room=new T.Group(),run=build(rinseWorks(room)),lift=room.getObjectByName('Rinse pressure lift');
   const lamps=room.getObjectByName('Rinse dispatch lamps');
+  const canopy=new T.Box3().setFromObject(room.getObjectByName('Rinse canopy'),true);
+  assert(canopy.max.x<13.25-.133&&canopy.min.y>4.6,'Canopy crossed the shampoo supply or fascia');
   for(const [i,dt] of [1/60,1/30,.047].entries()){
     data.line.advance(i*.77);bear.dismount(0,stops.wash);
     let wait,wet=false,raised=false,down=false,exit=false;

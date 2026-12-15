@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import * as T from '../vendor/three.module.min.js';
 import {shuffled,passageRules,arrivalRoute,approachShot} from '../src/handoff.js?v=43.6';
-import {ballPit} from '../src/ball-pit.js?v=43.6';
-import {bridgeHeight,pitFront,bridgeStart,bridgeEnd,playSolid} from '../src/routes.js?v=43.6';
+import {ballPit} from '../src/ball-pit.js?v=45';
+import {bridgeHeight,pitFront,bridgeStart,bridgeEnd,playSolid} from '../src/routes.js?v=45';
 
 for(const n of [3,6]){
   const draw=shuffled(n);

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
-import {HybridWheel,hubOffset} from '../src/steering.js?v=44';
-import {dragGuide} from '../src/hints.js?v=44';
+import {HybridWheel,hubOffset} from '../src/steering.js?v=46';
+import {dragGuide,hintPanel} from '../src/hints.js?v=46';
 import {DriveDash,holdThrottle} from '../src/dash.js?v=44';
 
 const elements=new Map(),classes=new Set();
@@ -14,6 +14,11 @@ const pad=element();
 pad.classList={add:k=>classes.add(k),remove:k=>classes.delete(k),contains:k=>classes.has(k)};
 const lateral=dragGuide(pad);
 const side=elements.get('.side-travel'),gear=elements.get('.reverse-gear');
+const panel={},hint=hintPanel(panel);
+hint('drive',true);
+assert.match(panel.textContent,/Pull down for R/);
+hint('reverse',true);
+assert.match(panel.textContent,/Push up for D/);
 for(const sign of [-1,1]){
   lateral.start({x:200,y:150});
   lateral.wheel(0,0,false);
@@ -92,10 +97,11 @@ for(const touch of [false,true]){
     assert(!drag(0,threshold-1)&&driver.choosing);
     driver.advance(8);
     assert(drag(0,threshold)&&!driver.choosing,'A long hold or slow pull can still reverse');
-    assert(drag(0,0)&&drag(0,-100),'Stay in R until release');
+    assert(!drag(0,0)&&!drag(0,-100),'Push up for D without lifting');
+    assert(drag(0,0),'Pull back down for R without lifting');
     driver.center();
     assert(!drag(0,0)&&!driver.backing,'Each new press starts in D');
-    assert(!drag(edge(20.1),threshold)&&!drag(0,120),'No reverse on a diagonal');
+    assert(!drag(edge(20.1),threshold)&&!drag(2*edge(20.1),2*threshold),'No reverse on an outward diagonal');
     assert(!drag(0,0)&&drag(edge(20),threshold),'Rearm at the grip with a 20 degree tolerance');
 
     for(const origin of [0,hubOffset]){
@@ -109,9 +115,56 @@ for(const touch of [false,true]){
       assert(drag(0,origin+threshold),'Can shift after accelerating and steering without lifting');
       driver.center();
       drag(-120,0);drag(0,origin);
-      assert(!drag(edge(20.1),origin+threshold)&&!drag(0,origin+100));
+      assert(!drag(edge(20.1),origin+threshold)&&!drag(2*edge(20.1),origin+2*threshold));
       drag(0,origin);
       assert(drag(edge(20),origin+threshold));
+    }
+    // Replay the two phone gestures in both directions. Check both sparse
+    // pointer moves and the smaller steps received in coalesced events.
+    for(const samples of [1,8,36]){
+      const w=new HybridWheel(),width=touch?390:1280;
+      let lastX=0,lastY=0,changes=0;
+      function trace(x,y,expected){
+        const before=changes;
+        for(let i=1;i<=samples;i++){
+          const px=sign*(lastX+(x-lastX)*i/samples),py=lastY+(y-lastY)*i/samples;
+          const gear=w.backing;
+          if(w.drag(px,py,touch,width)!==gear)changes++;
+          w.advance(.08);
+          const held=w.backing;
+          assert.equal(w.drag(px,py,touch,width),held,'Repeated pointer sample');
+        }
+        assert.equal(w.backing,expected,`Expected ${expected?'R':'D'} at ${x},${y} with ${samples} samples`);
+        assert(changes-before<=1);
+        lastX=x;lastY=y;
+      }
+      trace(0,0,false);
+      trace(112,-32,false);
+      trace(112,58,false); // vertical at the side is still steering
+      assert(!w.choosing);
+      trace(108,68,false); // thumb drift
+      w.advance(4);
+      trace(88,87,true);   // short inward hook, well short of the hub
+      trace(74,122,true);
+      trace(74,53,true);   // same protection on the other gear
+      trace(51,37,false);
+      trace(0,-12,false);
+      trace(0,78,true);
+      trace(0,20,false);
+      assert.equal(changes,4);
+      trace(116,12,false);
+      trace(142,94,false); // down and away
+      trace(142,101,false);
+      trace(142,84,false);
+      trace(89,106,false);
+      trace(48,125,false);
+      trace(-16,182,true); // wide curve crossing the centreline
+      trace(-90,203,true);
+      trace(-67,175,true);
+      trace(0,125,false);
+      assert.equal(changes,6);
+      w.center();
+      assert(!w.drag(0,0,touch,width)&&!w.target);
     }
     // A straight slide and two bends with the same total travel should
     // reach the same angle, including the part that curls under the hub.
@@ -138,6 +191,7 @@ for(const touch of [false,true]){
           path.push([x,y]);
           assert(!hybrid.drag(x,y,touch,width));
           assert(up(x,y));checkMirror();
+          assert(!hybrid.pulling&&!reverse.pulling,'Following the rim should not brake');
           assert(sign*hybrid.target>=last-.0001);
           last=sign*hybrid.target;
         }
@@ -173,8 +227,11 @@ for(let i=0;i<120;i++){
   if(i>12)assert(speed<0);
 }
 assert(!dash.left&&Math.abs(speed+6)<.01);
+assert(!reverseWheel.drag(0,8,false,850));
+for(let i=0;i<60;i++)speed=dash.groundSpeed(speed,holdThrottle,1/60,reverseWheel.backing);
+assert(speed>11,'Push up to drive forward in the same press');
 const forward=dash.groundSpeed(0,holdThrottle,3,false);
-assert(Math.abs(forward+2*speed)<.01,'Reverse is half of a regular forward hold');
+assert(Math.abs(forward-2*dash.reverseSpeed)<.01,'Reverse is half of a regular forward hold');
 for(let i=0;i<60;i++)speed=dash.groundSpeed(speed,0,1/60,false);
 assert(Math.abs(speed)<.01);
-console.log('Mouse and touch pass slide, curve, return to centre, delayed reverse, 30/120 Hz and D reset.');
+console.log('Mouse and touch pass slide, curve, inward hooks, held D/R changes, 30/120 Hz and D reset.');

@@ -6,7 +6,7 @@ globalThis.location={search:process.argv.includes('--lite')?'?quality=lite':'?qu
 globalThis.Path2D=function(){return paint;};
 globalThis.matchMedia=()=>({matches:false});
 
-const {buildParade}=await import('../src/parade.js?v=44');
+const {buildParade}=await import('../src/parade.js?v=46');
 const scene=new T.Scene();
 const {terrain,animateParade}=buildParade(scene,[],[],{value:0});
 const list=terrain.addresses;
