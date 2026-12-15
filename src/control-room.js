@@ -1,9 +1,9 @@
 import * as T from '../vendor/three.module.min.js';
-import {switchboard} from './performers.js?v=38';
-import {garland} from './nightlights.js?v=32.9';
+import {switchboard} from './performers.js?v=42.5';
+import {garland} from './nightlights.js?v=43.6';
 import {visitGroup} from './rooms.js?v=38';
 import {Figure,group,finish,drum,oval,rail,ribbon,sign,arch,hose,floorShade,checks,PI,sin,cos,tau,
-  ink,navy,petrol,sea,wine,cream,red,foam,bronze,light,salmon,lemon,sides} from './scenics.js?v=38';
+  ink,navy,petrol,sea,wine,cream,red,foam,bronze,light,salmon,lemon,sides} from './scenics.js?v=42.5';
 
 const position=(a,r,y)=>[r*sin(a),y,r*cos(a)];
 const stations=['horse','crane','elephant','zebra','egret','horse'];

@@ -1,17 +1,17 @@
 import * as T from '../vendor/three.module.min.js';
-import { mobile } from './mobile.js?v=31';
+import { mobile } from './mobile.js?v=43.6';
 import { lake, clearanceAt } from './track.js?v=13';
-import { coast, shorePoint, ribbon, margin, segments, strata } from './land.js?v=31';
-import { buildReef, oceanLife, escape, sandWalk, snorkeller } from './reef.js?v=38';
-import { hatch } from './passage.js?v=36.2';
-import { otters } from './otters.js?v=36.2';
-import { Figure,bearRig,polarCoat,swimRing } from './menagerie.js?v=38';
+import { coast, shorePoint, ribbon, margin, segments, strata } from './land.js?v=43.6';
+import {sitesClear} from './tideways.js?v=42.5';
+import { buildReef, oceanLife, escape, sandWalk, snorkeller } from './reef.js?v=43.6';
+import { hatch } from './passage.js?v=42.5';
+import { otters } from './otters.js?v=42.5';
+import { Figure,bearRig,polarCoat,swimRing } from './menagerie.js?v=43.6';
 
 const {sin,cos,PI,atan2}=Math, tau=PI*2;
 const vec=(...p)=>new T.Vector3(...p);
 const mat=color=>new T.MeshLambertMaterial({color,side:T.DoubleSide});
 const rock=new T.DodecahedronGeometry(1,0);
-const shell=new T.SphereGeometry(1,6,5);
 function add(parent,object,x=0,y=0,z=0) {
   object.position.set(x,y,z);
   parent.add(object);
@@ -334,7 +334,7 @@ function jelly(root,x,y,z,size,k){
   };
 }
 
-// A small number of broad blades, shelf corals and scallops break up the
+// A small number of broad blades, shelf corals and anemones break up the
 // sand. The details share the habitat's batched vertex-colour material.
 function tidePool(plant,i) {
   const f=new Figure(plant);
@@ -363,19 +363,16 @@ function tidePool(plant,i) {
       f.rod(0xffd685,[x,y+.32,z],[x,y+.397,z],1.61,1.41,10);
     }
   }else {
-    for(const up of [false,true]){
-      const fan=(n,r)=>{
-        const a=(n/16-.5)*2.5;
-        return [2.22*r*sin(a),1.08+(up?2.82*r*cos(a):.31*r)+.13*(n%2),-1.18+2.68*r*cos(a)*(up?.32:1)];
-      };
-      for(let j=0;j<16;j++){
-        const c=j%2?0xd6708d:0xfab496;
-        f.tri(c,fan(0,0),fan(j,1),fan(j+1,1));
-        f.tri(0xffedb5,fan(j,1),fan(j,1.09),fan(j+1,1.09));
-        f.tri(0xffedb5,fan(j,1),fan(j+1,1),fan(j+1,1.09));
-      }
+    // Short wax anemones with a dark throat and two rings of bent tentacles.
+    const c=[0xc25a56,0x6987b1,0x854967][i%3];
+    for(let n=0;n<17;n++){
+      const a=n*2.4,r=n<10?1.51:.81,h=2.12+.89*cos(n*19.7+i)+.71*(n>=10);
+      const joint=[r*.79*sin(a),1.79,r*.79*cos(a)];
+      const tip=[r*1.39*sin(a+.28),h+.54,r*1.39*cos(a+.28)];
+      f.rod(c,[sin(a)*.49,.77,.49*cos(a)],joint,.25,.19,5);
+      f.rod(n%3?0xf19673:0xf9cb88,joint,tip,.19,.078,5);
     }
-    shape(plant,shell,pearl,[0,2.021,.09],[.79,.79,.79]);
+    f.rod(0x754456,[0,.62,0],[0,1.49,0],.26,.7,8);
   }
   f.finish();
 }
@@ -438,7 +435,6 @@ function reefGarden(plant,kind,seed){
   f.finish();
 }
 
-const pearl=mat(0xfffaee);
 // The same animals can perform on a local stage without an approaching
 // submarine or depth constraints from the lake.
 export const lagoonCast={nessie,swimmer,manta,jelly,starfish,reefFish};
@@ -567,7 +563,7 @@ export function buildLagoon(scene,merge) {
   const plinth=floor-26;
   strata(root,false,floor,plinth);
   ribbon(root,mat(0x634740),[false,-5.9,plinth],[false,-7.25,plinth-1.1]);
-  const bed=mat(0xf1da9a);
+  const bed=mat(0xdbc39c);
   bed.userData.sand=true;
   // Fan the sand out from the shaft rather than covering it with a disc.
   const sand=new T.RingGeometry(1,2,segments);
@@ -618,8 +614,7 @@ export function buildLagoon(scene,merge) {
   const beds=[],patches=[];
   function clear(px,pz){
     const path=Math.abs(Math.hypot(px-sandWalk.x,pz-sandWalk.z)-sandWalk.r);
-    return path>10&&margin(px,pz,false)<-14&&Math.hypot(px-89,pz+31)>38&&
-      !(Math.abs(px-23)<46&&pz>-36&&pz<25)&&Math.hypot(px-127,pz-72)>31;
+    return path>10&&Math.hypot(px-102,pz-29)>17&&margin(px,pz,false)<-14&&sitesClear(px,pz);
   }
   for(const [a,b] of [[56,26],[85,29],[-18,55],[70,-62],[174,-50],[129,10],
     [-69,-54],[26,-143],[155,-121],[221,26],[90,143],[-28,125]]){
@@ -630,10 +625,10 @@ export function buildLagoon(scene,merge) {
   // species and its own length, direction and mix of smaller neighbours.
   let seed=4881;
   const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
-  for(let i=0;i<99;i++){
+  for(let i=0;i<(mobile?131:164);i++){
     const a=random()*tau,r=163*Math.sqrt(random());
-    const [px,,pz]=i<65?[61+r*cos(a),0,r*sin(a)]:shorePoint(a,false,-23-random()*19);
-    const gap=22+random()*13;
+    const [px,,pz]=i<(mobile?95:120)?[61+r*cos(a),0,r*sin(a)]:shorePoint(a,false,-23-random()*19);
+    const gap=17+random()*10;
     if(clear(px,pz)&&patches.every(([x,z])=>Math.hypot(px-x,pz-z)>gap))patches.push([px,pz]);
   }
   const sway=kelpForest(root,beds);
@@ -644,13 +639,13 @@ export function buildLagoon(scene,merge) {
   for(const [k,[cx,cz]] of patches.entries()){
     const tall=k<beds.length;
     const mix=communities[k%communities.length],angle=random()*tau;
-    const count=2+Math.floor(5*random()),width=4+4*random();
+    const count=3+Math.floor((mobile?3:5)*random()),width=3+4*random();
     const scale=.81+.55*random();
     for(let j=0;j<count;j++){
       const i=k*7+j,a=j*2.4+.66*random(),r=j===0?0:width*Math.sqrt(j);
       const u=cos(a)*r,v=sin(a)*r*(k%2?.51:.87);
       const px=cx+u*cos(angle)-v*sin(angle),pz=cz+u*sin(angle)+v*cos(angle);
-      const s=scale*(j===0?1.31+.54*random():.55+.67*random());
+      const s=scale*(j===0?1.38+.71*random():.56+.73*random());
       if(!clear(px,pz)||clearanceAt(px,floor+4*s,pz)<9)continue;
       const kind=mix[j%mix.length];
       const h=kind===4?.97:1.28;
@@ -659,7 +654,7 @@ export function buildLagoon(scene,merge) {
       const plant=add(habitat,new T.Group(),px,floor,pz);
       plant.rotation.y=angle+random()*PI;
       plant.scale.set(s,s*(.84+.32*random()),s);
-      if(kind<3)tidePool(plant,k*7+kind);
+      if(kind<3)tidePool(plant,(k+j)*7+kind);
       else reefGarden(plant,kind,i);
     }
     for(let n=0;n<k%3;n++){
@@ -675,9 +670,9 @@ export function buildLagoon(scene,merge) {
     }
   }
   merge(habitat);
-  const {sites,gate}=buildReef(root);
-  const {moveLife,clearWhales}=oceanLife(root);
   const diver=snorkeller(root);
+  const {sites,gate}=buildReef(root,diver);
+  const {moveLife,clearWhales}=oceanLife(root);
   const swim=swimmer(root),monster=nessie(root,merge),raft=otters(root),bear=floatingBear(root);
   const drifters=[
     manta(root,88,-42,-8,1.79,0),

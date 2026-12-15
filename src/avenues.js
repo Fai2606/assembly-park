@@ -1,7 +1,7 @@
 import * as T from '../vendor/three.module.min.js';
-import { Figure } from './menagerie.js?v=38';
-import { garland } from './nightlights.js?v=32.9';
-import { da,tunnel,bridge,landHeight,roadPoint,streetPlan } from './land.js?v=31';
+import { Figure } from './menagerie.js?v=43.6';
+import { garland } from './nightlights.js?v=43.6';
+import { da,tunnel,bridge,landHeight,roadPoint,streetPlan } from './land.js?v=43.6';
 import { rounded } from './streets.js?v=17';
 
 const {hypot}=Math;
@@ -42,7 +42,7 @@ function streetLights(park,night){
     if(bases.some(p=>hypot(p[0]-x,p[2]-z)<11))return false;
     // Leave the full storefront approach clear, including the diagonal
     // walk from the far corner of the pavement to the entrance.
-    if(shopFronts.some(g=>hypot(g.position.x-x,g.position.z-z)<7.35))return false;
+    if(shopFronts.some(g=>hypot(g.position.x-x,g.position.z-z)<(g.userData.parlour?10.3:7.35)))return false;
     const dx=target[0]-x,dz=target[2]-z;
     const g=new T.Group();g.name='Street light';g.position.set(x,y,z);park.add(g);
     g.rotation.y=Math.atan2(dx,dz);

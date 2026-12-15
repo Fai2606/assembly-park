@@ -1,9 +1,9 @@
 import * as T from '../vendor/three.module.min.js';
-import {Figure,group,drum,oval,arch,finish,panel,rail,PI,tau,sin,cos,sides} from './scenics.js?v=38';
-import {parterres,stairStart,tread,riser,terrace,urns,ceiling} from './decks.js?v=38';
-import {plantBeds,species} from './flora.js?v=38';
-import {arboretum} from './arboretum.js?v=38';
-import {mobile} from './mobile.js?v=31';
+import {Figure,group,drum,oval,arch,finish,flush,panel,rail,PI,tau,sin,cos,sides} from './scenics.js?v=42.5';
+import {parterres,stairStart,tread,riser,terrace,urns,ceiling} from './decks.js?v=43.6';
+import {plantBeds,species} from './flora.js?v=42.5';
+import {arboretum} from './arboretum.js?v=42.5';
+import {mobile} from './mobile.js?v=43.6';
 
 const pine=0x224842,green=0x52806a,sage=0x9eb79a,brass=0xca9550,ochre=0xf6ca73,
   chalk=0xffecd3,plaster=0xffc5ab,rose=0xe79883,ruby=0xbb3831,dark=0x743238,opal=0xfff3d3;
@@ -86,7 +86,7 @@ function study(parent,i){
   return p;
 }
 
-function salon(parent,f,l){
+function* salon(parent,f,l){
   const plates=species.map((_,i)=>study(parent,i));
   for(const s of sides){
     const wall=group(parent,17.5,0,s*15.92,s<0?0:PI),m=new Figure(wall),lit=new Figure(wall);
@@ -113,7 +113,7 @@ function salon(parent,f,l){
       for(let k=-1;k<=1;k++)m.box(chalk,x+.128*k,6,.65,.052,8.64,.057);
       m.box(chalk,x,10.44,.37,.77,.28,.76);
     }
-    finish(m,lit);
+    finish(m,lit);yield;
     for(const [a,y] of [[4.61,5.44],[11.7,7.12]]){
       for(let j=0;j<5;j++){
         const x=7.44+j*5.75,z=a*s;
@@ -129,6 +129,7 @@ function salon(parent,f,l){
         oval(f,brass,x,y-.59,z,.091);
       }
     }
+    yield;flush(f,l);yield;
   }
   f.box(0xf3bc98,17.5,ceiling-.048,0,35,.071,32);
   for(let j=0;j<6;j++)for(let k=-2;k<=2;k++){
@@ -230,8 +231,8 @@ export function* botanicalGarden(parent){
   }
   for(const [x,z] of urns)topiary(f,x,z);
   yield;
-  salon(parent,f,l);
-  const dial=herbarium(parent);
+  yield* salon(parent,f,l);yield;
+  const dial=herbarium(parent);yield;
   for(const {x,z,w,d,species:k} of parterres){
     const y=x<stairStart?0:terrace;
     for(const [c,a,h,b] of [[pine,.052,.104,.045],[brass,.109,.019,0],
@@ -253,6 +254,6 @@ export function* botanicalGarden(parent){
   yield;
   const bloom=yield* plantBeds(parent);
   yield;
-  const visit=arboretum(parent);
+  const visit=yield* arboretum(parent);
   return (t,x,z)=>{visit(t,x,z);dial(bloom(t,x,z));};
 }

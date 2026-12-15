@@ -1,9 +1,10 @@
+import { address } from './directory.js?v=42.5';
 import * as T from '../vendor/three.module.min.js';
-import { belfryMap,belfry } from './belfry.js?v=38';
-import { Figure } from './menagerie.js?v=38';
+import { belfryMap,belfry } from './belfry.js?v=42.5';
+import { Figure } from './menagerie.js?v=43.6';
 
 const {PI,cos,sin}=Math;
-const gold=0xffd65b,cream=0xfff4da,red=0xdc2b42,ink=0x142f50,sea=0x198584,pink=0xe99e95;
+const gold=0xb78c65,cream=0xfff4da,red=0xdc2b42,ink=0x142f50,sea=0x198584,pink=0xe99e95;
 function group(parent,x=0,y=0,z=0){
   const g=new T.Group();
   parent.add(g);g.position.set(x,y,z);return g;
@@ -148,117 +149,57 @@ function crownGear(parent) {
   const tooth=h=>Array.from({length:48},(_,i)=>[-.5,-.29,-.18,.18,.29]
     .map((offset,j)=>at(i+offset,j===2||j===3?4.48:4.21,h))).flat();
   const front=tooth(-.18),back=tooth(.18);
-  mesh.join(0xb1753e,front,back);
+  mesh.join(0x825846,front,back);
   const inner=h=>Array.from({length:front.length},(_,i)=>at(i/5-.5,3.91,h));
-  mesh.join(0xffde83,front,inner(-.18));
-  mesh.join(0xb48346,back,inner(.18));
+  mesh.join(0xc29672,front,inner(-.18));
+  mesh.join(0x926b53,back,inner(.18));
   mesh.join(0x914226,ring(3.91,.18),ring(3.91,-.18));
-  mesh.join(0xeda946,ring(3.91,.04),ring(3.88,-.12));
-  mesh.join(0xe3ae4f,ring(3.88,-.12),ring(3.74,-.24));
+  mesh.join(0xb78e6b,ring(3.91,.04),ring(3.88,-.12));
+  mesh.join(0xa67c5f,ring(3.88,-.12),ring(3.74,-.24));
   mesh.join(0x77412b,ring(3.74,-.24),ring(3.74,.18));
   for(let i=0;i<48;i+=4){
-    mesh.rod(0xd89240,at(i,3.81,0),at(i,3.21,0),.155,.108,6);
-    mesh.rod(0xffe2a8,at(i,4.05,-.17),at(i,4.05,-.26),.078,.055,6);
+    mesh.rod(0x91644e,at(i,3.81,0),at(i,3.21,0),.155,.108,6);
+    mesh.rod(0xe2cbb3,at(i,4.05,-.17),at(i,4.05,-.26),.078,.055,6);
   }
-  mesh.join(0xffca57,ring(3.15,-.11),ring(3.31,-.11));
-  mesh.join(0xad6332,ring(3.15,-.11),ring(3.15,.12));
+  mesh.join(0xbc9975,ring(3.15,-.11),ring(3.31,-.11));
+  mesh.join(0x875947,ring(3.15,-.11),ring(3.15,.12));
   mesh.join(0xa05b23,ring(3.31,-.11),ring(3.31,.12));
   mesh.finish();
   const gear=parent.children.at(-1);
-  gear.scale.setScalar(.339);
-  gear.material=new T.MeshPhongMaterial({vertexColors:true,side:T.DoubleSide,emissive:0x60351b,shininess:27});
-  gear.position.set(0,12.35,1.18);
-  const upper=gear.clone();
-  upper.position.y=21.35;upper.scale.setScalar(.298);
-  parent.add(upper);
-  return time=>{gear.rotation.y=time*.154;upper.rotation.y=-time*.242;};
+  gear.scale.setScalar(.78);
+  gear.material=new T.MeshPhongMaterial({vertexColors:true,side:T.DoubleSide,emissive:0x36201d,shininess:27});
+  gear.position.set(0,7.39,.62);
+  const wheels=[gear];
+  for(let i=1;i<4;i++){
+    const upper=gear.clone();upper.position.y=7.39+i*1.08;
+    upper.scale.setScalar([0,.861,.765,.935][i]);parent.add(upper);wheels.push(upper);
+  }
+  return time=>wheels.forEach((w,i)=>w.rotation.y=time*(i%2?-.247:.175)/(1+i*.34));
 }
-
-// The first train sits well above the 7.5-unit gallery. The 4.2 pitch
-// spacing lets a 36-tooth wheel mesh with a 20-tooth wheel in either axis.
-const trainLevels=[11.9,16.1,20.3,24.5];
-function towerShaft(parent){
-  const f=new Figure(parent),lights=new Figure(parent);
-  const teal=0x15505a,iron=0x24394b,gilt=0xd58c38,bronze=0x895433;
-  // Deep wall recesses, long shafts and braces across successive levels.
-  for(const s of [-1,1]){
-    f.box(0x102938,0,18.3,s*5.69,15.6,21.64,.12);
-    f.box(0x133044,s*7.74,18.3,0,.1,21.64,11.4);
-    for(const z of [-5.14,5.14]){
-      f.box(teal,7.21*s,18.16,z,.62,21.99,.66);
-      f.box(gilt,6.93*s,18.16,z,.14,21.99,.28);
-      for(const y of [8.1,15.9,26.9,28.38]){
-        f.box(iron,0,y,z,15.22,.46,.56);
-        f.box(gilt,0,y-.21,z,15.22,.085,.62);
-        if(y>9)f.rod(teal,[7.2*s,y-2.7,z],[4.35*s,y,z],.18,.16,6);
-        lights.box(0xffcd73,3.1*s,y-.28,z,5.55,.06,.15);
-      }
-    }
-    for(let k=0;k<3;k++){
-      const x=s*(2.36+k*1.04),z=5.27;
-      f.rod(gilt,[x,7.5,z],[x,28.7,z],.042);
-      for(const y of [9.24+1.34*k,19.1+1.57*k]){
-        f.rod(bronze,[x,y-1.18,z],[x,y+1.18,z],.24,.24,12);
-        for(const j of [-1,1])f.rod(gilt,[x,y+j*.96,z],[x,y+j*1.08,z],.26,.26,12);
-      }
-    }
-    for(const x of [4.2,0])if(x||s>0){
-      f.box(bronze,x*s,18.3,-5.42,.42,21.77,.3);
-      for(const y of trainLevels)f.rod(gilt,[x*s,y,-5.43],[x*s,y,-4.23],.152);
-    }
-  }
-  // The nearer trains sit on two crossbars. The first central axle
-  // extends through the small wheel to carry the long pendulum.
-  for(const y of [trainLevels[0],trainLevels[2]]){
-    f.box(iron,0,y,-3.83,12.6,.28,.21);
-    for(let i=-2;i<=2;i++)f.rod(gilt,[i*2.4,y,-3.88],
-      [i*2.4,y,!i&&y===trainLevels[0]?-2.48:-3.36],.137,.137,10);
-  }
-  // A backlit chapter ring at the top of the shaft.
-  const point=(i,r,h)=>[r*sin(i*PI/30),h,.68+r*cos(i*PI/30)];
-  f.box(iron,0,29,0,15.56,.17,11.3);
-  f.rod(gilt,[0,28.63,.68],[0,28.96,.68],4.74,4.74,60);
-  lights.rod(0xffe7aa,[0,28.52,.68],[0,28.6,.68],4.51,4.51,60);
-  for(let i=0;i<60;i++){
-    const hour=i%5===0;
-    f.rod(iron,point(i,hour?3.42:3.94,28.47),point(i,4.29,28.47),hour?.129:.053,.054,4);
-    if(hour)f.rod(bronze,point(i,.25,28.42),point(i,3.45,28.42),.07,.045,5);
-  }
-  f.finish();
-  f.parent.children.at(-1).material=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide,emissive:0x161827});
-  lights.finish().children.at(-1).material=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide});
-  return crownGear(parent);
-}
-
+const trainLevels=[9.74];
 function movement(casework){
   const metal=new T.MeshPhongMaterial({vertexColors:true,side:T.DoubleSide,
-    emissive:0x361e0e,specular:0x654526,shininess:22});
-  const bronze=0xbba67c,brass=0xe5d599,light=0xfff6d9;
+    emissive:0x21191a,specular:0x5e4b40,shininess:22});
+  const bronze=0xbba67c,brass=0xbda892,light=0xebe3d9;
   const sizes=new Map();
   function wheel(n,x,y,z,sign,color,rate=11,flat=false){
     if(!sizes.has(n))sizes.set(n,[]);
     sizes.get(n).push({x,y,z,color,flat,speed:sign*rate/n,phase:sign<0?PI/n:0});
   }
-  const shaft=group(casework),spin=towerShaft(shaft);
+  const shaft=group(casework),spin=crownGear(shaft);
+  shaft.name="Gallery trains";
   belfry(casework);
-  for(const [i,y] of trainLevels.entries()){
-    const large=i%2===0;
-    wheel(large?36:20,0,y,-4.27,large?-1:1,large?light:bronze);
-    for(const s of [-1,1]){
-      wheel(large?20:36,4.2*s,y,-4.27,large?1:-1,brass);
-
+  for(const s of [-1,1]){
+    for(let i=0;i<4;i++){
+      const rr=[.78,.861,.765,.935][i],r=(i%2?20:28)*.075;
+      const h=7.39+1.08*i,x=4.36*rr+r;
+      wheel(i%2?20:28,s*x,h,.62,i%2?1:-1,i%2?bronze:brass,11,true);
+      wheel(16,s*x,h,.62-r-1.2,i%2?-1:1,light,11,true);
+      wheel(16,s*x,h,.62+r+1.2,i%2?-1:1,light,11,true);
     }
-    if(large){
-      wheel(12,0,y,-3.35,-1,brass,11/3);
-      for(const s of [-1,1]){
-        wheel(20,2.4*s,y,-3.35,1,light,11/3);
-        wheel(12,4.8*s,y,-3.35,-1,bronze,11/3);
-      }
-    }
+    wheel(36,s*4.2,5.64,-4.36,s,light);
+    wheel(20,s*4.2,1.44,-4.36,-s,brass);
   }
-  // The first two crowns are now suspended inside the stairwell.
-  // The last rotor lies flat, silhouetted against the light well.
-  wheel(36,0,27.83,.68,-1,bronze,9,true);
   const batches=[];
   for(const [n,parts] of sizes){
     const mesh=new T.InstancedMesh(gearBlank(n),metal,parts.length);
@@ -269,19 +210,19 @@ function movement(casework){
     batches.push({mesh,parts});
     mesh.frustumCulled=false;
   }
-  const pivot=group(casework,0,trainLevels[0],-2.57),bob=new Figure(pivot);
+  const pivot=group(casework,0,trainLevels[0],-2.83),bob=new Figure(pivot);
   const drop=trainLevels[0]-2.16;
   pivot.name='Gallery pendulum';
-  bob.box(0xffc85c,0,-drop/2,0,.16,drop,.11);
+  bob.box(0xb78d6b,0,-drop/2,0,.16,drop,.11);
   bob.rod(0xb36d33,[0,-drop,-.06],[0,-drop,.06],.86,.86,32);
   for(const s of [-1,1]){
     bob.rod(gold,[0,-drop,s*.06],[0,-drop,s*.15],.86,.75,32);
-    bob.rod(0xffe9a4,[0,-drop,s*.15],[0,-drop,s*.21],.61,.38,32);
+    bob.rod(0xead7be,[0,-drop,s*.15],[0,-drop,s*.21],.61,.38,32);
   }
   bob.finish().children[0].material=metal;
   const pose=new T.Object3D();
   return (time,inside=false,p)=>{
-    pivot.rotation.z=.236*sin(PI*time);
+    pivot.rotation.z=.408*sin(PI*time*.79);
     shaft.visible=inside;
     if(!inside)return;
     spin(time);
@@ -300,11 +241,11 @@ function movement(casework){
 
 export function clockGallery(house,dynamic,animations){
   const front=6.15,width=2.32,aisle=4.43,rail=-1.87;
-  const teal=0x164654,brass=0xe5ae53;
+  const teal=0x164654,brass=0xbc997d;
   // Mirror the arcade surround, leaving the rear centre pane uninterrupted.
   const frame=new Figure(house);
   frame.box(teal,0,7.4,5.48,15.64,.2,1.06);
-  frame.box(teal,0,6.48,front,15.66,2.04,.48);
+  frame.box(teal,0,6.48,front,15.66,1.956,.48);
   frame.box(cream,0,7.48,front,20.65,.33,1.36);
   frame.box(gold,0,7.22,front+.28,15.74,.09,.23);
   frame.box(brass,0,5.54,front+.28,15.74,.16,.23);
@@ -351,7 +292,7 @@ export function clockGallery(house,dynamic,animations){
   // upper shaft and its gear trains need the interior visibility test.
   dynamic.add(machine);
   const run=movement(machine);
-  run(0);
+  run(0,true);
   machine.traverse(n=>n.userData.airborne=true);
 
   const glass=new T.MeshPhongMaterial({color:0x8edbee,transparent:true,opacity:.22,
@@ -360,11 +301,14 @@ export function clockGallery(house,dynamic,animations){
   const plane=new T.PlaneGeometry();
   function pane(parent,x,y,z,w,h){
     const sheet=new T.Mesh(plane,glass);
+    sheet.userData.streetGlass=true;
     sheet.position.set(x,y,z);
     sheet.scale.set(w,h,1);
     parent.add(sheet);
     return sheet;
   }
+  address(house,36,'Clock Tower',true,20.4*house.scale.x,2*front*house.scale.z,
+    {side:-(width+.12)*house.scale.x,high:2.86,reach:1.56});
   // A clear guard separates the lift from the pendulum.
   const shield=new Figure(house);
   const a=7.62,z=rail-.15;
@@ -395,28 +339,27 @@ export function clockGallery(house,dynamic,animations){
   }
   let opening=0;
   const local=new T.Vector3();
-  animations.push((time,dt,visitor,distance,passenger,cat)=>{
-    const p=cat??visitor;
+  animations.push((time,dt,visitor,distance,passenger,cat,guest=cat)=>{
+    const p=guest??visitor;
     house.worldToLocal(local.copy(p));
-    const inside=Math.abs(local.x)<8.3&&local.z<front+3&&local.z>rail-1&&local.y>-.5&&local.y<28;
+    // Start the train outside the full glazing fade, even on a fast approach.
+    const inside=local.x*local.x+local.z*local.z<42*42&&local.y<44;
     run(time,inside,local);
-    const near=local.y<5.6&&local.y>-.4&&Math.abs(local.x)<aisle&&Math.abs(local.z-front)<4.55;
+    const near=!!guest&&local.y<5.6&&local.y>-.4&&Math.abs(local.x)<aisle&&Math.abs(local.z-front)<4.85;
     opening=dt?T.MathUtils.clamp(opening+dt*(near?2.8:-1.8),0,1):Number(near);
     const x=width*.5+T.MathUtils.smoothstep(opening,0,1)*(width+.05);
     doors[0].position.x=-x;
     doors[1].position.x=x;
   });
-  return {front,width,aisle:3.24,rail,...belfryMap(house)};
+  return {front:front*house.scale.z,width:width*house.scale.x,aisle:3.24*house.scale.x,rail:rail*house.scale.z,...belfryMap(house)};
 }
 
-export function roosterClock(house,dynamic){
-  const g=group(house,0,48.72),frame=new Figure(g);
+export function roosterClock(house,dynamic,rise=0){
+  const g=group(house,0,48.72+rise),frame=new Figure(g);
   g.name='Rooster clock';
-  // The two clock faces share a continuous roof and landing. A thin
-  // centre wall separates the two birds when they retreat inside.
-  frame.box(ink,0,-.34,0,5.48,1.12,14.3);
-  frame.box(gold,0,.23,0,5.79,.19,14.65);
-  frame.box(ink,0,2.28,0,4.55,4.12,.1);
+  frame.box(ink,0,-.34,1.56,5.48,1.12,11.18);
+  frame.box(gold,0,.23,1.56,5.79,.19,11.41);
+  frame.box(ink,0,2.28,-3.63,4.55,4.12,.15);
   frame.box(ink,0,4.29,0,4.39,.123,7.65);
   for(const s of [-1,1]){
     frame.box(sea,s*2.137,2.238,0,.346,4.15,7.28);
@@ -432,37 +375,36 @@ export function roosterClock(house,dynamic){
     frame.rod(gold,[0,4.69,z],[0,4.69,z+s*.13],.21);
   }
   frame.finish();
-  // Animate one local rig. Each moving part draws both its front and
-  // rear copy in a single call, rotated to face out of its own doorway.
-  const show=new T.Group(),doors=[];
-  show.position.z=3.5;
-  const stage=group(g),birds=group(stage);
-  dynamic.add(stage);
-  const reverse=new T.Matrix4().makeRotationY(PI),back=new T.Matrix4();
-  function pair(parent,figure){
-    const joint=figure.finish(),{geometry,material}=joint.children[0];
-    const mesh=new T.InstancedMesh(geometry,material,2);
-    mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
-    mesh.boundingSphere=new T.Sphere(new T.Vector3(0,2,0),8);
-    mesh.userData.airborne=true;
-    parent.add(mesh);
-    return ()=>{
-      mesh.setMatrixAt(0,joint.matrixWorld);
-      mesh.setMatrixAt(1,back.multiplyMatrices(reverse,joint.matrixWorld));
-      mesh.instanceMatrix.needsUpdate=true;
-    };
-  }
-  for(const s of [-1,1]){
-    const hinge=group(show,1.96*s,.35,.19),panel=new Figure(hinge);
-    panel.box(ink,-s*.977,1.954,0,1.951,3.89,.13);
-    panel.box(sea,-s*.987,1.954,.084,1.632,3.55,.044);
-    for(const k of [0,1])for(const q of [-1,1]){
-      const y=.978+k*1.917;
-      panel.tri(gold,[-s*.976,y+.79,.119],[-s*.976+.576*q,y,.119],[-s*.976,y-.79,.119]);
-    }
-    doors.push({hinge,s,update:pair(stage,panel)});
-  }
+  const stage=group(g);dynamic.add(stage);
+  const animate=rooster(stage);
+  const time=house.userData.time={seconds:17,hr:0,sky:new T.Color(0xc6e3f7)};
+  return (seconds,hr,sky)=>{
+    time.seconds=seconds;time.hr=hr;
+    if(sky)time.sky.copy(sky);
+    animate(seconds);
+  };
+}
+// Both views share the shutter, stride and beat of the same clock.
+export function rooster(stage,interior=false){
+  const show=group(stage,0,0,3.5),doors=[];show.name="Rooster hatch";
   const chick=group(show,0,.341,0),torso=group(chick),body=new Figure(torso);
+  function attach(figure){figure.finish().children.at(-1).userData.airborne=true;}
+  // The same rolling shutter opens on both sides of the illusion.
+  // Its slats round the eaves and lie flat above the bird, keeping the
+  // full length of the runway visible from the side gallery.
+  const step=3.89/10;
+  for(let j=0;j<10;j++){
+    const slat=group(show),panel=new Figure(slat);
+    panel.box(ink,0,0,0,3.91,step,.087);
+    for(const s of [-1,1]){
+      panel.box(sea,0,0,s*.053,3.71,step-.037,.03);
+      for(const a of [-1,1]){
+        const u=.97*a,v=j%5-2,r=.67-.25*Math.abs(v),w=.61-.25*Math.abs(v);
+        panel.box(gold,u,0,s*.074,w+r,step-.052,.022);
+      }
+    }
+    attach(panel);doors.push(slat);
+  }
   oval(body,cream,0,1.33,0,.758,.81,1.073);
   oval(body,0xffdc7c,0,1.976,.53,.479,.702,.483);
   oval(body,cream,0,2.476,.649,.488,.492,.493);
@@ -476,12 +418,12 @@ export function roosterClock(house,dynamic){
     body.rod(i===0?ink:sea,[0,1.31,-.528],[i*.436,2.246-.26*i*i,-1.35],.212,.128);
   }
   body.rod(gold,[0,2.419,1.039],[0,2.36,1.531],.19,.018,6);
-  const updateBody=pair(birds,body);
+  attach(body);
   const feet=[-1,1].map(s=>{
     const joint=group(chick,s*.286,0,0),leg=new Figure(joint);
     leg.rod(gold,[0,.049,0],[0,.862,0],.083);
     for(let i=-1;i<=1;i++)leg.rod(gold,[0,.063,-.078],[i*.135,.063,.272],.064,.034);
-    return {joint,update:pair(birds,leg)};
+    attach(leg);return {joint};
   });
   // Use the minute hand's phase for the whole sequence, including when
   // the player changes the time. Remain behind closed doors after 15s.
@@ -490,23 +432,24 @@ export function roosterClock(house,dynamic){
     const ease=(a,b)=>T.MathUtils.smootherstep(seconds,a,b);
     const open=ease(0,1.45)*(1-ease(13.55,15));
     if(open!==lastOpen){
-      for(const {hinge,s,update} of doors){
-        hinge.rotation.y=s*open*1.83;
-        hinge.updateWorldMatrix(true,false);
-        update();
-      }
+      doors.forEach((slat,j)=>{
+        const y=(j+.5)*step+.35+open*4.03;
+        const angle=T.MathUtils.clamp((y-3.77)/.4,0,PI/2);
+        slat.rotation.x=-angle;
+        slat.position.set(0,Math.min(3.77,y)+.4*sin(angle),
+          .19+.4*(cos(angle)-1)-Math.max(0,y-3.77-PI*.2));
+      });
       lastOpen=open;
     }
-    birds.visible=open>.015;
-    if(!birds.visible)return;
+    chick.visible=interior||open>.015;
+    if(!chick.visible)return open;
     const walk=ease(1.3,4.6)*(1-ease(10.25,13.6)),phase=walk*PI*10;
     chick.position.z=-1.87+4.06*walk;
-    chick.rotation.y=PI*ease(8.55,10.25);
+    chick.rotation.y=PI*(ease(8.55,10.25)+ease(13.61,15));
     torso.rotation.x=.061*sin(phase)+.18*sin(seconds*5.3)*ease(4.6,5.3)*(1-ease(7.9,8.55));
     torso.position.y=.085*Math.abs(sin(phase));
     feet.forEach(({joint},j)=>joint.position.set(sin(j*PI-PI/2)*.286,.159*Math.max(0,sin(phase+PI*j)),.228*sin(phase+j*PI)));
-    chick.updateWorldMatrix(true,true);
-    updateBody();
-    for(const foot of feet)foot.update();
+    if(interior&&open===0)torso.rotation.x=.045*sin(seconds*2.1);
+    return open;
   };
 }

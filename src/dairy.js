@@ -1,9 +1,9 @@
 import { checks,coin,hose,ribbon,floorShade } from './midway.js?v=32.10';
-import { crewMember } from './crew.js?v=32.10';
+import { crewMember } from './crew.js?v=42.5';
 import * as T from '../vendor/three.module.min.js';
 import { localMaterial,visitGroup } from './rooms.js?v=38';
-import { Figure,makeCast } from './menagerie.js?v=38';
-import { lawn } from './land.js?v=31';
+import { Figure,makeCast } from './menagerie.js?v=43.6';
+import { lawn } from './land.js?v=43.6';
 import { travelFraction } from './motion.js?v=32.8';
 
 const {sin,cos,abs,PI,hypot}=Math,{smoothstep,lerp}=T.MathUtils,tau=PI*2;

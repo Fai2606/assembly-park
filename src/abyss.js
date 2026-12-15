@@ -1,9 +1,9 @@
-import {exchange} from './exchange.js?v=38';
+import {exchange} from './exchange.js?v=42.5';
 import * as T from '../vendor/three.module.min.js';
-import { Figure } from './scenics.js?v=38';
-import { mobile, packSurface } from './mobile.js?v=31';
-import { hatch, hall, sample, dock, dry, landing, waterline } from './passage.js?v=36.2';
-import { operations } from './operations.js?v=36.2';
+import { Figure } from './scenics.js?v=42.5';
+import { mobile, packSurface } from './mobile.js?v=43.6';
+import { hatch, hall, sample, dock, dry, landing, waterline } from './passage.js?v=42.5';
+import { operations } from './operations.js?v=43.7';
 
 const {PI,sin,cos}=Math, tau=PI*2;
 const shell=0x365c60,ink=0x13293b,steel=0x83a69f,brass=0xce9051,
@@ -152,7 +152,7 @@ export function underground(tube,surface){
   }
   pack(root);
   const performances=[],build=exchange(factory,performances,approach);
-  let ready=false,room,assemble,started=false,last=-1,urgent=false;
+  let ready=false,room,assemble,started=false,urgent=false;
   function prepare(renderer,t,s){
     if(!started){
       started=true;
@@ -160,9 +160,12 @@ export function underground(tube,surface){
       preview.lookAt(hatch.x+38,hatch.y-22,hatch.z);
       if(s<17){prime(renderer,scene,preview);return;}
     }
+    // Coalesce cheap jobs on slower displays so the work is not left for
+    // the last bend. Leave every large batch its own render opportunity.
+    const deadline=performance.now()+3.5;
     if(!ready){
-      if(s<17)return;
-      do{ready=build.next().done;}while(!ready&&s>36);
+      // Build the approach as soon as the car enters the siphon.
+      do{ready=build.next().done;}while(!ready&&(s>36||performance.now()<deadline));
       if(!ready)return;
       pack(factory);pack(approach);
       if(s<36){
@@ -170,12 +173,12 @@ export function underground(tube,surface){
         preview.lookAt(hatch.x+64,hatch.y-26,hatch.z+15);
         factory.visible=true;
         prime(renderer,scene,preview);
+        return;
       }
     }
-    if(room||s<dry)return;
+    if(room)return;
     urgent=s>landing-54;
-    if(!urgent&&t-last<.066)return;
-    last=t;
+    // A direct start past the shutter still needs a complete hall.
     if(!assemble){
       preview.position.set(hall.x+29,hall.y+6,hall.z);
       preview.lookAt(hall.x,hall.y+6,hall.z);
@@ -189,7 +192,7 @@ export function underground(tube,surface){
     do{
       const step=assemble.next();
       if(step.done)room=step.value;
-    }while(!room&&urgent);
+    }while(!room&&(urgent||performance.now()<deadline));
   }
   return {prepare,render(renderer,camera,t,car,shadow,s,bear){
     if(bear&&bear.parent!==scene)scene.add(bear);

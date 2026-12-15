@@ -1,12 +1,17 @@
 import * as T from '../vendor/three.module.min.js';
 
 const {smoothstep,lerp,clamp}=T.MathUtils;
-const duration=.89, windup=.12;
+const duration=1.78, wetDuration=1.2, windup=.12, cruise=20;
+export const holdThrottle=.6;
 
 // One scroll gesture loads the suspension once. Further wheel ticks can
 // extend the run, without putting the car back into reverse mid-sprint.
 export class DriveDash {
-  constructor(){this.cancel();}
+  constructor(method){
+    // C measures reverse against a stationary press at normal driving speed.
+    this.reverseSpeed=cruise*.5*(method==='C'?holdThrottle:1);
+    this.cancel();
+  }
   cancel(){
     this.left=0;
     this.load=0;
@@ -15,19 +20,19 @@ export class DriveDash {
   }
   start(speed,submerged){
     if(this.left>0){
-      if(this.left<.38)this.left=this.wet?.48:.6;
+      if(this.left<.76)this.left=this.wet?.96:1.2;
       return;
     }
     this.wet=submerged;
-    this.left=submerged?.6:duration;
+    this.left=submerged?wetDuration:duration;
     // At rest, roll back a fraction of a wheel. At cruising speed just
     // check the forward motion, preserving control through a bend.
-    this.preload=lerp(-.24,.74,clamp(speed/16,0,1));
+    this.preload=lerp(-.24,.74,clamp(speed/cruise,0,1));
   }
   advance(dt,pedal){
     if(!this.left){this.thrust=0;return pedal;}
     if(pedal<0){this.cancel();return pedal;}
-    const age=(this.wet?.6:duration)-this.left;
+    const age=(this.wet?wetDuration:duration)-this.left;
     this.left=Math.max(0,this.left-dt);
     if(this.wet){
       const mix=smoothstep(age,0,.1)*smoothstep(this.left,0,.14);
@@ -41,7 +46,9 @@ export class DriveDash {
   }
   groundSpeed(speed,pedal,dt,reversing){
     const response=reversing||this.pulling?20:this.thrust>0?7.8:pedal?5.2:7.5;
-    return T.MathUtils.damp(speed,pedal*(pedal>0?16:10),response,dt);
+    // A dash has its own short backward windup, independent of R.
+    const limit=pedal>0?cruise:this.pulling?cruise*.5:this.reverseSpeed;
+    return T.MathUtils.damp(speed,pedal*limit,response,dt);
   }
 }
 

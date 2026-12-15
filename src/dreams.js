@@ -1,11 +1,13 @@
-import {Figure,group,finish,drum,oval,sign,panel,arch,checks,ribbon,coin,floorShade,hose,performer,
-  navy,ink,sea,red,wine,cream,lemon,nickel,ivory,bronze,light,sides,sin,cos,PI,tau} from './scenics.js?v=38';
-import {ceilingToys} from './pendulums.js?v=38';
-import {prismNet} from './trails.js?v=36.2';
-import {galleries} from './galleries.js?v=38';
-import {switches} from './routes.js?v=36.2';
-import {playhouse} from './playhouse.js?v=38';
-import {pads,swell,ceiling} from './decks.js?v=38';
+import * as T from '../vendor/three.module.min.js';
+import {spiralSlide} from './corkscrew.js?v=43.6';
+import {Figure,group,finish,flush,drum,oval,sign,panel,arch,checks,ribbon,coin,floorShade,hose,performer,
+  navy,ink,sea,red,wine,cream,lemon,nickel,ivory,bronze,light,sides,sin,cos,PI,tau} from './scenics.js?v=42.5';
+import {ceilingToys} from './pendulums.js?v=43.6';
+import {prismNet,playNet} from './trails.js?v=43.6';
+import {galleries} from './galleries.js?v=43.6';
+import {switches} from './routes.js?v=43.6';
+import {playhouse} from './playhouse.js?v=43.6';
+import {pads,swell,ceiling} from './decks.js?v=43.6';
 
 function trampoline(f,p,c){
   const [x,z,r,h]=p,y=h+.05;
@@ -43,10 +45,16 @@ function barometer(parent,x,z){
   finish(f,l);return hand;
 }
 
-export function springPark(parent){
+export function* springPark(parent){
   const f=new Figure(parent),l=new Figure(parent),pets=[],pistons=[];
   checks(f,0x507886,29,31,19.6,0,.014,1.28);
-  for(const [i,p] of pads.entries())trampoline(f,p,[red,sea,0x37588c,0x4260a2,wine,sea,red][i]);
+  const beds=pads.map((p,i)=>{
+    const bed=group(parent),fabric=new Figure(bed);
+    bed.name='Trampoline '+(i+1);
+    trampoline(fabric,p,[red,sea,0x37588c,0x4260a2,wine,sea,red][i]);fabric.finish();
+    return {bed,hit:-Infinity};
+  });
+  let previousHit=null;
   // Balloon gantry: two different arches, seen from above mid-jump.
   for(const [i,x] of [6.4,16.08,24.13].entries()){
     const c=i===1?sea:red;
@@ -71,13 +79,29 @@ export function springPark(parent){
     pistons.push({piston,cap,x,z,base});
     for(let k=0;k<8;k++)f.box(k%2?cream:lemon,x+1.19,2.52+k*.62,z+side*.82,k%2?.23:.42,.055,.08);
   }
-  const tumble=playhouse(parent,f,l);
-  for(let i=0;i<3;i++){
-    const [x,z,,h]=pads[i],{body}=performer(parent,['kangaroo','goose','pig'][i],[1.31,1.72,1.51][i],i);
-    body.position.set(x,h+.05,z);body.rotation.y=i===1?PI:-2.38;
-    floorShade(parent,h+.078,[[x,z,1.1,1.17,.42]]);
+  yield;
+  const tumble=yield* playhouse(parent,f,l);yield;
+  flush(f,l);yield;
+  const pendants=ceilingToys(parent,chessBall,true);
+  const jumpers=['kangaroo','goose','pig','sheep','koala','hornbill'];
+  for(const [i,kind] of jumpers.entries()){
+    const [x,z,,h]=pads[i],{body}=performer(parent,kind,[1.31,1.72,1.51,1.58,1.73,1.64][i],i);
+    body.position.set(x,h+.05,z);body.rotation.y=z>0?-2.38:-.73;
+    floorShade(beds[i].bed,h+.078,[[x,z,1.1,1.17,.42]]);
     pets.push(body);
   }
+  // Keep the through lanes to the slide open. Spectators sit in the
+  // unused edges of the round landings, well off both bridge axes.
+  const audience=[];
+  for(const [idx,kind,u,v,size] of [[4,'goose',-2.46,0,1.18],[7,'pig',1.94,-1.88,1.08],
+    [7,'koala',1.84,1.94,1.41],[10,'sheep',2.8,.12,1.27]]){
+    const {x,y,z}=playNet.rooms[idx],{body,head}=performer(parent,kind,size,idx);
+    const a=Math.atan2(-u,-v);
+    body.position.set(x+u,y+.068,z+v);body.rotation.y=a;
+    floorShade(parent,y+.053,[[x+u,z+v,.61,.6,.35]]);
+    audience.push({body,head,x:x+u,z:z+v,h:y,a});
+  }
+  let last=0;
   const gauges=[];
   for(const s of sides){
     for(const x of [10.56,17.43,24.32,31.21])gauges.push({x,s,hand:barometer(parent,x,15.53*s)});
@@ -87,10 +111,13 @@ export function springPark(parent){
         [x+2.77,7.14,15.33*s],[x+4.13,7.14,15.33*s],[x+4.64,6.32,15.61*s],[x+5.5,6.32,15.61*s]],22);
     }
   }
+  yield;
   // Three landing targets have overhead hoops. Air travels through the
   // translucent slit between the two enamel rims as the pad fires.
+  yield;
   const crowns=[];
   for(const n of [3,4,5]){
+    yield;
     const [x,z,r]=pads[n],g=group(parent,x,7.79,z),m=new Figure(g),a=new Figure(g);
     const p=(i,t,y)=>[r*t*sin(i*PI/32),y,r*t*cos(i*PI/32)];
     for(let i=0;i<64;i++){
@@ -115,11 +142,35 @@ export function springPark(parent){
     for(let j=0;j<8;j++)l.rod(light,[1.3+j*4.2,ceiling-.54,z],[3.58+j*4.2,ceiling-.54,z],.066);
   }
   finish(f,l);
-  return (t,x,z,y,state)=>{
-    tumble(t,x,z,y,state);
-    pets.forEach((body,j)=>{
-      const a=(t*(.69+.052*j)+j*.29)%1;
-      body.position.y=pads[j][3]+.05+(10+2*j)*a*(1-a);
+  return (t,x,z,y,state,rotation)=>{
+    tumble(t,x,z,y,rotation);
+    if(state?.padHit&&state.padHit!==previousHit){
+      previousHit=state.padHit;
+      const k=pads.findIndex(([u,v,r])=>Math.hypot(previousHit.x-u,previousHit.z-v)<r*.71);
+      if(k>=0)beds[k].hit=t;
+    }
+    pendants(Math.min(.08,Math.max(0,t-last)),0,x,z,y,rotation);last=t;
+    for(const pet of audience){
+      const near=Math.hypot(x-pet.x,z-pet.z,y-pet.h);
+      const nod=.5+.5*sin(t*2.21+pet.x);
+      pet.body.rotation.y=pet.a+.19*sin(t*1.39+pet.z);
+      if(pet.head)pet.head.rotation.y=.24*sin(t*2.08+pet.x);
+      // A visitor against the rail can pass under a startled little hop.
+      pet.body.position.y=pet.h+.068+.08*nod+2.16*(1-T.MathUtils.smoothstep(near,.76,2.28));
+    }
+    beds.forEach(({bed,hit},j)=>{
+      const body=pets[j],[u,v,,h]=pads[j],hz=.69+.052*j,a=(t*hz+j*.29)%1;
+      const clear=1-T.MathUtils.smoothstep(Math.hypot(u-x,v-z),1.65,3.1);
+      // Anchor the hem, depress on impact and let the tension overshoot once.
+      const age=t-hit,phase=(a>.8?a-1:a)/hz;
+      const kick=age<.46?.225*sin(16*(age+.03))*Math.exp(-5.7*age):0;
+      const pet=body?(1-clear)*(.127*Math.exp(-125*phase*phase)-.035*Math.exp(-94*(phase-.183)**2)):0;
+      const drop=T.MathUtils.clamp(kick+pet,-.07,.27*h);
+      bed.scale.y=1-drop/h;
+      bed.position.y=.05*(1-bed.scale.y);
+      if(!body)return;
+      const bounce=(10+2*(j%3))*a*(1-a);
+      body.position.y=h+.05-drop+bounce+Math.max(0,y+2.34-bounce-h)*clear;
       body.rotation.z=.096*sin(tau*a);
     });
     for(const {ring,x:u,z:v,r} of crowns){
@@ -130,7 +181,7 @@ export function springPark(parent){
     }
     for(const {x:u,s,hand} of gauges){
       const near=Math.max(0,1-Math.abs(u-x)/8)*(z*s>0?1:0);
-      const h=s>0?pets[Math.min(2,Math.floor((u-8)/8))].position.y:1.1+.86*sin(t*2.16+.37*u);
+      const h=pets[(s>0?0:3)+Math.max(0,Math.min(2,Math.floor((u-8)/8)))].position.y;
       hand.rotation.z=1.92-.69*(near*y+(1-near)*h);
     }
     for(const {piston,cap,x:u,z:v,base} of pistons){
@@ -202,7 +253,7 @@ function die(f,i,x,y,z,k,col){
 // Four enamel dials on the reverse of the balcony sign repeat the floor
 // inlays. Their centres light up one by one, even in reverse route order.
 const tints=[poppy,citron,jade,rose];
-function tally(parent){
+function* tally(parent){
   const dial=group(parent,.226,8.37,0,PI/2);
   const bezel=new Figure(dial),pilot=[],chase=[];
   for(const s of sides){
@@ -231,21 +282,23 @@ function tally(parent){
     const strip=group(parent),lit=new Figure(strip);strip.name='Prism rail lights';
     for(const {frames,w} of prismNet.lines)for(const side of sides)for(let i=j;i<frames.length;i+=6)
       oval(lit,j%2?0xffde9c:cream,...frames[i].p(side*w,1.215),.065,.065,.065,7,4);
-    finish(new Figure(strip),lit);strip.visible=false;chase.push(strip);
+    finish(new Figure(strip),lit);strip.visible=false;chase.push(strip);yield;
   }
   return (t,mask,encore)=>{
     pilot.forEach((lamp,i)=>lamp.visible=!!(mask&(1<<i)));
     chase.forEach((strip,j)=>strip.visible=encore>0&&((Math.floor(t*11)+j)%6<2));
   };
 }
-export function prism(parent){
+export function* prism(parent){
   const f=new Figure(parent),l=new Figure(parent),tops=[],plates=[],rotors=[];
   for(const s of sides)for(const u of [16.95,45.64])colonnade(parent,u,s*15.44,s>0?PI:0);
   colonnade(parent,57.89,0,-PI/2);
   f.box(0xd8c8ad,30.8,.009,0,53.04,.022,30.7);
   checks(f,0x253844,53,30,30.8,0,.031,1.5);
   for(let i=-6;i<=6;i++)f.box(i%2?0xbc796f:0x88a099,30.8,ceiling-.13,2.35*i,53.21,.12,2.345);
-  galleries(prismNet,parent,f,l,false);
+  yield;
+  yield* galleries(prismNet,parent,f,l,false);yield;
+  spiralSlide(parent,f,l);yield;
   // Cantilevered hourglass piers with flared capitals and a ring of
   // illuminated windows, clear of both overpasses.
   for(const [x,z,h] of [[51,9.22,8.85],[10,10.39,7.4],[34,-9.9,7.9]]){
@@ -257,9 +310,9 @@ export function prism(parent){
       f.rod(bronze,p(1,1),p(.8,h-1.93),.069);
       l.rod(0xffdfae,p(1.069,1.4),p(.886,h-2.05),.026);
     }
-    ribbon(l,[cream],x,h-.797,z,1.44,.281);
+    ribbon(l,[cream],x,h-.797,z,1.44,.281);yield;
   }
-  const court=[],score=tally(parent),hoists=[];
+  const court=[],score=yield* tally(parent),hoists=[];yield;
   for(const [i,[x,z,h]] of switches.entries()){
     const tint=tints[i];
     drum(f,navy,x,h+.024,z,1.514,.045,1.493,56);
@@ -271,7 +324,7 @@ export function prism(parent){
     drum(m,tint,0,-.047,0,1.19,.048,1.13,48);
     ribbon(m,[cream],0,.003,0,1.04,.024,48);
     die(lit,i,0,.007,0,.827,cream);
-    finish(m,lit);
+    finish(m,lit);yield;
     const halo=group(parent,x,h+.08,z),bulbs=new Figure(halo);
     for(let j=0;j<24;j++){
       const a=j*PI/12;
@@ -291,7 +344,7 @@ export function prism(parent){
     plates.push({top,halo,wave,x,z,h,charge:0,latched:false,age:2});
   }
   for(const [j,s] of sides.entries()){
-    const c=j?jade:poppy,x=j?43:10,z=j?10:-8.4;
+    const c=j?jade:poppy,x=j?43:7.22,z=j?10:-8.5;
     drum(f,peacock,x,0,z,2.01,.29,2);
     drum(f,c,x,.29,z,1.88,2.72,.064);
     ribbon(f,[citron],x,.297,z,1.909,.067);
@@ -301,7 +354,7 @@ export function prism(parent){
       const at=k=>[1.83*sin(k*PI/20),tilt*1.159*cos(k*PI/20),1.43*cos(k*PI/20)];
       hose(m,[tilt>0?citron:rose],.061,Array.from({length:40},(_,k)=>at(k)).concat([at(0)]),56);
     }
-    m.finish();tops.push(g);court.push([x,z,3.27,3.27,.49]);
+    m.finish();yield;tops.push(g);court.push([x,z,3.27,3.27,.49]);
     const u=j?36:26,v=j?10.87:-5.32;
     for(let k=0;k<16;k++)drum(f,k%2?0x263947:ivory,u,k*.532,v,1.098,.53);
     drum(f,bronze,u,8.51,v,1.21,.149);

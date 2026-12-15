@@ -1,8 +1,8 @@
-import {Figure,group,finish,drum,oval,sign,panel,arch,checks,rail,
-  navy,ink,petrol,sea,foam,red,wine,salmon,cream,lemon,nickel,ivory,bronze,light,sides,sin,cos,PI} from './scenics.js?v=38';
-import {silver} from './silver.js?v=38';
-import {roof} from './decks.js?v=38';
-import {bayZ,aperture} from './passage.js?v=36.2';
+import {Figure,group,finish,drum,oval,sign,panel,arch,checks,rail,ribbon,
+  navy,ink,petrol,sea,foam,red,wine,salmon,cream,lemon,nickel,ivory,bronze,light,sides,sin,cos,PI} from './scenics.js?v=42.5';
+import {silver} from './silver.js?v=42.5';
+import {roof} from './decks.js?v=43.6';
+import {bayZ,aperture} from './passage.js?v=42.5';
 
 const ecru=0xe7d5bc,rose=0xbb766c,bottle=0x1e4a49,brass=0xc69554,mahogany=0x743433;
 function bulkhead(room){
@@ -126,24 +126,32 @@ export function receiving(room){
   }
   f.box(bottle,0,(roof+9)/2,30,13.82,roof-9,.67);
   f.box(navy,0,10.71,33,14.24,.43,6.12);
-  // One pull-through bay on the gate axis.
-  {
-    const road=group(room,0,0,bayZ),m=new Figure(road);
-    m.box(0x27535a,0,.006,0,5.94,.012,8.47);
-    for(const s of sides){
-      m.box(cream,s*2.83,.023,0,.137,.016,8.46);
-      for(const k of sides)m.box(cream,s*2.34,.023,k*4.15,.94,.016,.129);
-      for(let k=0;k<8;k++)m.box(k%2?red:cream,s*2.49,.023,k-.5*7,.34,.016,.86);
-    }
-    const stencil=panel(road,0,.033,0,3.57,3.57,0,(c,w,h)=>{
-      c.fillStyle='#fff0c7';c.textAlign='center';
-      c.font='bold 420px Arial';c.fillText('P',w/2,437);
-      c.fillRect(141,495,w-282,12);c.font='bold 120px monospace';c.fillText('01',w/2,651);
-    },768);
-    stencil.material.alphaTest=.45;
-    stencil.rotation.x=-PI/2;
-    m.finish();
+  // A sunken, enamelled turntable. The outer toothed race stays fixed.
+  const road=group(room,0,0,bayZ),table=group(road),m=new Figure(table);
+  table.name='Motor pool turntable';
+  drum(f,ink,0,.006,bayZ,4.36,.021,4.36,96);
+  ribbon(f,[brass],0,.031,bayZ,4.21,.116,96);
+  ribbon(f,[navy,nickel,navy],0,.035,bayZ,3.94,.235,144);
+  drum(m,bottle,0,.028,0,3.87,.032,3.87,96);
+  ribbon(m,[red,cream],0,.063,0,3.34,.49,48);
+  ribbon(m,[brass],0,.063,0,3.19,.066,96);
+  ribbon(m,[ivory],0,.063,0,3.06,.026,96);
+  for(let i=0;i<32;i++){
+    const a=PI*i/16;
+    oval(l,i%4?light:foam,4.047*sin(a),.073,bayZ+4.047*cos(a),.055,.042,.055,8,4);
   }
+  for(const s of sides){
+    m.box(cream,1.27*s,.067,0,.075,.012,4.18);
+    m.box(navy,1.08*s,.067,0,.112,.011,3.92);
+    for(const d of sides)m.box(cream,1.12*s,.067,d*2.13,.38,.012,.08);
+    m.rod(lemon,[s*.65,.073,-2.34],[0,.073,-2.83],.056);
+  }
+  m.finish();
+  const face=panel(table,0,.079,0,1.49,1.49,0,(c,w,h)=>{
+    c.fillStyle='#fff0c7';c.textAlign='center';c.font='bold 285px Arial';c.fillText('P',w/2,296);
+    c.fillRect(87,338,w-174,8);c.font='bold 86px monospace';c.fillText('01',w/2,441);
+  },512);
+  face.material.alphaTest=.45;face.rotation.x=-PI/2;
   for(let j=0;j<3;j++)for(const s of sides){
     const z=25.38+1.31*j;
     f.rod(cream,[s*.99,.033,z+.56],[0,.033,z],.077);
@@ -160,5 +168,5 @@ export function receiving(room){
   }
   trim.finish();
   finish(f,l);
-  return (...args)=>{const gap=gate(...args);for(const meter of meters)meter(gap);};
+  return (angle,...args)=>{table.rotation.y=-angle;const gap=gate(...args);for(const meter of meters)meter(gap);};
 }

@@ -1,5 +1,6 @@
+import {softenCoat} from './coat.js?v=42.5';
 import * as T from '../vendor/three.module.min.js';
-import { Figure } from './menagerie.js?v=38';
+import { Figure } from './menagerie.js?v=43.6';
 const {sin,cos,PI}=Math;
 export const birdScale=.57;
 const group=(parent,x=0,y=0,z=0)=>{
@@ -144,5 +145,6 @@ export function makeBird(scene,kind){
     joints.push({s,shoulder,wrist,hip});
   }
   bird.rotation.order='YXZ';
+  softenCoat(bird);
   return {bird,joints,swivel};
 }

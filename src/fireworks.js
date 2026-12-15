@@ -79,8 +79,9 @@ export function lakeFireworks(parent,lake,random){
           strength*=mix(1.,sparkle,smoothstep(.38,1.3,t))*(1.-smoothstep(.51,1.,t/span));
         }
         vec4 mv=modelViewMatrix*vec4(p,1.);
-        float px=.5*height*projectionMatrix[1][1]/(isOrthographic?1.:max(.1,-mv.z));
         gl_Position=projectionMatrix*mv;
+        // Clip W includes the changing perspective divide during the toy zoom.
+        float px=.5*height*projectionMatrix[1][1]/max(.1,gl_Position.w);
         gl_PointSize=clamp((1.65+2.05*head+.53*strength)*(rising?1.63:1.)*px,2.5,52.);
         glow=tint;
         intensity=power*strength*(.42+.83*head);

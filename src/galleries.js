@@ -1,5 +1,5 @@
-import {drum,oval,ribbon,coin,parasol,
-  navy,petrol,wine,cream,ivory,bronze,light,sides,sin,cos,PI,tau} from './scenics.js?v=38';
+import {flush,drum,oval,ribbon,coin,parasol,
+  navy,petrol,wine,cream,ivory,bronze,light,sides,sin,cos,PI,tau} from './scenics.js?v=42.5';
 const gold=0xd3a364,turquoise=0x4f958a,rust=0xb34439,coral=0xd17c6c;
 const colours=[rust,petrol,wine,0x386478,turquoise];
 function quad(m,c,a,b,d,e){
@@ -49,7 +49,7 @@ function tube(f,l,A,B,w,i,n,c,type){
 }
 
 // Continuous coloured fascias wrap both the ramps and the round junctions.
-export function galleries(net,parent,f,l,play){
+export function* galleries(net,parent,f,l,play){
   for(const [idx,line] of net.lines.entries()){
     const {frames,w,type}=line,tint=colours[(idx+1)%5];
     const n=frames.length-1;
@@ -84,8 +84,10 @@ export function galleries(net,parent,f,l,play){
         rail(f,l,A.p(s*w),B.p(s*w),tint,!(i%3),type===2,true);
         if(i%3!==0)l.rod(light,A.p(s*(w-.162),-.393),B.p(s*(w-.162),-.393),.035);
       }
-      if(play)tube(f,l,A,B,w,i,n,tint,type);
+      if(play||type)tube(f,l,A,B,w,i,n,tint,type);
     }
+    if(f.xyz.length>135000)flush(f,l);
+    yield;
   }
   for(const [idx,{x,z,y,r,walls}] of net.rooms.entries()){
     if(!r)continue;
@@ -128,5 +130,7 @@ export function galleries(net,parent,f,l,play){
       for(let i=0;i<10;i++)drum(f,i%2?c:cream,x,.671+i*(y-.98)/10,z,.94,(y-.98)/10);
       drum(f,bronze,x,y-.82,z,1.01,.433,2.41);
     }
+    if(f.xyz.length>135000)flush(f,l);
+    yield;
   }
 }

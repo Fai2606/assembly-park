@@ -1,17 +1,20 @@
-import {catRooms} from './cat-rooms.js?v=38';
+import { courtFloor, courtClear, passageWall, courtY, courtZ } from './sphinx-works.js?v=43.6';
+import {shuffled} from './handoff.js?v=43.6';
+import {streetShops} from './high-street.js?v=42.5';
+import {catRooms} from './cat-rooms.js?v=43.6';
 import * as T from '../vendor/three.module.min.js';
-import { chutes,inRoom,nearSteps,slideFloor,slidePick,slideRide,slideExit,slideBack } from './playroom.js?v=32.10';
-import { catWalk } from './catwalk.js?v=32.9';
-import { solo } from './clubhouse.js?v=38';
-import { dairyVisit } from './dairy.js?v=38';
+import { chutes,inRoom,nearSteps,slideFloor,slidePick,slideRide,slideExit,slideBack } from './playroom.js?v=43.6';
+import { catWalk } from './catwalk.js?v=42.5';
+import { solo } from './clubhouse.js?v=43.6';
+import { dairyVisit } from './dairy.js?v=42.5';
 import { travelFraction,followLag,followDrag } from './motion.js?v=32.8';
-import { joint, coats } from './kittens.js?v=32.10';
-import { playableCat } from './bobtail.js?v=38';
-import { swimRing } from './menagerie.js?v=38';
-import { kiteRide } from './kite.js?v=38';
+import { joint, coats } from './kittens.js?v=42.5';
+import { playableCat } from './bobtail.js?v=43.7';
+import { swimRing } from './menagerie.js?v=43.6';
+import { kiteRide } from './kite.js?v=42.5';
 import { lake } from './track.js?v=13';
-import { pool,poolRadius,lawn,roadSide,beachHeight,outsideDeck } from './land.js?v=31';
-import { stairs,wheelGate,treeHouse,slideSteps,slideX,accessFloor,boarding } from './access.js?v=38';
+import { pool,poolRadius,lawn,roadSide,streetPlan,beachHeight,outsideDeck } from './land.js?v=43.6';
+import { stairs,wheelGate,treeHouse,slideSteps,slideX,accessFloor,boarding } from './access.js?v=42.5';
 
 const {sin,cos,PI,abs,max,min}=Math;
 const {damp,clamp,lerp}=T.MathUtils;
@@ -34,7 +37,8 @@ export function createCat(scene,terrain,car){
     }));
     ring.rotation.x=-PI/2;ring.renderOrder=3;root.add(ring);return ring;
   });
-  let cat=cats[0],bag=[],yaw=0,speed=0,turn=0,rise=0,clock=0,phase=0;
+  const drawCoat=shuffled(cats.length);
+  let cat=cats[0],yaw=0,speed=0,turn=0,rise=0,clock=0,phase=0;
   let ledge=null,dash=null,back=0,lag=0;
   let swimming=false,air=false,buffer=0,squash=0,eyeY=0,arm=4.2,lean=0;
   const size=.76;
@@ -43,10 +47,19 @@ export function createCat(scene,terrain,car){
   const flotation=(x,z)=>surface(x,z)-.641*size;
   const normal=new T.Vector3();
   const tents=terrain.shops.filter(s=>s.tent);
+  const homes=tents.filter(t=>t.tent.home);
+  function cottageWall(x,y,z,r,lens=false){
+    for(const t of homes){
+      if(y<t.y-.55||y>t.y+5.6||abs(x-t.x)>t.tent.radius+1||abs(z-t.z)>t.tent.radius+1)continue;
+      if(t.tent.home.hit(x,y,z,r,lens))return true;
+    }
+    return false;
+  }
   const lift=terrain.lift;
   const dairy=dairyVisit(scene,terrain.saucer,root,mark);
   const towers=terrain.towers,garden=terrain.greenhouse;
   const belfry=terrain.shops.find(d=>d.name==='Clock tower')?.gallery;
+  const street=streetShops(scene,terrain.shops);
   const chambers=catRooms(scene,terrain,root,mark,[tube,...ripples]);
   function nearTower(x=p.x,z=p.z){
     return towers.find(t=>abs(x-t.x)<(t.party?21:18)&&abs(z-t.z)<(t.party?21:18));
@@ -168,17 +181,21 @@ export function createCat(scene,terrain,car){
     return null;
   }
   function floor(x,z,exact=false) {
+    const secret=courtFloor(x,z,p.y);if(secret!=null)return secret;
+    const ramp=terrain.carousel?.floor(x,z);
+    if(ramp!=null)return ramp;
     if(dairy.inside)return dairy.h;
     if(riding?.tower)return p.y;
+    const landing=street.floor(x,z,p.y);if(landing!=null)return landing;
     const step=belfry?.sample(x,z,p.y,exact);
     if(step)return step.y;
     const gardenFloor=garden.floor(x,z,p.y,exact);
     if(gardenFloor!=null)return gardenFloor;
     const towerFloor=nearTower(x,z)?.floor(x,z,p.y,exact);
     if(towerFloor!=null)return towerFloor;
-    if(lift&&abs(x-lift.x)<9.14&&abs(z-lift.centerZ)<9.14){
+    if(lift&&abs(x-lift.x)<14&&abs(z-lift.centerZ+1)<13){
       if(riding&&lift.contains(x,z))return p.y;
-      if(p.y>=lift.upper-.18&&p.y<lift.upper+6.2)return lift.upper;
+      if(p.y>=lift.upper-.18&&p.y<lift.upper+6.2&&abs(x-lift.x)<9.25&&abs(z-lift.centerZ)<9.25)return lift.upper;
       if(p.y<lift.lower+4)return lift.lower;
     }
     if(p.y>treeHouse.y-1&&deckDistance(x,z)<treeHouse.radius)return treeHouse.y+.137;
@@ -190,10 +207,21 @@ export function createCat(scene,terrain,car){
     const deck=accessFloor(x,z,p.y,exact);
     if(deck!=null)return deck;
     const h=beachHeight(x,z);
-    return h+(abs(roadSide(x,z))<5.16?.089:0);
+    if(abs(roadSide(x,z))<5.16)return h+.089;
+    // The inland avenues have a separate raised surface and painted edges.
+    // Keep paws on the paint without bobbing the body at each centre dash.
+    const d=streetPlan.distance(x,z,3.68);
+    if(d>=3.68)return h;
+    return h+(exact&&(d<.1||abs(d-3.24)<.1)?.101:.064);
   }
   const route=catWalk(scene,p,terrain.shops,(x,z)=>max(floor(x,z),flotation(x,z)));
-  let bearing=0,tilt=0,joystick=null,aim=null;
+  // Optional in-world portraits, released by the first movement or pan.
+  const portraits={
+    front:{angle:0},side:{angle:.63},profile:{angle:1.15,full:true},
+    right:{angle:-1.36,full:true},back:{angle:-2.25,full:true,high:true}
+  };
+  const portraitTarget=new T.Vector3();
+  let portrait=0,bearing=0,tilt=0,joystick=null,aim=null;
   let coast=0,lastDash=-Infinity,looking=false,dragBearing=false,bodyLag=0;
   const angle=(from,to)=>Math.atan2(sin(to-from),cos(to-from));
   function faceView(){
@@ -202,25 +230,14 @@ export function createCat(scene,terrain,car){
     yaw=bearing;looking=dragBearing=false;coast=0;
   }
   function cancel(){
+    portrait=0;
     route.stop();aim=null;joystick=null;turn=back=coast=0;dash=null;
   }
   function change(coat){
     cat.root.scale.setScalar(size);
-    if(!bag.length){
-      bag=cats.slice();
-      for(let i=bag.length-1;i>0;i--){
-        const j=Math.floor(Math.random()*(i+1));
-        [bag[i],bag[j]]=[bag[j],bag[i]];
-      }
-      const last=bag.length-1;
-      if(cat.root.visible&&bag[last]===cat)[bag[0],bag[last]]=[bag[last],bag[0]];
-      // A direct visit counts as the first draw of the same shuffled cycle.
-      if(coat==='bobtail'){
-        const i=bag.indexOf(shortTail);
-        [bag[i],bag[last]]=[bag[last],bag[i]];
-      }
-    }
-    cat.root.visible=false;cat=bag.pop();cat.root.visible=true;
+    cat.root.visible=false;
+    cat=cats[drawCoat(coat==='bobtail'?cats.indexOf(shortTail):coat==='ginger'?0:-1)];
+    cat.root.visible=true;
   }
   let sliding=null,returning=false;
   function goToPool(){
@@ -234,7 +251,31 @@ export function createCat(scene,terrain,car){
     cancel();speed=0;
     route.follow([[slideX+2.46,p.z],[slideX+2.46,s.lane],[slideX-1.89,s.lane]]);
   }
-  function visit(which){
+  // Every facade has a local +Z side. Test the actual pavement and a
+  // short step towards the door before placing the walker on a busy street.
+  function doorstep(a){
+    const u=sin(a.angle),v=cos(a.angle),d0=a.front-a.centre;
+    const x=a.x+u*d0,z=a.z+v*d0;
+    const distance=a.id===53?5.6:a.id===77?5:a.legacy?3.17:4.35;
+    let fallback=null;
+    for(const dx of [0,1.06,-1.06,2.12,-2.12,3.18,-3.18,4.24,-4.24]){
+      for(const d of [distance,distance-.9,distance+1.1,2.02,5.82,7.22]){
+        const px=x+d*u+dx*v,pz=z+d*v-dx*u;
+        p.set(px,lawn,pz);
+        p.y=floor(px,pz,true);
+        if(!Number.isFinite(p.y)||p.y<flotation(px,pz)||!clear(px,pz))continue;
+        const angle=Math.atan2(x-px,pz-z);
+        if(!fallback)fallback=[px,p.y,pz,angle];
+        if(clear(px+.6*sin(angle),pz-.6*cos(angle))){
+          yaw=angle;return;
+        }
+      }
+    }
+    if(fallback){p.set(...fallback);yaw=fallback[3];return;}
+    // Keep the last safe position if the entire approach is obstructed.
+    p.copy(safe);
+  }
+  function visit(which,arrival){
     chambers.close();
     dairy.reset();
     for(const tower of towers)tower.release();
@@ -245,24 +286,29 @@ export function createCat(scene,terrain,car){
     for(const model of cats)model.root.scale.setScalar(size);
     if(lift)lift.setHeight(lift.lower);
     sliding=null;root.rotation.x=0;
+    const site=typeof which==='object'?which:null;
+    if(site)which=({56:'slides',79:'steps',80:'gate'})[site.id]??'doorstep';
     const a=which==='steps'?stairs:which==='gate'?wheelGate:which==='slides'?slideSteps:null;
     yaw=a?-a.angle:terrain.spawn.a;
     const [x,z]=a?a.point(0,a===slideSteps?-1.36:-3.22):[terrain.spawn.x+sin(yaw)*6.72,terrain.spawn.z-cos(yaw)*6.72];
-    const stop={tree:[treeHouse.lowerX,treeHouse.lowerZ],bear:[72,31],shops:[87.16,103.25],sphinx:[pool.x,pool.z+34],lagoon:[pool.x,pool.z+7.73],pyramid:[-9,-76],base:[-9,-97.9]}[which];
+    const stop={tree:[treeHouse.lowerX,treeHouse.lowerZ],bear:[72,31],shops:[83.14,105.4],toyfront:[59.02,105.4],sphinx:[pool.x,pool.z+34],lagoon:[pool.x,pool.z+2.18],pyramid:[-9,-76],base:[-9,-97.9]}[which];
     const tent=terrain.shops.find(d=>d.tent&&d.tent.stop===which);
-    const clock=['clock','chimes','clockstairs','gearwalk'].includes(which)&&terrain.shops.find(d=>d.name==='Clock tower');
-    const tower=towers.find(t=>t.room===which||t.stop===which);
-    if(which==='ufo'||which==='dairy'){
+    const clock=['clock','chimes','clockstairs','gearwalk','rooster'].includes(which)&&terrain.shops.find(d=>d.name==='Clock tower');
+    const tower=towers.find(t=>t.room===which||t.stop===which||which==='balcony'&&t.party||which==='hatdisplay'&&t.workshop);
+    if(arrival){p.copy(arrival.start);yaw=arrival.angle;}
+    else if(site?.id===78||which==='carousel'||which==='carouselExit')yaw=terrain.carousel.place(p,which==='carouselExit');
+    else if(which==='doorstep')doorstep(site);
+    else if(which==='ufo'||which==='dairy'){
       dairy.visit(which);yaw=0;
     }else if(which==='orchid'||which==='orchidroof'){
       const top=which==='orchidroof';
       const [a,b]=top?garden.point(-2.71,0):garden.point(0,10.65);
       p.set(a,top?garden.upper:lawn,b);yaw=(top?PI/2:0)-garden.angle;
     }else if(tower){
-      const top=which===tower.room;
-      const [a,b]=tower.point(top?tower.landing:9.34);
-      p.set(a,top?tower.upper:lawn,b);
-      yaw=-tower.angle;
+      const above=which==='balcony',display=which==='hatdisplay',top=which===tower.room||above||display;
+      const [a,b]=above?tower.point(tower.dance-5.18,2.89):display?tower.point(-2.2,6.64):tower.point(top?tower.landing:9.34);
+      p.set(a,above?tower.floor(a,b,tower.upper):top?tower.upper:lawn,b);
+      yaw=(above?PI+1.31:display?.77:0)-tower.angle;
       if(top)tower.prepare(true);
     }else if(which==='wheel'||which==='onboard'){
       const landing=which==='wheel'?wheelGate:stairs;
@@ -272,16 +318,17 @@ export function createCat(scene,terrain,car){
     }else if(which==='lift'&&lift){p.set(lift.x,lift.lower,lift.z+3.22);yaw=0;}
     else if(which==='lobby'){p.set(135,lawn,131);yaw=-PI/2;}
     else if(which==='hollow'){p.set(treeHouse.lowerX,lawn,treeHouse.lowerZ-12.36);yaw=0;}
-    else if(which==='court'){p.set(pool.x,lawn,pool.z-26);yaw=PI;}
+    else if(which==='court'){p.set(pool.x,lawn,pool.z-29);yaw=PI;}
+    else if(which==='ballworks'){p.set(pool.x,lawn+courtY,pool.z+courtZ-7.27);yaw=PI;}
     else if(which==='pool'){p.set(slideX+2.65,slideSteps.height,37);yaw=PI/2;}
     else if(clock){
       const d=clock.gallery.front+4.85;
       yaw=-clock.angle;
       p.set(clock.x+d*sin(clock.angle),lawn,clock.z+d*cos(clock.angle));
-      if(which==='clockstairs')p.set(...belfry.point([0,.192,3.71]));
-      if(which==='gearwalk'||which==='chimes')chambers.open('clockwork',which);
+      if(which==='clockstairs')p.set(...belfry.point([0,.192,5.13]));
+      if(which==='gearwalk'||which==='chimes'||which==='rooster')chambers.open('clockwork',which);
     }else if(which==='bakery'||which==='toys'){
-      chambers.open(which);
+      street.visit(p,which);yaw=0;
     }else if(tent){
       const d=tent.tent.front+3.65;
       yaw=-tent.angle;
@@ -300,7 +347,11 @@ export function createCat(scene,terrain,car){
     return terrain.wildlife?.catContact(x,y,z,.49,normal);
   }
   function clear(x,z,skipAnimal=false){
+    if(cottageWall(x,p.y+.43,z,.31))return false;
+    if(!courtClear(x,z,p.y,.46,terrain.rearGate)||lift?.gate?.blocks(x,z,.46))return false;
+    if(terrain.carousel&&!terrain.carousel.clear(x,z))return false;
     if(dairy.inside)return dairy.clear(x,z);
+    const shop=street.clear(x,z,p.y);if(shop!=null)return shop;
     const step=belfry?.sample(x,z,p.y);
     if(step!=null)return !!step;
     const passage=garden.clear(x,z,p.y);
@@ -404,7 +455,7 @@ export function createCat(scene,terrain,car){
     let limit=max(ground,floatLevel);
     // Follow a shelf or counter under the centre paw on descent. A roof
     // above the cat must never pull it through a shop ceiling.
-    const indoors=air||ledge!=null?dairy.inside||garden.inside(p)||belfry?.sample(p.x,p.z,p.y)||nearTower()?.inside(p):false;
+    const indoors=air||ledge!=null?dairy.inside||street.active(p)||garden.inside(p)||belfry?.sample(p.x,p.z,p.y)||nearTower()?.inside(p):false;
     if(!indoors&&((air&&rise<=0)||ledge!=null)){
       ledge=terrain.rooftop(p.x,p.y,p.z,null,true);
       if(ledge!=null&&ledge<=p.y+.09)limit=max(limit,ledge);
@@ -431,13 +482,14 @@ export function createCat(scene,terrain,car){
     return stride;
   }
   function update(dt,camera,pedal,steer,pivot){
+    if(terrain.bath)terrain.bath.eye=camera.position;
     clock+=dt;
     dairy.update(dt);
     if(!chambers.active&&!riding&&!sliding&&!air&&!kite.active&&!dairy.inside){
       const inside=chambers.check();
       if(inside){
         cancel();speed=buffer=rise=lag=lean=0;ledge=null;swimming=air=looking=dragBearing=false;
-        chambers.open(inside);
+        chambers.open(inside,'',camera);
       }
     }
     if(chambers.active){
@@ -542,6 +594,18 @@ export function createCat(scene,terrain,car){
       bearing+=pan;
       yaw+=pan;
     }
+    pose(dt,camera,moved,startYaw,pedal,pivot);
+  }
+  function arrive(dt,camera,q){
+    // The approach samples base terrain. Snapping to a raised pavement
+    // must not count as a stride while the new cat waits for its cue.
+    const moved=Math.hypot(q.x-p.x,q.z-p.z);
+    p.copy(q);p.y=floor(p.x,p.z);
+    safe.copy(p);clock+=dt;phase+=moved*3.82;
+    pose(dt,camera,moved,yaw,1,false);
+  }
+  function pose(dt,camera,moved,startYaw,pedal,pivot){
+    if(moved||pedal||pivot||joystick||riding||air)portrait=0;
     const pivotStride=air?0:abs(yaw-startYaw)*.46;
     let dx=sin(yaw),dz=-cos(yaw),travel=clamp(max(moved,pivotStride)/max(dt,.0001)/5,0,1);
     const floatLevel=flotation(p.x,p.z);
@@ -554,7 +618,16 @@ export function createCat(scene,terrain,car){
     body.position.y=(swimming?.65:cat.height)+(swimming?.034*sin(clock*4.71):.012*sin(clock*3)+.042*travel*abs(sin(phase))-.112*squash);
     body.rotation.set(-lean,0,.036*travel*sin(phase)+.062*turn,'YXZ');
     head.rotation.set(.56*lean+.048*cos(phase)*travel,-.28*turn+.115*sin(clock*1.87),.03*sin(clock*2));
+    if(cat===shortTail){
+      const listen=T.MathUtils.smoothstep(sin(.81*clock-1.58),.46,.94)*(1-travel);
+      const blink=T.MathUtils.smoothstep(abs(clock%5.39-2.38),.012,.14);
+      cat.lids((1+listen)*blink-1);
+      head.rotation.x-=.117*listen;
+      head.rotation.z-=.055*listen;
+      head.rotation.y=head.rotation.y*.62+listen*(portrait?.angle<0?-.4:.4);
+    }
     tail.rotation.set(swimming?-1.21+.097*sin(clock*6):-.205+.121*cos(clock*2.42),0,.36+.305*sin(clock*3.08)+turn*.36);
+    if(cat===shortTail&&!swimming)tail.rotation.x-=.63-.3*travel;
     for(const {hip,sign,front} of legs){
       const swing=sign*sin(phase),lift=max(0,sign*cos(phase));
       hip.rotation.x=swimming?-.37*front+.74*swing:air?-.72*front:.56*swing*travel;
@@ -579,6 +652,21 @@ export function createCat(scene,terrain,car){
     mark.visible=ledge==null&&!swimming&&abs(slope)<.22&&accessFloor(p.x,p.z,p.y)==null;
     mark.rotation.x=-PI/2;mark.position.y=floor(p.x,p.z)-p.y+.027;
     mark.scale.set(.29*cat.girth,.50*cat.length,1);mark.material.opacity=.21/(1+max(0,-mark.position.y));
+    if(!camera)return;
+    if(portrait){
+      const {angle:a,full,high}=portrait;
+      const y=full?.553:size*(cat.height+head.position.y)+.039;
+      const z=full?.056:size*(head.position.z+.095);
+      const d=(full?2.47:1.245)*max(1,(full?.96:.69)/camera.aspect);
+      const elevation=high?.51:full?.115:.025;
+      camera.fov=36;
+      camera.updateProjectionMatrix();
+      camera.position.set(sin(a)*cos(elevation)*d,y+sin(elevation)*d,z+cos(a)*cos(elevation)*d);
+      root.localToWorld(camera.position);
+      camera.up.set(0,1,0);
+      camera.lookAt(root.localToWorld(portraitTarget.set(0,y,z)));
+      return;
+    }
     if(!joystick&&!looking)bearing+=angle(bearing,yaw)*(1-Math.exp(-14*dt));
     // The eye can tilt freely. Walking brings the path back into view and
     // keeps the chase camera level even when the cat climbs a steep bank.
@@ -607,8 +695,8 @@ export function createCat(scene,terrain,car){
     const lobby=building&&abs(p.y-building.lower)<.34&&abs(building.side(p))<2.14&&building.depth(p)>0?
       T.MathUtils.smoothstep(5.37-building.depth(p),0,1.74)*Math.max(0,cos(bearing+building.angle))*(1-cabin):0;
     if(lobby)reach=min(reach,lerp(4.2,2.04,lobby));
-    const wall=(x,y,z)=>dairy.inside?dairy.wall(x,z,y):inGarden?garden.wall(x,y,z):inClock?belfry.wall(x,y,z):inSuite?building.roomWall(x,y,z):
-      terrain.blocked(x,y,z,.165,true,null,false,true);
+    const wall=(x,y,z)=>cottageWall(x,y,z,.123,true)||passageWall(x,y,z)?true:dairy.inside?dairy.wall(x,z,y):inGarden?garden.wall(x,y,z):inClock?belfry.wall(x,y,z):inSuite?building.roomWall(x,y,z):
+      street.wall(x,y,z)??terrain.blocked(x,y,z,.165,true,null,false,true);
     const blockDoor=building&&!riding&&(landing||abs(p.y-building.lower)<3.14);
     for(let d=.46;cabin<1&&d<full+.23;d+=.23){
       const sample=min(d,full);
@@ -629,11 +717,19 @@ export function createCat(scene,terrain,car){
     const close=1-T.MathUtils.smoothstep(arm,.42,2.56);
     if(close>0){
       const q=camera.position;
-      const lift=p.y+1.18+close*(1-cabin)*(building ? .52 : 1.57);
+      const lift=p.y+1.18+close*(1-cabin)*(building?.party&&inSuite ? 1.03 : building ? .52 : 1.57);
       for(let y=q.y+.09;y<lift;y+=.09){
         if(wall(q.x,y,q.z))break;
         q.y=y;
       }
+    }
+    if(inSuite&&building.party&&!trip){
+      const q=camera.position,u=building.side(q),v=building.depth(q)-building.dance;
+      // Bound the real lens, including the near plane, after the stair
+      // height correction. A short arm alone can still end behind the record.
+      const a=clamp(u,-8.71,8.71),b=max(v,-6.24);
+      const [x,z]=building.point(b+building.dance,a);
+      q.set(x,min(q.y,building.upper+1.27+Math.sqrt(8.9**2-a*a)),z);
     }
     camera.up.set(0,1,0);
     const focus=arm/4.2;
@@ -642,16 +738,155 @@ export function createCat(scene,terrain,car){
     const targetY=lerp(p.y+.7,horizon,focus);
     const pitch=Math.atan2(targetY-camera.position.y+sin(boom)*3.7*focus,arm+lag+1.58*focus+.77*close);
     const interior=landing&&!trip&&(building.workshop||building.party)?Math.max(0,cos(bearing+building.angle)):0;
-    const elevation=clamp(pitch-tilt+(dairy.inside?.24:0)+(inClock&&p.y<0?.177:0)+(inGarden?min(cameraLean*.72,.16):0)+.23*cabin+.105*lobby+(building?.party ? .158 : .184)*interior,-1.51,1.51);
+    const stair=Math.abs(p.x-pool.x)<2.36&&p.y<lawn+12?
+      T.MathUtils.smoothstep(p.z-pool.z,-22.62,-18.4)*(1-T.MathUtils.smoothstep(p.z-pool.z,-12.93,-9.91)):0;
+    const incline=Math.atan2(p.y+.99-camera.position.y,Math.max(.7,distance))-.68*tilt;
+    const foundry=lift&&abs(p.x-lift.x)<14&&p.y<lift.upper-2&&p.z>lift.centerZ-14 ? 1-T.MathUtils.smoothstep(p.z-lift.centerZ,9.43,14):0;
+    const court=abs(p.x-pool.x)<11&&abs(p.z-pool.z-courtZ)<9.5&&abs(p.y-lawn-courtY)<2.2?
+      T.MathUtils.smoothstep(p.z-pool.z,-10.47,-8.21):0;
+    const elevation=clamp(lerp(pitch-tilt,incline,stair)+.216*foundry+.189*court+(dairy.inside?.24:0)+(inClock&&p.y<0?.177:0)+(inGarden?min(cameraLean*.72,.16):0)+.23*cabin+.105*lobby+.184*interior+.175*street.fascia(p,bearing),-1.51,1.51);
     // Watch from one corner on the ride so the tail clears the dial.
     const offset=trip ? .53*T.MathUtils.smoothstep(trip.t,.48,1.34)*(1-T.MathUtils.smoothstep(trip.t,4.19,5.15)) : 0;
     camera.position.x-=dz*offset;camera.position.z+=dx*offset;
     const heading=bearing-Math.atan2(offset,1.52);
     camera.lookAt(camera.position.x+sin(heading)*cos(elevation),camera.position.y+sin(elevation),camera.position.z-cos(heading)*cos(elevation));
   }
+  // Run out past the edge opposite the incoming actor. Only the joints
+  // move the cat here; the new actor already owns the tracking camera.
+  function runOff(route,camera,repeat=false){
+    // A second coat has a separate skeleton. Lend the old one to the
+    // departing cat until it has left the frame, then return it to the pool.
+    const actor=cat,model=repeat?joint(scene):root;
+    const pos=model.position.copy(p);
+    const shade=repeat?mark.clone():null;
+    if(repeat){
+      model.quaternion.copy(root.quaternion);
+      model.add(actor.root,shade);
+    }
+    model.visible=true;
+    // Start from the visible pose. The steering input can already point
+    // elsewhere while the body is still catching up after a quick turn.
+    const forward=root.getWorldDirection(new T.Vector3());
+    const start=Math.atan2(forward.x,-forward.z);
+    const origin=p.clone(),side=new T.Vector3(1,0,0).applyQuaternion(camera.quaternion);
+    const sign=side.dot(new T.Vector3().subVectors(route.start,p))>0?-1:1;
+    const away=Math.atan2(side.x*sign,-side.z*sign);
+    const grounded=ledge==null&&!swimming&&!air&&!sliding&&!riding;
+    const pass=(x,z)=>!route.lane?.near(x,z,.91)&&clear(x,z)&&
+      abs(floor(x,z)-origin.y)<.49;
+    let target=start,distance=0;
+    if(grounded)for(const offset of [0,.48,-.48,1,-1,1.56,-1.56,2.2,-2.2,PI]){
+      const a=away+offset;
+      let d=0;
+      while(d<12&&pass(p.x+sin(a)*(d+.25),p.z-cos(a)*(d+.25)))d+=.25;
+      if(d>distance){distance=d;target=a;}
+      if(d>=7)break;
+    }
+    const sweep=angle(start,target),turnTime=min(.34,abs(sweep)/8);
+    if(grounded&&!repeat)bodyLag=0;
+    const frustum=new T.Frustum(),matrix=new T.Matrix4(),ball=new T.Sphere(new T.Vector3(),.85);
+    let t=0,travel=0,heading=start,gait=phase;
+    const fading=new Map();
+    function hide(){
+      model.visible=false;
+      if(repeat){
+        actor.root.visible=false;
+        root.add(actor.root);
+        model.removeFromParent();
+      }
+      for(const [mesh,material] of fading){mesh.material.dispose();mesh.material=material;}
+      fading.clear();
+    }
+    return (dt,done)=>{
+      if(!model.visible)return;
+      if(repeat)actor.root.visible=true;
+      t+=dt;
+      if(done){hide();return;}
+      if(grounded){
+        const prev=heading;
+        // Pivot on the spot before taking the first stride along the clear path.
+        heading=start+sweep*(turnTime?T.MathUtils.smoothstep(t,0,turnTime):1);
+        const run=max(0,t-turnTime);
+        const d=min(distance,travel+min(dt,run)*6.7*T.MathUtils.smoothstep(run,0,.18));
+        const x=origin.x+sin(target)*d,z=origin.z-cos(target)*d;
+        const moved=d>travel&&pass(x,z)?d-travel:0;
+        if(moved){pos.set(x,floor(x,z),z);travel=d;}
+        gait+=moved*4.5+.87*abs(heading-prev);
+        if(repeat){
+          // A copied quaternion can decompose to half-turns on X and Z.
+          // Set the whole rotation so the model's +Z always follows its stride.
+          model.rotation.set(0,PI-heading,0);
+          const pace=clamp(max(moved,.19*abs(heading-prev))/max(dt,.0001)/5,0,1);
+          actor.body.position.y=actor.height+.044*pace*abs(sin(gait));
+          actor.body.rotation.set(0,0,.036*pace*sin(gait),'YXZ');
+          actor.head.rotation.set(.049*pace*cos(gait),0,0);
+          actor.lids?.(0);
+          actor.tail.rotation.set(actor===shortTail?-.83+.3*pace:-.31,0,.35*sin(gait*.57));
+          for(const {hip,sign} of actor.legs){
+            hip.rotation.x=sign*.57*pace*sin(gait);
+            const lift=.127*pace*max(0,sign*cos(gait));
+            hip.scale.y=(actor.body.position.y-.031-lift)/(.619*cos(hip.rotation.x));
+          }
+        }else{
+          yaw=heading;phase=gait;clock+=dt;
+          pose(dt,null,moved,prev,1,false);
+        }
+      }
+      camera.updateMatrixWorld();
+      frustum.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
+      ball.center.copy(pos);ball.center.y+=.44;
+      if(t>.26&&!frustum.intersectsSphere(ball)){hide();return;}
+      // In a cul-de-sac there may be no clear path out of the frame.
+      // Fade in place instead of running through the nearest wall.
+      if(t>2.01){
+        if(!fading.size)model.traverseVisible(n=>{
+          if(!n.isMesh)return;
+          fading.set(n,n.material);n.material=n.material.clone();n.material.transparent=true;
+        });
+        const k=1-T.MathUtils.smoothstep(t,2.01,2.46);
+        for(const [mesh,material] of fading)mesh.material.opacity=material.opacity*k;
+        if(!k)hide();
+      }
+    };
+  }
   root.traverse(n=>n.layers.enable(3));
-  return {position:p,change,visit,update,
-    get chamber(){return chambers.active;},
+  return {position:p,root,change,visit,arrive,update,runOff,
+    portrait(view){portrait=Object.hasOwn(portraits,view)?portraits[view]:0;},
+    onHorse(at,heading,age,t){
+      const jump=sin(t*PI);
+      p.copy(at);
+      root.rotation.y=PI-yaw+angle(PI-yaw,heading)*T.MathUtils.smoothstep(t,.14,.94);
+      mark.visible=false;
+      cat.body.position.y=cat.height-.113*sin(PI*min(age/.13,1))-.062*sin(min(1,max(0,(age-.87)/.24))*PI);
+      cat.body.rotation.set(-.27*jump*cos(PI*t),0,0);
+      cat.head.rotation.set(.05,-.19*jump,0);
+      cat.tail.rotation.set(-.32-.69*jump,0,.16);
+      for(const {hip,front} of cat.legs){
+        hip.rotation.x=-front*.84*jump;
+        hip.scale.y=(cat.body.position.y-.031)/.619*(1-.31*jump);
+      }
+    },
+    updateShops(dt,camera,walking,bird=null){street.update(dt,camera.position,walking?p:bird);},
+    birdStep(x,z,y){
+      if(cottageWall(x,y+.29,z,.207))return false;
+      if(!courtClear(x,z,y,.36,terrain.rearGate))return false;
+      const secret=courtFloor(x,z,y);if(secret!=null)return secret;
+      if(y>lawn+3.4)return;
+      if(lift?.gate?.blocks(x,z,.36)||lift?.contains(x,z))return false;
+      const shop=street.clear(x,z,y);
+      if(shop!=null)return shop?street.floor(x,z,y):false;
+      const clock=belfry?.sample(x,z,y);
+      if(clock!=null)return clock&&clock.r>2.13?clock.y:false;
+      const glass=garden.clear(x,z,y);
+      if(glass!=null)return glass?garden.floor(x,z,y)??lawn:false;
+      const tower=nearTower(x,z);
+      if(tower&&tower.floor(x,z,y)!=null){
+        const point={x,z};
+        if(abs(tower.side(point))<1.61&&abs(tower.depth(point))<1.56)return false;
+      }
+    },
+    shopWall(x,y,z){return cottageWall(x,y,z,.12,true)||street.wall(x,y,z);},
+    get chamber(){return chambers.private;},
     renderChamber:chambers.render,
     get indoors(){
       if(dairy.inside)return true;
@@ -670,6 +905,7 @@ export function createCat(scene,terrain,car){
     },
     get door(){
       if(chambers.active)return chambers.title;
+      if(street.active(p))return street.title(p);
       if(sliding||riding||kite.active)return null;
       const action=towerAction();
       if(action)return action.title;
@@ -683,6 +919,7 @@ export function createCat(scene,terrain,car){
     },
     cross(){
       if(chambers.active)return chambers.action();
+      if(street.active(p)){cancel();speed=0;street.action(p,route);return;}
       if(sliding||riding||kite.active)return;
       const action=towerAction();
       if(action){
@@ -736,7 +973,10 @@ export function createCat(scene,terrain,car){
       if(!on&&chambers.active){yaw=bearing=chambers.close();safe.copy(p);eyeY=p.y;}
       cancel();root.visible=on;speed=turn=buffer=lag=0;
       if(on&&!cat.root.visible)change();
-      if(!on)for(const tower of towers)tower.release();
+      if(!on){
+        street.release();
+        for(const tower of towers)tower.release();
+      }
       dairy.active(on);
     },
     scroll(delta){

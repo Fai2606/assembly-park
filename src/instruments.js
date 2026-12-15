@@ -1,5 +1,5 @@
 import {Figure,group,finish,drum,oval,hose,sign,panel,ink,petrol,sea,foam,red,wine,
-  cream,ivory,bronze,nickel,light,sides,sin,cos,PI,tau} from './scenics.js?v=38';
+  cream,ivory,bronze,nickel,light,sides,sin,cos,PI,tau} from './scenics.js?v=42.5';
 
 const brass=0xc69858,walnut=0x743b32,bakelite=0x352523,linen=0xe1d2af;
 

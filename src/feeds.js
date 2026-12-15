@@ -1,6 +1,6 @@
 import * as T from '../vendor/three.module.min.js';
 import { pointAt, trackLength, jump, treeSpiral } from './track.js?v=13';
-import { mobile } from './mobile.js?v=31';
+import { mobile } from './mobile.js?v=43.6';
 
 const {sin,cos,PI}=Math;
 const red='#f54e50',gold='#ffd454',white='#fff2cf',aqua='#55ddd3',navy='#18344e';

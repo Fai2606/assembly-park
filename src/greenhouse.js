@@ -1,10 +1,11 @@
+import { address } from './directory.js?v=42.5';
 import * as T from '../vendor/three.module.min.js';
-import { Figure } from './scenics.js?v=38';
-import { press } from './orchid-press.js?v=38';
-import { nurseryPlants } from './botany.js?v=38';
-import { slidingDoors } from './towers.js?v=38';
+import { Figure } from './scenics.js?v=42.5';
+import { press } from './orchid-press.js?v=42.5';
+import { nurseryPlants } from './botany.js?v=42.5';
+import { slidingDoors } from './towers.js?v=43.6';
 import { visitGroup } from './rooms.js?v=38';
-import { lawn } from './land.js?v=31';
+import { lawn } from './land.js?v=43.6';
 
 const {abs,sin,cos,PI}=Math;
 const scale=5.72,W=2.01*scale,D=1.1*scale,H=1.946*scale;
@@ -139,7 +140,7 @@ function structure(g,facade){
   sheet.material=new T.MeshLambertMaterial({color:0x76bbdc,transparent:true,
     opacity:.25,depthWrite:false,side:T.DoubleSide});
   sheet.material.forceSinglePass=true;
-  sheet.userData.solidGlass=true;
+  sheet.userData.solidGlass=sheet.userData.streetGlass=true;
 }
 
 export function orchidHouse(g,dynamic,facade){
@@ -154,6 +155,8 @@ export function orchidHouse(g,dynamic,facade){
   threshold.userData.stairDeck=true;dynamic.add(threshold);g.add(threshold);
   const roof=new T.Group();roof.scale.setScalar(scale);g.add(roof);
   const plants=visitGroup(g,'Orchid nursery',nursery,0);
+  address(g,37,'Orchid House',true,2*W,2*D,{side:-1.36});
+  g.userData.windowReady=()=>!!plants.current;
   const {x:X,z:Z}=g.position,angle=g.rotation.y,u=sin(angle),v=cos(angle);
   const side=(x,z)=>(x-X)*v-(z-Z)*u,depth=(x,z)=>(x-X)*u+(z-Z)*v;
   const point=(a,d)=>[X+a*v+d*u,Z-a*u+d*v];
@@ -224,14 +227,14 @@ export function orchidHouse(g,dynamic,facade){
     update(visitor,cat,mode,dt){
       // Let the trailing camera clear the threshold before closing.
       const gap=cat?depth(cat.x,cat.z)-D:Infinity;
-      const open=gap> -5.15&&gap<3.2&&abs(cat.y-lawn)<2.63&&abs(side(cat.x,cat.z))<2.44;
-      doors(open,dt);
+      const open=gap> -5.15&&gap<4.95&&abs(cat.y-lawn)<2.63&&abs(side(cat.x,cat.z))<2.44;
       const dist=visitor.distanceToSquared(g.position);
       if(mode==='toy'||dist>51**2)plants.release();
       else if(dist<42**2){
         const show=plants.prepare(dist<14**2);
         show?.(dt,cat?side(cat.x,cat.z):Infinity,cat?depth(cat.x,cat.z):Infinity,cat?cat.y-lawn:Infinity);
       }
+      doors(open&&!!plants.current,dt);
     }
   };
 }

@@ -1,11 +1,23 @@
+import {lockDegrees,steeringMethod,driftEnabled} from './steering.js?v=43.6';
+const steerHint=steeringMethod==='C'?'Slide or turn the wheel':'Drag left or right';
+const reverseSteer=steeringMethod==='C'?'Slide sideways or curve up':'Drag left or right';
+const reverseHint=steeringMethod==='C'?'Pull down within 1s for R':'Press and pull down for R';
+const driveHint=steeringMethod==='C'?'Release to return to D':'Press again and pull up for D';
 const rides=[['drag','Look around'],['up','Zoom in'],['down','Zoom out']];
 const look=['rightDrag','Look around'],dash=['up','Dash'],back=['down','Back'];
 const walk=['leftDrag','Walk'],pick=['left','Walk there'];
+const driftHints=driftEnabled?[['right','Drift']]:[];
 const guides={
   cat:[walk,look,dash,back,pick,['right','Jump']],
-  drive:[['left','Hold to drive'],['leftDrag','Turn the wheel'],look,['up','Speed up'],['down','Reverse briefly'],['right','Drift']],
+  drive:steeringMethod!=='A'
+    ?[['left','Hold to drive'],['leftSlide',steerHint],['leftPull',reverseHint],look,['up','Speed up'],...driftHints]
+    :[['left','Hold to drive'],['leftDrag','Turn the wheel'],look,['up','Speed up'],['down','Reverse briefly'],...driftHints],
+  reverse:steeringMethod==='C'
+    ?[['left','Hold for R · Release for D'],['leftSlide',reverseSteer],look]
+    :[['left','Hold to reverse'],['leftSlide','Drag left or right'],['leftPush',driveHint],look],
   sub:[['leftDrag','Dive & Steer'],look,dash,back],
   fly:[['leftDrag','Fly & Steer'],look,['up','Rotation dash'],['down','Auto land'],['left','Flap']],
+  indoors:[walk,look,back,pick],
   landed:[walk,look,back,pick,['right','Fly']],
   glide:[['leftDrag','Steer'],look],
   wheel:rides,onboard:rides,
@@ -13,14 +25,15 @@ const guides={
 };
 const touchGuides={
   cat:'Drag in any direction — Walk\nTap — Walk there',
-  drive:'Hold to drive · Drag to steer\nTap ↓ to reverse briefly',
+  drive:steeringMethod!=='A'?'Hold to drive · '+steerHint+'\n'+reverseHint:'Hold to drive · Drag to steer\nTap ↓ to reverse briefly',
+  reverse:'Hold to reverse · '+reverseSteer+'\n'+driveHint,
   sub:'Drag — Dive & Steer\nUp / down — Rise / dive',
-  fly:'Drag — Fly & Steer\nUp / down — Climb / dive',landed:'Drag — Walk\nTap — Walk there',
+  fly:'Drag — Fly & Steer\nUp / down — Climb / dive',indoors:'Drag — Walk\nTap — Walk there',landed:'Drag — Walk\nTap — Walk there',
   glide:'Drag sideways — Steer\nDrag the eye — Look around',
   wheel:'Drag — Look around\nPinch — Zoom',onboard:'Drag — Look around\nPinch — Zoom',
   toy:'Drag — Orbit & tilt\nPinch — Zoom'
 };
-const labels={leftDrag:'Left button drag',rightDrag:'Right button drag',up:'Scroll up',down:'Scroll down',
+const labels={leftDrag:'Left button drag',leftSlide:'Left button horizontal drag',leftPull:'Left button downward drag',leftPush:'Left button upward drag',rightDrag:'Right button drag',up:'Scroll up',down:'Scroll down',
   drag:'Drag',left:'Left click',right:'Right click',scroll:'Scroll'};
 
 function mouseIcon(key){
@@ -47,16 +60,27 @@ function mouseIcon(key){
     path('M25 5v14');
     if(key!=='down')path('M21 9l4-4 4 4');
     if(key!=='up')path('M21 15l4 4 4-4');
-  }else path('M19 12h14M26 5v14M21.5 9.5 19 12l2.5 2.5m9-5L33 12l-2.5 2.5M23.5 7.5 26 5l2.5 2.5m-5 9L26 19l2.5-2.5');
+  }else if(key==='leftSlide')path('M19 12h14M22 9l-3 3 3 3M30 9l3 3-3 3');
+  else if(key==='leftPull')path('M26 5v14M21 14l5 5 5-5');
+  else if(key==='leftPush')path('M26 19V5M21 10l5-5 5 5');
+  else path('M19 12h14M26 5v14M21.5 9.5 19 12l2.5 2.5m9-5L33 12l-2.5 2.5M23.5 7.5 26 5l2.5 2.5m-5 9L26 19l2.5-2.5');
   return svg;
 }
 
 // The grip starts at twelve. The rim opens below it, then grows about its hub.
-import {lockDegrees} from './steering.js?v=33.2';
 export const hubOffset=33;
-export function dragGuide(pad){
+export function dragGuide(pad,method=steeringMethod){
+  const lateral=method!=='A';
+  if(lateral)pad.classList.add('lateral');
   const dial=pad.querySelector('.steering-wheel'),pull=pad.querySelector('.pull'),tip=pad.querySelector('.tip');
-  const rim=dial.querySelector('.rim'),arc=dial.querySelector('.travel');
+  const rim=dial.querySelector('.rim'),arc=dial.querySelector(lateral?'.side-travel':'.travel');
+  const gear=dial.querySelector('.reverse-gear'),arch=dial.querySelector('.side-guide');
+  if(method==='C'){
+    rim.querySelector('.rim-back').setAttribute('stroke','none');
+    gear.querySelector('circle').setAttribute('stroke','none');
+    gear.setAttribute('transform','scale(.75)');
+    arch.setAttribute('stroke-width','8');
+  }
   let returning=null, value=0;
   function indicate(turn){
     value=turn;
@@ -64,9 +88,11 @@ export function dragGuide(pad){
     const heat=Math.max(0,(Math.abs(angle)-180)/(lockDegrees-180));
     const paint='rgb(255,'+Math.round(237-187*heat)+','+Math.round(150-94*heat)+')';
     rim.setAttribute('transform','rotate('+angle+')');
-    arc.setAttribute('transform','rotate(-90) scale(1 '+(turn<0?-1:1)+')');
+    // B and C use one half of the arch per direction. Only the rim rotates.
+    const sign=turn<0?-1:1;
+    arc.setAttribute('transform',lateral?'scale('+sign+' 1)':'rotate(-90) scale(1 '+sign+')');
     arc.setAttribute('stroke-dasharray',Math.abs(angle)+' 360');
-    arc.setAttribute('stroke',paint);
+    if(!lateral)arc.setAttribute('stroke',paint);
     dial.style.color=paint;
     arc.style.visibility=angle?'visible':'hidden';
   }
@@ -92,9 +118,11 @@ export function dragGuide(pad){
       pad.hidden=false;
       stretch(0,0,1,1);
     },
-    stretch,
-    wheel(turn,reach,touch){
+    stretch,indicate,
+    wheel(turn,reach,touch,backing=false){
       pad.classList.add('steering');
+      gear.setAttribute('visibility',backing?'visible':'hidden');
+      if(lateral)arch.setAttribute('transform',backing?'scale(1 -1)':'scale(1 1)');
       const size=.3+reach*(touch?.38:.62);
       pad.style.transform='translateY(110px) scale('+(hubOffset/110)+')';
       dial.style.transform='scale('+(size*110/hubOffset)+')';
@@ -109,7 +137,7 @@ export function dragGuide(pad){
       returning.age+=dt;
       const t=Math.min(1,returning.age/returning.duration);
       indicate(returning.from*(1-t)**2);
-      pad.style.opacity=String(.36*Math.min(1,(1-t)*2.5));
+      pad.style.opacity=String((lateral?1:.36)*Math.min(1,(1-t)*2.5));
       if(t===1)end();
       return value;
     },
