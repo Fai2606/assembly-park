@@ -143,11 +143,9 @@ button:focus-visible, .viewport:focus-visible { outline: 3px solid #ffe268; outl
   margin:-110px;filter:drop-shadow(0 1px 3px #10294770);
 }
 #thumbpad.steering .drag-ray, #thumbpad:not(.steering) .steering-wheel {display:none}
-#thumbpad.steering {transform-origin:50% 0%;opacity:.36}
+#thumbpad.steering {transform-origin:50% 0%;opacity:1}
 #thumbpad.steering .steering-wheel {transform-origin:50% 50%;display:block}
-#thumbpad:not(.lateral) .side-guide, #thumbpad.lateral .travel {display:none}
-#thumbpad.steering.lateral {opacity:1}
-#thumbpad.lateral .rim {opacity:.36}
+#thumbpad.steering .rim {opacity:.36}
 #thumbpad.steering:not([hidden]) {animation:none}
 @media (prefers-reduced-motion:no-preference){
   #thumbpad.steering:not([hidden]){
