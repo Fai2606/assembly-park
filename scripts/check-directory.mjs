@@ -6,15 +6,16 @@ globalThis.location={search:process.argv.includes('--lite')?'?quality=lite':'?qu
 globalThis.Path2D=function(){return paint;};
 globalThis.matchMedia=()=>({matches:false});
 
-const {buildParade}=await import('../src/parade.js?v=46');
+const {buildParade}=await import('../src/parade.js?v=48');
 const scene=new T.Scene();
 const {terrain,animateParade}=buildParade(scene,[],[],{value:0});
 const list=terrain.addresses;
 const {layout}=await import('../src/park-map.js?v=42.5');
 assert.deepEqual(list.map(a=>a.id),Array.from({length:80},(_,i)=>i+1));
 assert.equal(list.filter(a=>a.open).length,60);
-assert.deepEqual(list.filter(a=>a.legacy&&a.open&&a.sign==='#bf343c').map(a=>a.id),Array.from({length:33},(_,i)=>i+3));
-assert.equal(list.filter(a=>a.sign==='#1259b2').length,27);
+const oldShopNumbers=Array.from({length:33},(_,i)=>i+3).filter(i=>![3,7,15,16,26,33].includes(i));
+assert.deepEqual(list.filter(a=>a.legacy&&a.open&&a.sign==='#bf343c').map(a=>a.id),oldShopNumbers);
+assert.equal(list.filter(a=>a.sign==='#1259b2').length,33);
 assert.equal(list.filter(a=>a.sign==='#bfc5c7').length,20);
 assert.equal(list[35].name,'Clock Tower');
 assert.equal(list[1].name,'Bakery');
@@ -27,7 +28,7 @@ const bank=scene.getObjectByName('Market windows');
 assert.equal(signs.children.length,2);
 assert.equal(signs.children[1].geometry.attributes.position.count,50*list.length);
 for(const n of signs.children)assert(n.geometry.attributes.position.array.every(Number.isFinite));
-assert.equal(bank.geometry.attributes.color.count,33*12);
+assert.equal(bank.geometry.attributes.color.count,oldShopNumbers.length*12);
 for(const k of [.61,.78,1.44,2.32,3.7,7.22]){
   const r=Math.max(8.4,Math.min(16.5,7.25+2.73*k));
   const pin={x:83.14,z:105.4,dx:0,dz:-1};
@@ -51,21 +52,39 @@ function visit(id,dist,frames=8,mode='cat'){
   for(let j=0;j<frames;j++)animateParade(time+=.1,.1,viewer,0,passenger,.1,null,position,mode);
 }
 const park=scene.getObjectByName('Parade scenery');
+// Include merged scenery. Looking only at the individual buildings misses
+// props such as the rear foot of the observation wheel in the record bins.
+park.updateMatrixWorld(true);
+for(const id of [15,26,33]){
+  const a=list[id-1],point=new T.Vector3(),bounds=new T.Box3();
+  const inside=new T.Box3().setFromCenterAndSize(new T.Vector3(a.x,-1.54,a.z),new T.Vector3(14.8,5.78,14.8));
+  park.traverse(o=>{
+    if(!o.isMesh)return;
+    const geo=o.geometry;
+    if(!geo.boundingBox)geo.computeBoundingBox();
+    if(!bounds.copy(geo.boundingBox).applyMatrix4(o.matrixWorld).intersectsBox(inside))return;
+    const pos=geo.attributes.position;
+    for(let i=0;i<pos.count;i++){
+      point.fromBufferAttribute(pos,i).applyMatrix4(o.matrixWorld);
+      if(inside.containsPoint(point))assert.fail(a.name+' obstructed at '+point.toArray());
+    }
+  });
+}
 const glass=id=>{
   const g=park.children.find(g=>g.userData.address?.id===id),set=new Set();
   g.traverse(n=>{if(n.userData.streetGlass)set.add(n.material);});
   assert.equal(set.size,1,'shared opacity of windows and doors, '+id);
   return set.values().next().value;
 };
-const opacity=i=>bank.geometry.attributes.color.getW(12*(i-3));
+const opacity=i=>bank.geometry.attributes.color.getW(12*oldShopNumbers.indexOf(i));
 const goods=i=>park.children.find(g=>g.userData.address?.id===i).children.filter(n=>n.userData.interior);
-visit(3,4);
-assert(opacity(3)<.1&&opacity(24)===1);
-assert(goods(3).length&&goods(3).every(n=>n.visible)&&goods(24).every(n=>!n.visible));
-visit(3,15);
-assert(opacity(3)>.1&&opacity(3)<.99&&goods(3).every(n=>n.visible));
-visit(3,40);
-assert(opacity(3)===1&&goods(3).every(n=>!n.visible));
+visit(4,4);
+assert(opacity(4)<.1&&opacity(24)===1);
+assert(goods(4).length&&goods(4).every(n=>n.visible)&&goods(24).every(n=>!n.visible));
+visit(4,15);
+assert(opacity(4)>.1&&opacity(4)<.99&&goods(4).every(n=>n.visible));
+visit(4,40);
+assert(opacity(4)===1&&goods(4).every(n=>!n.visible));
 for(let id=36;id<=40;id++){
   const pane=glass(id);
   if(id>=38){
@@ -89,7 +108,7 @@ visit(37,6);assert(nursery.userData.windowReady()&&glass(37).opacity<.1);
 visit(37,4,1,'toy');assert(!nursery.userData.windowReady()&&glass(37).opacity===1);
 console.log('Street map and 80 addresses, independent shop windows, lobbies and streamed nursery passed.');
 
-const {createCat}=await import('../src/cat.js?v=43.8');
+const {createCat}=await import('../src/cat.js?v=48');
 const player=createCat(scene,terrain,new T.Group()),eye=new T.PerspectiveCamera(75,1.6,.06,800);
 player.change('bobtail');
 player.active(true);
@@ -114,6 +133,33 @@ player.update(1/60,eye,0,0,0);
 const {pool,lawn}=await import('../src/land.js?v=43.6');
 assert(player.position.y>lawn+.05,'stand on the avenue');
 console.log('Bobtail portraits, jump, landing and street surface passed.');
+
+// Visit via house number, rather than the interior preview shortcut. This
+// crosses the real kerb, sliding door, room floor and auto-exit path.
+for(const [id,name,action] of [[3,'Air Mail','Send a letter'],[7,'Bella Gelato','Order gelato'],[16,'The Long Page','Open the atlas'],
+  [15,'Side B','Spin the record'],[26,'Wool & Weft','Weave a scarf'],[33,'Bloom & Co.','Open the flower']]){
+  const a=list[id-1];
+  assert.equal(a.name,name);
+  assert.equal(a.sign,'#1259b2');
+  const advance=(frames,go=0)=>{
+    for(let i=0;i<frames;i++){
+      player.update(1/60,eye,go,0,0);
+      player.updateShops(1/60,eye,true);
+      assert(eye.position.toArray().every(Number.isFinite));
+    }
+  };
+  player.visit(a);advance(40);
+  assert.equal(player.door,'Enter');
+  player.cross();advance(150);
+  assert.equal(player.door,'Exit');
+  player.cross();advance(180);
+  assert.equal(player.door,'Enter');
+  player.cross();advance(180);
+  for(let i=0;i<70&&player.position.y<lawn+.14;i++)advance(1,1);
+  assert(player.position.y>=lawn+.14,name+' reaches the plunger');
+  assert.equal(player.door,action);
+}
+console.log('New blue addresses, real doorways, return trips and triggers passed.');
 
 // Exercise the actual borrowed model, including the pose left by a stick turn.
 // Its local +Z is the nose direction. Compare it with every step in world space.
