@@ -31,13 +31,11 @@ function build(stages){
 const {rinseWorks}=await import('../src/rinse-works.js?v=43.6');
 const {automat,railPoint}=await import('../src/automat.js?v=42.5');
 const {pocketPark}=await import('../src/fairground-model.js?v=43.6');
-const {makeRover}=await import('../src/traffic.js?v=43.6');
+const {makeRover}=await import('../src/traffic.js?v=44');
 {
   const {car,pilot,choose,canopy,animate}=makeRover(new T.Group());
-  assert(car.getObjectByName('Drift flash'));
-  const quiet=makeRover(new T.Group(),false);
-  quiet.animate(1/60,0,.8,14);
-  assert(!quiet.car.getObjectByName('Drift flash'));
+  animate(1/60,0,.8,14);
+  assert(!car.getObjectByName('Drift flash'));
   const hood=car.getObjectByName('Cockpit hinge'),crown=car.getObjectByName('Induction crown');
   const position=obj=>obj.getWorldPosition(new T.Vector3());
   for(let i=0;i<3;i++){
