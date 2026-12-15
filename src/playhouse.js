@@ -1,11 +1,12 @@
-import {playNet} from './trails.js?v=36.2';
-import {galleries as maze} from './galleries.js?v=38';
+import {playNet} from './trails.js?v=43.6';
+import {galleries as maze} from './galleries.js?v=43.6';
 import * as T from '../vendor/three.module.min.js';
-import {Figure,group,finish,drum,oval,sign,panel,arch,checks,ribbon,coin,floorShade,hose,parasol,
-  navy,ink,petrol,sea,foam,red,wine,salmon,cream,lemon,nickel,ivory,bronze,light,sides,sin,cos,PI,tau} from './scenics.js?v=38';
-import {inner,outer,turn,playTop,playMid,playMouth,entryZ,playHeight,slide} from './routes.js?v=36.2';
-import {ceiling} from './decks.js?v=38';
-import {mobile} from './mobile.js?v=31';
+import {flush,Figure,group,finish,drum,oval,sign,panel,arch,checks,ribbon,coin,floorShade,hose,parasol,
+  navy,ink,petrol,sea,foam,red,wine,salmon,cream,lemon,nickel,ivory,bronze,light,sides,sin,cos,PI,tau} from './scenics.js?v=42.5';
+import {ballPit} from './ball-pit.js?v=43.6';
+import {bridgeStart,bridgeEnd,bridgeHeight,bridgeHalf,pitFront,inner,outer,turn,playTop,playMid,playMouth,entryZ,playHeight,slide} from './routes.js?v=43.6';
+import {ceiling} from './decks.js?v=43.6';
+import {mobile} from './mobile.js?v=43.6';
 
 const butter=0xe7bb74,claret=0x922e3b,coral=0xcc5a46,peacock=0x2d6969,duck=0x89b8ae;
 const poolColours=[0xe0a092,0xffdfb7,0xd6ae66,0x559d99,0x9ac2b3,0x993648,0xe15940,0x427180];
@@ -158,53 +159,61 @@ function flume(f,l){
   }
   f.block(claret,46.27,.63,0,.283,1.26,4.66);
 }
-function pool(parent,f){
-  const rad=mobile?.305:.24;
-  let seed=272;const rng=()=>((seed=seed*16807%2147483647)/2147483647);
-  f.block(0x285258,41.92,.112,0,11.91,.222,14.632);
-  for(const s of sides){
-    f.rod(peacock,[36,.513,s*7.258],[47.83,.513,s*7.258],.293);
-    for(const x of [36,47.83]){
-      for(let i=0;i<8;i++){
-        const h=2.97+i*.534;
-        f.rod(i%2?cream:coral,[x,.627,s*h],[x,.627,s*(h+.533)],.286);
+function bridge(f,l){
+  // The same arch supports paws, planks, nosings and both continuous rails.
+  const p=(i,w,h=0)=>{
+    const x=bridgeStart+(bridgeEnd-bridgeStart)*i/32;
+    return [x,bridgeHeight(x)+h,w];
+  };
+  const section=(i,z,w,h,d)=>[p(i,z,h),p(i,w,h),p(i,w,d),p(i,z,d)];
+  for(let i=0;i<32;i++){
+    const strip=(c,z,w,h,d)=>f.join(c,section(i,z,w,h,d),section(i+1,z,w,h,d));
+    strip(i%2?0x397c78:0x367673,-bridgeHalf,bridgeHalf,.008,-.205);
+    for(const s of sides){
+      strip(cream,1.21*s,1.27*s,.023,.006);
+      strip(i%4<2?cream:claret,1.38*s,1.65*s,.023,.006);
+      strip(peacock,s*1.71,s*1.95,.156,-.22);
+      const w=s*bridgeHalf;
+      for(const h of [.52,.84,1.21])f.rod(h===1.21?butter:claret,p(i,w,h),p(i+1,w,h),h===1.21?.091:.044);
+      if(i%4===0)for(const j of i===28?[28,32]:[i]){
+        f.rod(peacock,p(j,w,.05),p(j,w,1.24),.076);
+        oval(f,bronze,...p(j,w,1.2),.11);
+        if(j%8===0)oval(l,light,...p(j,w,1.32),.105);
       }
-      f.block(claret,x,.292,s*5.088,.56,.541,4.255);
-      oval(f,cream,x,.625,2.97*s,.286);
     }
   }
-  const balls=[],matrix=new T.Matrix4(),sph=new T.SphereGeometry(1,12,8);
-  // Offset the two layers as a loose hexagonal packing. Small waves
-  // run along each row so the balls never read as a tiled floor.
-  for(let j=0;j<2;j++)for(let x=36.5+j*rad;x<47.43;x+=rad*1.799){
-    const line=Math.round((x-36.5)/rad/1.799),offset=(line%2)*rad+rng()*.13;
-    for(let z=-6.78+offset;z<6.907;z+=rad*2.026){
-      const u=x+.113*sin(1.6*z+x*.35)+.087*(rng()-.5),v=z+.194*sin(x*1.25-z*.132)+.076*(rng()-.5);
-      if(u>45.74&&Math.abs(v)<2.84)continue;
-      const t=Math.min(1,(turn-u)/12.8),[,h,b]=slide(t);
-      if(u>40.41&&Math.abs(v-b)<1.94&&h<1.07)continue;
-      const y=.285+j*(rad*1.47)+.15*rng()+.059*sin(u*2.29+v)*cos(v*1.78);
-      const tint=Math.floor(rng()*poolColours.length);
-      balls.push({x:u,z:v,y,r:rad*(.854+.214*rng()),phase:rng()*tau,tint});
+}
+function pool(parent,f,l){
+  bridge(f,l);
+  const back=47.83,mid=(pitFront+back)/2,length=back-pitFront;
+  f.block(0x285258,mid,.101,0,length,.216,14.54);
+  for(const s of sides){
+    f.block(peacock,mid,.63,s*7.25,length,1.25,.47,.092);
+    f.rod(peacock,[pitFront,1.22,s*7.25],[back,1.22,s*7.25],.243);
+    for(const x of [pitFront,back]){
+      const gap=x===pitFront?bridgeHalf:2.4;
+      const n=10,step=(7.25-gap)/n;
+      for(let i=0;i<n;i++){
+        const a=gap+i*step;
+        f.rod(i%2?cream:coral,[x,1.22,s*a],[x,1.22,s*(a+step)],.262);
+      }
+      f.block(claret,x,.604,s*(7.25+gap)/2,.514,1.202,7.25-gap,.085);
+      for(const a of [gap,7.25])oval(f,cream,x,1.22,s*a,.266);
+      for(const h of [.32,.84])f.rod(coral,[x-.26,h,s*gap],[x-.26,h,s*7.25],.037);
     }
   }
-  const batch=new T.InstancedMesh(sph,new T.MeshPhongMaterial({shininess:22,specular:0x484039}),balls.length);
+  const {balls,update}=ballPit(mobile),matrix=new T.Matrix4();
+  const batch=new T.InstancedMesh(new T.SphereGeometry(1,mobile?9:12,mobile?6:8),
+    new T.MeshPhongMaterial({shininess:22,specular:0x484039}),balls.length);
   batch.instanceMatrix.setUsage(T.DynamicDrawUsage);batch.frustumCulled=false;parent.add(batch);
   balls.forEach((b,i)=>batch.setColorAt(i,new T.Color(poolColours[b.tint])));
-  let lastX=-40,lastZ=0,lastWave=false;
-  return (t,x,z,y,state)=>{
-    const splash=state?.splash||0;
-    if(!splash&&x<31&&lastX<31&&lastX!==-40)return;
-    if(!lastWave&&!splash&&Math.abs(lastX-x)+Math.abs(lastZ-z)<.002&&lastX!==-40&&!state?.sliding)return;
-    lastX=x;lastZ=z;lastWave=splash>0;
+  let last=null;
+  return (t,x,z,y,rotation)=>{
+    const dt=last===null?1/60:Math.max(0,t-last);last=t;
+    if(!update(dt,x,z,y,rotation?.y??0))return;
     for(let i=0;i<balls.length;i++){
-      const b=balls[i],dx=b.x-x,dz=b.z-z,r=Math.hypot(dx,dz);
-      const shove=Math.max(0,1.35-r)*Math.max(0,1-Math.max(0,y-.49)/1.47);
-      const wave=Math.hypot(b.x-39,b.z);
-      const pop=Math.max(0,1-wave/5.25)*Math.max(0,sin(Math.max(0,1-splash-wave*.046)*PI))*splash;
-      const d=shove/Math.max(.04,r)+pop*.67;
-      matrix.makeScale(b.r,b.r,b.r);
-      batch.setMatrixAt(i,matrix.setPosition(b.x+dx*d,b.y+pop*(2.2+1.69*sin(b.phase))+.17*shove,b.z+dz*d));
+      const b=balls[i];
+      batch.setMatrixAt(i,matrix.makeScale(b.r,b.r,b.r).setPosition(b.x,b.y,b.z));
     }
     batch.instanceMatrix.needsUpdate=true;
   };
@@ -297,15 +306,18 @@ function pumpRoom(parent,f,l,s){
     });
   };
 }
-export function playhouse(parent,f,l){
+export function* playhouse(parent,f,l){
   checks(f,0x507886,56,31,61,0,.017,1.28);
-  maze(playNet,parent,f,l,true);
-  for(const s of sides)galleries(parent,f,l,s);
-  loft(parent,f,l);flume(f,l);
+  yield* maze(playNet,parent,f,l,true);
+  for(const s of sides){galleries(parent,f,l,s);yield;}
+  loft(parent,f,l);yield;flume(f,l);yield;
+  flush(f,l);yield;
   floorShade(parent,.038,[[40.44,0,7.81,8.47,.46],[40.8,-10,10,4.81,.43],[40.8,10,10,4.81,.43]]);
-  const pumps=sides.map(s=>pumpRoom(parent,f,l,s)),splash=pool(parent,f);
-  return (t,x,z,y,state)=>{
+  const pumps=[];
+  for(const s of sides){pumps.push(pumpRoom(parent,f,l,s));yield;}
+  const splash=pool(parent,f,l);yield;
+  return (t,x,z,y,rotation)=>{
     for(const pump of pumps)pump(t,x,z);
-    splash(t,x,z,y,state);
+    splash(t,x,z,y,rotation);
   };
 }

@@ -7,8 +7,8 @@ export const hatch={x:23,z:-13.5,r:4.05,y:lake.floor};
 export const waterline=-17.5, deck=-53;
 const bend=16, shaft=18, bottom=shaft+bend*PI/2;
 export const dock=bottom+14, dry=dock+28, coil=dry+20;
-export const radius=22,axis=78,halfRoad=6.7;
-const run=radius*5*PI;
+export const radius=22,axis=78,halfRoad=9.2;
+const run=radius*3*PI;
 export const landing=coil+run, end=landing+axis-34;
 export const hall={x:hatch.x+4,y:hatch.y+deck,z:hatch.z+2*radius};
 
@@ -39,7 +39,12 @@ export function sample(s){
 // Progress identifies the current turn of the spiral. Only the road height
 // comes from the centreline. The tyres, steering and heading are independent.
 const clamp=(v,l,h)=>Math.min(h,Math.max(l,v));
-export function widthAt(s){return 5+clamp((s-dry)/16,0,1)*(halfRoad-5);}
+export function widthAt(s){
+  const ease=t=>t*t*(3-2*t);
+  // The straight sections meet the original slipway and the 14 m gate.
+  return 5+(halfRoad-5)*ease(clamp((s-dry)/20,0,1))
+    -(halfRoad-6.7)*ease(clamp((s-landing)/30,0,1));
+}
 export function onRamp(x,z,previous){
   const dx=x-axis;
   if(previous<coil+radius && dx<=0)return {s:coil+dx,shift:z};
@@ -47,6 +52,18 @@ export function onRamp(x,z,previous){
   const theta=Math.atan2(dx,radius-z);
   const turn=Math.round(((previous-coil)/radius-theta)/(2*PI));
   return {s:coil+radius*(theta+turn*2*PI),shift:radius-Math.hypot(dx,z-radius)};
+}
+// A car can face the railing and still orbit the well freely. Only the
+// camera is lifted and slid along the rail, never the car or its heading.
+export function clearRampLens(position,s){
+  const lens=onRamp(position.x-hatch.x,position.z-hatch.z,s);
+  const edge=widthAt(lens.s)-.06;
+  const excess=Math.abs(lens.shift)-edge;
+  if(excess<=0)return;
+  const a=sample(lens.s).yaw,delta=excess*Math.sign(lens.shift);
+  position.x-=cos(a)*delta;
+  position.z-=sin(a)*delta;
+  position.y+=Math.min(2.4,.42*excess);
 }
 export function rollRamp(route,dt,steer,speed){
   const q=sample(route.s),{shift}=route;
@@ -108,7 +125,7 @@ export function touchesPost(x,z,r,eye=0){
 export function obstructs(x,z,pad){
   const u=hall.z-z,v=x-hall.x;
   const a=Math.abs(u);
-  if(v>29.5-pad)return a>halfRoad-pad-.22||v>46;
+  if(v>29.5-pad)return a>6.7-pad-.22||v>46;
   if(v< -26+pad||a>27-pad||a+Math.abs(v)>43-pad*1.42)return true;
   if(Math.hypot(a-18.45,v-23.1)<4.1+pad)return true;
   if(touchesDirectory(u,v,pad)||a>17-pad||Math.hypot(a-12,v-4)<6.75+pad)return true;

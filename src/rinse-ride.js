@@ -1,5 +1,5 @@
 import * as T from '../vendor/three.module.min.js';
-import {edge,place} from './decks.js?v=38';
+import {edge,place} from './decks.js?v=43.6';
 import {cycle,sampleWash,pipeIn,pipeOut} from './washline.js?v=36.2';
 
 const {smoothstep}=T.MathUtils;

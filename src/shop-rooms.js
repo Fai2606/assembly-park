@@ -1,8 +1,8 @@
 import * as T from '../vendor/three.module.min.js';
 import {Figure,group,finish,drum,oval,hose,arch,coin,ribbon,checks,parasol,performer,panel,sign,
-        cos,sin,PI,tau,sides,navy,ink,petrol,sea,foam,red,wine,salmon,cream,lemon,bronze,light} from './scenics.js?v=38';
+        cos,sin,PI,tau,sides,navy,ink,petrol,sea,foam,red,wine,salmon,cream,lemon,bronze,light} from './scenics.js?v=42.5';
 import {localMaterial} from './rooms.js?v=38';
-import {mobile} from './mobile.js?v=31';
+import {mobile} from './mobile.js?v=43.6';
 const walnut=0x623329,cherry=0x954b37,cocoa=0x472323,ochre=0xd89647,brass=0xe0ad64,rose=0xd18077;
 const {abs,hypot,max,min}=Math;
 const smooth=T.MathUtils.smootherstep;
@@ -33,6 +33,7 @@ function envelope(parent,bake){
     }
   }
   for(let j=0;j<4;j++){
+    if(j===2)continue; // the real street facade closes the room
     const w=j%2?17.8:16.6;
     const p=group(parent,[-0,-8.3,0,8.3][j],0,[-8.9,0,8.9,0][j],j*PI/2);
     const a=new Figure(p),b=new Figure(p);
@@ -59,17 +60,6 @@ function envelope(parent,bake){
       a.box(c,u,3.38,.24,.292,6.72,.27);
       for(const s of [-1,0,1])drum(a,brass,u+s*.079,.14,.388,.018,5.26,.018,6);
       for(const h of [.32,1.71,5.4,5.57,6.71])a.box(trim,u,h,.26,.43,.126,.36);
-    }
-    if(j===2){
-      // Lit, recessed pair of street doors.
-      a.box(c,0,2.17,.24,3.67,4.34,.23);
-      for(const s of sides){
-        b.box(0xffe7b6,s*.82,2.56,.371,1.51,2.91,.022);
-        a.box(trim,s*.82,.62,.371,1.51,.77,.038);
-        for(let k=0;k<3;k++)a.box(c,s*.82,1.82+k*.71,.403,1.51,.071,.065);
-        drum(a,brass,s*.23,1.08,.469,.041,1.08);
-      }
-      sign(p,'STREET',0,4.76,.45,2.3,.59,0,'#214e47');
     }
     finish(a,b);
   }
@@ -115,12 +105,39 @@ function register(p,x,y,z){
   finish(d);
   return u=>drawer.position.z=z+.423*u;
 }
+// The bell and the railway share a spring switch. The lamps stay on for
+// the service cycle, independently of whether the paw is still on it.
 function feature(p,x,z,tint){
-  const f=new Figure(p),l=new Figure(p);
-  coin(f,cocoa,x,.018,z,.88,44);ribbon(f,[brass,cream],x,.024,z,.729,.131,36);
-  drum(f,tint,x,.021,z,.704,.095,.669,36);ribbon(l,[light],x,.119,z,.59,.028,32);
-  for(const s of sides)for(let j=0;j<2;j++)l.rod(cream,[x+s*.32,.124,z+.28-.29*j],[x,.124,z+.032-.29*j],.03);
-  finish(f,l);
+  const base=group(p,x,.022,z),f=new Figure(base),plunger=group(base),m=new Figure(plunger);
+  plunger.name='Service plunger';
+  drum(f,navy,0,-.014,0,.907,.042,.865,48);
+  ribbon(f,[brass,cream],0,.03,0,.721,.141,36);
+  drum(m,tint,0,-.053,0,.709,.164,.659,36);
+  ribbon(m,[brass],0,.114,0,.588,.041,36);
+  for(const s of sides)for(let j=0;j<2;j++)m.rod(cream,[s*.32,.122,.28-.29*j],[0,.122,.032-.29*j],.032);
+  finish(f);finish(m);
+  const crown=group(base),bulbs=new Figure(crown),echo=group(base),arc=new Figure(echo);
+  for(let i=0;i<24;i++)oval(bulbs,cream,.796*sin(i*PI/12),.071,.796*cos(i*PI/12),.055,.04,.055,7,4);
+  ribbon(arc,[cream,lemon],0,.062,0,.824,.103,48);
+  const lamps=bulbs.finish().children.at(-1),wave=arc.finish().children.at(-1);
+  lamps.material=localMaterial(new T.MeshBasicMaterial());
+  wave.material=localMaterial(new T.MeshBasicMaterial({color:0xffdf8c,side:T.DoubleSide,transparent:true,depthWrite:false}));
+  const burst=group(base),confetti=new Figure(burst);
+  for(let j=0;j<21;j++){
+    const a=j*2.4,r=.62+.08*(j%4);
+    confetti.rod([cream,lemon,foam][j%3],[r*sin(a),.41+.19*(j%5),r*cos(a)],
+      [(r+.145)*sin(a),.53+.19*(j%5),(r+.145)*cos(a)],.057,.009,5);
+  }
+  finish(new Figure(burst),confetti);
+  return t=>{
+    const press=smooth(t,0,.123)*(1-smooth(t,.92,1.21)),k=smooth(t,.02,.96);
+    plunger.position.y=.038-.104*press;
+    lamps.material.color.setHex(t<(tint===wine?4:15)?0x79ffcf:0xb37539);
+    echo.visible=burst.visible=t>=0&&k<1;
+    wave.material.opacity=1-k;echo.scale.setScalar(1.04+1.028*k);
+    burst.scale.set(1+.51*k,.021+1.06*sin(PI*k),1+.51*k);
+    burst.rotation.y=k*.8;
+  };
 }
 function confection(f,x,y,z,type,scale=1){
   const h=scale;
@@ -322,7 +339,7 @@ function* bakery(parent){
     }
     oval(f,bronze,x,4.41,.52,.186,.49,.186);oval(l,light,x,3.96,.52,.094);
   }
-  finish(f,l);feature(parent,0,-1.111,wine);yield;
+  finish(f,l);const bell=feature(parent,0,-1.111,wine);yield;
   let clock=0,last=-20,armed=true;
   const ring=()=>{if(clock-last>4.7)last=clock;return true;};
   const near=p=>hypot(p.x,p.z+1.11)<2.55;
@@ -338,6 +355,7 @@ function* bakery(parent){
       const d=hypot(p.x,p.z+1.11);
       if(armed&&d<.836){ring();armed=false;}else if(d>1.51)armed=true;
       const u=t-last,call=smooth(u,0,.44)*(1-smooth(u,.45,1.33));
+      bell(u);
       neck.rotation.x=.29+.52*call+.04*sin(t*2);head.rotation.x=.1+.265*call;
       head.rotation.y=.07+.39*Math.tanh(p.x*.42);
       till(smooth(u,.18,.58)*(1-smooth(u,1.11,1.31)));
@@ -548,7 +566,7 @@ function* toys(parent){
     for(const s of sides)f.rod(i?0xa1ffd5:0xff6d57,[s*1.334,1.763-.353*i,2.46],[s*1.334,1.763-.353*i,2.49],.139,.139,18);
     finish(new Figure(p),f);return p;
   });
-  feature(parent,0,2.24,sea);
+  const bell=feature(parent,0,2.24,sea);
   sign(parent,'DISPATCH',0,.023,3.48,1.911,.426,0,'#102e39').rotation.x=-PI/2;
   let clock=0,last=-40,distance=5.7,armed=true;
   const dispatch=()=>{if(clock-last>2.1)last=clock;return true;};
@@ -564,6 +582,7 @@ function* toys(parent){
       const d=hypot(p.x,p.z-2.24);
       if(armed&&d<.875){dispatch();armed=false;}else if(d>1.42)armed=true;
       const u=t-last,start=smooth(u,0,1.207),run=start*(1-smooth(u,14,16.4));
+      bell(u);
       dots[0].visible=run<=.1;dots[1].visible=!dots[0].visible;
       distance+=dt*run*4.91;
       train(distance);round(t*.174+distance*.098);

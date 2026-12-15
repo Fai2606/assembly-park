@@ -1,7 +1,7 @@
 import * as T from '../vendor/three.module.min.js';
-import {foliage,fritillary} from './arboretum.js?v=38';
+import {foliage,fritillary} from './arboretum.js?v=42.5';
 import {Figure,group,finish,drum,oval,arch,hose,ribbon,checks,coin,sign,performer,
-  bronze,ink,petrol,sea,wine,red,cream,light,lemon,salmon,foam,sides,PI,sin,cos,tau} from './scenics.js?v=38';
+  bronze,ink,petrol,sea,wine,red,cream,light,lemon,salmon,foam,sides,PI,sin,cos,tau} from './scenics.js?v=42.5';
 
 const shades=[0xb94549,0xe29474,0xffefd2,0xdbac52,0x993d51];
 const leaves=[0x356752,0x75a46c,0x264e47,0x588246,0x477660];

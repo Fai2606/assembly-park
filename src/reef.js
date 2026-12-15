@@ -1,7 +1,8 @@
+import {softenCoat} from './coat.js?v=42.5';
 import * as T from '../vendor/three.module.min.js';
-import { kitten,coats } from './kittens.js?v=32.10';
-import { Figure,elephant } from './menagerie.js?v=38';
-export {buildReef} from './sunken.js?v=38';
+import { kitten,coats } from './kittens.js?v=42.5';
+import { Figure,elephant } from './menagerie.js?v=43.6';
+export {buildReef} from './sunken.js?v=43.6';
 import { lake } from './track.js?v=13';
 const {cos,sin,PI,atan2,hypot}=Math, tau=2*PI;
 const sand=0xffdb8c,cream=0xfff5cd,ink=0x24263a,gold=0xffbb28,aqua=0x20caba,blue=0x1a678f;
@@ -224,7 +225,7 @@ export function snorkeller(root){
       legs.push({h,x:s*.364,z:end*.871,phase:(s>0?.5:0)+(end>0?.25:0)});
     }
   },grey,shade);
-  m.finish();
+  m.finish();softenCoat(animal);
   const gear=new Figure(head),glass=new Figure(head);
   // Oval glass with a shallow double gasket, following the cheeks.
   for(const s of sides){
@@ -258,10 +259,9 @@ export function snorkeller(root){
   const vent=new T.Vector3(),origin=new T.Vector3();
   let travel=0;
   function walk(t,dt,p){
-    // Pause if a submarine parks just ahead of the trunk.
+    // Moor the courier for boarding, including approaches from the rear.
     const dx=p.x-animal.position.x,dz=p.z-animal.position.z;
-    const along=dz*cos(travel)-dx*sin(travel),across=dx*cos(travel)+dz*sin(travel);
-    if(p.y>lake.floor+17||along<0||along>18||Math.abs(across)>7)travel+=dt*.141;
+    if(p.y>lake.floor+32||dx*dx+dz*dz>26*26)travel+=dt*.141;
     animal.position.set(x+r*cos(travel),lake.floor,z+r*sin(travel));
     animal.rotation.y=-travel;
     animal.visible=animal.position.distanceToSquared(p)<112*112;
@@ -285,7 +285,7 @@ export function snorkeller(root){
   walk(0,0,animal.position);
   // A few moving volumes keep the sub and chase camera out of the
   // elephant without adding animated triangles to the scenery index.
-  const bounds=[[0,1.21,-.52,.641],[0,1.19,.244,.699],[0,1.446,1.094,.536],
+  const bounds=[[0,1.995,-.34,.329],[0,1.21,-.52,.641],[0,1.19,.244,.699],[0,1.446,1.094,.536],
     [0,.86,1.544,.249],[.628,1.86,1.248,.135]];
   function contact(x,y,z,radius,out){
     if(y>lake.floor+22||y<lake.floor+3)return false;
@@ -301,7 +301,7 @@ export function snorkeller(root){
     }
     return false;
   }
-  return {animal,vent,walk,contact};
+  return {animal,body,vent,walk,contact};
 }
 
 // Streamlined swimmers with a white throat, a dark chin strap and
@@ -381,6 +381,7 @@ export function oceanLife(root){
     const large=build===whale;
     if(large)whales.push(g);
     const wag=build(g,k),base=new T.Vector3(),offset=new T.Vector3(),ahead=new T.Vector3();
+    if(build!==diver)softenCoat(g);
     flows.push((t,dt,p)=>{
       const a=t*rate+k*2.4;
       base.set(x+rx*cos(a),y+1.24*sin(a*2.69),z+rz*sin(a));

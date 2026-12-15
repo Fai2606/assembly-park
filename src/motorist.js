@@ -1,14 +1,15 @@
+import {slideTrip} from './corkscrew.js?v=43.6';
 import * as T from '../vendor/three.module.min.js';
 import {followDrag,followLag} from './motion.js?v=32.8';
-import {hall} from './passage.js?v=36.2';
-import {turn as slideStart,playTop,playMouth,inner,slide} from './routes.js?v=36.2';
-import {atTube,outlet,sofas,edge,ceiling,storey,bridges,local,place,landingAt,solid,flight,flightAngle,inSpace,cushion,surface} from './decks.js?v=38';
-import {encore,seat} from './encore.js?v=36.2';
-import {pedestrianBear} from './ursus.js?v=36.2';
-import {orderAt,meal} from './automat.js?v=38';
+import {hall} from './passage.js?v=42.5';
+import {turn as slideStart,playTop,playMouth,inner,slide,prismTunnel} from './routes.js?v=43.6';
+import {atTube,sofas,edge,ceiling,storey,bridges,local,place,landingAt,solid,flight,flightAngle,inSpace,cushion,midwayKey,surface} from './decks.js?v=43.6';
+import {encore,seat} from './encore.js?v=43.6';
+import {pedestrianBear} from './ursus.js?v=42.5';
+import {orderAt,meal} from './automat.js?v=42.5';
 import {intake,washQueue} from './washline.js?v=36.2';
-import {rinseRide} from './rinse-ride.js?v=36.2';
-import {tubeTrip} from './pneumatic.js?v=38';
+import {rinseRide} from './rinse-ride.js?v=42.5';
+import {tubeTrip} from './pneumatic.js?v=43.6';
 
 const {PI,sin,cos,abs,hypot}=Math,{damp,clamp,lerp,smoothstep}=T.MathUtils;
 const delta=(a,b)=>Math.atan2(sin(b-a),cos(b-a));
@@ -19,10 +20,30 @@ export function motorist(car,pilot){
   let drift=0,speed=0,height=0,vy=0,pad=null,dest=null,coast=0,burst=0,move=0,arm=5,turn=0,spin=0;
   let chute=null,arrivalYaw=0,lastRadius=0;
   let eyeY=0,viewYaw=0,lag=0,follow=0,clearance=0,wide=0;
+  let looking=null,pressed=-1,holdCourse=null;
+  function faceMidway(dt,steer){
+    const key=level===1&&!ride?midwayKey(hall.z-p.z-edge,p.x-hall.x,feet()+height):-1;
+    if(key>=0&&key!==pressed){
+      // Frame the whole model with a slight bias towards the active side.
+      const towards=Math.atan2(hall.x-2.174-p.x,edge+[14.3,17.5,19][key]-(hall.z-p.z));
+      looking={a:bearing,b:delta(bearing,towards),tilt,age:0};
+      // Keep an existing drag on its world heading while the lens pans.
+      if(!holdCourse&&pad?.force&&!pad.freeLook)holdCourse={pad,angle:pad.direction,heading};
+      coast=spin=0;
+    }
+    pressed=key;
+    if(steer||ride||level!==1)looking=null;
+    if(!looking)return;
+    looking.age+=dt;
+    const k=smoothstep(looking.age,0,.78);
+    bearing=looking.a+looking.b*k;
+    tilt=lerp(looking.tilt,-.114,k);
+    if(k===1)looking=null;
+  }
   let journey=null,sofa=null,leap=0,respite=0;
   const takeoff=new T.Vector3(),landing=new T.Vector3();
   const alightEye=new T.Vector3(),alightLook=new T.Quaternion();
-  let alight=0;
+  let alight=0,alightTime=.34;
   const line=root.userData.line=washQueue();
   const prize=root.userData.prize=encore();
   const feet=()=>p.y-height-hall.y-storey*level;
@@ -31,12 +52,13 @@ export function motorist(car,pilot){
     if(!level&&(prize.stage==='ready'||prize.stage==='done')&&hypot(u,v)<4.42)return hall.y+seat;
     return hall.y+storey*level+surface(u,v,level,foot);
   };
-  function halt(){speed=coast=burst=turn=0;pad=dest=null;}
+  function halt(){speed=coast=burst=turn=0;pad=dest=holdCourse=null;}
   // The shoulders are the widest point. Three smaller circles follow the
   // muzzle and hindquarters instead of reserving a square around the bear.
   const outline=[[0,.53],[.64,.455],[1.13,.31],[-.65,.45]];
   function parkedBody(x,z,r){
     const a=-car.rotation.y,bx=x-car.position.x,bz=z-car.position.z;
+    if(car.userData.rotating)return hypot(bx,bz)<2.38+r;
     return abs(bx*cos(a)+bz*sin(a))<1.23+r&&abs(bx*sin(a)-bz*cos(a))<1.98+r;
   }
   function free(x,z,angle=yaw){
@@ -57,6 +79,7 @@ export function motorist(car,pilot){
     const u=hall.z-p.z,v=p.x-hall.x;
     if(level===2&&(abs(v)>inner||u>=edge+playMouth))
       return smoothstep(u-edge,playMouth-6,playMouth);
+    if(level===3&&u< -edge)return prismTunnel(-u-edge,v,feet());
     if(level===3)return (1-smoothstep(abs(u),15.15,21))*(1-smoothstep(abs(v-bridges[3]),2,4));
     return 0;
   }
@@ -74,7 +97,7 @@ export function motorist(car,pilot){
     }
   }
   function dismount(angle,start){
-    level=0;
+    level=0;root.scale.setScalar(1.21);
     if(start){
       prize.preview(start[6]);
       const [x,z,l,a,h=0]=start;
@@ -91,6 +114,7 @@ export function motorist(car,pilot){
       }
       if(!found)return false;
     }
+    root.userData.outletOpen=0;looking=null;pressed=-1;root.userData.padHit=null;
     root.userData.order=root.userData.bathing=null;
     journey=chute=sofa=null;alight=leap=respite=root.userData.compression=0;root.userData.splash=0;root.userData.sliding=false;
     pilot.visible=false;root.visible=true;
@@ -111,23 +135,25 @@ export function motorist(car,pilot){
   }
   function hallCoordinate(){return p.z-hall.z-edge;}
   function travel(dt,camera){
+    if(journey==='spiral')journey=slideTrip(p,camera);
     if(journey===true)journey=tubeTrip(level,p,camera);
     if(journey==='wash')journey=rinseRide(line,p,camera);
     if(journey.name)journey=meal(journey,p,camera);
-    const {yaw:a,pitch,done,roll=0,walk=0,jump,swim=0,eat=0}=journey.update(dt,p,camera);
+    const {yaw:a,pitch,done,roll=0,walk=0,jump,swim=0,eat=0,nod=0}=journey.update(dt,p,camera);
+    root.userData.outletOpen=journey.gate||0;
     root.userData.bathing=journey.actor||null;
     root.userData.order=journey.order||null;
     root.visible=true;
     yaw+=delta(yaw,a)*(1-Math.exp(-15*dt));
     root.rotation.set(-pitch,PI-yaw,roll,'YXZ');
-    pose(clock,dt*3*walk,walk,jump??(done||journey.order?0:.29),swim,eat);
+    pose(clock,dt*3*walk,walk,jump??(done||journey.order?0:.29),swim,eat,nod);
     if(done){
       const washed=!!journey.actor,dined=!!journey.order;
-      level=journey.up?3:dined?1:0;journey=root.userData.order=root.userData.bathing=null;cooldown=.52;
+      level=journey.slide?3:dined?1:0;root.userData.sliding=false;journey=root.userData.order=root.userData.bathing=null;cooldown=.52;
       if(washed)p.y=hall.y;
       yaw=heading=a;bearing=viewYaw=washed?PI/2:a;tilt=0;eyeY=p.y;lag=move=clearance=0;arm=washed?3.84:dined?5.2:3.33;
       follow=tubeWeight();
-      alight=.34;
+      alight=alightTime=.34;
       alightEye.copy(camera.position);alightLook.copy(camera.quaternion);
       halt();
     }
@@ -184,8 +210,10 @@ export function motorist(car,pilot){
     if(!sofa&&!respite&&height<.66){
       for(const chair of sofas){
         const d=(u-chair.x)*chair.face,s=v-chair.z;
-        if(abs(s)>chair.w/2+.48||abs(d)>2.76||d*chair.face*dz+s*dx>=-1e-6)continue;
-        if(abs(s)>chair.w/2-.19&&abs(d)>1.54)continue;
+        // Only approach the upholstered front, within the armrests. A
+        // sideways pass or reversing into a cushion must stay on foot.
+        if(d<1.03||d>2.76||abs(s)>chair.w/2-.37)continue;
+        if(-chair.face*dz<=Math.max(.00001,.72*hypot(dx,dz))||chair.face*cos(yaw)<.57)continue;
         sofa=chair;
         takeoff.copy(p);leap=.58;
         const offset=clamp(s,-chair.w/2+.96,chair.w/2-.96);
@@ -195,7 +223,7 @@ export function motorist(car,pilot){
     }
     if(!sofa)return;
     if(leap){
-      // The first arc clears the back and both armrests. Keep the ordinary
+      // The first arc clears the front piping. Keep the ordinary
       // input live, so a held drag can carry straight on after touchdown.
       leap=Math.max(0,leap-dt);
       const t=1-leap/.58;
@@ -214,6 +242,7 @@ export function motorist(car,pilot){
     }
   }
   function step(dt,pace,steer){
+    root.userData.outletOpen=Math.max(0,root.userData.outletOpen-dt*1.65);
     root.userData.splash=Math.max(0,root.userData.splash-dt*.86);
     if(chute){descend(dt);return 0;}
     if(ride){carry(dt);return 0;}
@@ -225,7 +254,8 @@ export function motorist(car,pilot){
       heading=Math.atan2(dest.x-p.x,p.z-dest.z);
       drive=1;
     }else if(pad){
-      if(pad.force)heading=pad.freeLook?pad.heading:bearing+pad.direction;
+      if(holdCourse&&(holdCourse.pad!==pad||abs(delta(holdCourse.angle,pad.direction))>.12||!pad.force||pad.freeLook))holdCourse=null;
+      if(pad.force)heading=holdCourse?holdCourse.heading:pad.freeLook?pad.heading:bearing+pad.direction;
       drive=pad.force;
     }else if(steer||pace){
       turn=damp(turn,steer*2.86,17,dt);
@@ -233,7 +263,7 @@ export function motorist(car,pilot){
     }
     const [u,v]=local(p),orbit=inSpace(u,v,level);
     const impulse=cushion(u,v,level);
-    if(impulse&&!height)vy=impulse;
+    if(impulse&&!height){vy=impulse;root.userData.padHit={x:u-edge,z:v};}
     drift=damp(drift,orbit?1:0,3,dt);
     if(orbit){
       const altitude=3.65+1.74*sin(clock*.97);
@@ -262,8 +292,12 @@ export function motorist(car,pilot){
       if(choice){send(choice);return moved;}
     }
     if(moved&&atWash()&&dz>.00001){send('wash');return moved;}
-    if(moved&&atPost()&&(level?u>-edge-1.83&&dz<0:v<outlet+1.83&&dx<0)){
+    if(moved&&atPost()&&abs(u)<edge+1.83&&u*dz>0){
       send();return moved;
+    }
+    if(level===3&&abs(u+edge+10)<1.16&&v< -2.04&&v> -3.7&&dx<0&&moved&&
+       floor-hall.y-3*storey>7.93&&height<.16){
+      halt();spin=height=vy=drift=0;root.userData.sliding=true;journey='spiral';return moved;
     }
     if(level===2&&u>edge+slideStart&&u<edge+slideStart+1.91&&abs(v)<1.56&&
       moved&&dz>0&&floor>=hall.y+2*storey+playTop-.01&&height<.22){
@@ -290,7 +324,9 @@ export function motorist(car,pilot){
     const apron=level===1&&hall.z-p.z>edge+7&&!ride?
       smoothstep(backX,.54,.944)*smoothstep(p.x-hall.x,5.13,7.05)*(1-smoothstep(p.x-hall.x,10.8,13)):0;
     target.y+=1.142*apron;
-    const pitch=clamp(.288+tilt-.076*apron,-1.02+.95*wide,1.19);
+    const pool=level===2? smoothstep(hall.z-p.z-edge,30,36)*(1-smoothstep(hall.z-p.z-edge,41,46))*
+      (1-smoothstep(abs(p.x-hall.x),5.6,7.84))*(1-smoothstep(backZ,-.98,-.46)):0;
+    const pitch=clamp(.288+tilt-.076*apron+.315*pool,-1.02+.95*wide,1.19);
     eye.set(backX*cos(pitch),sin(pitch),backZ*cos(pitch));
     let distance=ride?4.08:lerp(6.66+.21*high+.93*apron,9.36,wide);
     let ahead=0,horizon=target.y;
@@ -324,7 +360,7 @@ export function motorist(car,pilot){
       if(!level&&y<hall.y+3.85&&parkedBody(x,z,.31))return true;
       const floor=ground(x,z,deck);
       if(y-floor<.2||solid(u,v,level,.22,h,deck,sofa))return true;
-      if(follow&&level===2)deck=floor-base;
+      if(follow&&(level===2||level===3))deck=floor-base;
       return false;
     }
     function clearLength(){
@@ -388,15 +424,32 @@ export function motorist(car,pilot){
     camera.up.set(0,1,0);camera.lookAt(target);
     if(alight>0){
       alight=Math.max(0,alight-dt);
-      const weight=smoothstep(alight,0,.34);
+      const weight=smoothstep(alight,0,alightTime);
       camera.position.lerp(alightEye,weight);
       camera.quaternion.slerp(alightLook,weight);
     }
   }
   return {
     root,dismount,halt,
-    leave(){journey=root.userData.order=root.userData.bathing=null;prize.interrupt();pilot.visible=true;root.visible=false;ride=root.userData.ride=null;halt();},
-    get inPost(){return !!journey&&!journey.actor&&!journey.order;},
+    emerge(t,k,camera){
+      const scale=pilot.parent.scale.x,arc=sin(PI*k);
+      // Weight transfers to the forepaws first. Use the same articulated
+      // bear as the walk cycle, starting at the driver's exact seat height.
+      p.set(car.position.x+pilot.parent.position.z*(1-k)-.22*k,
+        hall.y+(.064+pilot.parent.position.y)*(1-k)+1.32*arc,car.position.z-3.06*k);
+      root.scale.setScalar(lerp(scale,1.21,k));
+      root.rotation.set(-.21*sin(2*k*PI),PI-yaw-.32*arc,.14*arc,'YXZ');
+      pose(t,0,0,p.y-hall.y,0,.38*sin(PI*smoothstep(t,2.27,2.94)));
+      root.visible=true;eyeY=p.y;
+      alight=alightTime=.89;alightEye.copy(camera.position);alightLook.copy(camera.quaternion);
+    },
+    climbIn(dt,{shift,arc}){
+      clock+=dt;
+      halt();root.visible=true;
+      pose(clock,arc?0:shift,arc?0:Math.min(1,shift/(dt*3+.001)),arc*1.41,0);
+    },
+    leave(){journey=root.userData.order=root.userData.bathing=null;prize.interrupt();pilot.visible=true;root.visible=false;root.scale.setScalar(1.21);ride=root.userData.ride=null;halt();},
+    get inPost(){return !!journey&&!journey.slide&&!journey.actor&&!journey.order;},
     get inTransit(){return !!journey;},
     get hint(){
       if(journey)return '';
@@ -407,7 +460,7 @@ export function motorist(car,pilot){
       if(prize.busy||journey)return null;
       if(chute||ride||cooldown>0)return null;
       if(atWash())return 'Join wash';
-      if(atPost())return level?'Tube to 01':'Tube to 04';
+      if(atPost())return 'Tube to 01';
       const d=flightHere();
       if(d)return d>0?'Up to 0'+(level+2):'Down to 0'+level;
       return near()?'Get in':'Return to car';
@@ -421,11 +474,11 @@ export function motorist(car,pilot){
       return true;
     },
     pad(input){if(!journey&&!prize.busy&&!ride&&!chute){pad=input;coast=0;dest=null;}},
-    releasePad(){if(pad?.touch)speed=0;pad=null;},
-    pan(dx,dy){if(!journey&&!prize.busy&&!chute&&!ride){bearing+=dx;viewYaw=bearing;tilt=clamp(tilt-dy,-1.23,.95);dest=null;}},
+    releasePad(){if(pad?.touch)speed=0;pad=holdCourse=null;},
+    pan(dx,dy){if(!journey&&!prize.busy&&!chute&&!ride){looking=null;bearing+=dx;viewYaw=bearing;tilt=clamp(tilt-dy,-1.23,.95);dest=null;}},
     flick(v){if(!journey&&!prize.busy&&!chute)coast=clamp(v*.055,-.34,.34);},
     get bearing(){return bearing;},
-    reverseView(){if(!journey&&!prize.busy&&!chute&&!ride){halt();spin=PI;tilt=0;}},
+    reverseView(){if(!journey&&!prize.busy&&!chute&&!ride){looking=null;halt();spin=PI;tilt=0;}},
     jump(){if(!journey&&!prize.busy&&!chute&&!ride&&(!height||drift>.6))vy=5.22;},
     scroll(n){
       if(journey||prize.busy||chute||ride)return;
@@ -483,12 +536,13 @@ export function motorist(car,pilot){
         lastRadius=radius;
         return;
       }
-      if(pad&&walked)bearing+=followDrag(pad,dt);
+      if(pad&&walked&&!holdCourse)bearing+=followDrag(pad,dt);
       const release=1-Math.exp(-9*dt);
       bearing+=(coast+spin)*release;heading+=spin*release;
       coast*=1-release;spin*=1-release;
       follow=tubeWeight();
       if(!ride&&walked&&!pad?.freeLook)tilt=damp(tilt,lerp(.035,pad?.force?.055:0,follow),lerp(3,8,follow),dt);
+      faceMidway(dt,steer);
       viewYaw=bearing+delta(bearing,viewYaw)*((pad||tracking||abs(spin)+abs(coast)>.0001)?0:follow*Math.exp(-14*dt));
       eyeY=follow?damp(eyeY,p.y,height?7:16,dt):p.y;
       lag=follow?followLag(lag,tracking?walked:0,dt):0;

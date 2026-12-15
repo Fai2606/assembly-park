@@ -5,7 +5,7 @@ import { lake } from './track.js?v=13';
 const {sin,cos,PI,hypot}=Math;
 const tau=2*PI;
 export const lawn=-4.54;
-export const pool={x:-47,z:-100.5,rx:4.84,rz:7.36,level:lawn+.055};
+export const pool={x:-47,z:-100.5,rx:6.72,rz:7.36,level:lawn+.055};
 export function poolRadius(x,z){
   return Math.hypot((x-pool.x)/pool.rx,(z-pool.z)/pool.rz);
 }
@@ -70,6 +70,8 @@ export function elevation(a,pad) {
   let rise=bank*rolling+mounds;
   if(rise>0 && d< -5.7){
     const [x,,z]=shorePoint(a,false,pad);
+    // Keep the coastal bank below the Milliner cottage's floor.
+    rise*=smoothstep(Math.hypot(x-179,z-86),8.9,14);
     const verge=smoothstep(streetPlan.distance(x,z,24),9,24);
     rise*=1-(1-verge)*smoothstep(-d,5.7,11);
     // Flatten the giant's walking strip while leaving the guardrail and

@@ -1,6 +1,6 @@
 import * as T from '../vendor/three.module.min.js';
 import {Figure,group,drum,oval,finish,panel,hose,floorShade,
-  navy,ink,petrol,foam,red,wine,cream,lemon,bronze,light,sides,sin,cos,PI,tau} from './scenics.js?v=38';
+  navy,ink,petrol,foam,red,wine,cream,lemon,bronze,light,sides,sin,cos,PI,tau} from './scenics.js?v=42.5';
 
 const brass=0xce9d63,wood=0x784136,lacquer=0x193e42,putty=0xdec799;
 const paper='#ffe8b7',blue='#16373e',gold='#e9af68',coral='#e98169';
@@ -328,8 +328,9 @@ export function specimen(f,x,z,r,seed,base=0){
     }
   }
 }
-export function survey(parent,f,l){
-  const reading=recorder(parent),map=chart(parent);
+export function* survey(parent,f,l){
+  const reading=recorder(parent);yield;
+  const map=chart(parent);yield;
   const shades=[];
   for(const s of sides){
     const x=19+12*s;

@@ -1,13 +1,13 @@
 import * as T from '../vendor/three.module.min.js';
-import { roof } from './decks.js?v=38';
-import { concourse } from './concourse.js?v=38';
-import { Figure,parasol,oval,hose,drum,arch,sign,floorShade } from './scenics.js?v=38';
-import {rotunda} from './rotunda.js?v=38';
-import {receiving} from './arrivals.js?v=36.2';
-import { switchboard } from './performers.js?v=38';
+import { roof } from './decks.js?v=43.6';
+import { concourse } from './concourse.js?v=43.6';
+import { Figure,oval,hose,drum,arch,sign,floorShade } from './scenics.js?v=42.5';
+import {rotunda} from './rotunda.js?v=43.7';
+import {receiving} from './arrivals.js?v=42.5';
+import { switchboard } from './performers.js?v=42.5';
 import { displayFeed } from './feeds.js?v=32.1';
-import { mobile } from './mobile.js?v=31';
-import { hall, stations } from './passage.js?v=36.2';
+import { mobile } from './mobile.js?v=43.6';
+import { hall, stations } from './passage.js?v=42.5';
 
 const {sin,cos,PI}=Math, tau=PI*2, sides=[-1,1];
 const black=0x0a1930,ink=0x182e46,blue=0x3e6176,steel=0x7c9aa5,ivory=0xf6edd8,
@@ -199,6 +199,8 @@ function gallery(room){
         l.rod(0xffe8c3,at(a,8.9-h,.222),at(a,8.9+h,.222),.065);
         f.rod(0xb98756,at(a,8.9-h-.32,.11),at(a,8.9+h+.32,.11),.084);
       }
+      // The two centre bays form one clear opening for the atrium dial.
+      if(z===-26&&v===z&&2*j===n)continue;
       let prev=rib(0,.38,.29);
       for(const [h,d,s] of [[12,.38,.29],[14,.76,.32],[16,1.67,.4],[18,1.79,.46],[24,2.86,.6],[roof-6,3.9,.69],[roof,5.3,.89]]){
         const next=rib(h,d,s);
@@ -247,10 +249,6 @@ function gallery(room){
       if(prev)f.join(k%2?ivory:s>0?orange:teal,prev,points);
       prev=points;
     }
-  }
-  for(const s of sides){
-    parasol(f,18.45*s,12.21,23.1,3.32,2.44);
-    f.rod(steel,[18.45*s,11.69,23.1],[18.45*s,12.25,23.1],.19);
   }
   finish(f,l);
 }
@@ -351,10 +349,47 @@ function consoleBank(charts){
   return desk;
 }
 
+// Fit the awning in rack coordinates. Its back is flat, clear of the
+// chamfered wall. All curved ribs terminate on the front half of the hoop.
+function recorderAwning(f,l){
+  const y=12.39,z=.13,r=3.28,height=2.29,brass=0xb87a48;
+  const panels=11,steps=6,n=panels*steps;
+  const p=(i,j,dy=0,dr=0)=>{
+    const a=PI*(i/n-.5),b=j*PI/16,rho=(r+dr)*sin(b);
+    return [rho*sin(a),y+height*cos(b)+dy,z+rho*cos(a)];
+  };
+  // Fabric gores over curved brass stays, with a rolled scalloped valance.
+  for(let i=0;i<n;i++){
+    const c=Math.floor(i/steps)%2?ivory:ruby;
+    for(let j=0;j<8;j++){
+      const a=p(i,j),b=p(i+1,j),d=p(i,j+1),e=p(i+1,j+1);
+      f.tri(c,a,d,e);if(j)f.tri(c,a,e,b);
+      if(i%steps===0)f.rod(brass,p(i,j,-.043,-.033),p(i,j+1,-.043,-.033),.031,.031,6);
+    }
+    const hem=k=>p(k,8,-.12-.246*sin(PI*(k%steps)/steps));
+    f.tri(c,p(i,8),p(i+1,8),hem(i));f.tri(c,hem(i),hem(i+1),p(i+1,8));
+    f.rod(brass,hem(i),hem(i+1),.032,.032,6);
+    f.rod(brass,p(i,8,0,-.043),p(i+1,8,0,-.043),.062,.062,6);
+    if(i%steps===3)oval(l,0xffda96,...p(i,8,-.096,-.112),.067);
+  }
+  for(const s of sides){
+    const k=s<0?0:n;
+    for(let j=0;j<8;j++){
+      f.tri(0x793036,[0,y,z],p(k,j),p(k,j+1));
+      f.rod(brass,p(k,j),p(k,j+1),.053);
+    }
+    f.rod(brass,[0,y,z],p(k,8),.086);
+    f.rod(brass,[s*2.25,11.43,.52],p(s<0?12:n-12,8,-.018,-.064),.062);
+    drum(f,teal,s*2.25,11.44,z,.121,.96);
+  }
+  oval(f,brass,0,y+height,z,.135);
+}
+
 // The brass feed head, idlers and two VU meters sit on a slanted console
 // below the twin spools. A narrow raised paper tape threads all five rollers.
 function tapeBank(charts){
   const rack=new T.Group(),f=new Figure(rack),l=new Figure(rack);
+  recorderAwning(f,l);
   const shell=0xc7c2a8,brass=0xc89655,oxblood=0x752e32,glass=0x204244;
   f.block(glass,0,.215,0,5.46,.42,1.62,.19);
   f.block(oxblood,0,5.93,0,5.58,11.07,1.51,.112);
@@ -451,8 +486,9 @@ export function* operations(scene,surface,warm){
   const room=group(scene,hall.x,hall.y,hall.z,PI/2);
   room.name='Assembly Park · sublevel operations';
   room.visible=false;
-  gallery(room);
-  const gate=receiving(room),finale=rotunda(room);
+  gallery(room);yield;
+  const gate=receiving(room);yield;
+  const finale=rotunda(room);
   yield;
   const feeds=[];
   // Entire cabinet, including the bezel and the live picture, stays in
@@ -496,7 +532,7 @@ export function* operations(scene,surface,warm){
     runDecks(time,view,bear,frustum);
     for(const job of jobs)job(time);
     charts.update(time);
-    gate(car.position.x-hall.x-36,renderer,view,frustum);
+    gate(car.userData.tableAngle||0,car.position.x-hall.x-36,renderer,view,frustum);
     // Stagger low-resolution exposures and skip displays behind the driver.
     if(time<next)return;
     next=time+(mobile?.074:.045);

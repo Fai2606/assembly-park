@@ -1,5 +1,5 @@
 import * as T from '../vendor/three.module.min.js';
-import {Figure as Facets} from './menagerie.js?v=38';
+import {Figure as Facets} from './menagerie.js?v=43.6';
 
 // The park animals retain their faceted hides. In the works, shade a swept
 // tube across its seam without rounding its end caps or the adjacent boxes.
@@ -50,7 +50,7 @@ export function hose(f,colors,r,via,n=28){
   }
 }
 export {checks,coin,ribbon,floorShade} from './midway.js?v=32.10';
-export {performer} from './performers.js?v=38';
+export {performer} from './performers.js?v=42.5';
 export const {sin,cos,PI}=Math, tau=2*PI, sides=[-1,1];
 export const navy=0x11283d,ink=0x0c182c,petrol=0x14595c,sea=0x278983,foam=0x90cec1,
   red=0xce3c32,wine=0x832634,salmon=0xec947b,cream=0xffefd3,lemon=0xf6bc46,
@@ -62,6 +62,14 @@ export function group(parent,x=0,y=0,z=0,yaw=0){
 export function finish(f,l){
   if(f.xyz.length)f.finish();
   if(l?.xyz.length)l.finish().children.at(-1).material=lamps;
+}
+// Close a batch at a natural room or rail boundary so dense meshes can
+// prepare their normals and release the construction arrays between frames.
+export function flush(f,l){
+  finish(f,l);
+  for(const part of [f,l])if(part){
+    part.xyz=[];part.rgb=[];part.bands=[];part.balls=[];
+  }
 }
 export function drum(f,c,x,y,z,r,h,top=r,n=24){
   f.rod(c,[x,y,z],[x,y+h,z],r,top,n);

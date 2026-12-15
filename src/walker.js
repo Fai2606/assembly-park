@@ -1,6 +1,6 @@
 import * as T from '../vendor/three.module.min.js';
-import {Figure} from './menagerie.js?v=38';
-import {lawn} from './land.js?v=31';
+import {Figure} from './menagerie.js?v=43.6';
+import {lawn} from './land.js?v=43.6';
 
 const {PI,sin,cos,abs}=Math;
 const lagoon=0x359fa8,navy=0x153968,red=0xd9344a,cream=0xfff7df,gold=0xffd657;

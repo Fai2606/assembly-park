@@ -1,20 +1,20 @@
 import { mergeGeometries } from '../vendor/BufferGeometryUtils.js';
 import { mobileRails } from './rail-mesh.js?v=30';
-import { mobile, prepareMobile } from './mobile.js?v=31';
-import { lakeFireworks } from './fireworks.js?v=19';
-import { airship } from './airship.js?v=38';
-import { observatory } from './observatory.js?v=38';
-import { pool } from './land.js?v=31';
-import { garland,lightShow } from './nightlights.js?v=32.9';
-import { parkTime,windowLight } from './daylight.js?v=31.4';
+import { mobile, prepareMobile } from './mobile.js?v=43.6';
+import { lakeFireworks } from './fireworks.js?v=43.6';
+import { airship } from './airship.js?v=42.5';
+import { observatory } from './observatory.js?v=42.5';
+import { pool } from './land.js?v=43.6';
+import { garland,lightShow } from './nightlights.js?v=43.6';
+import { parkTime,windowLight } from './daylight.js?v=42.5';
 import { makeSplash } from './splash.js?v=13';
 import * as T from '../vendor/three.module.min.js';
 import { clearanceAt, frameAt, jump, lake, loopRun, trackLength, tunnels } from './track.js?v=13';
-import { createExplorers } from './explore.js?v=38';
-import { seatCats } from './kittens.js?v=32.10';
-import { buildLagoon } from './lagoon.js?v=38';
+import { createExplorers } from './explore.js?v=43.8';
+import { seatCats } from './kittens.js?v=42.5';
+import { buildLagoon } from './lagoon.js?v=43.6';
 import { loadScenery, paintedRamp } from './scenery.js?v=31.7';
-import { buildParade, mergeStaticScenery } from './parade.js?v=38';
+import { buildParade, mergeStaticScenery } from './parade.js?v=43.8';
 
 const { PI, sin, cos } = Math;
 const TAU = PI * 2;
@@ -769,7 +769,7 @@ export async function buildWorld(boardRide) {
   // The two closed upper rooms share warm indoor light at every hour.
   // The park camera never sees these lights, or the rooms' contents.
   const ceiling=new T.HemisphereLight(0xfff5dd,0xd4c8c9,1.92);
-  const spot=new T.DirectionalLight(0xffeedc,1.92);
+  const spot=new T.DirectionalLight(0xffeedc,1.92),discoBlue=new T.Color(0x6799ee),discoRose=new T.Color(0xfa99ba);
   spot.position.set(3,7,4);
   ceiling.layers.set(3);spot.layers.set(3);scene.add(ceiling,spot);
   const assets = loadScenery();
@@ -830,6 +830,7 @@ export async function buildWorld(boardRide) {
       graded.add(mat);
       if(mat.userData.windows)mat.customProgramCacheKey=()=>'houses';
       if(mat.userData.dunes)mat.customProgramCacheKey=()=>'oasis';
+      if(mat.userData.sand)mat.customProgramCacheKey=()=>'lagoon-sand';
       mat.onBeforeCompile = shader => {
         if(mat.userData.windows)windowLight(shader,illumination);
         // Shade the actual ground so the dunes continue either side
@@ -856,9 +857,12 @@ export async function buildWorld(boardRide) {
             #include <color_fragment>
             vec2 q=reefUV;
             float waves=sin(q.x*.47+sin(q.y*.28)+q.y*.11);
-            float ripples=sin(q.y*3.+waves*2.2+sin(q.x*.32));
+            float drift=cos(q.x*.086+.72*sin(q.y*.123))+sin(q.y*.106+q.x*.029+.36*waves);
+            float ripples=sin(q.y*2.48+drift*2.85+waves*2.2+sin(q.x*.32));
             float gleam=cos(q.x*1.1+waves)+sin(q.y*1.17+waves*1.6);
-            diffuseColor.rgb*=vec3(.71,.88,.98)*(.92+.064*ripples+.06*waves+.21*smoothstep(1.06,1.96,gleam));
+            float silt=smoothstep(.29,1.61,drift+.17*waves);
+            vec3 lagoon=mix(vec3(.77,.91,1.),vec3(.23,.63,.89),silt);
+            diffuseColor.rgb*=lagoon*(.88+.082*ripples+.068*waves+.22*smoothstep(1.06,1.96,gleam));
           `);
         }
         const marker = shader.fragmentShader.includes('#include <fog_fragment>') ?
@@ -874,8 +878,8 @@ export async function buildWorld(boardRide) {
   if (mobile) prepareMobile(scene, park);
   let nightStart=null;
   return {
-    scene,
-    overviewBounds, explore, wheelSeat,
+    scene,carousel:terrain.carousel,
+    overviewBounds, explore, wheelSeat, addresses:terrain.addresses,mapTrees:terrain.mapTrees,visitor,
     pickRide(ride,camera,x,y) {
       // Include the open space inside the empty cabin and between car seats.
       const ray=new T.Raycaster();
@@ -918,7 +922,7 @@ export async function buildWorld(boardRide) {
       trainSplash(frame.point,dt,mode==='onboard'?frame:null);
       carSplash(car,dt);
       const onFoot=mode==='cat'?explore.cat.position:null;
-      traffic.update(dt,car,explore.blocksTraffic?explore.birdPosition:null,onFoot);
+      traffic.update(dt,car,explore.blocksTraffic?explore.birdPosition:null,onFoot,terrain.arrivalLane);
       cart.position.copy(frame.point);
       frameMatrix(cart.quaternion, frame);
       for (const [index, car] of trailing.entries()) {
@@ -934,11 +938,17 @@ export async function buildWorld(boardRide) {
       else if(mode==='cat')visitor.copy(explore.cat.position).y+=.98;
       else if(mode==='fly') visitor.copy(explore.birdPosition);
       else if(mode==='wheel') wheelSeat.getWorldPosition(visitor);
-      animateParade(time,dt,visitor,distance,passenger,step,car,onFoot,mode);
+      else if(mode==='carousel')visitor.copy(terrain.carousel.position);
+      animateParade(time,dt,visitor,distance,passenger,step,car,onFoot,mode,
+        mode==='fly'&&explore.landed?explore.birdPosition:null);
+      const dim=onFoot?terrain.towers.find(t=>t.party)?.blackout||0:0;
+      ceiling.intensity=1.92-1.65*dim;spot.intensity=1.92-1.47*dim;
+      ceiling.color.setHex(0xfff5dd).lerp(discoBlue,dim);spot.color.setHex(0xffeedc).lerp(discoRose,dim);
       show(time);
       const sub=mode==='drive'&&explore.diving?car:null;
-      lagoon.gate.update(step,sub,visitor);
+      lagoon.gate.update(step,sub,visitor,mode==='toy');
       lagoon.update(time,dt,visitor,sub,mode==='fly',mode==='toy');
+      if(mode==='toy')explore.circleIsland(dt);
       explore.syncPerch();
       for (const { object, shell, y, angle, amplitude, period, phase } of floats) {
         const motion = time * TAU / period + phase;

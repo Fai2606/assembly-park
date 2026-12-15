@@ -1,174 +1,348 @@
 import * as T from '../vendor/three.module.min.js';
-import {Figure,group,finish,drum,oval,hose,arch,cos,sin,PI,tau,sides} from './scenics.js?v=38';
-import {stone,marble,jade,slate,ink,gilt,patina,brass,mint,gold,pink,ice,blue,rose,band,crystal,column,fan,portal,compass} from './thalassa.js?v=38';
-import {tideways,pillars,locks,trackX,trackZ} from './tideways.js?v=38';
-import {tidalHalls,arcade} from './tidal-halls.js?v=38';
-import {hatch} from './passage.js?v=36.2';
-import {visitGroup} from './rooms.js?v=38';
-function* wreck(parent){
-  // The pressure hull has lost an entire wedge. You can steer in between
-  // the broken ribs and look out through the missing observation dome.
-  const g=group(parent,89,hatch.y,-31,-PI/4),p=group(g,0,7.14,0);p.rotation.z=-.114;
-  const f=new Figure(p),l=new Figure(p);
-  for(let j=0;j<48;j++){
-    const a=j*tau/48,b=(j+1)*tau/48;
-    const pt=(r,y,t)=>[r*sin(t),y,r*cos(t)];
-    const plate=(m,c,r,y,rr,h)=>{
-      m.tri(c,pt(r,y,a),pt(rr,h,a),pt(r,y,b));m.tri(c,pt(r,y,b),pt(rr,h,b),pt(rr,h,a));
-    };
-    plate(f,slate,0,-4.73,7,-4.73);plate(f,j%2?stone:patina,7,-4.73,14,-2.25);
-    plate(f,brass,14,-2.25,16,-1.64);
-    if(j<5||j>=43||j===13||j===30)continue;
-    plate(f,j%2?stone:marble,16,-1.64,16,.2);plate(l,j%2?ice:mint,16,.2,16,.4);
-    plate(f,j%5?patina:slate,16,.4,11,2.47);
-    plate(f,j%2?stone:slate,11,2.47,8.1,2.68);
-    plate(f,marble,8.1,2.68,6.87,4.42);
-    const c=(a+b)*.5;
-    f.rod(ink,pt(15.93,-.62,c),pt(16.18,-.62,c),.48,.46,14);
-    f.rod(brass,pt(16.05,-.62,c),pt(16.17,-.62,c),.56,.55,14);
-    l.rod(j%3?ice:pink,pt(16.19,-.62,c),pt(16.24,-.62,c),.34,.34,14);
-    if(j%3===0){
-      f.rod(gilt,pt(15.97,.48,a),pt(8.11,2.76,a),.086);
-      hose(f,[marble],.23,[pt(7,-4.73,a),pt(12,-2.74,a),pt(12,1.83,a),pt(6.77,4.37,a),pt(4.81,6.72+j%4,a)],12);
+import {hatch} from './passage.js?v=42.5';
+import {elephantBody} from './menagerie.js?v=43.6';
+import {dressSeabed} from './seabed.js?v=42.5';
+import {salvage} from './salvage.js?v=42.5';
+import {visitGroup,localMaterial} from './rooms.js?v=38';
+import {tidalHalls,columns,broken} from './tidal-halls.js?v=43.6';
+import {heads,saucer,shell,tideways,bore} from './tideways.js?v=42.5';
+import {Figure,group,finish,drum,oval,hose,cos,sin,PI,tau,sides} from './scenics.js?v=42.5';
+import {stone,marble,shade,shadow,rose,kelp,fan,band,limestone} from './thalassa.js?v=42.5';
+
+const ink=0x313943,red=0xc64034,cream=0xffe7bd,brass=0xc89455,patina=0x457871;
+
+// One physical, recognisable object, even when its surroundings change.
+// The ring of little air bubbles is local to the switch that was pressed.
+function switchAt(parent,i,y,r,base){
+  const mount=group(parent,0,y,0),foot=new Figure(mount);
+  mount.scale.setScalar(r);
+  const low=(base-y)/r;
+  drum(foot,patina,0,low,0,1.15,-.315-low,1.06,32);
+  drum(foot,brass,0,-.315,0,1.069,.078,1.082,32);
+  drum(foot,ink,0,-.237,0,1.08,.064,1.046,32);
+  finish(foot);
+  const lacquer=localMaterial(new T.MeshPhongMaterial({color:0xd6352a,
+    specular:0xfff6e6,shininess:32,emissive:0x420604}));
+  const cap=new T.Mesh(new T.LatheGeometry([[0,-.34],[.928,-.34],[.954,-.247],
+    [.951,-.114],[.929,-.064],[.872,-.01],[.719,.044],[.481,.092],[.241,.118],[0,.127]]
+    .map(([x,y])=>new T.Vector2(x,y)),36),lacquer);
+  cap.name='Enamel switch '+(i+1);mount.add(cap);
+  const fizz=group(mount),pearl=new Figure(fizz);
+  for(let j=0;j<25;j++){
+    const a=tau*j/25,d=.67+.27*sin(j*4.2);
+    const b=d*sin(a),z=d*cos(a),v=sin(j*75)*.44;
+    band(pearl,0xd4f7ee,b,v,z,.04+j%3*.015,.016,9,true);
+  }
+  finish(new Figure(fizz),pearl);
+  return state=>{
+    const age=state.age(i);
+    const on=state.hit(i);
+    if(on!==cap.userData.on){
+      cap.userData.on=on;
+      lacquer.color.setHex(on?0xe5a442:0xd6352a);
+      lacquer.emissive.setHex(on?0xaa5e15:0x420604);
+    }
+    cap.position.y=on?-.189*Math.min(1,age*6):0;
+    fizz.visible=on&&age<1.33;
+    if(fizz.visible){fizz.position.y=age*2;fizz.scale.setScalar(1+age*.71);}
+  };
+}
+const sentries=[.69,1.31,1.98,2.58,3.16,3.81,4.44,5.14,5.69].map((a,i)=>{
+  const r=16+1.67*cos(i*37);
+  return [r*sin(a),r*cos(a),a+PI,[.84,1.02,.58,1.19,1.5,.9,1.24,.71,.58][i]];
+});
+function* stoneCircle(root){
+  const floor=new Figure(root);
+  drum(floor,shade,0,-.16,0,7.14,1.01,6.74,16);
+  drum(floor,stone,0,.85,0,5.68,1.48,5.14,14);
+  for(let i=0;i<34;i++){
+    const a=tau*i/34,r=10.26+.84*cos(i*37);
+    drum(floor,i%2?shade:stone,r*sin(a),-.14,r*cos(a),1.06,.59+.31*cos(i),.85,7);
+  }
+  limestone(floor);
+  for(const [x,z,a,k] of sentries){
+    const g=group(root,x,0,z,a),f=new Figure(g);
+    g.scale.setScalar(k);g.rotation.z=.092*sin(x);
+    const c=k>1?0xb2afa4:shade;
+    f.form(c,0,0,0,[[-1,6.9,5.8],[1.77,6.38,5.36],[3.47,4.76,4.11,-.28],
+      [4.43,4.48,5.42,.38],[8.91,5.38,5.27,.07],[11.89,5.05,5.02,-.54],
+      [12.54,4.18,4.19,-.76]],.38);
+    f.form(c,0,0,3.04,[[6.59,1.53,1.28],[7.03,1.32,2.41,.12],[9.33,.54,1.59,-.41]],.21);
+    for(const s of sides){
+      f.rod(shadow,[s*.35,8.69,2.66],[s*1.84,8.82,2.39],.36,.17,6);
+      f.rod(c,[s*.21,9,2.62],[s*2.37,9.52,1.71],.57,.45,6);
+      f.block(c,s*2.52,7.23,.16,.64,4.16,1.52,.39);
+      f.rod(shadow,[0,5.74,3.04],[s*1.33,5.52,2.93],.11,.046,6);
+      f.rod(c,[0,5.93,3.09],[s*1.34,5.61,2.89],.19,.11,7);
+    }
+    if(k>.9)fan(f,1.23,.06,2.67,2.22,kelp,x);
+    if(k<.8)fan(f,-1,12,-.1,1.43,rose,z);
+    if(k>.68)for(let i=0;i<8;i++){
+      const a=2.4*i+x,r=.09+.105*(1+cos(i*13+x)),u=.83+.24*i*cos(a),v=-.66+.18*i*sin(a);
+      const top=12.58+.79*r;
+      drum(f,marble,u,12.49,v,r,top-12.49,r*.73,6);
+      drum(f,shadow,u,top,v,r*.43,.016,r*.39,6);
+    }
+    limestone(f,x);
+  }
+  yield;
+  return switchAt(root,0,4.25,2.42,2.32);
+}
+
+// The belly bands follow the same section planes as the moving elephant.
+// Both edges of each band are sampled independently, including the bevels.
+function harness(body){
+  const f=new Figure(body),leather=0x7e392c;
+  function point(z,offset,s,j){
+    const i=elephantBody.findIndex(row=>row[0]>=z),a=elephantBody[i-1],b=elephantBody[i];
+    const part=k=>T.MathUtils.lerp(a[k],b[k],(z-a[0])/(b[0]-a[0]));
+    const lo=part(1)-offset,hi=part(2)+offset,r=part(3)/2+offset;
+    const [x,y]=[[0,hi],[.6*r,hi],[r,.8*hi+.2*lo],[r,.8*lo+.2*hi],[.6*r,lo],[0,lo]][j];
+    return [x*s,y,z];
+  }
+  function strap(c,z,w,d,s,start,end){
+    for(let j=start;j<end;j++){
+      const a=point(z-w,d,s,j),b=point(z+w,d,s,j),p=point(z+w,d,s,j+1),q=point(z-w,d,s,j+1);
+      f.tri(c,a,b,p);f.tri(c,a,p,q);
     }
   }
-  for(const s of sides)for(let j=0;j<4;j++)hose(f,[j%2?rose:gilt],.13,
-    [[s*(6.32+j),2.8,8.53],[s*8,2,11],[s*(7+j*.58),4,13.78],[s*7.66,j-1.96,15.5]],14);
-  drum(f,patina,0,-4.72,-3,4.19,1.52,2.79);
-  drum(l,mint,0,-3.19,-3,2.47,.23);
-  finish(f,l);yield;
-  const core=group(p,0,1.4,-3.12),gems=new Figure(core);
-  crystal(gems,[mint,ice,blue],0,-3.2,0,1.36,6.4);finish(new Figure(core),gems);
-  const spins=[0,1,2].map(i=>{
-    const b=group(core),m=new Figure(b),n=new Figure(b);
-    band(m,gilt,0,0,0,3.61+i*.64,.28,56,true);
-    band(n,i%2?pink:mint,0,0,.022,3.67+i*.64,.07,56,true);
-    for(let j=0;j<10;j++)oval(n,ice,(3.6+i*.64)*sin(j*PI/5),(3.6+i*.64)*cos(j*PI/5),0,.146);
-    finish(m,n);return b;
-  });
-  return t=>spins.forEach((q,i)=>q.rotation.set(.49*sin(t+i),t*(i+1)*.27,i*1.16));
+  for(const s of sides){
+    // A piped saddle blanket over a shaped bolster.
+    for(let i=0;i<16;i++){
+      const z=-.695+i*.062;
+      strap(i%2?0x195b60:patina,z,.031,.019,s,0,2);
+      const [x,y]=point(z,.02,s,2);
+      const [u,v]=point(z+.062,.02,s,2);
+      const tip=[(x+u)/2,y-.121,z+.031];
+      f.tri(i%2?brass:cream,[x,y,z],[u,v,z+.062],tip);
+    }
+    for(const z of [-.414,.092]){
+      strap(leather,z,.054,.036,s,0,5);
+      for(const k of sides)strap(brass,z+k*.041,.0036,.041,s,1,5);
+      const x=point(z,.054,s,2)[0],h=1.248;
+      for(const k of sides){
+        f.box(brass,x,h+k*.079,z,.024,.018,.158);
+        f.box(brass,x,h,z+k*.07,.024,.161,.018);
+      }
+      f.rod(brass,[x,h+.076,z],[x,h-.024,z],.009);
+      for(let j=0;j<4;j++)f.rod(ink,[x-s*.023,h-.137-.07*j,z],[x-s*.007,h-.137-.07*j,z],.011);
+    }
+  }
+  finish(f);
 }
-function* steles(parent){
-  const p=group(parent,127,hatch.y,72),eyes=[];
-  for(let i=-1;i<=1;i++){
-    const g=group(p,i*10.6,0,i?0:-6.2,-.22-i*.55);
-    const f=new Figure(g),l=new Figure(g);
-    const k=i?.81:1.13;g.scale.setScalar(k);
-    drum(f,slate,0,0,0,5.04,.68,4.8);
-    drum(f,stone,0,.68,0,4.64,1.79,4);drum(f,gilt,0,2.47,0,4.21,.2);
-    compass(f,l,0,2.69,0,4.06);
-    const track=[[0,5,1.53],[0,4.5,2.44],[0,3.41,2.31],[0,2.99,1.13],[0,4,-1.31],[0,7,-2.32],
-      [0,9.1,-.56],[0,11.3,.71],[0,14,-1.69],[0,16.7,-1.3],[0,18,1.29]];
-    const path=new T.CatmullRomCurve3(track.map(q=>new T.Vector3(...q)));
-    let prev;
-    for(let j=0;j<=68;j++){
-      const u=j/68,at=path.getPoint(u),d=path.getTangent(u);
-      const r=.18+u*.93+1.12*Math.exp(-(((u-.661)*8.35)**2))+.112*cos(j*PI);
-      const row=Array.from({length:16},(_,v)=>{
-        const a=v*tau/16;return [r*sin(a)*.77,at.y+d.z*r*cos(a),at.z-d.y*r*cos(a)];
-      });
-      if(prev)f.join(j%6===0?brass:j%2?stone:jade,prev,row);prev=row;
-      if(j>26&&j<65&&j%3===0){
-        const a=[0,at.y-.5,at.z-r*.65],b=[0,at.y+.61,at.z-r*.65],c=[0,at.y+1.33,at.z-r-2.2];
-        f.tri(i?rose:gilt,a,b,c);f.rod(brass,a,c,.093,.04);
+
+function pannier(body,scale){
+  harness(body);
+  const box=group(body,0,1.953,-.27),f=new Figure(box);
+  box.name='The bathyscaphe courier';box.scale.setScalar(1/scale);
+  const wine=0x832d2b,wood=0x8b4530;
+  f.block(wine,0,-.33,0,7.31,.89,6.26,.27);
+  f.block(patina,0,.01,0,8.01,.37,6.86,.16);
+  f.block(brass,0,.23,0,7.89,.134,6.77,.13);
+  f.block(wine,0,1.17,0,7.49,1.88,6.35,.12);
+  f.block(ink,0,2.14,0,7.67,.16,6.48,.1);
+  for(const s of sides){
+    for(const [y,r,c] of [[.44,.084,brass],[1.97,.113,brass],[2.19,.084,cream]]){
+      f.rod(c,[-3.71,y,s*3.181],[3.71,y,s*3.181],r);
+      f.rod(c,[s*3.75,y,-3.18],[s*3.75,y,3.18],r);
+    }
+    for(const k of sides){
+      drum(f,brass,s*3.66,.27,k*3.09,.183,1.87,.182,10);
+      for(const y of [.54,1.85])oval(f,cream,s*3.67,y,k*3.11,.202);
+    }
+    for(let i=-3;i<=3;i++){
+      const diamond=(p,c)=>{
+        f.tri(c,p(0,.686),p(-.408,0),p(0,-.686));
+        f.tri(c,p(0,.686),p(0,-.686),p(.408,0));
+      };
+      diamond((a,b)=>[i*.94+a,1.19+b,s*3.193],i%2?cream:red);
+      diamond((a,b)=>[s*3.768,1.19+b,i*.82+.87*a],i%2?red:cream);
+    }
+    for(const x of [-2.59,2.59]){
+      f.box(wood,x,1.15,s*3.236,.31,1.84,.098);
+      for(const h of [.61,.92,1.67])oval(f,brass,x,h,s*3.3,.065);
+    }
+    f.block(brass,0,1.28,s*3.285,.97,.965,.178,.27);
+    f.rod(ink,[0,1.42,s*3.34],[0,1.42,s*3.412],.132);
+    f.box(ink,0,1.23,s*3.397,.134,.287,.044);
+  }
+  finish(f);
+  // Two quarter-barrel leaves. Their inner surfaces and brass hinge pins
+  // remain visible once the red and cream panels have swung clear.
+  const flaps=sides.map(s=>{
+    const g=group(box,s*3.76,2.235,0),m=new Figure(g);
+    const rim=(i,z,d=0)=>[s*((3.76+d)*cos(i*PI/24)-3.76),(2.52+d)*sin(i*PI/24),z];
+    for(let i=0;i<12;i++){
+      for(let j=-4;j<=4;j++){
+        const c=j%2?red:cream,a=j*.732-.366,b=a+.732;
+        m.tri(c,rim(i,a),rim(i,b),rim(i+1,b));m.tri(c,rim(i,a),rim(i+1,b),rim(i+1,a));
+      }
+      for(const k of sides){
+        m.tri(i%4<2?red:cream,[-s*3.76,0,k*3.289],rim(i,k*3.289),rim(i+1,k*3.289));
+        for(const [z,c,r] of [[3.302,brass,.078],[2.58,wood,.134]]){
+          m.rod(c,rim(i,k*z),rim(i+1,k*z),r);
+        }
+        if(i%2===1)oval(m,brass,...rim(i,2.581*k,.107),.065);
       }
     }
-    oval(f,stone,0,17.7,.99,1.41,2.01,2.32);
-    f.rod(marble,[0,17.16,2.41],[0,15.69,5.83],1.07,.63,18);
-    f.rod(gilt,[0,15.81,5.54],[0,15.59,6],.84,.88,18);
-    for(const s of sides){
-      oval(f,ink,s*1.14,18.02,1.87,.47,.67,.75);
-      oval(l,mint,s*1.47,18.03,2.08,.27,.34,.34);
-      oval(f,ink,s*1.61,18.04,2.23,.14,.22,.14);
-      for(let j=0;j<6;j++)f.rod(j%2?gilt:jade,[0,10.48,-.93],[s*(2.28+j*.31),10+j*.94,-2.74],.37,.086);
-      fan(f,3.28*s,.7,2.11,4.95,rose,i+s);
-    }
-    for(let j=-2;j<=2;j++)crystal(f,[brass,gilt,marble],j*.48,18.88,.64,.48,3.51-.66*Math.abs(j));
-    finish(f,l);
-    const cue=group(g,0,12,0),pearls=new Figure(cue);
-    for(let j=0;j<9;j++)oval(pearls,j%3?mint:gold,5.25*sin(j*tau/9),1.86*cos(j*tau/9),5.25*cos(j*tau/9),.1+.085*(j%3));
-    finish(new Figure(cue),pearls);eyes.push(cue);yield;
-  }
-  return t=>eyes.forEach((q,i)=>{q.rotation.y=t*.45+2.1*i;q.position.y=11.74+2*sin(t+i);});
+    m.rod(brass,[0,0,-3.36],[0,0,3.36],.116);
+    m.rod(brass,rim(12,-3.31),rim(12,3.31),.068);
+    finish(m);return g;
+  });
+  const press=switchAt(box,1,3.59,1.76,2.21),target=group(box,0,3.59,0);
+  return {target,update(state){
+    press(state);flaps.forEach((g,j)=>g.rotation.z=-sides[j]*state.lid(1)*2.36);
+  }};
 }
-// Compact contact hulls remain available during streaming. No invisible
-// box crosses the nave, the saucer opening or the gaps between the steles.
+
+function* wreck(root){
+  const iris=yield* salvage(root);
+  const press=switchAt(root,2,4.58,1.92,2.97);
+  return state=>{iris(state.lid(2));press(state);};
+}
+
+// Both halves grow from one hinge. Ridged outside, pale porcelain inside.
+// The fan is narrower at the hinge and each rib has its own scalloped lip.
+function* scallop(root){
+  const hinge=group(root,0,4.87,-8.4),lid=group(hinge);
+  for(const s of sides){
+    const f=new Figure(s>0?lid:hinge);
+    const point=(i,v,outer)=>{
+      const a=(i/60-.5)*2.41,t=i*PI/2,ripple=.5-.5*cos(t);
+      const r=(16.1-2.02*a*a+.72*ripple)*v;
+      const depth=(3.76+.84*ripple)*sin(PI*v)*cos(a*1.28);
+      return [r*sin(a),s*(depth+(outer?.15+.33*ripple*v:.03)),r*cos(a)];
+    };
+    for(let i=0;i<60;i++){
+      const strip=(c,a,b,d,e)=>{f.tri(c,a,b,d);f.tri(c,b,d,e);};
+      for(let j=0;j<12;j++)for(const out of [true,false]){
+        const k=j/12,m=(j+1)/12;
+        const c=out?[0xa84a49,0xd8705d,0xe09a79,0xbd5b54][i%4]:
+          j===11?0xf7b6a1:j<2?0xe5a39a:i%4===0?0xffd8be:0xffe7cd;
+        strip(c,point(i,k,out),point(i+1,k,out),point(i,m,out),point(i+1,m,out));
+      }
+      strip(cream,point(i,1,true),point(i+1,1,true),point(i,1,false),point(i+1,1,false));
+    }
+    for(const edge of [0,60])for(let j=0;j<12;j++){
+      const a=point(edge,j/12,true),b=point(edge,j/12,false);
+      const c=point(edge,(j+1)/12,true),d=point(edge,(j+1)/12,false);
+      f.tri(cream,a,b,c);f.tri(cream,b,c,d);
+    }
+    finish(f);yield;
+  }
+  const nest=new Figure(hinge);
+  for(let i=0;i<18;i++){
+    const a=tau*i/18;
+    oval(nest,i%2?cream:marble,5.46*sin(a),-1.98+.43*sin(a*3),8.4+4.6*cos(a),.44+.24*cos(i*26));
+  }
+  for(const s of sides){
+    fan(nest,s*9,-4.88,-1,5.75,rose,s);fan(nest,s*11,-4.88,2,7.12,kelp,s);
+  }
+  finish(nest);
+  const press=switchAt(root,3,4.26,2.13,2.12);
+  return state=>{lid.rotation.x=-1.37*state.lid(3);press(state);};
+}
+
+// Only the small contact hulls are permanent. The four sets of carved
+// and moving parts below can be built and retired independently.
 function boundary(parent,x,y,z,w,h,d,a=0){
   const n=new T.Mesh(new T.BoxGeometry(w,h,d));
-  n.position.set(x,y,z);n.rotation.y=a;n.visible=false;parent.add(n);
+  n.position.set(x,y,z);n.rotation.y=a;n.visible=false;parent.add(n);return n;
 }
-export function buildReef(root){
-  const sites=group(root),front=group(sites,hatch.x,hatch.y,hatch.z);
-  arcade(front);
-  const f=new Figure(sites),l=new Figure(sites);
-  for(let i=-1;i<=1;i++)drum(f,slate,127+i*10.6,hatch.y,72-(i?0:6.2),i?4:5.6,.46);
-  for(let j=0;j<14;j++){
-    const x=90+14*cos(j*tau/14),z=-31+14*sin(j*tau/14);
-    oval(l,ice,x,hatch.y+.18,z,.16,.14,.16);
+export function buildReef(root,diver){
+  const sites=group(root);
+  const casework=pannier(diver.body,diver.animal.scale.x);
+  const state=tideways(casework.target);
+  const spots=[];
+  function site(where,build,name,r){
+    const g=group(sites,where.x,hatch.y,where.z);
+    spots.push({g,detail:visitGroup(g,name,build,0),r});
+    return g;
   }
-  for(let j=0;j<14;j++){
-    const x=hatch.x+6+j*3.4,z=hatch.z+39+4*sin(j*.42);
-    crystal(l,[blue,mint,ice],x,hatch.y+.2,z,.22,.95+.46*sin(j*.7));
-    drum(f,patina,x,hatch.y,z,.66,.31,.46);
+  const front=site(hatch,tidalHalls,'The drowned harbour',155);
+  const plaza=site(heads,stoneCircle,'The nine listeners',114);
+  const ufo=site(saucer,wreck,'The grounded saucer',112);
+  ufo.rotation.z=bore.roll;
+  const valve=site(shell,scallop,'The giant scallop',107);
+  const exhibits=spots.length;
+  dressSeabed(site,boundary);
+  for(const [x,z,h] of broken)boundary(front,x,(1+h)/2,z,3.63,1+h,3.63);
+  for(const [x,z] of columns)boundary(front,x,13.62,z,3.44,18.66,3.44);
+  boundary(front,0,24.84,0,51.2,3.7,31.7);
+  for(let j=-4;j<=4;j++){
+    const h=7.25-Math.abs(j)*1.6;
+    boundary(front,j*5.65,26.69+h/2,0,5.7,h,32);
   }
-  finish(f,l);
-  sites.traverse(m=>{if(m.isMesh)m.userData.pavement=true;});
-  for(const s of sides){
-    boundary(front,s*34.68,20.53,5,18.72,3.08,41.26);
-    boundary(front,s*43.08,9.51,5,1.54,19,41);
-    boundary(front,s*34.5,9.68,-15,18.53,19.34,1.4);
-    boundary(front,s*18.32,12.62,-16.73,16.22,25.11,3.3);
-    for(const z of [-9.43,1,11.43,24.12])boundary(front,s*35,17,z,14,2,1.22);
-    for(const x of [25.1,44.9])boundary(front,s*x,9,25,1.96,18,1.96);
-  }
-  // Four strips around the eye of the nave. Keep the circular skylight
-  // open to the sea with a tight series of stepped, overlapping spans.
-  for(let j=0;j<28;j++){
-    const x=(j-13.5)*1.86;
-    const half=Math.sqrt(Math.max(0,10.42**2-x*x));
-    for(const s of sides)boundary(front,x,32.52,5+s*(half+16.46)/2,1.87,1.87,16.46-half);
-  }
-  boundary(front,0,15.7,-18.28,21.37,31.4,1.08);
-  for(const [x,z] of pillars)boundary(front,x,16,z,2.27,32,2.27);
-  for(const [x,z] of locks)boundary(front,x,5,z,2.24,10,2.24);
-  const seal=new T.Mesh(new T.CylinderGeometry(5.53,5.59,24,20));
-  seal.visible=false;seal.userData.slideX=15*trackX;seal.userData.slideZ=15*trackZ;seal.position.y=16;front.add(seal);
-  const caisson=group(sites,89,hatch.y,-31,-PI/4);
+  const throne=boundary(front,0,13.19,.53,10.77,17.46,9.84);
+  throne.userData.slideX=14;
+  for(const [x,z,a,k] of sentries)boundary(plaza,x,6.3*k,z,5.23*k,12.6*k,5.19*k,a);
   for(let j=3;j<=21;j++){
     const a=j*tau/24;
-    boundary(caisson,14.55*sin(a),7.2,14.55*cos(a),4.25,4.29,2.1,a);
+    boundary(ufo,11.8*sin(a),8.02,11.8*cos(a),3.35,10.21,4.9,a);
   }
-  for(let i=-1;i<=1;i++){
-    const a=group(sites,127+i*10.6,hatch.y,72-(i?0:6.2),-.22-i*.55),k=i?.81:1.13;
-    boundary(a,0,9*k,-.82,2.86,13*k,4.42);
-    boundary(a,0,17.32*k,1.91,2.75,5.6*k,5.49);
+  boundary(ufo,0,14.35,0,19.95,2.31,19.76);
+  boundary(ufo,0,17.55,0,13.4,5.06,13.4);
+  // Keep the lens and the stern clear of the recessed gauges and loom.
+  // These stay in the rolled hull's frame even when its detail is unloaded.
+  boundary(ufo,0,8.48,-6.23,10.76,10.74,2.44);
+  for(const s of sides){
+    boundary(ufo,s*5.53,4.37,-3.44,3.55,3.01,4.98);
+    boundary(ufo,s*5.23,5.76,-2.58,1.55,1.52,1.72);
   }
-  const spots=[[89,-31,wreck,'The split observatory'],[127,72,steles,'Hippocampus court']]
-    .map(([x,z,build,name])=>({x,z,detail:visitGroup(sites,name,build,0)}));
-  const state=tideways(),halls=visitGroup(front,'Hall of the two tides',tidalHalls,0);
+  for(let i=0;i<28;i++){
+    const a=.78+(i+.5)*(tau-1.56)/28;
+    boundary(ufo,9.22*sin(a),8.4,9.22*cos(a),1.69,10.96,1.86,a);
+  }
+  boundary(ufo,0,2.86,0,17.1,.48,17.1);
+  // A rectangular arch lets the camera clip the top corners on entry.
+  // Probe the rolled, elliptical inner lining with the same arm as the car.
+  const depth=bore.front-bore.back;
+  const lining=new T.Mesh(new T.CylinderGeometry(bore.r,bore.r,depth,32,1,true));
+  lining.rotation.x=PI/2;lining.scale.z=bore.aspect;
+  lining.position.set(0,bore.y,bore.back+depth*.5);lining.visible=false;
+  ufo.add(lining);
+  for(const s of sides)boundary(ufo,s*6.64,8.5,11,1.64,10.74,6.71);
+  boundary(ufo,0,14.17,12.14,12,.86,4.26);
+  // The lid opens towards the hinge, away from the approach.
+  const upper=boundary(valve,0,4.87,0,15.2,1.4,15.8);
+  upper.userData.tide=true;
   const eye=new T.Vector3(),look=new T.Vector3(),pose=new T.PerspectiveCamera();
   let time=0;
   const gate={
     leave:state.leave,previewHall:state.previewHall,act:state.act,tap:state.tap,
-    get mask(){return state.mask;},get lane(){return state.lane;},get hint(){return state.hint;},get action(){return state.action;},get open(){return state.open;},get pressing(){return state.pressing;},
-    update(dt,sub,visitor){
-      time+=dt;state.update(dt,sub);
-      const eye=sub||(visitor?.y < -4?visitor:null);
-      for(const {x,z,detail} of spots){
-        const d=eye?Math.hypot(eye.x-x,eye.z-z):Infinity;
-        if(d<104)detail.prepare(d<59)?.(time);
-        else if(d>121)detail.release();
+    get shoulder(){return state.shoulder;},
+    get framing(){return state.framing;},
+    get mask(){return state.mask;},get lane(){return state.lane;},get action(){return state.action;},
+    get open(){return state.open;},get pressing(){return state.pressing;},
+    update(dt,sub,visitor,overview=false){
+      time+=dt;state.update(dt,sub);casework.update(state);
+      const observer=sub||(visitor?.y < -4?visitor:null);
+      let sceneryBudget=2;
+      for(let i=0;i<spots.length;i++){
+        const {g,detail,r}=spots[i];
+        // A side view sees the whole cutaway. Stream the same meshes as
+        // the dive, one generator step per frame, independent of the train.
+        if(overview){
+          if(!detail.current&&sceneryBudget>0){detail.prepare();sceneryBudget=0;}
+          if(i<exhibits)detail.current?.(state,time);
+          continue;
+        }
+        const d=observer?Math.hypot(observer.x-g.position.x,observer.z-g.position.z):Infinity;
+        if(i>=exhibits){
+          if(d<r&&!detail.current&&sceneryBudget>0){sceneryBudget--;detail.prepare();}
+        }else if(d<r||g===front&&state.pressing)detail.prepare(d<r*.71||state.pressing)?.(state,time);
+        if(d>r+14&&!(g===front&&state.pressing))detail.release();
       }
-      seal.position.set(state.slide*trackX,16,state.slide*trackZ);seal.updateWorldMatrix(true,false);
-      const near=eye?Math.hypot(eye.x-hatch.x,eye.z-hatch.z):Infinity;
-      if(near<151)halls.prepare(near<88)?.(state,time);
-      else if(near>168)halls.release();
+      throne.position.x=state.slide;throne.updateWorldMatrix(true,false);
+      const tilt=1.37*state.lid(3);
+      upper.rotation.x=-tilt;
+      upper.position.set(0,4.87+8.4*sin(tilt),8.4*(cos(tilt)-1));upper.updateWorldMatrix(true,false);
     },
     reveal(camera){
       const a=state.reveal;
-      const w=T.MathUtils.smootherstep(a,0,.73)*(1-T.MathUtils.smootherstep(a,3.7,4.5));
-      eye.set(hatch.x-6+a,hatch.y+11.2+a*2.27,hatch.z+30.6);
-      look.set(hatch.x+state.slide*.25,hatch.y+14.8-state.slide*.56,hatch.z);
+      const w=T.MathUtils.smootherstep(a,0,.71)*(1-T.MathUtils.smootherstep(a,3.74,4.5));
+      eye.set(hatch.x-1.5+a*.65,hatch.y+10.1+a*2.55,hatch.z+32.5-a*2.2);
+      look.set(hatch.x+state.slide*.24,hatch.y+13.7-state.slide*.59,hatch.z);
       pose.position.copy(eye);pose.lookAt(look);
       camera.position.lerp(eye,w);camera.quaternion.slerp(pose.quaternion,w);
     }

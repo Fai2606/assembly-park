@@ -1,5 +1,5 @@
 import * as T from '../vendor/three.module.min.js';
-import { Figure } from './menagerie.js?v=38';
+import { Figure } from './menagerie.js?v=43.6';
 
 const gold=0xffd340,honey=0xe8a643,light=0xffebae,lapis=0x183958,teal=0x19767a;
 const {cos,sin,PI}=Math;

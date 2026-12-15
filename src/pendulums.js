@@ -1,7 +1,7 @@
 import * as T from '../vendor/three.module.min.js';
-import {prismNet} from './trails.js?v=36.2';
-import {Figure,group,drum,oval,bronze,cream,ink,petrol} from './scenics.js?v=38';
-import {ceiling} from './decks.js?v=38';
+import {prismNet,playNet} from './trails.js?v=43.6';
+import {Figure,group,drum,oval,bronze,cream,ink,petrol} from './scenics.js?v=42.5';
+import {ceiling} from './decks.js?v=43.6';
 
 const {PI,sin,cos,sqrt,hypot,min,max}=Math,down=new T.Vector3(0,-1,0);
 const gold=0xdab477,clay=0xb84f4b;
@@ -9,14 +9,21 @@ const gold=0xdab477,clay=0xb84f4b;
 // The rotating arms hang over the circular landings. A single central
 // swivel fits on each narrow span. Keep even the tilted skirt of a cone
 // inside the inscribed circle between the two handrails.
-export function ceilingToys(parent,chessBall){
+export function ceilingToys(parent,chessBall,play=false){
   const rigs=[];
   function suspend({x,y,z},width,direction,cone=false){
     const reach=direction?width*.5:0,height=y+3.41;
     const hub=group(parent,x,height,z),beam=new Figure(hub);
-    hub.name='Prism mobile';
-    drum(beam,bronze,0,0,0,.053,ceiling-height-.12);
-    drum(beam,petrol,0,ceiling-height-.23,0,.26,.09,.32);
+    hub.name=play?'Playhouse swivel':'Prism mobile';
+    if(play){
+      // Hang from the net, never from the deck above an overpass.
+      const span=width-.1;
+      beam.rod(petrol,[-span,.27,0],[span,.27,0],.071);
+      drum(beam,bronze,0,0,0,.053,.31);
+    }else{
+      drum(beam,bronze,0,0,0,.053,ceiling-height-.12);
+      drum(beam,petrol,0,ceiling-height-.23,0,.26,.09,.32);
+    }
     drum(beam,ink,0,-.08,0,.2,.18);
     drum(beam,gold,0,-.032,0,.213,.062);
     const bobs=[];
@@ -28,7 +35,7 @@ export function ceilingToys(parent,chessBall){
       oval(beam,gold,a,-.016,b,.091);
       const pivot=group(parent,x+a,height,z+b),model=new Figure(pivot);
       pivot.userData.cordLength=length;
-      pivot.name=bell?'Prism pendulum · cone':'Prism pendulum · check';
+      pivot.name=(play?'Playhouse':'Prism')+' pendulum · '+(bell?'cone':'check');
       model.rod(0x885636,[0,0,0],[0,-length+.46,0],.016);
       if(bell){
         drum(model,j?gold:clay,0,-length-.21,0,.51,1.01,.046);
@@ -43,14 +50,24 @@ export function ceilingToys(parent,chessBall){
     beam.finish();
     rigs.push({x,y:height,z,hub,reach,direction,bobs,limit:width-.765});
   }
-  for(const [index,dir] of [[4,-1],[6,1]]){
-    const room=prismNet.rooms[index];suspend(room,room.r,dir);
+  if(play){
+    for(const index of [4,7]){
+      const room=playNet.rooms[index];
+      suspend(room,room.r,0,index===7);
+    }
+    for(const i of [7,8]){
+      const {frames,w}=playNet.lines[i],centre=frames[frames.length>>1];
+      suspend(centre,w,0,i===7);
+    }
+  }else{
+    for(const [index,dir] of [[4,-1],[6,1]]){
+      const room=prismNet.rooms[index];suspend(room,room.r,dir);
+    }
+    for(const i of [3,6]){
+      const {frames,w}=prismNet.lines[i];
+      suspend(frames[Math.floor(frames.length/2)],w,0,i===6);
+    }
   }
-  for(const i of [3,6]){
-    const {frames,w}=prismNet.lines[i];
-    suspend(frames[Math.floor(frames.length/2)],w,0,i===6);
-  }
-
   const rope=new T.Vector3();
   let previousX=-100,previousZ=0,previousY=0;
   function advance(rig,dt,drive,x,y,z,dx,dz,vx,vz){
@@ -109,7 +126,7 @@ export function ceilingToys(parent,chessBall){
       previousX=x;previousY=y;previousZ=z;
     }
     const vx=(x-previousX)/(dt||1),vz=(z-previousZ)/(dt||1);
-    const dx=cos(rotation?.y||0),dz=sin(rotation?.y||0);
+    const dx=(play?-1:1)*cos(rotation?.y||0),dz=sin(rotation?.y||0);
     for(let i=1;i<=n;i++)for(const rig of rigs){
       advance(rig,h,drive,previousX+vx*i*h-rig.x,previousY+(y-previousY)*i/n,
         previousZ+vz*i*h-rig.z,dx,dz,vx,vz);

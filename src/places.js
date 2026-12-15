@@ -1,16 +1,16 @@
+import { address } from './directory.js?v=42.5';
 import * as T from '../vendor/three.module.min.js';
-import { Figure } from './menagerie.js?v=38';
-import { sunMural } from './sun-mural.js?v=38';
-import { ballPool } from './playroom.js?v=32.10';
-import { flightDeck } from './base.js?v=38';
-import { grotto } from './grotto.js?v=38';
-import { lawn, groundAt, pool } from './land.js?v=31';
+import { Figure } from './menagerie.js?v=43.6';
+import { ballWorks, passage, courtY, courtZ } from './sphinx-works.js?v=43.6';
+import { ballPool } from './playroom.js?v=43.6';
+import { flightDeck } from './base.js?v=43.6';
+import { grotto } from './grotto.js?v=43.6';
+import { lawn, groundAt, pool } from './land.js?v=43.6';
 
 
 const {sin,cos,PI}=Math;
 const sides=[-1,1],gold=0xffd340,sand=0xe6ac59,sun=0xffd586,light=0xffebae,
   teal=0x17646a,blue=0x174865,ink=0x253740;
-const lamp=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide});
 function group(parent,name,x,y,z){
   const g=new T.Group();g.name=name;g.position.set(x,y,z);parent.add(g);return g;
 }
@@ -77,45 +77,27 @@ function littleSphinx(room,index){
   return model;
 }
 function tumblingCourt(g,dynamic,animations){
-  const z0=-15.65,room=group(g,'Sphinx play court',0,.071,z0);
+  const z0=courtZ,room=group(g,'Sphinx play court',0,courtY,z0);
   dynamic.add(room);
-  const shell=group(g,'Court entrance',0,.071,z0);
-  const rail=new Figure(shell),trim=new Figure(shell);
-  rail.box(lapis,0,2.87,5.86,9.95,5.94,.16);
-  rail.box(teal,0,5.78,0,10,.16,11.86);
-  for(const s of sides){
-    rail.box(lapis,s*4.829,2.87,.06,.17,5.94,11.89);
-    rail.box(stone,s*3.955,2.93,-6.02,3.49,6.16,1.14);
-    for(let j=0;j<4;j++){
-      rail.box(teal,s*4.69,2.74,-4.56+3.1*j,.16,5.6,.28);
-      trim.box(gold,s*4.596,2.74,-4.56+3.1*j,.06,4.93,.11);
-    }
-    rail.box(lapis,s*2.42,2.18,-6.69,.61,4.4,.45);
-    for(let j=0;j<4;j++)glyph(rail,s*2.42,.61+.93*j,-6.935,.59,j);
-    for(let j=0;j<6;j++)trim.box(j%2?gold:light,s*2.083,.41+.52*j,-6.69,.082,.255,.414);
-  }
-  rail.box(stone,0,5.07,-6.04,7.4,2.12,1.12);
-  rail.box(lapis,0,4.18,-6.7,6.04,.68,.52);
-  rail.box(ochre,0,4.59,-6.75,6.31,.18,.58);
-  trim.rod(gold,[0,4.19,-6.94],[0,4.19,-7.08],.358,.32,16);
-  const sun=sunMural();
-  sun.position.set(0,3.14,5.72);
-  room.add(sun);
-  finish(rail);finish(trim,lamp,true);
-  const play=ballPool(room,4.39,4.91,0);
+  const landings=[new T.Vector3(),new T.Vector3()];
+  const operate=ballWorks(room,landings),illuminate=passage(g,dynamic);
+  const play=ballPool(room,5.94,5.89,0);
   const runners=[0,1].map(i=>({
     model:littleSphinx(room,i),p:new T.Vector3(),v:new T.Vector3(),cool:0,flight:0,spin:0,angle:i*2.18,pace:0
   }));
   const positions=runners.map(r=>r.p);
-  animations.push((t,dt,visitor,distance,passenger,cat)=>{
+  animations.push((t,dt,visitor,distance,passenger,cat,guest=cat)=>{
+    illuminate(t,dt,guest);
     const x=visitor.x-pool.x,z=visitor.z-pool.z-z0;
-    room.visible=Math.abs(x)<25&&Math.abs(z)<31;
+    room.visible=Math.abs(x)<18&&Math.abs(z)<22&&visitor.y>lawn+3.2;
+    for(const hit of landings)hit.y=Infinity;
+    operate(t,z,room.visible);
     if(!room.visible)return;
-    const inside=cat&&Math.abs(cat.y-lawn)<1.24&&Math.abs(x)<5&&Math.abs(z)<5.92;
+    const inside=cat&&Math.abs(cat.y-lawn-courtY)<1.24&&Math.abs(x)<6.2&&Math.abs(z)<6.2;
     for(const [i,r] of runners.entries()){
       const {model,p,v}=r;
       r.angle+=dt*(1.35+.34*sin(2*t+i*PI));
-      const tx=2.91*sin(r.angle),tz=3.42*cos(r.angle);
+      const tx=4.32*sin(r.angle),tz=4.49*cos(r.angle);
       if(!r.ready){p.set(tx,0,tz);r.ready=true;}
       const dx=p.x-x,dz=p.z-z,d=Math.hypot(dx,dz);
       r.cool-=dt;
@@ -130,7 +112,7 @@ function tumblingCourt(g,dynamic,animations){
           v.y-=20*h;
           p.addScaledVector(v,h);
           for(const axis of ['x','z']){
-            const limit=axis==='x'?3.7:4.34;
+            const limit=axis==='x'?5.24:5.19;
             if(Math.abs(p[axis])>limit){
               p[axis]=Math.sign(p[axis])*limit;v[axis]*=-.63;
             }
@@ -155,23 +137,62 @@ function tumblingCourt(g,dynamic,animations){
       }
       model.position.copy(p);model.position.y+=.058+.107*Math.abs(sin(8.5*t+i));
     }
+    positions.length=runners.length;
+    for(const hit of landings)if(hit.y<.53)positions.push(hit);
     play(dt,x,z,inside,positions);
   });
 }
+// Cut back any buried parts of the shoulders, headdress and chin at the
+// room lining. Keep the same triangles for visible stone and collision.
+function hollowCourt(f){
+  const xyz=f.xyz,rgb=f.rgb;
+  f.xyz=[];f.rgb=[];
+  const planes=[[0,1,11.04],[0,-1,11.04],[1,1,18.56],[1,-1,-8.75],[2,1,8.62],[2,-1,10.64]];
+  for(let j=0;j<xyz.length;j+=9){
+    let poly=[xyz.slice(j,j+3),xyz.slice(j+3,j+6),xyz.slice(j+6,j+9)];
+    for(const [k,d,w] of planes){
+      if(!poly.length)break;
+      const outer=[],inner=[];
+      let prev=poly.at(-1),a=prev[k]*d-w;
+      for(const p of poly){
+        const b=p[k]*d-w;
+        if((a>0)!==(b>0)){
+          const q=p.map((v,i)=>prev[i]+(v-prev[i])*a/(a-b));
+          inner.push(q);outer.push(q);
+        }
+        (b>0?outer:inner).push(p);prev=p;a=b;
+      }
+      for(let i=2;i<outer.length;i++){
+        f.xyz.push(...outer[0],...outer[i-1],...outer[i]);
+        f.rgb.push(...rgb.slice(j,j+9));
+      }
+      poly=inner;
+    }
+  }
+}
 function sphinx(park,dynamic,animations){
   const g=group(park,'Sphinx',pool.x,lawn,pool.z),f=new Figure(g);
-  // The stone shell surrounds a cat-scale chamber. The passage stays open
+  address(g,55,'Sphinx',true,25,44,{front:13.3,side:-2.77});
+  // Leave a full 17.4 m span for the bath and its dry arcade. Keep the passage open
   // all the way between the paws and under the false beard.
-  f.box(stone,0,4,-9.11,15,8,1.14);
-  f.form(stone,0,5.96,-5.8,[[0,21,33],[4,21,33],[7.1,19,29,1],[8.2,16,24,2]],.33);
-  f.box(stone,0,8.6,10.4,6,6.43,5.68);
-  f.form(stone,0,10.6,5,[[0,23,17],[3,23.6,17.3],[6.3,20.3,15.1],[9.5,14.5,14.1]],.42);
+  f.box(stone,0,4.35,-9.11,18.2,8.7,1.14);
+  // Hollow upper body. A solid bottom cap here would sever the climbing passage.
+  const ring=(w,d,y)=>[[-w+2,y,d],[w-2,y,d],[w,y,d-2],[w,y,2.1-d-11.6],
+    [w-2,y,-d-11.6],[2.2,y,-d-11.6],[-2.2,y,-d-11.6],[-w+2,y,-d-11.6],[-w,y,2.1-d-11.6],[-w,y,d-2]];
+  const a=ring(12.54,10.7,8.46),b=ring(12.15,10.59,14.42),c=ring(11.66,10.49,18.78);
+  f.join(stone,a,b);f.join(limestone,b,c);
+  for(let i=0;i<c.length;i++)f.tri(stone,[0,18.78,-5.8],c[i],c[(i+1)%c.length]);
+  f.box(stone,0,13.14,11.52,20,5.91,3.92);
+  f.box(stone,0,7.02,10.3,5.12,3.19,5.29);
+  f.box(stone,0,8.6,11.44,6,6.43,3.6);
+  f.form(stone,0,15.47,5,[[0,22,17],[1.43,20.3,15.1],[4.63,14.5,14.1]],.42);
   for(const s of sides){
-    f.form(0xd6b475,s*8.94,0,-4.5,[[0,6.7,33],[4.6,6.9,33],[9.7,6.9,31.6],[12.5,5.4,26]],.24);
-    f.form(stone,s*10.24,0,-14.4,[[0,10.57,16],[4.8,10.61,16.2],[9.1,9.6,14],[12.7,6.91,10.2],[13.6,4.9,6.38]],.49);
+    f.box(stone,s*6.91,4.25,-16.2,4.76,8.5,12.1);
+    f.form(0xd6b475,s*11.16,0,-4.5,[[0,4.68,33],[4.6,4.79,33],[9.7,4.79,31.6],[12.5,4.32,26]],.24);
+    f.form(stone,s*12.18,0,-14.4,[[0,6.69,16],[4.8,6.73,16.2],[9.1,6.6,14],[12.7,5.91,10.2],[13.6,4.9,6.38]],.49);
     f.block(stone,s*12,2.4,-7.31,5.5,4.9,18,.48);
-    f.box(stone,s*4.83,3.78,10.64,5.07,7.56,5.37);
-    f.form(stone,s*8.84,0,8.5,[[0,9.9,13.67],[7.1,10.15,13.2],[11.7,9.69,12],[14.2,7.48,10.5],[15.54,5.8,8.5]],.56);
+    f.box(stone,s*5.95,4.35,10.54,7.3,8.7,5.56);
+    f.form(stone,s*11.24,0,8.5,[[0,4.91,13.67],[8.6,4.96,13.2],[11.7,5.35,12],[14.2,4.53,10.5,0,-s*.55],[15.54,3.66,8.5,0,-s*.89]],.56);
     // Long lion forearms, individual knuckles and rounded toes.
     f.form(limestone,s*8.13,0,17.08,[[0,8.65,18.1],[3,8.66,18.23],[5,7.94,17.13,-.42],[6.23,6.46,14.8,-1.04],[7.6,6.54,8.2,-4.86]],.23);
     for(let j=0;j<4;j++){
@@ -196,7 +217,7 @@ function sphinx(park,dynamic,animations){
   const crownStart=f.xyz.length;
   // Pleated nemes. A continuous, widening backcloth and two forward
   // lappets give the crown its flared silhouette in three-quarter view.
-  f.form(lapis,0,14,6.43,[
+  f.form(lapis,0,15.99,6.43,[
     [0,24,12],[1.26,27.4,13.2],[2.54,28,14,0,0,ochre],
     [3.8,27.8,14.48],[5.06,27.13,14.8,0,0,ochre],[6.33,26.32,14.8],
     [7.61,25.05,14.6,0,0,ochre],[8.87,23.81,14.5],[10.13,22.59,14.4,0,0,ochre],
@@ -239,6 +260,7 @@ function sphinx(park,dynamic,animations){
     f.xyz[i+1]=14+(f.xyz[i+1]-14)*.83;
     f.xyz[i+2]=12+(f.xyz[i+2]-12)*.91;
   }
+  hollowCourt(f);
   f.finish();
   grotto(g,dynamic,animations);
   tumblingCourt(g,dynamic,animations);
@@ -304,6 +326,10 @@ function cyclops(g,seat,dynamic) {
     keeper.visible=peek>0;
     if(!keeper.visible)return;
     keeper.position.y=seat-9.28*(1-peek)+.1*sin(3*u)*peek;
+    // The lower body folds inside the plinth while the face rises through it.
+    const recess=Math.max(0,21.05-keeper.position.y);
+    keeper.position.y+=recess;
+    keeper.scale.y=1-recess/7.54;
     const turn=(delay)=>-.76*ease(2.91+delay,3.48+delay)+1.53*ease(4.88+delay,5.51+delay)-.77*ease(7.12+delay,7.88+delay);
     head.rotation.set(.083+.116*sin(2*u),turn(.18),.087*sin(u*2.26),'YXZ');
     pupil.rotation.y=turn(0)*.34;
@@ -316,8 +342,9 @@ function cyclops(g,seat,dynamic) {
   };
 }
 function pyramid(park,dynamic,animations){
-  const g=group(park,'Pyramid',-9,lawn,-104),wall=new Figure(g),glow=new Figure(g);
-  flagstones(g,24,26,[0x294b53,0x315860]);
+  const g=group(park,'Pyramid',-9,lawn,-104),wall=new Figure(g);
+  address(g,54,'Pyramid',true,41.76,41.76,{front:21.77,side:-3.47});
+  // The works has its own inset ceramic floor.
   const cap=group(g,'Floating capstone',0,0,0),tip=new Figure(cap);
   dynamic.add(cap);
   const split=21,seat=split*1.19,width=(29-split)*.72;
@@ -355,9 +382,9 @@ function pyramid(park,dynamic,animations){
   });
   // The long portico frames a second, smaller door to the flight deck.
   for(const s of sides){
-    wall.box(0xd3aa65,s*2.63,2.39,14.22,1.12,4.78,13.73);
-    wall.box(blue,s*5.14,2,7.48,7.16,4,.4);
-    for(let j=0;j<7;j++)glow.box(0x67fdeb,s*2.061,2.03,8.15+1.91*j,.055,3.72,.07);
+    wall.box(0xd3aa65,s*2.63,2.39,16.51,1.12,4.78,9.15);
+    wall.box(blue,s*5.14,2,11.93,7.16,4,.4);
+
     wall.block(stone,s*2.85,2.65,20.77,1.64,5.3,1.99);
     for(let j=0;j<5;j++)glyph(wall,s*2.85,.61+j,21.77,.61,j);
     const x=s*6.1;
@@ -365,12 +392,12 @@ function pyramid(park,dynamic,animations){
     wall.form(stone,x,1.1,21.29,[[0,1.94,1.94],[7.75,1.23,1.23],[8.95,.09,.09,0,0,ochre]],.014);
     for(let j=0;j<5;j++)glyph(wall,x,2.1+j*1.28,22.22-j*.058,.72,j);
   }
-  wall.box(sand,0,5.14,14.33,5.29,1.58,13.66);
+  wall.box(sand,0,5.14,16.53,5.29,1.58,9.26);
   wall.box(lapis,0,5.59,20.88,8.17,.93,1.98);
   wall.box(ochre,0,6.16,20.88,8.48,.22,2.18);
-  wall.box(blue,0,5.44,7.5,17.04,3.4,.4);
-  portal(wall,7.74,1.52,sun);
-  wall.finish();finish(glow,lamp);
+  wall.box(blue,0,5.44,11.92,17.04,3.4,.4);
+  portal(wall,12.16,1.52,sun);
+  wall.finish();
   flightDeck(g,dynamic,animations);
 }
 function datePalm(park,x,z,h,seed){
@@ -403,7 +430,7 @@ export function desert(park,dynamic,animations){
   sphinx(park,dynamic,animations);pyramid(park,dynamic,animations);
   const palms=[[-65,-88,8.5],[-60,-83,7],[-59,-75,11.6],[-34,-76,8.6],
     [-30,-79,6.1],[-24,-71,11.1],[10,-75,9.75],[16,-92,12.2],[18,-98,7.1],
-    [-65,-111,6.2],[-26,-85,6.2],[-29,-129,6],[-91,-78,10],[-86,-74,6.5],
+    [-65,-111,6.2],[-23.8,-80.1,6.2],[-29,-129,6],[-91,-78,10],[-86,-74,6.5],
     [-22,-149,8.4],[-25,-146,6.4],[16,-147,8.4]];
   palms.forEach(([x,z,h],i)=>datePalm(park,x,z,h,i));
   // Paired paving strips lead from the palms to the two doorways.

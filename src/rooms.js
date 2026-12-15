@@ -1,5 +1,5 @@
 import * as T from '../vendor/three.module.min.js';
-import { mobile,packSurface } from './mobile.js?v=31';
+import { mobile,packSurface } from './mobile.js?v=43.6';
 
 // Visit builders generate their own geometry but borrow the park's animal
 // materials and coat textures. Only explicitly local materials can be freed.

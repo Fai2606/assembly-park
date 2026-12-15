@@ -1,15 +1,15 @@
-import {survey,islands,specimen} from './survey.js?v=38';
-import {pocketPark} from './fairground-model.js?v=38';
-import {automat} from './automat.js?v=38';
-import {orchestrion} from './orchestrion.js?v=38';
-import {soundDesk,pennyRow} from './instruments.js?v=38';
-import {readingRoom} from './reading.js?v=38';
+import {survey,islands,specimen} from './survey.js?v=42.5';
+import {pocketPark} from './fairground-model.js?v=43.6';
+import {automat} from './automat.js?v=42.5';
+import {orchestrion} from './orchestrion.js?v=42.5';
+import {soundDesk,pennyRow} from './instruments.js?v=42.5';
+import {readingRoom} from './reading.js?v=42.5';
 import * as T from '../vendor/three.module.min.js';
-import {ceiling,sofas,delegates} from './decks.js?v=38';
+import {ceiling,sofas,delegates} from './decks.js?v=43.6';
 import {Figure,parasol,group,finish,drum,oval,sign,panel,checks,ribbon,coin,floorShade,hose,performer,lamp,
-  navy,ink,petrol,sea,foam,red,wine,salmon,cream,lemon,nickel,ivory,bronze,light,sides,sin,cos,PI,tau} from './scenics.js?v=38';
+  navy,ink,petrol,sea,foam,red,wine,salmon,cream,lemon,nickel,ivory,bronze,light,sides,sin,cos,PI,tau} from './scenics.js?v=42.5';
 
-import {rinseWorks} from './rinse-works.js?v=38';
+import {rinseWorks} from './rinse-works.js?v=43.6';
 
 function rotors(parent,x,y,z,count,c,span){
   const g=group(parent,x,y,z),m=new Figure(g);
@@ -90,19 +90,19 @@ function filtration(parent,fans){
     finish(p,glow);
   }
 }
-export function wash(parent){
+export function* wash(parent){
   const fans=[];
-  filtration(parent,fans);
-  const animate=rinseWorks(parent);
+  filtration(parent,fans);yield;
+  const animate=yield* rinseWorks(parent);
   return (t,x,z,h,data)=>{
     fans[0].rotation.z=t*1.49;fans[1].rotation.z=-t*1.49;
     animate(t,data);
   };
 }
 
-export function briefing(parent){
+export function* briefing(parent){
   const f=new Figure(parent),l=new Figure(parent),x=19,z=-2;
-  const board=group(parent,x,0,z),m=new Figure(board),sound=survey(parent,f,l);
+  const board=group(parent,x,0,z),m=new Figure(board),sound=yield* survey(parent,f,l);yield;
   checks(f,0x805e5a,29,29,19.5,0,.017,1.65);
   ribbon(f,[bronze],x,.033,z,9.3,.14,68);
   coin(f,0x1f5656,x,.025,z,8.93,68);
@@ -149,8 +149,9 @@ export function briefing(parent){
     m.rod(red,p,point(j+1),.035);
     if(j%3===0)m.rod(cream,p,[p[0],1.735,p[2]],.022);
   }
-  m.finish();
-  const speakers=delegates.map(({kind,size,x:u,z:v,a},i)=>{
+  m.finish();yield;
+  const speakers=[];
+  for(const [i,{kind,size,x:u,z:v,a}] of delegates.entries()){
     const at=(r,y)=>[x+r*sin(a),y,z+r*cos(a)];
     const {body,head}=performer(parent,kind,size,i%6);
     body.position.set(u,.067,v);body.rotation.y=PI+a;
@@ -168,8 +169,9 @@ export function briefing(parent){
     for(let k=0;k<4;k++)f.rod(nickel,at(5.098+k*.03,2.072+k*.011),at(5.111+k*.03,2.077+k*.011),.097);
     const live=group(parent,...at(5.22,2.124)),on=new Figure(live);
     oval(on,light,0,0,0,.068);finish(new Figure(live),on);
-    return {head,live};
-  });
+    speakers.push({head,live});
+    if(i%4===3)yield;
+  }
   for(let i=0;i<3;i++){
     const r=3.6+i*1.66,y=6.6+i*.61;
     for(let j=0;j<42;j++){
@@ -178,7 +180,7 @@ export function briefing(parent){
       if(j%7===0)f.rod(nickel,point(j),[point(j)[0],ceiling,point(j)[2]],.035);
     }
   }
-  const desk=soundDesk(parent);
+  const desk=soundDesk(parent);yield;
   floorShade(parent,.056,[[x,z,8.2,8.2],[18,12,12.7,2.1]]);
   finish(f,l);
   return (t,x,z)=>{
@@ -237,11 +239,11 @@ function orangery(f,l){
   }
 }
 
-export function canteen(parent){
+export function* canteen(parent){
   const f=new Figure(parent),l=new Figure(parent);
   checks(f,0x629183,30,16,20,-8,.015,1.38);
-  orangery(f,l);
-  const serve=automat(parent);
+  orangery(f,l);yield;
+  const serve=yield* automat(parent);yield;
   // Padded reading nook and a wall of slightly mismatched clothbound books.
   f.block(wine,20,.051,8.4,23,.065,13,.2);
   for(const s of sides)for(let j=0;j<3;j++)f.box(j%2?cream:salmon,20,.1,8.4+s*(5.24+j*.21),20,.02,.083);
@@ -274,7 +276,7 @@ export function canteen(parent){
     }
     b.finish();
   }
-  readingRoom(parent,f,l);
+  readingRoom(parent,f,l);yield;
   for(const u of [11,31])specimen(f,u,13,.774,u*.034,.078);
   for(let k=0;k<3;k++){
     const v=3.12+k*4.54;
@@ -289,7 +291,7 @@ export function canteen(parent){
     drum(f,ink,u,5.85,6,.03,ceiling-5.85);
     lamp(f,l,u,5.85,6,1.73);
   }
-  const play=orchestrion(parent);
+  const play=orchestrion(parent);yield;
   floorShade(parent,.112,[[19,-8,8,7.4],[13,9,2.44,5],[22,7,2.56,2.6],[29,8,2.4,5.2]]);
   finish(f,l);
   return (t,x,z,y,data)=>{
@@ -301,10 +303,10 @@ export function canteen(parent){
   };
 }
 
-export function arcade(parent){
+export function* arcade(parent){
   const f=new Figure(parent),l=new Figure(parent);
   checks(f,navy,30,30,19.8,0,.015,1.41);
-  const park=pocketPark(parent);
+  const park=yield* pocketPark(parent);yield;
   let last=0;
   // Across the bend, two mechanical counters advance with the race.
   const scoreboard=group(parent,34.66,0,-.2,-PI/2),casework=new Figure(scoreboard);
@@ -327,7 +329,7 @@ export function arcade(parent){
       casework.box(nickel,s*4.8+1.98*(j-1.5),4.32,.71,1.6,.025,.031);
     }
   }
-  casework.finish();
+  casework.finish();yield;
   // Wind-up roulette orbit with a rotating pointer and a seated bird.
   const stand=group(parent,30.47,0,8.056);
   stand.scale.setScalar(.727);

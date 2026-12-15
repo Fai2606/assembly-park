@@ -1,5 +1,5 @@
 import { MathUtils, Vector2 } from '../vendor/three.module.min.js';
-import { overviewScale } from './diorama.js?v=31.9';
+import { overviewScale } from './diorama.js?v=43.6';
 
 const { clamp, damp, degToRad, lerp } = MathUtils;
 export const pitchLimit = Math.PI / 2 - .06;
@@ -65,6 +65,7 @@ export function createLook(viewport, camera, reduced, toy=false, onTap=null) {
   let recenter = false;
   let targetAhead = 0;
   let ahead = 0;
+  let pauseOrbit=0;
 
   function readCursor(event) {
     const rect = viewport.getBoundingClientRect();
@@ -91,6 +92,7 @@ export function createLook(viewport, camera, reduced, toy=false, onTap=null) {
   }
 
   function setAhead(amount,x,y) {
+    if(toy)pauseOrbit=1.75;
     if(toy && amount<0 && targetAhead>ahead)targetAhead=ahead;
     targetAhead = clamp(targetAhead + amount, -1, toy?2:1);
     if(!toy)return;
@@ -269,7 +271,9 @@ export function createLook(viewport, camera, reduced, toy=false, onTap=null) {
     get ahead() { return ahead; },
     get targetAhead() { return targetAhead; },
     setAhead,
+    get holding(){return !!(pointers.size||flick||pauseOrbit>0);},
     pan(x, y) {
+      pauseOrbit=1.75;
       flick = undefined;
       aim.x += x;
       aim.y = limitPitch(aim.y + y);
@@ -289,6 +293,7 @@ export function createLook(viewport, camera, reduced, toy=false, onTap=null) {
       flick = undefined;
     },
     update(dt) {
+      pauseOrbit=pointers.size?1.75:Math.max(0,pauseOrbit-dt);
       applyPinch();
       if (flick) {
         flick.time += dt;
