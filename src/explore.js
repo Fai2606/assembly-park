@@ -6,7 +6,7 @@ import {stops} from './decks.js?v=45';
 import * as T from '../vendor/three.module.min.js';
 import {coast,margin,lawn,beachHeight,landHeight,tunnelHeight,outsideDeck,roadPoint,roadSide,da} from './land.js?v=43.6';
 import { dragGuide } from './hints.js?v=46';
-import { createCat } from './cat.js?v=43.8';
+import { createCat } from './cat.js?v=48';
 import { travelFraction,followLag } from './motion.js?v=32.8';
 import {heads,saucer,shell,crossing} from './tideways.js?v=45';
 import { hatch, sample, hall, obstructs, waterline, dock, dry, coil, radius as turnRadius, landing, end, rollRamp, clearRampLens, bayZ } from './passage.js?v=45';
@@ -61,8 +61,9 @@ export function mapPark(park,groundAt,supports,shells=[],traffic,dynamic=new Set
     if(obj.userData.parlour){
       // Keep road traffic outside without extending a car-sized blocker
       // across the cat's opening. The street controller tests the leaves.
-      const {x,y,z}=obj.position;
-      bounds.min.set(x-7.56,y,z+3.436);bounds.max.set(x+7.56,y+3.49,z+3.564);
+      const half=obj.userData.address.w/2-.34;
+      bounds.min.set(-half,0,3.436);bounds.max.set(half,3.49,3.564);
+      bounds.applyMatrix4(obj.matrixWorld);
       insert(bounds,null,null,true,false,true);
     }
     if(obj.name==='Garden terrace'||obj.userData.softRadius)continue;
@@ -214,7 +215,7 @@ export function mapPark(park,groundAt,supports,shells=[],traffic,dynamic=new Set
   // Round the bumper ends and give the bonnet a lower profile. The four
   // overlapping volumes turn with the car and fit inside its silhouette.
   const body=[[.92,.66,.724],[.32,.79,.849],[-.48,.78,.84],[-.97,.63,.668]];
-  const shops=park.children.filter(g=>g.userData.shop).map(g=>({x:g.position.x,y:g.position.y,z:g.position.z,angle:g.rotation.y,parlour:g.userData.parlour,name:g.userData.shop,tent:g.userData.tent,gallery:g.userData.gallery}));
+  const shops=park.children.filter(g=>g.userData.shop).map(g=>({x:g.position.x,y:g.position.y,z:g.position.z,angle:g.rotation.y,parlour:g.userData.parlour,width:g.userData.address?.w,name:g.userData.shop,tent:g.userData.tent,gallery:g.userData.gallery}));
   const terrain={shops,rooftop,blocked:contact,driveable,groundAt,hitsCar,addReef,overlapsAnimal,freeCar};
   terrain.bath=park.children.find(g=>g.userData.bath)?.userData.bath;
   terrain.rearGate=park.children.find(g=>g.userData.rearGate)?.userData.rearGate;
@@ -712,7 +713,7 @@ export function createExplorers(scene,terrain,canvas,boardRide,zeppelin,surface)
     return angle;
   }
   canvas.addEventListener('pointerdown',event=>{
-    if(mode==='fly'||walking)terrain.bell.unlock();
+    if(mode==='fly'||walking||mode==='cat')terrain.bell.unlock();
     if((mode==='drive'&&parking)||gesture||![0,2].includes(event.button))return;
     event.preventDefault();
     canvas.focus({preventScroll:true});
@@ -1970,7 +1971,7 @@ export function createExplorers(scene,terrain,canvas,boardRide,zeppelin,surface)
     release,
     reset(){release();reset(mode);pathTime=0;},
     key(event) {
-      if((mode==='fly'||walking)&&!event.repeat)terrain.bell.unlock();
+      if((mode==='fly'||walking||mode==='cat')&&!event.repeat)terrain.bell.unlock();
       if(mode==='cat'&&event.code==='KeyE'&&cat.door){if(!event.repeat)cat.cross();return true;}
       if(mode==='drive'&&event.code==='KeyE'){if(!event.repeat)driverAction();return true;}
       if(onFoot()){

@@ -5,13 +5,13 @@ const {sin,cos,abs,hypot,atan2}=Math;
 // Project each storefront into its own coordinates. Positive depth points
 // out to the street. The same door works on all four sides of a block.
 export function catWalk(scene,p,shops,floor){
-  const doors=shops.map(({x,y=lawn,z,angle,name,tent,gallery,parlour})=>{
+  const doors=shops.map(({x,y=lawn,z,angle,name,tent,gallery,parlour,width})=>{
     const u=sin(angle),v=cos(angle);
     // Translate the plane of a larger door into the same frame as the shops.
     // Retain the circular floor for detecting visitors at the sides and back.
     const offset=(tent?.front??gallery?.front??3.5)-3.5;
     x+=offset*u;z+=offset*v;
-    return {name,x,y,z,u,v,tent,gallery,parlour,offset,
+    return {name,x,y,z,u,v,tent,gallery,parlour,width,offset,
       side:q=>(q.x-x)*v-(q.z-z)*u,
       depth:q=>(q.x-x)*u+(q.z-z)*v,
       at:(depth,side=0)=>({x:x+depth*u+side*v,z:z+depth*v-side*u})};
@@ -37,7 +37,7 @@ export function catWalk(scene,p,shops,floor){
         return hypot(z,d.side(p))<d.tent.radius||z>=d.tent.front-.15&&
           z<d.tent.front+5.12&&abs(d.side(p))<d.tent.width+1.2;
       }
-      if(d.parlour)return abs(d.side(p))<7.79&&d.depth(p)>-12.7&&d.depth(p)<9.3;
+      if(d.parlour)return abs(d.side(p))<(d.width??15.8)/2-.11&&d.depth(p)>-12.7&&d.depth(p)<9.3;
       if(d.gallery)return abs(d.side(p))<d.gallery.aisle&&d.depth(p)>d.gallery.rail-d.offset&&d.depth(p)<8.6;
       return abs(d.side(p))<4.015&&d.depth(p)>-3.5&&d.depth(p)<8.6;
     });

@@ -1,10 +1,10 @@
 import { courtFloor, courtClear, passageWall, courtY, courtZ } from './sphinx-works.js?v=43.6';
 import {shuffled} from './handoff.js?v=43.6';
-import {streetShops} from './high-street.js?v=42.5';
+import {streetShops} from './high-street.js?v=48';
 import {catRooms} from './cat-rooms.js?v=43.6';
 import * as T from '../vendor/three.module.min.js';
 import { chutes,inRoom,nearSteps,slideFloor,slidePick,slideRide,slideExit,slideBack } from './playroom.js?v=43.6';
-import { catWalk } from './catwalk.js?v=42.5';
+import { catWalk } from './catwalk.js?v=47';
 import { solo } from './clubhouse.js?v=43.6';
 import { dairyVisit } from './dairy.js?v=42.5';
 import { travelFraction,followLag,followDrag } from './motion.js?v=32.8';
@@ -292,6 +292,7 @@ export function createCat(scene,terrain,car){
     yaw=a?-a.angle:terrain.spawn.a;
     const [x,z]=a?a.point(0,a===slideSteps?-1.36:-3.22):[terrain.spawn.x+sin(yaw)*6.72,terrain.spawn.z-cos(yaw)*6.72];
     const stop={tree:[treeHouse.lowerX,treeHouse.lowerZ],bear:[72,31],shops:[83.14,105.4],toyfront:[59.02,105.4],sphinx:[pool.x,pool.z+34],lagoon:[pool.x,pool.z+2.18],pyramid:[-9,-76],base:[-9,-97.9]}[which];
+    const parlour=terrain.shops.find(d=>d.parlour&&d.parlour===which);
     const tent=terrain.shops.find(d=>d.tent&&d.tent.stop===which);
     const clock=['clock','chimes','clockstairs','gearwalk','rooster'].includes(which)&&terrain.shops.find(d=>d.name==='Clock tower');
     const tower=towers.find(t=>t.room===which||t.stop===which||which==='balcony'&&t.party||which==='hatdisplay'&&t.workshop);
@@ -327,8 +328,8 @@ export function createCat(scene,terrain,car){
       p.set(clock.x+d*sin(clock.angle),lawn,clock.z+d*cos(clock.angle));
       if(which==='clockstairs')p.set(...belfry.point([0,.192,5.13]));
       if(which==='gearwalk'||which==='chimes'||which==='rooster')chambers.open('clockwork',which);
-    }else if(which==='bakery'||which==='toys'){
-      street.visit(p,which);yaw=0;
+    }else if(parlour){
+      street.visit(p,which);yaw=-parlour.angle;
     }else if(tent){
       const d=tent.tent.front+3.65;
       yaw=-tent.angle;
