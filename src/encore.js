@@ -1,6 +1,6 @@
 import { MathUtils } from '../vendor/three.module.min.js';
-import { switches } from './routes.js?v=43.6';
-import { edge,roof,place } from './decks.js?v=43.6';
+import { switches } from './routes.js?v=45';
+import { edge,roof,place } from './decks.js?v=45';
 
 const {smoothstep,smootherstep,lerp}=MathUtils;
 export const stageFloor=roof+2.14, seat=.112, visit=8;

@@ -1,15 +1,14 @@
-import {lockDegrees,hubOffset} from './steering.js?v=44';
+import {lockDegrees,hubOffset} from './steering.js?v=46';
 const steerHint='Slide or turn the wheel';
-const reverseSteer='Slide sideways or curve up';
-const reverseHint='Pull straight down from centre for R';
-const driveHint='Release to return to D';
+const reverseHint='Pull down for R · Angle in from the sides';
+const driveHint='Push up for D · Angle in from the sides';
 const rides=[['drag','Look around'],['up','Zoom in'],['down','Zoom out']];
 const look=['rightDrag','Look around'],dash=['up','Dash'],back=['down','Back'];
 const walk=['leftDrag','Walk'],pick=['left','Walk there'];
 const guides={
   cat:[walk,look,dash,back,pick,['right','Jump']],
   drive:[['left','Hold to drive'],['leftSlide',steerHint],['leftPull',reverseHint],look,['up','Speed up']],
-  reverse:[['left','Hold for R · Release for D'],['leftSlide',reverseSteer],look],
+  reverse:[['left','Hold for R · Release for D'],['leftSlide',steerHint],['leftPush',driveHint],look],
   sub:[['leftDrag','Dive & Steer'],look,dash,back],
   fly:[['leftDrag','Fly & Steer'],look,['up','Rotation dash'],['down','Auto land'],['left','Flap']],
   indoors:[walk,look,back,pick],
@@ -21,14 +20,14 @@ const guides={
 const touchGuides={
   cat:'Drag in any direction — Walk\nTap — Walk there',
   drive:'Hold to drive · '+steerHint+'\n'+reverseHint,
-  reverse:'Hold to reverse · '+reverseSteer+'\n'+driveHint,
+  reverse:'Hold for R · Release for D\n'+driveHint,
   sub:'Drag — Dive & Steer\nUp / down — Rise / dive',
   fly:'Drag — Fly & Steer\nUp / down — Climb / dive',indoors:'Drag — Walk\nTap — Walk there',landed:'Drag — Walk\nTap — Walk there',
   glide:'Drag sideways — Steer\nDrag the eye — Look around',
   wheel:'Drag — Look around\nPinch — Zoom',onboard:'Drag — Look around\nPinch — Zoom',
   toy:'Drag — Orbit & tilt\nPinch — Zoom'
 };
-const labels={leftDrag:'Left button drag',leftSlide:'Left button horizontal drag',leftPull:'Left button downward drag',rightDrag:'Right button drag',up:'Scroll up',down:'Scroll down',
+const labels={leftDrag:'Left button drag',leftSlide:'Left button horizontal drag',leftPull:'Left button downward drag',leftPush:'Left button upward drag',rightDrag:'Right button drag',up:'Scroll up',down:'Scroll down',
   drag:'Drag',left:'Left click',right:'Right click',scroll:'Scroll'};
 
 function mouseIcon(key){
@@ -57,6 +56,7 @@ function mouseIcon(key){
     if(key!=='up')path('M21 15l4 4 4-4');
   }else if(key==='leftSlide')path('M19 12h14M22 9l-3 3 3 3M30 9l3 3-3 3');
   else if(key==='leftPull')path('M26 5v14M21 14l5 5 5-5');
+  else if(key==='leftPush')path('M26 19V5M21 10l5-5 5 5');
   else path('M19 12h14M26 5v14M21.5 9.5 19 12l2.5 2.5m9-5L33 12l-2.5 2.5M23.5 7.5 26 5l2.5 2.5m-5 9L26 19l2.5-2.5');
   return svg;
 }

@@ -1,6 +1,6 @@
 import * as T from '../vendor/three.module.min.js';
 import {Figure,group,drum,oval,finish,panel,hose,floorShade,
-  navy,ink,petrol,foam,red,wine,cream,lemon,bronze,light,sides,sin,cos,PI,tau} from './scenics.js?v=42.5';
+  navy,ink,petrol,foam,red,wine,cream,lemon,bronze,light,sides,sin,cos,PI,tau} from './works.js?v=45';
 
 const brass=0xce9d63,wood=0x784136,lacquer=0x193e42,putty=0xdec799;
 const paper='#ffe8b7',blue='#16373e',gold='#e9af68',coral='#e98169';
@@ -357,7 +357,7 @@ export function* survey(parent,f,l){
     oval(bulbs,light,0,cy,.334,.179);
     finish(b,bulbs);
     specimen(f,x,-12,s>0?1.072:.965,s>0?1.47:.342);
-    shades.push([x,-12,2.43,2.212,.571]);
+    shades.push([x,-12,2.43,2.212,.571]);yield;
   }
   // Inlaid dado panels carry through behind the bank of wireless desks.
   for(let j=0;j<5;j++){

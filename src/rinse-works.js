@@ -2,7 +2,7 @@ import * as T from '../vendor/three.module.min.js';
 import {makeCast} from './menagerie.js?v=43.6';
 import {lane,ramZ,ramHeight,bed,detour,queueX,step,startZ,washQueue,merge,approachHeight} from './washline.js?v=36.2';
 import {Figure,group,finish,flush,drum,oval,sign,rail,arch,checks,ribbon,floorShade,hose,parasol,
-  navy,ink,petrol,sea,foam,red,wine,salmon,cream,nickel,ivory,bronze,light,sides,sin,cos,PI,tau} from './scenics.js?v=42.5';
+  navy,ink,petrol,sea,foam,red,wine,salmon,cream,nickel,ivory,bronze,light,sides,sin,cos,PI,tau} from './works.js?v=45';
 
 const brass=0xd9a459,rouge=0xb63d36,aqua=0x489892,glint=0xd8fff3;
 function transparent(f,color,opacity){
@@ -52,7 +52,7 @@ function loadingRamp(f){
     last=next;
   }
 }
-function entrance(parent,f,l){
+function* entrance(parent,f,l){
   checks(f,0xbcd1c2,27.6,29.6,18.8,0,.014,1.46);
   const route=group(parent,10.6,0,lane,-PI/2),m=new Figure(route),lit=new Figure(route);
   const bulbs=new Figure(route);
@@ -69,7 +69,14 @@ function entrance(parent,f,l){
   }
   arch(m,[cream,red],0,3.18,0,1.72,.376,.41,24);
   arch(lit,[light],0,3.18,.217,1.784,.037,.032,42);
-  parasol(m,0,5.49,0,2.7,1.53,rouge);
+  // Cantilever the canopy towards the queue. The rear hem and its ribs
+  // end before the two striped shampoo supply loops.
+  const canopy=group(route,0,5.67,.41),cloth=new Figure(canopy);
+  canopy.name='Rinse canopy';
+  parasol(cloth,0,0,0,2.54,1.46,rouge);
+  cloth.finish();
+  m.rod(brass,[0,5.13,0],[0,5.26,.41],.086);
+  for(const s of sides)m.rod(brass,[s*1.91,4.52,0],[s*1.91,5.55,.41],.056);
   placard(route,'R I N S E   P A R A D E',0,4.09,.329,4.68,.755);
   finish(m,lit);
   const lights=bulbs.finish().children.at(-1);
@@ -97,6 +104,7 @@ function entrance(parent,f,l){
   }
   placard(parent,'B E A R S    /    I N',6.46,1.52,lane+2.47,2.12,.516,-PI/2);
   for(const s of sides)drum(f,bronze,6.46,.024,lane+2.47+s*.89,.043,1.34);
+  flush(f,l);yield;
   gangway(f,merge,26,lane);
   // End the turn tangent to the circular piston. The final rollers used
   // to occupy the same space as the returning platform and its bellows.
@@ -150,7 +158,7 @@ function shampoo(parent,f,l){
     f.rod(bronze,[12.1,3.94,z],[15.24,3.94,z],.094);
     drum(f,petrol,15.24,3.83,z,.453,.64,.39);
     drum(f,nickel,15.24,4.26,z,.493,.077);
-    hose(f,[sea,cream],.133,[[15.24,4.49,z],[15.19,5.81,z],[13,6.85,z],[12.89,5.26,z],[13,4.4,z]],18);
+    hose(f,[sea,cream],.133,[[15.24,4.49,z],[15.19,5.81,z],[13.52,6.85,z],[13.25,5.26,z],[13.25,4.24,z]],18);
   }
   f.rod(petrol,[12.11,3.92,lane-1.78],[12.11,3.92,lane+1.78],.182);
   f.block(petrol,14.33,4.06,lane,5.34,.389,3.69,.2);
@@ -198,7 +206,8 @@ function bath(parent,f,l){
   const top=new T.Mesh(new T.PlaneGeometry(7.806,3.61,38,15),
     new T.MeshPhongMaterial({color:0x77efde,transparent:true,opacity:.47,depthWrite:false,side:T.DoubleSide}));
   top.rotation.x=-PI/2;top.position.y=2.409;g.add(top);top.renderOrder=2;
-  const pos=top.geometry.attributes.position;
+  const pos=top.geometry.attributes.position.setUsage(T.DynamicDrawUsage);
+  top.geometry.attributes.normal.setUsage(T.DynamicDrawUsage);
   return t=>{
     for(let i=0;i<pos.count;i++){
       const x=pos.getX(i),z=pos.getY(i);
@@ -243,7 +252,7 @@ function pressureLift(parent,f,l){
   placard(parent,'03    /    AIR MAIL',x,9.032,z+2.68,3.95,.67);
   return h=>{plunger.position.y=h;bellows.scale.y=Math.max(.014,h-.446);};
 }
-function bypass(parent,f,l){
+function* bypass(parent,f,l){
   const glass=new Figure(parent),n=128;
   let prev;
   for(let i=0;i<=n;i++){
@@ -274,6 +283,7 @@ function bypass(parent,f,l){
       }
     }
     prev={runner,rim};
+    if(i===40||i===80||i===120){flush(f,l);yield;}
   }
   transparent(glass,0xa3ddd9,.119);
 }
@@ -338,15 +348,17 @@ function suds(parent){
     batch.instanceMatrix.needsUpdate=true;
   };
 }
-function patrons(parent){
+function* patrons(parent){
   const cast=makeCast([],new Set());
   const order=[['zebra',1.01],['pig',1.09],['sheep',1.18],['doe',1.11],['dairy',.96],
     ['bison',.91],['camel',.86],['horse',1.02],['stag',.92]];
-  const riders=order.map(([kind,scale])=>{
+  const riders=[];
+  for(const [kind,scale] of order){
     const body=cast(parent,kind,[0,0,0],scale,0,'walker');
     const head=body.getObjectByName('Head'),legs=body.children.filter(o=>o.userData.step);
-    return {body,head,legs};
-  });
+    riders.push({body,head,legs});
+    if(riders.length%2===0)yield;
+  }
   return (t,{id,pose:p,age})=>{
     const {body,head,legs}=riders[id];
     const gait=p.stride+.71*p.swim;
@@ -365,15 +377,15 @@ function patrons(parent){
 }
 export function* rinseWorks(parent){
   const f=new Figure(parent),l=new Figure(parent);
-  const signal=entrance(parent,f,l);yield;
-  bypass(parent,f,l);yield;
+  const signal=yield* entrance(parent,f,l);flush(f,l);yield;
+  yield* bypass(parent,f,l);flush(f,l);yield;
   const brush=shampoo(parent,f,l);yield;
   flush(f,l);yield;
-  const pool=bath(parent,f,l);yield;
+  const pool=bath(parent,f,l);flush(f,l);yield;
   const lift=pressureLift(parent,f,l);yield;
   const dry=wind(parent,f,l);yield;
   flush(f,l);yield;
-  const foamUp=suds(parent),passenger=patrons(parent);yield;
+  const foamUp=suds(parent),passenger=yield* patrons(parent);yield;
   for(const [x,z,c] of [[13.3,-1.6,rouge],[27,-1,petrol]]){
     drum(f,wine,x,.04,z,1.23,.247);
     drum(f,c,x,.276,z,1.103,3.32);

@@ -1,5 +1,5 @@
 import * as T from '../vendor/three.module.min.js';
-import {hatch} from './passage.js?v=42.5';
+import {hatch} from './passage.js?v=45';
 
 // Positions are in lake coordinates. The second switch rides with the elephant.
 export const heads={x:-16,z:24},saucer={x:99,z:-35},shell={x:128,z:64};

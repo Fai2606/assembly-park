@@ -1,7 +1,7 @@
 import { address } from './directory.js?v=42.5';
 import * as T from '../vendor/three.module.min.js';
 import { Figure } from './scenics.js?v=42.5';
-import { press } from './orchid-press.js?v=42.5';
+import { press } from './orchid-press.js?v=45';
 import { nurseryPlants } from './botany.js?v=42.5';
 import { slidingDoors } from './towers.js?v=43.6';
 import { visitGroup } from './rooms.js?v=38';

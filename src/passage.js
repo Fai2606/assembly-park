@@ -6,8 +6,8 @@ const {sin,cos,PI}=Math;
 export const hatch={x:23,z:-13.5,r:4.05,y:lake.floor};
 export const waterline=-17.5, deck=-53;
 const bend=16, shaft=18, bottom=shaft+bend*PI/2;
-export const dock=bottom+14, dry=dock+28, coil=dry+20;
-export const radius=22,axis=78,halfRoad=9.2;
+export const radius=19.5,axis=75,halfRoad=6.5;
+export const dock=bottom+14, dry=dock+28, coil=bottom+axis-bend;
 const run=radius*3*PI;
 export const landing=coil+run, end=landing+axis-34;
 export const hall={x:hatch.x+4,y:hatch.y+deck,z:hatch.z+2*radius};
@@ -42,7 +42,7 @@ const clamp=(v,l,h)=>Math.min(h,Math.max(l,v));
 export function widthAt(s){
   const ease=t=>t*t*(3-2*t);
   // The straight sections meet the original slipway and the 14 m gate.
-  return 5+(halfRoad-5)*ease(clamp((s-dry)/20,0,1))
+  return 5+(halfRoad-5)*ease(clamp((s-dry)/(coil-dry),0,1))
     -(halfRoad-6.7)*ease(clamp((s-landing)/30,0,1));
 }
 export function onRamp(x,z,previous){

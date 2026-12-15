@@ -1,11 +1,11 @@
 import {playNet} from './trails.js?v=43.6';
-import {galleries as maze} from './galleries.js?v=43.6';
+import {galleries as maze} from './galleries.js?v=45';
 import * as T from '../vendor/three.module.min.js';
 import {flush,Figure,group,finish,drum,oval,sign,panel,arch,checks,ribbon,coin,floorShade,hose,parasol,
-  navy,ink,petrol,sea,foam,red,wine,salmon,cream,lemon,nickel,ivory,bronze,light,sides,sin,cos,PI,tau} from './scenics.js?v=42.5';
-import {ballPit} from './ball-pit.js?v=43.6';
-import {bridgeStart,bridgeEnd,bridgeHeight,bridgeHalf,pitFront,inner,outer,turn,playTop,playMid,playMouth,entryZ,playHeight,slide} from './routes.js?v=43.6';
-import {ceiling} from './decks.js?v=43.6';
+  navy,ink,petrol,sea,foam,red,wine,salmon,cream,lemon,nickel,ivory,bronze,light,sides,sin,cos,PI,tau} from './works.js?v=45';
+import {ballPit} from './ball-pit.js?v=45';
+import {bridgeStart,bridgeEnd,bridgeHeight,bridgeHalf,pitFront,inner,outer,turn,playTop,playMid,playMouth,entryZ,playHeight,slide} from './routes.js?v=45';
+import {ceiling} from './decks.js?v=45';
 import {mobile} from './mobile.js?v=43.6';
 
 const butter=0xe7bb74,claret=0x922e3b,coral=0xcc5a46,peacock=0x2d6969,duck=0x89b8ae;

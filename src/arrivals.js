@@ -1,8 +1,8 @@
 import {Figure,group,finish,drum,oval,sign,panel,arch,checks,rail,ribbon,
-  navy,ink,petrol,sea,foam,red,wine,salmon,cream,lemon,nickel,ivory,bronze,light,sides,sin,cos,PI} from './scenics.js?v=42.5';
-import {silver} from './silver.js?v=42.5';
-import {roof} from './decks.js?v=43.6';
-import {bayZ,aperture} from './passage.js?v=42.5';
+  navy,ink,petrol,sea,foam,red,wine,salmon,cream,lemon,nickel,ivory,bronze,light,sides,sin,cos,PI} from './works.js?v=45';
+import {silver} from './silver.js?v=45';
+import {roof} from './decks.js?v=45';
+import {bayZ,aperture} from './passage.js?v=45';
 
 const ecru=0xe7d5bc,rose=0xbb766c,bottle=0x1e4a49,brass=0xc69554,mahogany=0x743433;
 function bulkhead(room){
@@ -32,12 +32,13 @@ function bulkhead(room){
     }
     finish(m,l);leaves.push({side,leaf});
   }
-  return (distance,renderer,camera,frustum)=>{
+  function move(distance,renderer,camera,frustum,time,interior){
     const gap=aperture(distance);
     for(const {leaf,side} of leaves)leaf.position.x=side*7.22*gap;
-    metal.reflect(renderer,camera,frustum,gap);
+    metal.reflect(renderer,camera,frustum,gap,time,interior);
     return gap;
-  };
+  }
+  return {move,target:metal.target};
 }
 function vestibule(room,dir){
   const face=group(room,0,0,dir>0?36.55:29.2,dir>0?0:PI),m=new Figure(face),lit=new Figure(face);
@@ -108,8 +109,10 @@ function vestibule(room,dir){
   finish(m,lit);
   return gap=>pointer.rotation.z=1.26-2.52*gap;
 }
-export function receiving(room){
-  const f=new Figure(room),l=new Figure(room),gate=bulkhead(room),meters=sides.map(s=>vestibule(room,s));
+export function* receiving(room){
+  const f=new Figure(room),l=new Figure(room),gate=bulkhead(room),meters=[];
+  yield {reflection:gate.target};
+  for(const s of sides){meters.push(vestibule(room,s));yield;}
   for(const s of sides){
     for(const d of sides){
       f.box(bottle,s*10.94,5.53,36+d*.63,7.8,11.06,.32);
@@ -168,5 +171,5 @@ export function receiving(room){
   }
   trim.finish();
   finish(f,l);
-  return (angle,...args)=>{table.rotation.y=-angle;const gap=gate(...args);for(const meter of meters)meter(gap);};
+  return (angle,...args)=>{table.rotation.y=-angle;const gap=gate.move(...args);for(const meter of meters)meter(gap);};
 }

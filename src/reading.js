@@ -1,5 +1,5 @@
 import * as T from '../vendor/three.module.min.js';
-import {group,drum,oval,hose,sides,navy,bronze,cream,ivory,petrol,sea,wine,PI,tau,sin,cos} from './scenics.js?v=42.5';
+import {group,drum,oval,hose,sides,navy,bronze,cream,ivory,petrol,sea,wine,PI,tau,sin,cos} from './works.js?v=45';
 
 // Shared bookbinder's die. The spine is a separate curved strip. Paper,
 // boards, cloth, slipcases and the actual cabinet have different depths.

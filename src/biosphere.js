@@ -1,7 +1,7 @@
 import * as T from '../vendor/three.module.min.js';
-import {ceiling} from './decks.js?v=43.6';
-import {Figure,group,finish,drum,ribbon,performer,
-  foam,cream,nickel,ivory,sides,sin,cos,PI,tau} from './scenics.js?v=42.5';
+import {ceiling} from './decks.js?v=45';
+import {Figure,group,finish,ribbon,performer,
+  foam,cream,ivory,sin,cos,PI} from './works.js?v=45';
 
 // Self-lit porcelain with a soft edge. Each group of drifting orbs shares
 // one instanced surface and one camera-facing halo, with no point lights.
@@ -42,7 +42,7 @@ function lanterns(parent,count){
     defines:halo?{HALO:1}:{}
   });
   const dense=count===1;
-  const balls=new T.InstancedMesh(new T.SphereGeometry(1,dense?44:18,dense?28:12),ink(false),count);
+  const balls=new T.InstancedMesh(new T.SphereGeometry(1,dense?36:14,dense?22:9),ink(false),count);
   const halos=new T.InstancedMesh(new T.PlaneGeometry(2,2),ink(true),count);
   balls.setColorAt(0,new T.Color(0xffffff));
   halos.instanceColor=balls.instanceColor;halos.instanceMatrix=balls.instanceMatrix;
@@ -140,22 +140,11 @@ export function* nightOrbit(parent){
   const orbit=group(parent,centre,6.24,0),moon=group(orbit);
   orbit.rotation.order='YXZ';orbit.rotation.x=.93;
   orb(moon,0,0,0,.43,ivory);
-  const passengers=['pig','satellite','sheep'].map((kind,i)=>{
-    const satellite=group(parent);
-    if(i===1){
-      const m=new Figure(satellite);
-      orb(satellite,0,0,0,.53,0xc4a66b);
-      for(const s of sides){
-        m.box(0x43636c,s*1.27,0,0,1.54,.056,.87);
-        for(let j=0;j<6;j++)m.box(nickel,s*(.56+.282*j),0,0,.031,.083,.83);
-      }
-      drum(m,nickel,0,.34,0,.034,.59);
-      orb(satellite,0,.93,0,.108,cream);m.finish();
-    }else{
-      const {body}=performer(satellite,kind,2.02+i*.19,i+1);
-      body.position.y=-1.04;body.rotation.y=PI/2;
-    }
-    return satellite;
+  const passengers=['pig','sheep'].map((kind,i)=>{
+    const g=group(parent);
+    const {body}=performer(g,kind,2.02+i*.38,2*i+1);
+    body.position.y=-1.04;body.rotation.y=PI/2;
+    return g;
   });
   finish(f,l);
   return (t,x,z,y)=>{
@@ -167,7 +156,7 @@ export function* nightOrbit(parent){
     sun.rotation.z=-.69+.11*cos(t*.68);sun.rotation.y=t*.56;
     moon.position.set(5.67*sin(t*.46),0,5.67*cos(t*.46));
     passengers.forEach((g,j)=>{
-      const a=t*.202+j*tau/3,r=9.26+j*1.17;
+      const a=t*.202+j*PI,r=9.26+j*2.34;
       const u=centre+(r+4.9)*sin(a),v=r*cos(a),d=Math.hypot(x-u,z-v);
       const lift=1-Math.min(1,Math.max(0,(d-2.3)/2.82)),h=4.31+1.49*cos(a*2+j);
       g.position.set(u,h+lift*(ceiling-3.32-h),v);

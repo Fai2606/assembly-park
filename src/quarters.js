@@ -1,15 +1,15 @@
-import {survey,islands,specimen} from './survey.js?v=42.5';
-import {pocketPark} from './fairground-model.js?v=43.6';
-import {automat} from './automat.js?v=42.5';
-import {orchestrion} from './orchestrion.js?v=42.5';
-import {soundDesk,pennyRow} from './instruments.js?v=42.5';
-import {readingRoom} from './reading.js?v=42.5';
+import {survey,islands,specimen} from './survey.js?v=45';
+import {pocketPark} from './fairground-model.js?v=45';
+import {automat} from './automat.js?v=45';
+import {orchestrion} from './orchestrion.js?v=45';
+import {soundDesk,pennyRow} from './instruments.js?v=45';
+import {readingRoom} from './reading.js?v=45';
 import * as T from '../vendor/three.module.min.js';
-import {ceiling,sofas,delegates} from './decks.js?v=43.6';
-import {Figure,parasol,group,finish,drum,oval,sign,panel,checks,ribbon,coin,floorShade,hose,performer,lamp,
-  navy,ink,petrol,sea,foam,red,wine,salmon,cream,lemon,nickel,ivory,bronze,light,sides,sin,cos,PI,tau} from './scenics.js?v=42.5';
+import {ceiling,sofas,delegates} from './decks.js?v=45';
+import {Figure,parasol,group,finish,flush,drum,oval,sign,panel,checks,ribbon,coin,floorShade,hose,performer,lamp,
+  navy,ink,petrol,sea,foam,red,wine,salmon,cream,lemon,nickel,ivory,bronze,light,sides,sin,cos,PI,tau} from './works.js?v=45';
 
-import {rinseWorks} from './rinse-works.js?v=43.6';
+import {rinseWorks} from './rinse-works.js?v=45';
 
 function rotors(parent,x,y,z,count,c,span){
   const g=group(parent,x,y,z),m=new Figure(g);
@@ -23,7 +23,7 @@ function rotors(parent,x,y,z,count,c,span){
 }
 // A return manifold runs up the far bulkhead, through the separator
 // and over the ceiling. Only the dials and fan rotors move.
-function filtration(parent,fans){
+function* filtration(parent,fans){
   const g=group(parent,34.94,0,0,-PI/2),m=new Figure(g),on=new Figure(g);
   m.block(navy,0,3.97,.46,28.62,7.91,1.17,.13);
   for(const s of sides){
@@ -37,6 +37,7 @@ function filtration(parent,fans){
     for(const [r,z,c] of [[2.69,1.22,petrol],[2.36,1.3,nickel],[2.21,1.39,ink]]){
       m.rod(c,[x,4,.78],[x,4,z],r,r,40);
     }
+    yield;
     fans.push(rotors(g,x,4,1.4,8,foam,2.2));
     for(let i=-6;i<=6;i++){
       const v=i*.326,h=Math.sqrt(2.21**2-v*v);
@@ -67,7 +68,7 @@ function filtration(parent,fans){
     on.box(i%3?sea:salmon,i*.55,2.16,1.75,.29,.18,.041);
     m.rod(cream,[i*.55,1.98,1.79],[i*.55,2,1.9],.066);
   }
-  finish(m,on);
+  finish(m,on);yield;
   for(const s of sides){
     // The four gates share a glazed inspection aisle with a pipe return.
     const wall=group(parent,0,0,s*15.43,s>0?PI:0),p=new Figure(wall),glow=new Figure(wall);
@@ -92,7 +93,7 @@ function filtration(parent,fans){
 }
 export function* wash(parent){
   const fans=[];
-  filtration(parent,fans);yield;
+  yield* filtration(parent,fans);yield;
   const animate=yield* rinseWorks(parent);
   return (t,x,z,h,data)=>{
     fans[0].rotation.z=t*1.49;fans[1].rotation.z=-t*1.49;
@@ -170,8 +171,9 @@ export function* briefing(parent){
     const live=group(parent,...at(5.22,2.124)),on=new Figure(live);
     oval(on,light,0,0,0,.068);finish(new Figure(live),on);
     speakers.push({head,live});
-    if(i%4===3)yield;
+    if(i%2===1)yield;
   }
+  flush(f,l);yield;
   for(let i=0;i<3;i++){
     const r=3.6+i*1.66,y=6.6+i*.61;
     for(let j=0;j<42;j++){
@@ -180,9 +182,9 @@ export function* briefing(parent){
       if(j%7===0)f.rod(nickel,point(j),[point(j)[0],ceiling,point(j)[2]],.035);
     }
   }
-  const desk=soundDesk(parent);yield;
+  flush(f,l);yield;
+  const desk=yield* soundDesk(parent);yield;
   floorShade(parent,.056,[[x,z,8.2,8.2],[18,12,12.7,2.1]]);
-  finish(f,l);
   return (t,x,z)=>{
     sound(t);desk(t,x,z);board.rotation.y=t*.089;beacon.rotation.y=t*3.6;
     for(const [i,ship] of flotilla.entries()){
@@ -242,7 +244,7 @@ function orangery(f,l){
 export function* canteen(parent){
   const f=new Figure(parent),l=new Figure(parent);
   checks(f,0x629183,30,16,20,-8,.015,1.38);
-  orangery(f,l);yield;
+  orangery(f,l);flush(f,l);yield;
   const serve=yield* automat(parent);yield;
   // Padded reading nook and a wall of slightly mismatched clothbound books.
   f.block(wine,20,.051,8.4,23,.065,13,.2);
@@ -276,7 +278,7 @@ export function* canteen(parent){
     }
     b.finish();
   }
-  readingRoom(parent,f,l);yield;
+  readingRoom(parent,f,l);flush(f,l);yield;
   for(const u of [11,31])specimen(f,u,13,.774,u*.034,.078);
   for(let k=0;k<3;k++){
     const v=3.12+k*4.54;

@@ -1,5 +1,5 @@
 import * as T from '../vendor/three.module.min.js';
-import {bore} from './tideways.js?v=42.5';
+import {bore} from './tideways.js?v=45';
 import {localMaterial} from './rooms.js?v=38';
 import {Figure,finish,drum,oval,hose,cos,sin,PI,tau,sides} from './scenics.js?v=42.5';
 import {fan,rose,kelp,band} from './thalassa.js?v=42.5';

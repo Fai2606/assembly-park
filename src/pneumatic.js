@@ -1,7 +1,7 @@
 import * as T from '../vendor/three.module.min.js';
-import {hall} from './passage.js?v=42.5';
-import {edge,storey,mailX,mailZ,outlet,place} from './decks.js?v=43.6';
-import {Figure,group,finish,flush,drum,oval,sign,ribbon,cream,red,wine,petrol,bronze,ink,light,foam} from './scenics.js?v=42.5';
+import {hall} from './passage.js?v=45';
+import {edge,storey,mailX,mailZ,outlet,place} from './decks.js?v=45';
+import {Figure,group,finish,flush,drum,oval,sign,ribbon,cream,red,wine,petrol,bronze,ink,light,foam} from './works.js?v=45';
 
 const {PI,sin,cos,abs}=Math,{clamp,smoothstep}=T.MathUtils;
 const hub=-11.1,half=2.31,exit=hub+half,back=mailZ-half,r=1.54,lift=1.18;
@@ -40,12 +40,16 @@ for(let level=3;level>0;level--){
 export const lineLength=length;
 // East intakes cross above the return bends, then enter the spare face
 // of the same distributor. Negative lead-in distances are the entry mats.
-const feed=new T.CatmullRomCurve3([
-  [edge,0,mailZ],[15.58,.06,mailZ],[13.87,1.82,-12.43],[12.83,4.85,-9.01],
-  [10.4,6.79,-6.36],[5,7.38,-4.82],[-1,6.6,-4.6],[-6.27,4.53,-5.26],
-  [-9.92,1.73,-7.17],[hub,.045,-9.78],[hub,0,mailZ+half]
-].map(a=>new T.Vector3(...a)));
-feed.arcLengthDivisions=420;
+// Rise above the footbridge first. The final quarter bend is tangent to
+// the distributor and wider than the outer hoop, even at the inside wall.
+const feed=new T.CurvePath();
+function bend(...points){
+  feed.add(new T.CubicBezierCurve3(...points.map(p=>new T.Vector3(...p))));
+}
+bend([edge,0,mailZ],[14.2,0,mailZ],[14.35,2.3,-11.47],[12.83,4.85,-9.01]);
+bend([12.83,4.85,-9.01],[10.87,8.14,-5.84],[.62,8.71,-2.45],[-6.9,5.98,-7.45]);
+bend([-6.9,5.98,-7.45],[-9.17,5.156,-8.96],[-10.91,3.65,-9.36],[-11.04,1.7,-9.54]);
+bend([-11.04,1.7,-9.54],[hub,.77,-9.626],[hub,0,-10.39],[hub,0,mailZ+half]);
 const feedLength=feed.getLength(),curveLength=half*PI/2;
 export const inletDistance=(level,east=false)=>stations[level]-(east?feedLength+curveLength:edge+exit);
 export function linePoint(d,level,out=new T.Vector3(),east=false){
@@ -53,7 +57,7 @@ export function linePoint(d,level,out=new T.Vector3(),east=false){
     const q=d-inletDistance(level,true),y=level*storey+lift;
     if(q<=0)return out.set(edge-q,y,mailZ);
     if(q<=feedLength){
-      feed.getPointAt(q/feedLength,out);out.y+=y;return out;
+      feed.getPoint(q/feedLength,out);out.y+=y;return out;
     }
     const a=(stations[level]-d)/half;
     return out.set(exit-half*sin(a),y,mailZ+half*(1-cos(a)));
@@ -128,10 +132,10 @@ function quad(f,c,a,b,d,e){f.tri(c,a,b,d);f.tri(c,b,e,d);}
 // Bronze pressure bands sit outside the glass. Short enclosed sections
 // pass through enamel jackets, opening onto long views across the atrium.
 function* spanShell(level,start,len,f,l,glass,approach=false,east=false){
-  const n=Math.ceil(len/.385),count=24;
+  const n=Math.ceil(len/.45),count=20;
   let A=section(east).set(start,level),B=section(east);
   for(let i=0;i<n;i++){
-    if(i>0&&i%58===0)yield;
+    if(i>0&&i%36===0){flush(f,l);yield;}
     const t=(i+.5)/n;
     B.set(start+(i+1)*len/n,level);
     const enclosed=!approach&&(t>.415&&t<.594||t>.81&&t<.903);
@@ -143,7 +147,7 @@ function* spanShell(level,start,len,f,l,glass,approach=false,east=false){
       if(i%10===0||i===n-1){
         const at=i===n-1?B:A;
         f.rod(i%30?bronze:paint,at.ring(u,r+.024),at.ring(v,r+.024),.062);
-        if(j%6===3)oval(l,light,...at.ring(u,r-.068),.05);
+        if(j%5===2)oval(l,light,...at.ring(u,r-.068),.05);
       }
     }
     // Twin enamel stringers, a fabric runner and two opal seams.
@@ -201,12 +205,13 @@ function mouth(room,level,side=-1){
     if(!(i%3))oval(f,gold,...p(i,1.746,.177),.056);
   }
   f.block(wine,0,3.473,.01,3.55,.727,.31,.13);
-  sign(g,level?'POST   ↓   01   LOBBY':'POST    /    EXIT ONLY',0,3.483,.176,3.32,.568,0,'#7f3031');
+  sign(g,level?'POST   /   01   LOBBY':'POST    /    EXIT ONLY',0,3.483,.176,3.32,.568,0,'#7f3031');
   f.box(petrol,0,.026,1.126,2.22,.033,2.29);
   for(const s of [-1,1]){
     f.box(gold,s*1.106,.046,1.13,.027,.018,2.27);
     for(let j=0;j<3;j++){
-      const a=.332+j*.63,at=(x,z)=>[x*s,.05,level?z+a:2.25-z-a];
+      const a=.332+j*.63,at=(x,z)=>[x*s,.05,level?z+a:a+z*.26];
+      if(!level){quad(l,j===1?cream:foam,at(0,0),at(.77,0),at(0,.26),at(.77,.26));continue;}
       quad(l,j===2?cream:foam,at(0,0),at(.77,.294),at(0,.13),at(.77,.424));
     }
   }
@@ -214,16 +219,24 @@ function mouth(room,level,side=-1){
   if(level)return;
   const leaves=[-1,1].map(s=>{
     const hinge=group(g,1.48*s,lift,.142),m=new Figure(hinge);
-    const p=(j,r,d)=>[s*(r*cos(j*PI/48)-1.48),r*sin(j*PI/48),d];
+    // A winged brass postmark on two separate enamel leaves. All the
+    // inlay ends at the split, so nothing bridges the opening in motion.
+    const at=(u,v,d)=>[s*(u-1.48),v,d];
+    const p=(j,r,d)=>at(r*cos(j*PI/48),r*sin(j*PI/48),d);
     for(let i=-24;i<24;i++){
-      for(const [a,b,c] of [[0,.38,coral],[.38,.435,gold],[.435,1.27,green],[1.27,1.34,gold],[1.34,1.5,wine]]){
+      for(const [a,b,c] of [[0,.34,wine],[.34,.406,cream],[.406,.5,coral],[.5,.561,gold],[.561,1.22,green],[1.22,1.26,gold],[1.26,1.34,green],[1.34,1.5,wine]]){
         if(!a)m.tri(c,p(i,a,0),p(i,b,0),p(i+1,b,0));
         else quad(m,c,p(i,a,0),p(i,b,0),p(i+1,a,0),p(i+1,b,0));
       }
-      if(i%6===3)oval(m,bronze,...p(i,1.409,.012),.051);
+      if((i+24)%6===3)oval(m,bronze,...p(i,1.409,.012),.051);
     }
-    m.rod(gold,p(-24,1.48,.012),p(24,1.48,.012),.026);
-    for(let i=-1;i<=1;i++)m.rod(cream,[-1.48*s,.71*i-.09,.02],[-.95*s,.71*i+.12,.02],.044);
+    for(const j of [-1,0,1]){
+      const x=j===0?1.106:.957,y=j*.169;
+      m.rod(cream,at(.603,y,.027),at(x,y,.027),.042);
+      oval(m,cream,...at(x,y,.027),.042);
+    }
+    m.box(bronze,...at(.016,0,.014),.03,2.94,.023);
+    oval(m,gold,...at(.163,0,.039),.078,.078,.051);
     m.finish();
     return k=>{hinge.rotation.y=s*k*PI*.485;};
   });
@@ -233,17 +246,18 @@ function mouth(room,level,side=-1){
 export function* pneumaticPost(room){
   const shell=group(room),f=new Figure(shell),l=new Figure(shell),glass=new Figure(shell);
   shell.name='Pneumatic line · 04 to 01';
+  const glazing=new T.MeshPhongMaterial({color:0xa4e6e3,transparent:true,opacity:.113,shininess:75,
+    specular:0xe4e7da,side:T.DoubleSide,depthWrite:false});
   for(const run of runs){
     const {level,start,span}=run;
-    distributor(shell,level);mouth(shell,level);mouth(shell,level,1);yield;
+    distributor(shell,level);yield;
+    mouth(shell,level);mouth(shell,level,1);yield;
     yield* spanShell(level,inletDistance(level,true),feedLength,f,l,glass,true,true);flush(f,l);yield;
     yield* spanShell(level,inletDistance(level),edge+hub-half,f,l,glass,true);
     yield* spanShell(level,start,span,f,l,glass);yield;
+    flush(glass);shell.children.at(-1).material=glazing;
     flush(f,l);yield;
   }
   const shutter=mouth(shell,0);finish(f,l);
-  const pane=glass.finish().children.at(-1);
-  pane.material=new T.MeshPhongMaterial({color:0xa4e6e3,transparent:true,opacity:.113,shininess:75,
-    specular:0xe4e7da,side:T.DoubleSide,depthWrite:false});
   return shutter;
 }

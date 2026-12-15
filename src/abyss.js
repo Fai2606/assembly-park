@@ -1,9 +1,10 @@
-import {exchange} from './exchange.js?v=42.5';
+import {exchange} from './exchange.js?v=45';
 import * as T from '../vendor/three.module.min.js';
-import { Figure } from './scenics.js?v=42.5';
+import { Figure } from './works.js?v=45';
 import { mobile, packSurface } from './mobile.js?v=43.6';
-import { hatch, hall, sample, dock, dry, landing, waterline } from './passage.js?v=42.5';
-import { operations } from './operations.js?v=43.7';
+import { hatch, hall, sample, dock, dry, landing, waterline } from './passage.js?v=45';
+import {storey,levels} from './decks.js?v=45';
+import { operations } from './operations.js?v=45';
 
 const {PI,sin,cos}=Math, tau=PI*2;
 const shell=0x365c60,ink=0x13293b,steel=0x83a69f,brass=0xce9051,
@@ -147,52 +148,98 @@ export function underground(tube,surface){
   const wet=new T.Color(0x08778e),air=new T.Color(0x121b39),sea=new T.Color(0x2587ac);
   const flow=siphon(pool);
   const preview=new T.PerspectiveCamera(95,2.6,.1,125);
-  function pack(group){
-    if(mobile)group.traverse(o=>{if(o.isMesh)packSurface(o.geometry);});
-  }
-  pack(root);
-  const performances=[],build=exchange(factory,performances,approach);
-  let ready=false,room,assemble,started=false,urgent=false;
-  function prepare(renderer,t,s){
-    if(!started){
-      started=true;
-      preview.position.copy(root.position).add(new T.Vector3(22,-25,0));
-      preview.lookAt(hatch.x+38,hatch.y-22,hatch.z);
-      if(s<17){prime(renderer,scene,preview);return;}
-    }
-    // Coalesce cheap jobs on slower displays so the work is not left for
-    // the last bend. Leave every large batch its own render opportunity.
-    const deadline=performance.now()+3.5;
-    if(!ready){
-      // Build the approach as soon as the car enters the siphon.
-      do{ready=build.next().done;}while(!ready&&(s>36||performance.now()<deadline));
-      if(!ready)return;
-      pack(factory);pack(approach);
-      if(s<36){
-        preview.position.set(hatch.x+44,hatch.y-21,hatch.z);
-        preview.lookAt(hatch.x+64,hatch.y-26,hatch.z+15);
-        factory.visible=true;
-        prime(renderer,scene,preview);
-        return;
+  preview.position.copy(root.position).add(new T.Vector3(22,-25,0));
+  preview.lookAt(hatch.x+38,hatch.y-22,hatch.z);
+  // Keep the same lights, fog and framebuffer but submit only new buffers.
+  // The temporary list borrows leaf meshes without moving or reparenting them.
+  const stage=new T.Scene(),pending=[],seen=new WeakSet();
+  stage.fog=fog;stage.add(key.clone(),fill.clone(),rim.clone());
+  stage.updateMatrixWorld();stage.matrixWorldAutoUpdate=false;
+  const fixed=stage.children.length;
+  // The steel leaves use a linear render target. Prime its two road
+  // materials separately, before the first visible reflection.
+  function prepareMirror(renderer,target){
+    const last=renderer.getRenderTarget();
+    try{
+      renderer.setRenderTarget(target);
+      for(const o of factory.children){
+        if(!o.isMesh)continue;
+        const sample=new T.Mesh(o.geometry,o.material);
+        sample.frustumCulled=false;stage.add(sample);
+        if(stage.children.length===fixed+2)break;
       }
+      prime(renderer,stage,preview);
+    }finally{stage.children.length=fixed;renderer.setRenderTarget(last);}
+  }
+  function warm(group){
+    group.traverse(o=>{
+      if(!o.isMesh||seen.has(o))return;
+      seen.add(o);pending.push(o);
+    });
+  }
+  function upload(renderer){
+    if(!pending.length)return;
+    let vertices=0,maps=0;
+    const flags=[];
+    try{
+      while(pending.length&&flags.length<16){
+        const o=pending[0],g=o.geometry,n=g.attributes.position.count;
+        const texture=o.material.map||o.material.uniforms?.feed;
+        if(flags.length&&(vertices+n>42000||texture&&maps>=2))break;
+        pending.shift();vertices+=n;if(texture)maps++;
+        if(mobile)packSurface(g);
+        if(!g.boundingSphere)g.computeBoundingSphere();
+        flags.push([o,o.frustumCulled,o.visible]);
+        o.frustumCulled=false;o.visible=true;
+        stage.children.push(o);
+      }
+      prime(renderer,stage,preview);
+    }finally{
+      for(const [o,cull,visible] of flags){o.frustumCulled=cull;o.visible=visible;}
+      stage.children.length=fixed;
     }
-    if(room)return;
-    urgent=s>landing-54;
-    // A direct start past the shutter still needs a complete hall.
-    if(!assemble){
-      preview.position.set(hall.x+29,hall.y+6,hall.z);
-      preview.lookAt(hall.x,hall.y+6,hall.z);
-      assemble=operations(scene,surface,group=>{
-        pack(group);
-        if(urgent)return;
-        group.visible=true;
-        try{prime(renderer,scene,preview);}finally{group.visible=false;}
-      });
+  }
+  warm(pool);warm(throat);
+  const performances=[],build=exchange(factory,performances,approach);
+  const assemble=operations(scene,surface,warm);
+  let ready=false,room,lobby=false,started=false,floor=-1;
+  function prepare(renderer,t,s,bear){
+    if(s<0){if(!started)upload(renderer);return;}
+    const first=!started;started=true;
+    // Only a rehearsal link can start on the far side of the shutter.
+    // During a drive never drain the remaining floors at a distance cutoff.
+    const direct=first&&s>=landing-45;
+    const height=bear?Math.max(0,bear.position.y-hall.y):0;
+    const current=Math.min(levels-1,Math.floor((height+.25)/storey));
+    const wanted=direct?current:bear?Math.min(levels-1,1+Math.ceil(Math.max(0,height-2)/storey)):0;
+    const deadline=performance.now()+(mobile?3.6:2.45);
+    if(!direct)upload(renderer);
+    if(first&&s<17)return;
+    if(!ready){
+      do{
+        ready=build.next().done;
+        warm(factory);warm(approach);
+      }while(!ready&&(first&&s>=36||performance.now()<deadline));
+      if(!ready||s<36)return;
     }
+    if(s<19||floor>=wanted)return;
+    // Preserve the last bend, opening and automatic parking for driving.
+    // Exhibit work resumes once the driver actually gets out.
+    if(!direct&&lobby&&!bear&&s>landing-32)return;
+    if(!direct&&lobby&&(s<50||s>=dry-13&&s<dry+8))return;
     do{
       const step=assemble.next();
-      if(step.done)room=step.value;
-    }while(!room&&(urgent||performance.now()<deadline));
+      if(step.value?.reflection&&!direct)prepareMirror(renderer,step.value.reflection);
+      if(step.value?.control)room=step.value.control;
+      if(step.value?.lobby)lobby=true;
+      if(step.value?.floor!=null)floor=step.value.floor;
+      if(step.done){floor=levels-1;break;}
+    }while(floor<wanted&&(direct||performance.now()<deadline));
+    if(direct){
+      // A direct view will upload its own visible buffers on the first draw.
+      if(mobile)for(const o of pending)packSurface(o.geometry);
+      pending.length=0;
+    }
   }
   return {prepare,render(renderer,camera,t,car,shadow,s,bear){
     if(bear&&bear.parent!==scene)scene.add(bear);
@@ -226,6 +273,7 @@ export function underground(tube,surface){
     const {near,far}=camera;
     camera.near=.16;camera.far=180;camera.updateProjectionMatrix();
     try{renderer.render(scene,camera);}finally{
+      room?.restore();
       camera.near=near;camera.far=far;camera.updateProjectionMatrix();
     }
   }};

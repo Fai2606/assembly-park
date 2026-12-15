@@ -1,4 +1,4 @@
-import {bridgeEnd,bridgeHalf,pitFront,slide,turn} from './routes.js?v=43.6';
+import {bridgeEnd,bridgeHalf,pitFront,slide,turn} from './routes.js?v=45';
 
 const {abs,min,max,cos,sin,sqrt}=Math;
 const lo=pitFront+.28,hi=47.51,side=6.97;

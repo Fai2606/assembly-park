@@ -15,6 +15,17 @@ export function prismSolid(x,z,r,eye,foot){
   return prismNet.blocked(x,z,r,eye,foot);
 }
 export const {x:playMouth,y:playMid,z:entryZ}=playNet.rooms[1];
+// Stand along the curved net, tails inside the rail and heads turned
+// towards the players. The body and its footprint use the same pose.
+export const spectators=[
+  [4,'goose',-2.54,0,1.04,.47,.32,.55],
+  [7,'pig',2.04,-2.04,.88,.47,.35,.62],
+  [7,'koala',2,2,1.24,-2.36,.58,.12],
+  [10,'sheep',2.89,0,1.08,-.44,.41,.69]
+].map(([idx,kind,u,v,size,a,r,reach])=>{
+  const {x,y,z}=playNet.rooms[idx];
+  return {idx,kind,x:x+u,y,z:z+v,size,a,r,reach};
+});
 export const playTop=6.55,inner=7.84,outer=14.65,turn=53.35;
 // Nothing runs underneath the two entrance ramps before the loft.
 // Resolve their actual deck even if the previous foot height was lost.
@@ -43,6 +54,13 @@ export function playSolid(x,z,r,eye,foot){
   if(x<32.97-r)return false;
   if(x>89-r||v>outer-r)return true;
   if(x>=playMouth-r){
+    for(const pet of spectators){
+      const dy=(eye||foot)-pet.y;
+      if(dy<-.56||dy>1.9||abs(x-pet.x)>2.4||abs(z-pet.z)>2.4)continue;
+      const dx=x-pet.x,dz=z-pet.z,s=sin(pet.a),c=Math.cos(pet.a);
+      const d=Math.max(-pet.reach,Math.min(pet.reach,dx*s+dz*c));
+      if((dx-d*s)**2+(dz-d*c)**2<(r+pet.r)**2)return true;
+    }
     const loft=x>turn-1&&x<61.4&&v<8.35;
     if(loft&&(eye||foot)>playTop-1.3){
       if(eye&&eye<playTop+.17)return true;
