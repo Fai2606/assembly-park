@@ -2,11 +2,11 @@
 // controller against the same moving props and clocks that run in the game.
 import assert from 'node:assert/strict';
 import * as T from '../vendor/three.module.min.js';
-import {edge,storey,stops,local} from '../src/decks.js?v=38';
-import {hall} from '../src/passage.js?v=36.2';
-import {switches} from '../src/routes.js?v=36.2';
-import {prismNet} from '../src/trails.js?v=36.2';
-import {encore} from '../src/encore.js?v=36.2';
+import {edge,storey,stops,local,surface,pads} from '../src/decks.js?v=43.6';
+import {hall} from '../src/passage.js?v=42.5';
+import {switches} from '../src/routes.js?v=43.6';
+import {prismNet} from '../src/trails.js?v=43.6';
+import {encore} from '../src/encore.js?v=43.6';
 import {bed,pipeIn,period,ramZ,ramHeight,washQueue} from '../src/washline.js?v=36.2';
 
 const paint=new Proxy(function(){return paint;},{
@@ -20,11 +20,39 @@ globalThis.document={createElement:()=>({getContext:()=>paint})};
 globalThis.Path2D=function(){return paint;};
 globalThis.location={search:process.argv.includes('--lite')?'?quality=lite':'?quality=full'};
 
-const {ceilingToys}=await import('../src/pendulums.js?v=38');
-const {motorist}=await import('../src/motorist.js?v=38');
-const {rinseWorks}=await import('../src/rinse-works.js?v=38');
-const {automat,railPoint}=await import('../src/automat.js?v=38');
-const {pocketPark}=await import('../src/fairground-model.js?v=38');
+const {springPark}=await import('../src/dreams.js?v=43.6');
+const {ceilingToys}=await import('../src/pendulums.js?v=43.6');
+const {motorist}=await import('../src/motorist.js?v=43.6');
+function build(stages){
+  let step;
+  do{step=stages.next();}while(!step.done);
+  return step.value;
+}
+const {rinseWorks}=await import('../src/rinse-works.js?v=43.6');
+const {automat,railPoint}=await import('../src/automat.js?v=42.5');
+const {pocketPark}=await import('../src/fairground-model.js?v=43.6');
+const {makeRover}=await import('../src/traffic.js?v=43.6');
+{
+  const {car,pilot,choose,canopy,animate}=makeRover(new T.Group());
+  assert(car.getObjectByName('Drift flash'));
+  const quiet=makeRover(new T.Group(),false);
+  quiet.animate(1/60,0,.8,14);
+  assert(!quiet.car.getObjectByName('Drift flash'));
+  const hood=car.getObjectByName('Cockpit hinge'),crown=car.getObjectByName('Induction crown');
+  const position=obj=>obj.getWorldPosition(new T.Vector3());
+  for(let i=0;i<3;i++){
+    choose(i);animate(0,0,0,0);canopy(0,0);
+    const seat=position(pilot),helmet=position(crown);
+    assert.equal(hood.rotation.x,0);
+    assert(hood.getObjectByName('Cabin glass'));
+    canopy(1,1);
+    assert(position(pilot).distanceTo(seat)<1e-6&&position(crown).y>helmet.y+.6);
+    assert.equal(hood.children[0].children.slice(0,3).filter(o=>o.visible).length,1);
+    const ram=car.getObjectByName('Hood hydraulic ram'),length=ram.children.at(-1).scale.y;
+    canopy(0,0);assert(position(crown).distanceTo(helmet)<1e-6);
+    assert(ram.visible&&ram.children.at(-1).scale.y>0&&ram.children.at(-1).scale.y<length);
+  }
+}
 const pilot=new T.Group(),cam=new T.PerspectiveCamera(66,1.8,.05,300);
 pilot.userData.coat=new T.Color();
 const bear=motorist(new T.Group(),pilot),{position:p,userData:data}=bear.root;
@@ -62,6 +90,30 @@ for(const side of [-1,1]){
   assert(swing()<.01);near(bob.position.x,x);near(bob.position.z,z);
 }
 {
+  const room=new T.Group(),run=build(springPark(room));
+  const bobs=room.children.filter(o=>o.name.startsWith('Playhouse pendulum'));
+  assert.equal(bobs.length,4);
+  const first=bobs[0];
+  let swing=0;
+  for(let i=0;i<85;i++){
+    run(i/60,first.position.x-4+i*.102,.08,.076,{}, {y:0});
+    swing=Math.max(swing,Math.abs(first.quaternion.z));
+  }
+  assert(swing>.075);
+  for(const [i,[x,z,,h]] of pads.entries()){
+    const bed=room.getObjectByName('Trampoline '+(i+1));
+    bear.dismount(0,[edge+x,z,2,0]);
+    let lowest=h;
+    for(let j=0;j<38;j++){
+      move(1);
+      run(2+i+j/60,x,z,p.y-hall.y-2*storey,bear.root.userData,bear.root.rotation);
+      lowest=Math.min(lowest,h*bed.scale.y);
+      near(bed.position.y+.05*bed.scale.y,.05);
+    }
+    assert(lowest<h-.09);near(bed.scale.y,1);
+  }
+}
+{
   const e=encore(),step=([x,z,h])=>e.contact(-edge-x,z,3,h);
   step(switches[0]);step(switches[0]);assert.equal(e.meter,1);
   e.contact(-edge,0,3,0);assert.equal(e.meter,null);assert.equal(e.mask,0);
@@ -70,8 +122,10 @@ for(const side of [-1,1]){
   e.exit();assert.equal(e.mask,15);assert.equal(e.meter,null);
 }
 
-// Use both directions of the common line. All upper mouths return to 01.
-for(const name of ['post','post3','post2','post1']){
+// The shutter at 01 is exit-only. Both sides of every upper deck feed it.
+bear.dismount(0,stops.post1);move(60,1);
+assert(!bear.inTransit&&!bear.action?.includes('Tube'));near(p.y,hall.y);
+for(const name of ['post','post3','post2','eastpost','eastpost3','eastpost2']){
   bear.dismount(0,stops[name]);
   for(let i=0;i<60&&!bear.inPost;i++)move(1,1);
   assert(bear.inPost,name);
@@ -79,10 +133,20 @@ for(const name of ['post','post3','post2','post1']){
     const prev=cam.position.clone();bear.jump();move(1,1);
     assert(prev.distanceTo(cam.position)<.35,'Abrupt camera cut at '+name);
   }
-  assert(!bear.inTransit);near(p.y-hall.y,name==='post1'?3*storey:0);
-  const at=p.clone();move(45,1);assert(p.distanceTo(at)>3&&!bear.inPost);
+  assert(!bear.inTransit);near(p.y,hall.y);assert.equal(bear.root.userData.outletOpen,1);
+  const at=p.clone();move(45,1);assert(p.distanceTo(at)>3&&!bear.inPost);near(bear.root.userData.outletOpen,0);
 }
 
+// Passing across the cushions or walking away must never snap onto them.
+for(const [x,z,level,face] of [stops.sofa,stops.loveseat]){
+  for(const offset of [Math.PI/2,-Math.PI/2,Math.PI]){
+    bear.dismount(0,[x,z,level,face+offset]);
+    for(let j=0;j<28;j++){
+      move(1,1);
+      const [u,v]=local(p);near(p.y-hall.y-storey,surface(u,v,level,0));assert.equal(data.compression,0);
+    }
+  }
+}
 for(const seat of [stops.sofa,stops.loveseat,[-42.1,6,1,Math.PI]]){
   bear.dismount(0,seat);
   let hits=0,old=0;
@@ -105,23 +169,44 @@ for(const seat of [stops.sofa,stops.loveseat,[-42.1,6,1,Math.PI]]){
       prev=next;
     }
   }
-  const room=new T.Group(),serve=automat(room);
+  const room=new T.Group(),serve=build(automat(room));
   const cases=room.getObjectsByProperty('type','Group').filter(o=>o.name.startsWith('Menu case '));
   assert.equal(cases.length,3);
   for(const name of ['burger','sundae','citrus']){
     bear.dismount(0,stops[name]);move(30,1);
     assert.equal(data.order.choice.name,name.toUpperCase());
     const start=p.clone(),plate=room.getObjectByName('Order · '+name.toUpperCase());
-    for(let i=0;i<520;i++){
+    let returning=false;
+    for(let i=0;i<705;i++){
       move(1);serve(data.order);
+      const fork=room.getObjectByName('Serving fork');
+      if(fork.position.y<-.001){
+        assert(fork.position.z-.562>4.82,'Lowered fork inside counter');
+        assert(room.getObjectByName('Return china').position.z===fork.position.z);
+      }
+      if(data.order?.age>8.5&&data.order.age<10.88){
+        const china=room.getObjectByName('Return china');
+        assert(china.visible&&!plate.visible);
+        if(china.position.y>6) returning=true;
+      }
       assert(cases.every(o=>o.visible&&o.scale.x===1));
-      if(i===340)assert(plate.visible&&p.distanceTo(start)>1.9);
+      if(i===340){
+        assert(plate.visible&&p.distanceTo(start)>1.43);
+        const dish=room.getObjectByName('Return china');
+        assert(dish.position.y<.89&&dish.position.z>5.79);
+      }
     }
-    assert(!bear.inTransit&&!plate.visible);near(p.y-hall.y,storey);
+    assert(returning&&!bear.inTransit&&!plate.visible);near(p.y-hall.y,storey);
   }
 }
 {
-  const room=new T.Group(),run=pocketPark(room);
+  // Press while walking parallel to the switch bank. The view pans
+  // towards the model without steering the held drag along with it.
+  bear.dismount(0,stops.midway);bear.pad({force:1,direction:0});
+  move(64);bear.releasePad();move(40);
+  assert(bear.bearing<-.92&&bear.bearing>-1.65);near(local(p)[1],7.49);
+  const held=bear.bearing;bear.pan(.23,0);move(6);near(bear.bearing,held+.23);
+  const room=new T.Group(),run=build(pocketPark(room));
   const wheel=room.getObjectByName('Midway · wheel'),burst=room.getObjectByName('Midway · fireworks');
   let state;
   for(const [i,name] of ['wheelkey','arcade','fireworks'].entries()){
@@ -133,9 +218,14 @@ for(const seat of [stops.sofa,stops.loveseat,[-42.1,6,1,Math.PI]]){
     assert.equal(state.contacts,i+1);assert(wheel.rotation.z>0);
     assert.equal(burst.visible,i===2);
   }
-  assert(state.laps>0);
+  assert(state.laps>0&&state.laps<1);
+  for(let i=0;i<32;i++)run(.1,3+i*.1,24.68,7.531,0);
+  const parked=wheel.rotation.z;
+  assert.equal(parked,Math.PI);assert(burst.visible);
+  for(let i=0;i<16;i++)run(.1,6.2+i*.1,24.68,7.531,0);
+  assert(!burst.visible);assert.equal(wheel.rotation.z,parked);
   for(let i=0;i<260;i++)state=run(.1,3+i*.1,0,0,0);
-  assert(!burst.visible&&state.laps>2);
+  assert(!burst.visible&&state.laps===1);
   const still=wheel.rotation.z;
   assert.equal(run(.1,29,10.32,7.531,0).contacts,4);
   assert(wheel.rotation.z>still);
@@ -161,7 +251,7 @@ for(let i=0;i<36;i++){
   assert(next()<0);line.advance(period);assert(next()>=0);
 }
 {
-  const room=new T.Group(),run=rinseWorks(room),lift=room.getObjectByName('Rinse pressure lift');
+  const room=new T.Group(),run=build(rinseWorks(room)),lift=room.getObjectByName('Rinse pressure lift');
   const lamps=room.getObjectByName('Rinse dispatch lamps');
   for(const [i,dt] of [1/60,1/30,.047].entries()){
     data.line.advance(i*.77);bear.dismount(0,stops.wash);
