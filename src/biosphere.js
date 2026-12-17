@@ -49,6 +49,8 @@ function lanterns(parent,count){
   balls.frustumCulled=halos.frustumCulled=false;
   balls.instanceMatrix.setUsage(T.DynamicDrawUsage);
   parent.add(balls,halos);
+  if(!dense){
+  }
   return balls;
 }
 function orb(g,x,y,z,r,c){

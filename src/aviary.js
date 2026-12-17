@@ -11,8 +11,9 @@ const group=(parent,x=0,y=0,z=0)=>{
 };
 const sides=[-1,1];
 // A slight camber continues from the shoulder through the overlapping primaries.
-function featheredWing(wing,feathers,s,duck){
-  const coverts=duck?0x9d9685:0xfffdf5;
+function featheredWing(wing,feathers,s,kind){
+  const duck=kind===3,toucan=kind===2,pelican=kind===1;
+  const coverts=toucan?0x283142:duck?0x9d9685:0xfffdf5;
   wing.smooth=feathers.smooth=true;
   let previous;
   for(const [x,y,z,depth,thickness] of [[-.096,0,-.104,.21,.092],[.058,.021,-.118,.291,.11],
@@ -28,7 +29,7 @@ function featheredWing(wing,feathers,s,duck){
   for(let i=1;i<9;i++)wing.tri(coverts,previous[0],previous[i+1],previous[i]);
   for(let i=0;i<9;i++){
     const span=.659-i*.013-i*i*.0049,root=.053-i*.047;
-    const tint=duck?(i<4?0x474f56:i===4||i===8?0xfffbed:0x2753a0)
+    const tint=toucan?(i>6?0xebe6cc:0x242f41):pelican?(i===0?coverts:i>5?0x232c3a:0x444c59):duck?(i<4?0x474f56:i===4||i===8?0xfffbed:0x2753a0)
       :i<2?0xfffef6:i<6?0xf2f3f2:0xd8e1e4;
     let last;
     for(const [t,r] of [[0,.061],[.39,.086],[.84,.063],[.955,.043],[1,.007]]){
@@ -41,21 +42,32 @@ function featheredWing(wing,feathers,s,duck){
     feathers.tri(tint,last[0],last[1],last[2]);feathers.tri(tint,last[0],last[2],last[3]);
   }
 }
+// Model the eyes inside the skin using the same socket as the land cast.
+// For upright birds the section axis runs from the throat to the crown.
+function crown(head,colour,rows,row,z,r){
+  const start=head.xyz.length;
+  head.face(colour,rows.map(([y,centre,w,d])=>[y,-centre-d,-centre+d,2*w]),14,
+    {row,y:-z,h:r,d:r,iris:0x171918});
+  for(let i=start;i<head.xyz.length;i+=3){
+    const depth=-head.xyz[i+1];
+    head.xyz[i+1]=head.xyz[i+2];head.xyz[i+2]=depth;
+  }
+}
 function mallard(body,head){
   const green=0x11674d,cream=0xfff8de,bill=0xffce39;
   body.plumage(0xbab8ac,[[-.81,.075,.051,.027],[-.63,.042,.174,.112],[-.389,.032,.231,.18],
     [-.071,.015,.27,.224],[.14,.024,.255,.217],[.319,.046,.184,.157]],false,16);
   body.plumage(0x813e2b,[[-.018,.048,.242,.194],[.167,.043,.263,.225],[.291,.073,.23,.208],
     [.394,.108,.169,.16],[.446,.128,.077,.076]],false,16);
-  head.plumage(0x813e2b,[[.039,.276,.17,.15],[.173,.291,.184,.152],[.282,.34,.129,.113]],true,16);
-  head.plumage(cream,[[.253,.329,.15,.131],[.29,.344,.136,.125]],true,16);
-  head.plumage(green,[[.287,.344,.134,.122],[.352,.39,.137,.15],[.392,.427,.169,.187],
-    [.46,.452,.177,.189],[.534,.453,.147,.155],[.585,.452,.084,.101],[.601,.45,.026,.028]],true,16);
+  head.upright(([y])=>y>.251?cream:0x813e2b,
+    [[.039,.276,.17,.15],[.173,.291,.184,.152],[.25,.328,.15,.131],
+      [.255,.329,.15,.131],[.298,.345,.133,.121]],14,[]);
+  crown(head,green,[[.287,.344,.134,.122],[.352,.39,.137,.15],[.392,.427,.169,.187],
+    [.46,.452,.177,.189],[.534,.453,.147,.155],[.585,.452,.084,.101],[.601,.45,.026,.028]],3,.504,.021);
   head.plumage(bill,[[.535,.426,.109,.054],[.641,.401,.101,.042],[.775,.384,.121,.031],
     [.839,.384,.09,.023],[.855,.385,.041,.013]],false,14);
   head.plumage(0x393737,[[.834,.391,.04,.009],[.859,.386,.036,.009]],false,8);
   for(const s of sides){
-    head.eye(s,.163,.467,.511,.024);
     head.rod(0x6b502c,[s*.047,.429,.669],[s*.047,.438,.666],.009);
     body.plumage(0x26333e,[[-.788,.127,.034,.024,s*.026],[-.673,.112,.122,.08,s*.051],
       [-.472,.121,.149,.068,s*.043]],false,10);
@@ -75,36 +87,41 @@ export function makeBird(scene,kind){
   if(kind===0){
     body.plumage(white,[[-.689,.051,.055,.039],[-.53,.038,.149,.096],[-.335,.026,.203,.178],
       [-.109,.012,.251,.218],[.12,.02,.245,.238],[.278,.048,.208,.214],[.386,.079,.139,.151],[.431,.092,.049,.068]]);
-  }else if(!duck)body.outline(white,[[-.72,-.01,.131,.23],[-.41,-.157,.205,.426],[.08,-.209,.248,.532],[.376,-.104,.226,.36]],.47);
+  }else if(!duck)body.barrel(([z],u,v)=>toucan&&z<-.39&&v>.32?0xce503d:white,[
+    [-.75,.021,.099,.107],[-.614,-.074,.154,.291],[-.394,-.148,.211,.436],
+    [-.119,-.19,.229,.53],[.101,-.213,.248,.547],[.267,-.163,.251,.462],
+    [.39,-.065,.214,.279],[.428,.02,.171,.154]],14);
   const swivel=group(bird,0,0,.285);
   const head=new Figure(group(swivel,0,0,-.285));
   if(duck)mallard(body,head);
   else if(pelican){
-    head.form(white,0,0,.281,[[-.072,.364,.322],[.29,.295,.26,.066],[.59,.263,.264,.076],[.764,.351,.371,.177],[.884,.235,.273,.155]],.434);
-    head.outline(0xea9c48,[[.492,.54,.736,.259],[.773,.269,.719,.297],[1.046,.353,.721,.234],[1.373,.631,.699,.089]],.41);
-    head.rod(0xffc75b,[0,.729,.509],[0,.693,1.386],.091,.058,8);
-    head.rod(0xbf6844,[0,.709,1.381],[0,.61,1.395],.058,.028);
-    for(const s of sides)head.eye(s,.181,.774,.507,.027);
+    head.upright(white,[[-.07,.165,.109,.105],[.068,.213,.163,.21],[.127,.244,.181,.191],[.224,.27,.166,.162],
+      [.365,.268,.132,.142],[.537,.282,.114,.139],[.68,.344,.123,.148],[.765,.419,.121,.128]],12);
+    head.face(white,[[.178,.683,.778,.113],[.249,.619,.842,.224],[.388,.604,.897,.32],
+      [.483,.624,.89,.317],[.566,.653,.849,.253],[.624,.672,.766,.18]],12,
+      {row:3,y:.779,h:.025,d:.023,rim:0xe89949,pupil:.79});
+    head.barrel(0xe99443,[[.464,.557,.727,.194],[.599,.41,.724,.268],[.768,.34,.714,.281],
+      [.942,.379,.701,.232],[1.116,.506,.694,.181],[1.317,.625,.689,.092]],12);
+    head.barrel(0xffc862,[[.504,.695,.772,.241],[.65,.694,.769,.278],[1.129,.667,.731,.169],
+      [1.317,.661,.706,.116],[1.368,.628,.688,.074],[1.371,.603,.635,.04]],10);
   }else if(toucan){
-    head.form(white,0,0,.245,[[-.068,.396,.361],[.257,.426,.439,.012],[.526,.459,.482,.074],[.647,.287,.351,.065]],.43);
-    head.block(0xffe8b8,0,.324,.452,.368,.526,.277,.37);
-    head.outline(0xe6923e,[[.472,.341,.61,.287],[.664,.322,.682,.333,0x79b58c],
-      [.917,.32,.652,.302,0xffc543],[1.154,.297,.559,.238],[1.279,.218,.344,.126,0x32283a]],.47);
-    head.rod(0xe87d40,[0,.371,.567],[0,.303,1.19],.039,.029);
-    body.block(0xce503d,0,.031,-.54,.331,.254,.23);
-    for(const s of sides){
-      head.rod(0x50c8b1,[.188*s,.491,.382],[.231*s,.491,.382],.079,.062,9);
-      head.eye(s,.245,.492,.4,.031);
-    }
+    head.upright(([y],u,v)=>v>.35&&y<.49?0xffe8b8:white,[
+      [-.039,.148,.118,.148],[.083,.207,.177,.207],[.148,.218,.193,.232],[.284,.255,.208,.219],[.434,.287,.179,.173]],14);
+    head.face(([z],u,v)=>v>.2&&z>.198?0xffe8b8:white,[[.102,.397,.534,.192],[.179,.274,.601,.327],
+      [.289,.251,.662,.399],[.388,.297,.65,.385],[.463,.337,.594,.335],[.53,.358,.561,.231]],14,
+      {row:3,y:.486,h:.042,d:.041,rim:0x50c8b1,pupil:.66});
+    head.barrel(([z],u,v)=>z>1.102?0x302b36:v>.62?0xe05732:z<.572?0x8ec08c:0xffaf31,
+      [[.45,.348,.569,.247],[.532,.331,.625,.307],[.589,.326,.647,.318],
+        [.82,.31,.667,.301],[1.003,.316,.602,.252],[1.1,.319,.534,.209],
+        [1.148,.321,.483,.18],[1.21,.29,.394,.111],[1.235,.247,.307,.053]],12);
   }else{
-    head.plumage(white,[[-.037,.241,.154,.147],[.079,.25,.199,.189],[.17,.277,.181,.169],
-      [.258,.306,.146,.145],[.327,.335,.138,.143],[.393,.355,.149,.152],[.454,.361,.139,.14],
-      [.508,.355,.102,.112],[.541,.354,.051,.057],[.548,.352,.014,.015]],true,16);
+    crown(head,white,[[-.037,.241,.154,.147],[.079,.25,.199,.189],[.17,.277,.181,.169],
+      [.258,.306,.146,.145],[.327,.335,.138,.143],[.408,.355,.149,.152],[.454,.361,.139,.14],
+      [.508,.355,.102,.112],[.541,.354,.051,.057],[.548,.352,.014,.015]],5,.396,.02);
     head.rod(0xd99880,[0,.367,.475],[0,.331,.645],.052,.008,10);
     head.rod(0xffeee0,[0,.387,.491],[0,.374,.557],.039,.029,10);
-    for(const s of sides)head.eye(s,.144,.413,.396,.022);
   }
-  head.finish();
+  head.finish(null,{weld:duck||kind===0});
   if(kind===0||duck){
     for(let i=-3;i<=3;i++){
       const tip=-.985+.012*i*i;
@@ -113,7 +130,9 @@ export function makeBird(scene,kind){
     }
   }else for(const s of sides){
     for(let i=0;i<3;i++){
-      body.rod(i===2?cool:white,[.083*s,.035,-.459],[s*(i+.42)*.091,.085,(toucan?-1.314:-1.016)+i*.048],.088,.064);
+      const tip=(toucan?-1.314:-1.016)+i*.048,x=s*(i+.42)*.073;
+      body.barrel(i===2?cool:white,[[tip,.074,.09,.045,x],[tip+.051,.062,.11,.131,x],
+        [-.75,.024,.102,.15,x*.87],[-.459,.01,.088,.129,.083*s]],8);
     }
   }
   body.finish();
@@ -123,24 +142,15 @@ export function makeBird(scene,kind){
     const leg=new Figure(hip);
     leg.rod(feet,[0,0,0],[0,-.17,-.03],.021);
     for(const i of [-1,0,1])leg.rod(feet,[0,-.161,-.035],[i*.04,-.18,.097],.015,.008);
-    if(duck)leg.tri(feet,[0,-.161,-.035],[-.046,-.18,.092],[.046,-.18,.092]);
+    if(duck||pelican)leg.tri(feet,[0,-.161,-.035],[-.046,-.18,.092],[.046,-.18,.092]);
     leg.finish();
     const shoulder=group(bird,s*.169,.083,.113);
     shoulder.scale.x=pelican?1.238:toucan?.89:1;
     const wing=new Figure(shoulder);
     const wrist=group(shoulder,s*.483,.012,.062);
     const feathers=new Figure(wrist);
-    if(kind===0||duck)featheredWing(wing,feathers,s,duck);
-    else wing.form(white,s*.204,0,-.136,[[-.058,.586,.531],[0,.694,.642],[.053,.538,.45]],.32);
+    featheredWing(wing,feathers,s,kind);
     wing.finish();
-    if(kind!==0&&!duck)for(let i=0;i<7;i++){
-      const length=.667-.047*i;
-      const z=-.062*i;
-      const end=z-.081-i*.043;
-      const tint=toucan&&i>4?0xebe6cc:i===0?white:i<5?cool:gray;
-      const a=[0,0,z+.124],b=[s*length,.015,end+.073],c=[s*(length-.035),.007,end-.07],d=[0,0,z-.094];
-      feathers.tri(tint,a,b,c);feathers.tri(tint,c,d,a);
-    }
     feathers.finish();
     joints.push({s,shoulder,wrist,hip});
   }

@@ -1,3 +1,4 @@
+import {prop} from './prop.js';
 import * as T from '../vendor/three.module.min.js';
 import {makeCast} from './menagerie.js?v=54';
 import {Figure,group,hose,drum,floorShade,sides,sin,cos,PI} from './scenics.js?v=54';
@@ -90,7 +91,7 @@ export function* arboretum(parent){
     for(const [x,z,k,h] of [[6.15,10.51,0,2.35],[8.27,9.35,1,1.21],[7.62,4.54,2,1.02],[5.06,7.2,3,1.27],
       [13.86,13.2,3,1.58],[15.61,10.24,1,2.03],[18.4,12.91,2,1.46],[18.8,5.79,3,1.16],
       [23.36,12.8,0,2.74],[25,10.93,2,1.53],[28.58,12.41,1,1.75],[26.11,4.98,1,1.23],[29.44,5.42,2,.89]]){
-      plants.push(foliage(parent,x,s*z,h,k));
+      plants.push(foliage(prop(parent,'Foliage'),x,s*z,h,k));
       if(plants.length%4===0)yield;
     }
   }
@@ -98,8 +99,9 @@ export function* arboretum(parent){
   for(const [name,x,z,scale,yaw] of gardeners){
     const y=x<stairStart?0:terrace;
     const h=y+(name==='hornbill'?.78:bedHeight(x,z));
-    cast(parent,name,[x,h,z],scale,yaw,name==='doe'?'grazing':'watch');
-    floorShade(parent,h+.025,[[x,z,.67*scale,1.09*scale,.46,yaw]]);
+    const animal=group(parent);
+    cast(animal,name,[x,h,z],scale,yaw,name==='doe'?'grazing':'watch');
+    floorShade(animal,h+.025,[[x,z,.67*scale,1.09*scale,.46,yaw]]);
   }
   for(const [i,[x,y,z]] of [[6.1,1.75,-3.5],[15.4,2.23,3.21],[26.3,2.15,-2.64],[23.9,2.61,9.62]].entries())
     moves.push(fritillary(parent,x,y,z,.27+i*.025,i*2.41));

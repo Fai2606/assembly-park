@@ -41,11 +41,13 @@ export function encore(){
     if(mode==='last')s.mask=7;
     if(mode==='encore'){s.mask=15;cue('reveal');}
   };
-  s.contact=(x,z,level,h)=>{
+  s.contact=(x,z,level,h,keys)=>{
     if(level===3&&x< -edge){
       s.inside=true;
       if(s.stage==='idle'){
-        s.mask=collect(s.mask,-x-edge,z,h);
+        if(keys){
+          for(const [i,key] of keys.entries())if(key.plate.lit)s.mask|=1<<i;
+        }else s.mask=collect(s.mask,-x-edge,z,h);
         if(s.mask===15)cue('lit');
       }
     }else if(s.inside)s.exit();

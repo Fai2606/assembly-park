@@ -1,3 +1,4 @@
+import {prop} from './prop.js';
 import {pneumaticPost} from './pneumatic.js?v=54';
 import {dispatch} from './pageant.js?v=54';
 import * as T from '../vendor/three.module.min.js';
@@ -70,11 +71,15 @@ function architecture(parent,level,side){
     if(level<levels-1)holes.push([ports[1]-1.5,ports[1]+1.5]);
     holes.sort((a,b)=>a[0]-b[0]);
     let prev=-16;
-    for(const [a,b] of holes){
-      if(a>prev)rail(f,.05,0,prev,.05,a);
+    for(const [a,b] of [...holes,[16,16]]){
+      while(a>prev+.001){
+        const end=prev+(a-prev)/Math.ceil((a-prev)/4.52);
+        const panel=new Figure(prop(deck,'Balcony rail'));
+        rail(panel,.05,0,prev,.05,end);panel.finish();
+        prev=end;
+      }
       prev=b;
     }
-    if(prev<16)rail(f,.05,0,prev,.05,16);
   }
   for(const z of ports){
     const up=z>4;
@@ -110,7 +115,8 @@ function architecture(parent,level,side){
   return deck;
 }
 function* escalator(room,side){
-  const f=new Figure(room),l=new Figure(room);
+  const hub=prop(room,'Escalator hub');
+  const f=new Figure(hub),l=new Figure(hub);
   const x=12*side,accent=side>0?sea:red;
   // Stacked flights wrap a continuous counterweight shaft.
   drum(f,navy,x,0,4,3.28,1.09,3.06,32);
@@ -120,7 +126,7 @@ function* escalator(room,side){
     const a=i*PI/4;
     drum(f,i%2?nickel:bronze,x+2.57*sin(a),1.36,4+2.57*cos(a),.09,roof-1.36,.09,8);
   }
-  const cage=group(room,x,0,4),works=new Figure(cage),lit=new Figure(cage);
+  const cage=group(hub,x,0,4),works=new Figure(cage),lit=new Figure(cage);
   for(let j=0;j<8;j++){
     const y=1.68+j*6.4;
     drum(works,cream,0,y,0,2.41,.43,2.19);
@@ -138,7 +144,7 @@ function* escalator(room,side){
   drum(works,bronze,0,52.72,0,.32,.624);
   parasol(f,x,53.8,4,3.64,2.52);
   finish(works,lit);yield;
-  floorShade(room,.033,[[x,4,6.5,6.5,.42]]);
+  floorShade(hub,.033,[[x,4,6.5,6.5,.42]]);finish(f,l);
   const count=64,matrix=new T.Matrix4(),model=new T.Group(),step=new Figure(model);
   step.box(0x223742,0,-.17,0,2.54,.33,.82);
   // Flush tread inserts. The 384 steps only need the visible top of
@@ -154,28 +160,34 @@ function* escalator(room,side){
   batch.instanceMatrix.setUsage(T.DynamicDrawUsage);
   batch.frustumCulled=false;room.add(batch);
   for(let j=0;j<levels-1;j++){
+    const f=new Figure(room);
     const point=(t,r,h)=>{const q=flight(side,j,t,r);q[1]+=h;return q;};
     for(const r of [4.12,6.88]){
       const shape=t=>[point(t,r-.115,-.69),point(t,r+.115,-.69),point(t,r+.115,.37),point(t,r-.115,.37)];
       let prev=shape(0);
-      for(const [mat,color,h,thickness] of [[f,cream,1.25,.094],[l,0xffda85,.31,.036]]){
-        hose(mat,[color],thickness,Array.from({length:count+1},(_,i)=>point(i/count,r,h)),count);
-      }
-      for(let i=1;i<=count;i++){
-        const v=i/count,next=shape(v);
-        f.join(accent,prev,next);prev=next;
-        if(i%2===0)f.rod(bronze,point(v,r,.22),point(v,r,1.25),.057);
-      }
-      for(const t of [0,1]){
-        f.rod(cream,point(t,r,.03),point(t,r,1.25),.108);
-        oval(f,cream,...point(t,r,1.25),.11);
+      for(let k=0;k<count;k+=16){
+        const segment=prop(room,'Escalator rail'),frame=new Figure(segment),lamps=new Figure(segment);
+        for(const [mat,color,h,thickness] of [[frame,cream,1.25,.094],[lamps,0xffda85,.31,.036]]){
+          hose(mat,[color],thickness,Array.from({length:17},(_,i)=>point((k+i)/count,r,h)),16);
+        }
+        for(let i=k+1;i<=k+16;i++){
+          const v=i/count,next=shape(v);
+          frame.join(accent,prev,next);prev=next;
+          if(i%2===0)frame.rod(bronze,point(v,r,.22),point(v,r,1.25),.057);
+        }
+        if(!k||k+16===count){
+          const t=k?1:0;
+          frame.rod(cream,point(t,r,.03),point(t,r,1.25),.108);
+          oval(frame,cream,...point(t,r,1.25),.11);
+        }
+        finish(frame,lamps);
       }
     }
     for(const t of [0,1]){
       const [u,y,v]=point(t,5.5,0);
       f.box(navy,u+.03*side,y-.18,v,.35,.33,2.54);
     }
-    flush(f,l);
+    f.finish();
     yield;
   }
   // The stairs share the rider's clock. An unoccupied tread stays parked
@@ -213,10 +225,20 @@ function* atrium(room){
     const h=x=>y+(j===1?crown(x):0);
     for(const side of sides){
       const zRail=z+side*1.94;
-      for(const [mat,c,dy,r] of [[f,nickel,.21,.039],[f,nickel,.52,.039],[f,lemon,1.14,.071],[f,red,-.21,.176],[l,light,-.41,.061]]){
+      for(const [mat,c,dy,r] of [[f,red,-.21,.176],[l,light,-.41,.061]]){
         const line=Array.from({length:35},(_,i)=>[i-17,h(i-17)+dy,zRail]);
         if(j===1)hose(mat,[c],r,line,48);
         else mat.rod(c,line[0],line.at(-1),r);
+      }
+      for(let x=-17;x<17;x+=5){
+        const length=Math.min(5,17-x),piece=new Figure(prop(room,'Bridge rail'));
+        for(const [c,dy,r] of [[nickel,.21,.039],[nickel,.52,.039],[lemon,1.14,.071]]){
+          const path=Array.from({length:length+1},(_,i)=>[x+i,h(x+i)+dy,zRail]);
+          if(j===1)hose(piece,[c],r,path,2*length);
+          else piece.rod(c,path[0],path.at(-1),r);
+        }
+        for(let i=x;i<x+length;i++)piece.rod(bronze,[i,h(i),zRail],[i,h(i)+1.14,zRail],.045);
+        piece.finish();
       }
     }
     for(let i=-17;i<17;i++){
@@ -224,10 +246,6 @@ function* atrium(room){
       const band=(a,b,c)=>f.join(c,[p(i,a,0),p(i,b,0),p(i,b,-.39),p(i,a,-.39)],
         [p(i+1,a,0),p(i+1,b,0),p(i+1,b,-.39),p(i+1,a,-.39)]);
       for(let k=-2;k<2;k++)band(k,k+1,j===3?((k+i)%2?0x142333:0x264344):(k+i)%2?0x92adab:ivory);
-      for(const s of sides){
-        const v=s*1.94;
-        f.rod(bronze,p(i,v,0),p(i,v,1.14),.045);
-      }
       if(i%2===0)f.rod(navy,p(i,-2,-.4),p(i,2,-.4),.067);
     }
     for(const s of sides)for(const v of sides){
@@ -347,6 +365,7 @@ export function* concourse(room,warm){
       }while(!step.done);
       const run=step.value;
       deck.add(content);wing.run=run;wing.content=content;
+      yield {wing:content};
       if(side>0)yield {floor:l};
     }
   }

@@ -1,4 +1,6 @@
+import {prop} from './prop.js';
 import * as T from '../vendor/three.module.min.js';
+import {contactRing} from './treadles.js?v=54';
 import {spiralSlide} from './corkscrew.js?v=54';
 import {Figure,group,finish,flush,drum,oval,sign,panel,arch,checks,ribbon,coin,floorShade,hose,performer,
   navy,ink,sea,red,wine,cream,lemon,nickel,ivory,bronze,light,sides,sin,cos,PI,tau} from './works.js?v=54';
@@ -57,27 +59,30 @@ export function* springPark(parent){
   let previousHit=null;
   // Balloon gantry: two different arches, seen from above mid-jump.
   for(const [i,x] of [6.4,16.08,24.13].entries()){
-    const c=i===1?sea:red;
+    const f=new Figure(prop(parent,'Balloon arch')),c=i===1?sea:red;
     for(let k=0;k<5;k++)drum(f,k%2?cream:c,x,k*.612,0,.619,.61,.619);
     drum(f,navy,x,0,0,.723,.32);
-    if(i===2){oval(f,red,x,3.05,0,.617);continue;}
+    if(i===2){oval(f,red,x,3.05,0,.617);f.finish();continue;}
     const end=i?24.13:16.08;
     const p=a=>[(x+end)/2-(end-x)*.5*cos(a*PI/28),3.05+4.39*sin(a*PI/28),0];
     hose(f,[c,c,cream,cream],.614,Array.from({length:29},(_,j)=>p(j)),32);
+    f.finish();
   }
   // Tiered banks of vertical bellows. A level in the sight glass follows
   // the nearest jumper and the plunger rises with the same pressure.
   for(const side of sides)for(let i=0;i<9;i++){
     const x=8.75+2.85*i,z=side*14.44,c=[red,sea,0x32538d][i%3];
+    const unit=prop(parent,'Spring piston'),f=new Figure(unit);
     const base=1+.65*(i%3);
     for(let j=0;j<4;j++)drum(f,j%2?c:cream,x,j*base/4,z,.94,base/4-.009,1);
     drum(f,navy,x,base,z,1.05,.23);
-    const piston=group(parent,x,base+.24,z),m=new Figure(piston);
+    const piston=group(unit,x,base+.24,z),m=new Figure(piston);
     drum(m,c,0,0,0,.78,1);drum(m,lemon,0,.94,0,.81,.052);m.finish();
-    const cap=group(parent,x,0,z),dome=new Figure(cap);
+    const cap=group(unit,x,0,z),dome=new Figure(cap);
     oval(dome,c,0,0,0,.78,.73,.78,18,7,0);dome.finish();
     pistons.push({piston,cap,x,z,base});
     for(let k=0;k<8;k++)f.box(k%2?cream:lemon,x+1.19,2.52+k*.62,z+side*.82,k%2?.23:.42,.055,.08);
+    f.finish();
   }
   yield;
   const tumble=yield* playhouse(parent,f,l);yield;
@@ -96,7 +101,7 @@ export function* springPark(parent){
     const {body,head}=performer(parent,kind,size,idx);
     body.name='Gallery spectator '+kind;
     body.position.set(x,y+.023,z);body.rotation.y=a;
-    floorShade(parent,y+.026,[[x,z,.59,.64,.35,a]]);
+    floorShade(body,.003/size,[[0,0,.59/size,.64/size,.35]]);
     return {head,x};
   });
   let last=0;
@@ -116,7 +121,8 @@ export function* springPark(parent){
   const crowns=[];
   for(const n of [3,4,5]){
     yield;
-    const [x,z,r]=pads[n],g=group(parent,x,7.79,z),m=new Figure(g),a=new Figure(g);
+    const hoop=prop(parent,'Air hoop'),cables=new Figure(hoop);
+    const [x,z,r]=pads[n],g=group(hoop,x,7.79,z),m=new Figure(g),a=new Figure(g);
     const p=(i,t,y)=>[r*t*sin(i*PI/32),y,r*t*cos(i*PI/32)];
     for(let i=0;i<64;i++){
       const section=j=>[p(j,.65,0),p(j,.65,.29),p(j,.737,.29),p(j,.737,0)];
@@ -125,11 +131,12 @@ export function* springPark(parent){
     }
     for(let i=0;i<64;i+=16){
       const at=(u,h)=>{const [a,b,c]=p(i+8,u,h);return [a+x,b,c+z];};
-      f.rod(nickel,at(.69,8.05),at(.69,ceiling),.041);
+      cables.rod(nickel,at(.69,8.05),at(.69,ceiling),.041);
     }
     ribbon(a,[0xffcc75],0,-.012,0,r*.638,.065,64);
     finish(m,a);
-    const ring=group(parent,x,7.64,z),rim=new Figure(ring);
+    cables.finish();
+    const ring=group(hoop,x,7.64,z),rim=new Figure(ring);
     ribbon(rim,[lemon,lemon,cream],0,0,0,r*.56,.125,48);rim.finish();
     crowns.push({ring,x,z,r});
   }
@@ -316,14 +323,7 @@ export function* prism(parent){
     ribbon(m,[cream],0,.003,0,1.04,.024,48);
     die(lit,i,0,.007,0,.827,cream);
     finish(m,lit);yield;
-    const halo=group(parent,x,h+.08,z),bulbs=new Figure(halo);
-    for(let j=0;j<24;j++){
-      const a=j*PI/12;
-      oval(bulbs,0xffe5a2,1.318*cos(a),.014,1.318*sin(a),.069,.056,.069);
-    }
-    ribbon(bulbs,[0xffd877],0,.003,0,1.42,.066,56);
-    coin(bulbs,cream,0,.008,0,.183,32);
-    finish(new Figure(halo),bulbs);
+    const halo=contactRing(parent,x,h+.08,z,1.222,.201);
     const wave=group(parent,x,h+.103,z),rays=new Figure(wave);
     ribbon(rays,[0xffdd93],0,0,0,.952,.048,60);
     ribbon(rays,[cream],0,.01,0,.84,.014,60);
@@ -336,43 +336,49 @@ export function* prism(parent){
   }
   for(const [j,s] of sides.entries()){
     const c=j?jade:poppy,x=j?43:7.22,z=j?10:-8.5;
+    const pedestal=prop(parent,'Prism globe'),f=new Figure(pedestal),l=new Figure(pedestal);
     drum(f,peacock,x,0,z,2.01,.29,2);
     drum(f,c,x,.29,z,1.88,2.72,.064);
     ribbon(f,[citron],x,.297,z,1.909,.067);
-    const g=group(parent,x,4.78,z),m=new Figure(g);
+    const g=group(pedestal,x,4.78,z),m=new Figure(g);
     chessBall(m,0,0,0,1.39);
     for(const tilt of sides){
       const at=k=>[1.83*sin(k*PI/20),tilt*1.159*cos(k*PI/20),1.43*cos(k*PI/20)];
       hose(m,[tilt>0?citron:rose],.061,Array.from({length:40},(_,k)=>at(k)).concat([at(0)]),56);
     }
     m.finish();yield;tops.push(g);court.push([x,z,3.27,3.27,.49]);
+    finish(f,l);
     const u=j?36:26,v=j?10.87:-5.32;
-    for(let k=0;k<16;k++)drum(f,k%2?0x263947:ivory,u,k*.532,v,1.098,.53);
-    drum(f,bronze,u,8.51,v,1.21,.149);
-    // Two helical cages carry the inlaid balls the long way to the roof.
-    const p=(t,d)=>[u+d*sin(t*tau*2),.84+t*9.72,v+d*cos(t*tau*2)];
-    for(const d of [1.379,1.701])hose(f,[c,c,ivory,ivory],.093,Array.from({length:73},(_,i)=>p(i/72,d)),96);
-    const spindle=group(parent,u,9.8,v),rotor=new Figure(spindle);
-    for(let k=0;k<6;k++){
-      const a=k*tau/6,pt=(r,d,y)=>[r*sin(a+d),y,r*cos(a+d)];
-      rotor.tri(c,pt(.15,0,0),pt(2.2,.72,.125),pt(2.2,.23,.235));
-      rotor.rod(bronze,pt(.19,0,.01),pt(2.27,.24,.273),.038);
-      oval(rotor,k%2?citron:rose,...pt(2.27,.24,.273),.135);
+    {
+      const unit=prop(parent,'Prism lift'),f=new Figure(unit),l=new Figure(unit);
+      for(let k=0;k<16;k++)drum(f,k%2?0x263947:ivory,u,k*.532,v,1.098,.53);
+      drum(f,bronze,u,8.51,v,1.21,.149);
+      // Two helical cages carry the inlaid balls the long way to the roof.
+      const p=(t,d)=>[u+d*sin(t*tau*2),.84+t*9.72,v+d*cos(t*tau*2)];
+      for(const d of [1.379,1.701])hose(f,[c,c,ivory,ivory],.093,Array.from({length:73},(_,i)=>p(i/72,d)),96);
+      const spindle=group(unit,u,9.8,v),rotor=new Figure(spindle);
+      for(let k=0;k<6;k++){
+        const a=k*tau/6,pt=(r,d,y)=>[r*sin(a+d),y,r*cos(a+d)];
+        rotor.tri(c,pt(.15,0,0),pt(2.2,.72,.125),pt(2.2,.23,.235));
+        rotor.rod(bronze,pt(.19,0,.01),pt(2.27,.24,.273),.038);
+        oval(rotor,k%2?citron:rose,...pt(2.27,.24,.273),.135);
+      }
+      drum(rotor,bronze,0,-1.18,0,.161,1.81);
+      rotor.finish();rotors.push(spindle);
+      const beads=[];hoists.push({p,beads});
+      court.push([u,v,1.88,1.88,.31]);
+      for(let k=0;k<4;k++){
+        const bead=group(unit),ball=new Figure(bead);
+        oval(ball,k%2?citron:rose,0,0,0,.295);ball.finish();
+        beads.push(bead);
+      }
+      // High serpentine headers cross above the stair system, not through it.
+      hose(f,[c,c,ivory,ivory],.238,[[u,10.24,v],[u,12.21+j*.7,v],[u-3,12.44+j*.71,v],
+        [22,12.44+j*.71,-v],[x,12.36+j*.67,z],[x,9.72,z]],83);
+      drum(f,bronze,x,9.65,z,.52,.37,.386);
+      oval(l,0xffe2aa,x,9.59,z,.376,.118,.376);
+      finish(f,l);
     }
-    drum(rotor,bronze,0,-1.18,0,.161,1.81);
-    rotor.finish();rotors.push(spindle);
-    const beads=[];hoists.push({p,beads});
-    court.push([u,v,1.88,1.88,.31]);
-    for(let k=0;k<4;k++){
-      const bead=group(parent),ball=new Figure(bead);
-      oval(ball,k%2?citron:rose,0,0,0,.295);ball.finish();
-      beads.push(bead);
-    }
-    // High serpentine headers cross above the stair system, not through it.
-    hose(f,[c,c,ivory,ivory],.238,[[u,10.24,v],[u,12.21+j*.7,v],[u-3,12.44+j*.71,v],
-      [22,12.44+j*.71,-v],[x,12.36+j*.67,z],[x,9.72,z]],83);
-    drum(f,bronze,x,9.65,z,.52,.37,.386);
-    oval(l,0xffe2aa,x,9.59,z,.376,.118,.376);
   }
   floorShade(parent,.046,court);
   const mobiles=ceilingToys(parent,chessBall);
@@ -387,9 +393,9 @@ export function* prism(parent){
       b.latched=on;
       b.charge+=((on?1:0)-b.charge)*(1-Math.exp(-dt*(on?28:7)));
       const pulse=on?Math.min(1,b.age/.92):1;
-      b.top.position.y=b.h+.196-.123*b.charge;
-      b.halo.visible=on;
-      b.halo.scale.y=1+1.91*sin(pulse*PI)**2;
+      const plate=state?.floorKeys?.prism[i].plate;
+      b.top.position.y=b.h+(plate?.height??.196);
+      b.halo.press(plate);
       b.wave.visible=pulse<1;
       const radius=1.42+1.53*(1-(1-pulse)**2);
       b.wave.scale.set(radius,.02+1.42*sin(pulse*PI)**2,radius);

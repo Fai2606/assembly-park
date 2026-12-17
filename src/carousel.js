@@ -30,12 +30,14 @@ function pony(g,coat,trim,mane){
     for(const h of [-1,1]){
       const knee=[s*.276,-.6+.23*h*s,h*1.01+.26*s];
       const foot=[s*.294,-1.07+.12*h*s,h*1.158+.45*s];
-      m.rod(coat,[s*.209,-.068,h*.669],knee,.219,.107);
-      m.rod(coat,knee,foot,.111,.087);
+      // A single carved leg. The knee shares a ring on the bisector
+      // of the bend, and the two end caps sit inside the body and hoof.
+      m.sweep(coat,[[s*.143,.105,h*.59,.126],[s*.209,-.068,h*.669,.211],
+        [...knee,.112],[...foot,.085]],8);
       m.block(mane,foot[0],foot[1],foot[2],.226,.18,.263);
     }
   }
-  m.finish();
+  m.finish(null,{weld:true});
 }
 
 // The walking surface, boarding trigger and painted ramp all share

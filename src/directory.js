@@ -78,12 +78,18 @@ export function hangSigns(park,list){
   park.add(root);
 }
 
+// Daylight tints the reflection. Each shop still controls its own opacity
+// as the interior streams in, including the panes in moving doors.
+export function reflectiveGlass(color=0x9cc9d8,depthWrite=false){
+  const mat=new T.MeshBasicMaterial({color,transparent:true,side:T.DoubleSide,depthWrite,forceSinglePass:true});
+  mat.userData.reflectsSky=true;
+  return mat;
+}
+
 // The small shops share one draw. Four-component vertex colours let each
 // shop mist over separately, including a clear walk-through centre pane.
 export function streetWindows(park){
   const sites=[],p=[],index=[];
-  const glaze=()=>new T.MeshBasicMaterial({color:0x9cc9d8,transparent:true,
-    side:T.DoubleSide,depthWrite:false,forceSinglePass:true});
   for(const g of park.children){
     const a=g.userData.address;
     if(!a?.open||g.userData.parlour)continue;
@@ -92,18 +98,25 @@ export function streetWindows(park){
     if(g.name==='Shop'){
       site.first=p.length/3;
       const pt=new T.Vector3();
-      for(const [x,w,h] of [[-2.53,2.54,2.24],[2.53,2.54,2.24],[0,2.35,3.09]]){
+      function quad(corners){
         const j=p.length/3;
-        for(const s of [-1,1])for(const t of [-1,1]){
-          pt.set(x+s*w/2,(x?1.83:1.6)+t*h/2,3.507).applyMatrix4(g.matrixWorld);
+        for(const v of corners){
+          pt.fromArray(v).applyMatrix4(g.matrixWorld);
           p.push(pt.x,pt.y,pt.z);
         }
         index.push(j,j+2,j+1,j+2,j+3,j+1);
       }
+      for(const [x,w,lo,hi] of g.userData.frontPanes){
+        const pane=[];
+        for(const s of [-1,1])for(const y of [lo,hi])pane.push([x+s*w/2,y,3.507]);
+        quad(pane);
+      }
+      for(const pane of g.userData.glazing?.panes??[])quad(pane);
+      site.count=p.length/3-site.first;
       site.goods=g.children.filter(n=>n.userData.interior);
     }else{
       g.traverse(n=>{
-        if(n.userData.streetGlass)n.material=site.glass??=glaze();
+        if(n.userData.streetGlass)n.material=site.glass??=reflectiveGlass();
       });
       if(!site.glass)continue;
     }
@@ -111,7 +124,7 @@ export function streetWindows(park){
   }
   const rgba=new T.BufferAttribute(new Uint8Array(p.length/3*4).fill(255),4,true).setUsage(T.DynamicDrawUsage);
   if(p.length){
-    const geo=new T.BufferGeometry(),mat=glaze();mat.vertexColors=true;
+    const geo=new T.BufferGeometry(),mat=reflectiveGlass();mat.vertexColors=true;
     geo.setAttribute('position',new T.Float32BufferAttribute(p,3));
     geo.setAttribute('color',rgba);geo.setIndex(index);
     const bank=new T.Mesh(geo,mat);bank.name='Market windows';park.add(bank);
@@ -137,7 +150,7 @@ export function streetWindows(park){
       const alpha=.075+.925*t;
       if(b.glass)b.glass.opacity=alpha;
       else{
-        for(let i=0;i<12;i++)rgba.setW(b.first+i,i<8?alpha:t);
+        for(let i=0;i<b.count;i++)rgba.setW(b.first+i,i>=8&&i<12?t:alpha);
         dirty=true;
       }
     }

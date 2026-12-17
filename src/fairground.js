@@ -1,14 +1,18 @@
-import { cottage,houseColour,windowBays } from './cottages.js?v=54';
+import {prop} from './prop.js';
+import { cottageSites,cottageIndex } from './cottage-sites.js';
+import { cottage,cottageGrowth,houseColour,windowBays } from './cottages.js?v=57';
 import { address } from './directory.js?v=54';
 import * as T from '../vendor/three.module.min.js';
 import { mobile } from './mobile.js?v=43.6';
 import { Figure } from './menagerie.js?v=54';
 import { armillary } from './observatory.js?v=54';
-import { catHead,coats } from './kittens.js?v=54';
+import { catHead,coats } from './kittens.js?v=57';
 import { garland } from './nightlights.js?v=54';
 import { lawn } from './land.js?v=43.6';
 import { chutes,playroom,slideExtension } from './playroom.js?v=54';
-import { slideSteps,slideX,treeHouse } from './access.js?v=54';
+import {silverFlume} from './silver-slide.js?v=56';
+import { terminalWindows,escalators } from './slide-terminal.js?v=56';
+import { slideX,treeHouse } from './access.js?v=54';
 
 const {sin,cos,PI}=Math;
 const white=0xfff9e9,blue=0x1665b9,navy=0x163c6b,pink=0xf78fa1,rose=0xb85064,
@@ -44,7 +48,7 @@ function marquee(g,f){
   ctx.fillStyle='#ffe357';ctx.fillRect(0,0,cvs.width,cvs.height);
   ctx.fillStyle='#1353a6';ctx.font='900 235px Arial, sans-serif';
   ctx.textAlign='center';
-  ctx.fillText('SUPER SLIDE!',768,197,1480);
+  ctx.fillText('MODE   56',768,197,1410);
   const map=new T.CanvasTexture(cvs);
   map.colorSpace=T.SRGBColorSpace;
   const pos=[],uv=[],faces=[],bulbs=[];
@@ -164,43 +168,15 @@ function flume(g,f,{curve,closed,radius,hub,depth}){
 }
 
 function slidePark(g,animations){
-  address(g,56,'Slide Park',true,32,10,{centre:-2,front:19,side:-2.91,stand:true});
+  address(g,56,'Mode 56',true,32,10,{centre:-2,front:19,side:-2.91,stand:true});
   const upper=new T.Group();
   upper.position.y=slideExtension;g.add(upper);
-  const f=new Figure(upper),trim=new Figure(upper),stairs=new Figure(g);
-  const foot=slideX-slideSteps.x,landing=foot-slideSteps.landings[0].end;
-  const height=slideSteps.height-lawn;
+  const f=new Figure(upper),trim=new Figure(upper);
+  terminalWindows(upper,trim,slideExtension);
+  escalators(g,animations);
   playroom(upper,f,animations);
   for(const s of sides){
     const face=s===1?3.032:-7.032;
-    for(let j=-19;j<=19;j++){
-      const u=Math.abs(j*.8);
-      const h=s===1&&(u<2.6||u>9&&u<12.6)?5.78:9.6;
-      trim.box(0xd5788c,j*.8,(h-slideExtension)/2,face,.031,h+slideExtension,.022);
-    }
-    for(let j=1-Math.round(slideExtension/.8);j<12;j++){
-      if(s<0||j<8)trim.box(0xd5788c,0,.8*j,face,32,.032,.02);
-      else for(const sign of sides){
-        trim.box(0xd5788c,sign*5.84,.8*j,face,6.8,.032,.02);
-        trim.box(0xd5788c,sign*14.27,.8*j,face,3.46,.032,.02);
-      }
-      trim.box(0xd5788c,s*16.032,.8*j,-2,.02,.032,10);
-      if(j>0)trim.box(0xd5788c,s*16.032,4.8-slideExtension/2,-7+j*10/12,.02,9.6+slideExtension,.032);
-    }
-    for(const y of [-6,-3,-.3,2.4,5.6,8]){
-      for(const z of [-5.34,-2,.5]){
-        trim.box(white,s*16.04,y,z,.1,1.17,1.3);
-        trim.box(navy,s*16.1,y,z,.04,.92,1.09);
-        trim.box(0x80cde4,s*16.13,y+.13,z,.035,.61,1.09);
-      }
-      for(let j=-5;j<=5;j++){
-        const x=j*2.6;
-        if(s>0&&(Math.abs(j)<3||Math.abs(j)===4&&y>4))continue;
-        trim.box(white,x,y,face+s*.04,1.33,1.24,.12);
-        trim.box(navy,x,y,face+s*.12,1.12,1,.05);
-        trim.box(0x71afce,x,y+.13,face+s*.15,1.09,.67,.03);
-      }
-    }
     for(let j=0;j<40;j++)trim.box(white,-15.6+.8*j,10.34,face,.075,1,.075);
     trim.box(blue,0,10.85,face,32.1,.105,.12);
     trim.box(blue,s*16,10.85,-2,.12,.105,10.05);
@@ -213,7 +189,7 @@ function slidePark(g,animations){
     trim.rod(blue,[x,10.85,3.64],[x,12.72,3.64],1.29,.075,20);
     trim.rod(lemon,[x,12.62,3.64],[x,12.98,3.64],.17);
     for(let j=0;j<2;j++){
-      const u=(j?12:7)*s,z=j?-4.5:-1.6;
+      const u=(j?12:7)*s,z=j?-4.5:-2.32;
       trim.rod(white,[u,9.8,z],[u,12.24,z],.05);
       trim.rod(white,[u,10.35,z],[u,10.44,z],.87,.87,12);
       for(let k=0;k<12;k++){
@@ -221,48 +197,49 @@ function slidePark(g,animations){
         trim.tri(k%2?white:j?blue:red,[u,12.44,z],edge(k*PI/6),edge((k+1)*PI/6));
       }
     }
-    for(const [za,zb,ha,hb] of [[foot,landing,.18,height+.18],[landing,3,height+.18,height+.18]]){
-      for(const h of [0,.78])stairs.rod(h?gold:blue,[2.53*s,ha+h,za],[2.53*s,hb+h,zb],h?.064:.19);
-      const posts=Math.ceil((za-zb)/1.45);
-      for(let k=0;k<posts;k++){
-        const h=ha+(hb-ha)*k/posts,z=za+(zb-za)*k/posts;
-        stairs.rod(blue,[2.53*s,h,z],[2.53*s,h+.78,z],.065);
-      }
+  }
+  // A continuous curved casing closes the back of the rooftop sign.
+  const shell=(j,z)=>{
+    const x=(j-16)*.519;
+    return [x,4.65+Math.sqrt(10.07**2-x*x),z];
+  };
+  for(let i=0;i<32;i++){
+    for(const z of [-.375,3.093]){
+      const a=shell(i,z),b=shell(i+1,z);
+      quad(trim,pink,a,b,[b[0],9.83,z],[a[0],9.83,z]);
+    }
+    quad(trim,pink,shell(i,-.375),shell(i+1,-.375),shell(i+1,3.093),shell(i,3.093));
+  }
+  for(const s of sides){
+    const [x,y]=shell(s<0?0:32,0);
+    trim.box(pink,x,(y+9.83)/2,1.355,.054,y-9.83,3.47);
+    for(let j=0;j<3;j++){
+      const l=3.38-.69*j;
+      trim.box(white,s*(1.61+.5*l),12.73-.41*j,-.438,l,.197,.113);
     }
   }
-  // A stepped roof behind the arch supports the marquee from every angle.
-  for(let i=0;i<15;i++){
-    const x=i-7,h=4.65+Math.sqrt(10.07**2-(Math.abs(x)+.25)**2)-9.83;
-    trim.box(pink,x,9.83+h/2,1.36,1,h,3.47);
+  // A brass clothes hanger is the shop's mark on the park-facing side.
+  for(const s of sides)trim.rod(gold,[0,12.59,-.572],[s*1.36,11.88,-.572],.091);
+  trim.rod(gold,[-1.36,11.88,-.572],[1.36,11.88,-.572],.091);
+  trim.rod(gold,[0,12.59,-.572],[0,12.91,-.572],.084);
+  for(let k=0;k<14;k++){
+    const q=j=>[.33*cos(-PI/2+.32*j),13.24+.33*sin(-PI/2+.32*j),-.572];
+    trim.rod(gold,q(k),q(k+1),.085);
   }
   f.box(blue,0,9.69,-2,32.46,.36,10.34);
   for(const [r,c,z] of [[10.1,pink,3.15],[9.45,white,3.19],[9.23,red,3.22],[8.94,0xffb6bd,3.25],[6.12,pink,3.28],[4.87,white,3.31],[4.51,navy,3.32]])
     if(r>=5.3)arch(trim,c,0,4.65,z,5.22,r,1.07);
-  for(const s of sides)trim.box(navy,s*2.52,7.58,3.28,.189,3.3,.27);
+  // Keep the original arch and hang a full-height shopfront below it.
+  for(const s of sides)trim.box(navy,s*2.52,3.19,3.28,.189,12.08,.27);
   trim.box(navy,0,9.17,3.28,5.24,.16,.27);
-  // One continuous stepped shell. Each riser and nosing has its own
-  // height interval, with no coplanar box faces between adjacent treads.
-  let base=0;
-  for(const {start,end,y} of slideSteps.steps){
-    const h=y-lawn,a=foot-start,b=foot-end,lip=.094;
-    const band=(lo,hi,c)=>{
-      if(hi<=lo)return;
-      quad(stairs,c,[-2.5,lo,a],[2.5,lo,a],[2.5,hi,a],[-2.5,hi,a]);
-    };
-    band(base,h-lip,blue);
-    band(Math.max(base,h-lip),h,white);
-    quad(stairs,white,[-2.5,h,a],[2.5,h,a],[2.5,h,b],[-2.5,h,b]);
-    for(const x of [-2.5,2.5]){
-      quad(stairs,blue,[x,0,a],[x,h-lip,a],[x,h-lip,b],[x,0,b]);
-      quad(stairs,white,[x,h-lip,a],[x,h,a],[x,h,b],[x,h-lip,b]);
-    }
-    base=h;
-  }
-  stairs.finish().children.at(-1).userData.stairDeck=true;
   marquee(upper,trim);
-  const supports=new Figure(g);
-  for(const chute of chutes)flume(g,supports,chute);
-  supports.finish();
+  for(const chute of chutes){
+    const slide=prop(g,chute.closed?'Blue chute':'Silver chute');
+    if(!chute.closed){silverFlume(slide,chute);continue;}
+    const supports=new Figure(slide);
+    flume(slide,supports,chute);
+    supports.finish();
+  }
   f.finish();
   trim.finish().children.at(-1).userData.pavement=true;
 }
@@ -650,7 +627,7 @@ function tent(g,r,h,kind,act,stop,animations,shows=new Map(),number=0){
     kind===5?[[1.05,0],[.98,.11],[.6,.44],[.47,.63],[.47,1.1],[.55,1.11],[.45,1.39],[.29,1.59],[.037,1.72]]:
     kind===2?[[1.025,0],[1,.25],[.88,.51],[.68,.75],[.42,.93],[.12,1.02],[.05,1.41]]:
     [[1.025,0],[1.01,.18],[.93,.39],[.76,.58],[.5,.8],[.331,1.04],[.238,1.28],[.11,1.58],[.035,1.97]];
-  const lift=number?[.79,1.02,.86,.75,.94,.91,.65,.87,.79,1.03,.81,.74][number-41]:kind===1?1.55:1;
+  const lift=number?cottageSites[cottageIndex(number)].lift:kind===1?1.55:1;
   canvasRoof(g,profile,h,r,lift,kind,hue,n);
   const [neck,rise]=profile.at(-3),bandY=h+.2+rise*r*lift;
   drum(gold,bandY-.11,bandY+.1,r*neck*1.055);
@@ -667,6 +644,7 @@ function tent(g,r,h,kind,act,stop,animations,shows=new Map(),number=0){
     if(!number&&i%2===0)bulbs.push([w*.91*cos(u),lintel+w*.91*sin(u),front+.16]);
   }
   for(const s of sides){
+    if(width-w>.16)f.box(hue,s*(w+width)/2,h/2,front-.06,width-w,h,.12);
     f.box(navy,s*(width-.084),h/2,front,.34,h,.36);
     if(number)continue;
     f.rod(hue,[s*(w-.13),0,front+.13],[s*(w-.06),1.65,front+.13],.29,.16);
@@ -710,7 +688,10 @@ function treetopCircus(park,animations){
   top.position.y=y;
   tent(top,8.8,8.3,0,5,'treetop',animations);
   top.userData.tent.landing=treeHouse.landing;
-  const deck=new Figure(top),rail=new Figure(top);
+  const deck=new Figure(top);
+  const railing=new T.Group();
+  top.add(railing);
+  const rail=new Figure(railing);
   for(const [c,from,to,r1,r2] of [[navy,-4.82,-1.35,r*.6,r-.38],[gold,-1.36,-1.16,r,r],
     [red,-1.16,-.19,r-.16,r-.16],[gold,-.19,-.08,r,r],[0xd2e6e5,-.08,.083,r-.06,r-.06]])
     deck.rod(c,[0,from,0],[0,to,0],r1,r2,48);
@@ -723,7 +704,7 @@ function treetopCircus(park,animations){
     rail.rod(white,at(j,.58),at(j+1,.58),.036);
     bulbs.push(at(j,1.16));
   }
-  garland(top,bulbs,0xfff7c6,2.48,1.18);
+  garland(railing,bulbs,0xfff7c6,2.48,1.18);
   deck.finish().children.at(-1).userData.pavement=true;
   rail.finish();
 
@@ -760,34 +741,14 @@ function treetopCircus(park,animations){
 export function buildFairground(park,animations){
   treetopCircus(park,animations);
   slidePark(building(park,'Slide Park',slideX,37,-PI/2),animations);
-  const yaw=.66*PI;
-  const layout=[
-    [-94,75,yaw,7.92,6.8,0,0,'circus'],
-    [236,-4,-1.65,5.8,6.51,3,1,'rabbit'],
-    [100,-151,-.26,6.1,7.45,5,2,'fish'],
-    [43,-152,.31,4.81,6.3,4,3,'juggler'],
-    [223,65,-1.83,4.75,6.2,1,4,'moon'],
-    [-70,119,1.81,5.6,6.9,2,0,'seal'],
-    [-85,-37,1.32,4.86,6.6,5,3,'brass'],
-    [179,86,-1.76,4.06,6,4,1,'hat'],
-    [52,168,-2.92,3.94,6.3,3,2,'shoal'],
-    [146,86,-.56,3.88,5.74,2,4,'stars']
-  ];
-  for(const s of [-1,1]){
-    const x=s<0?-14.11:14.29,z=s<0?6.15:5.88;
-    layout.push([-91+x*cos(yaw)+z*sin(yaw)+(s<0?-3:3),76+z*cos(yaw)-x*sin(yaw)-(s<0?6:3)*s,yaw+s*.89,
-      s<0?3.54:3.91,s<0?7.68:6.31,s<0?1:2,s<0?1:4,s<0?'blue':'gold']);
-  }
-  const shows=new Map();
-  const numbers={circus:41,rabbit:42,fish:43,juggler:44,moon:45,seal:46,brass:47,hat:48,shoal:49,stars:50,blue:51,gold:52};
-  for(const [x,z,a,...params] of layout){
-    const g=building(park,'Big Top',x,z,a);
-    const number=numbers[params.at(-1)];
-    params[0]=[8.22,6.49,6.85,6.14,5.67,6.58,6.13,5.46,5.56,5.48,5.49,5.48][number-41];
-    params[1]=Math.max(params[1],6.24);
-    tent(g,...params,animations,shows,number);
-    const {front,width,radius,stop}=g.userData.tent;
-    const label=g.userData.tent.home.name;
-    address(g,numbers[stop],label,true,2*radius,2*radius,{front,side:.084-width,reach:1.5,round:true});
+  for(const {id,x,z,angle,radius,height,kind,act,stop} of cottageSites){
+    const g=building(park,'Big Top',x,z,angle);
+    const r=radius*cottageGrowth;
+    tent(g,r,Math.max(height,6.24)*cottageGrowth,kind,act,stop,animations,undefined,id);
+    const {front,width,home}=g.userData.tent;
+    // Leave room below the new projecting signs for the cat's return pan.
+    const high=id>=81?3.74:undefined;
+    address(g,id,home.name,true,2*r,2*r,{front,side:.084-width,high,reach:1.5,round:true});
+    g.userData.address.cottage=true;
   }
 }

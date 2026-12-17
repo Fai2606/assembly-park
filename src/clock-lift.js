@@ -2,7 +2,7 @@ import * as T from '../vendor/three.module.min.js';
 import {Figure,group,finish,drum,oval,petrol,cream,bronze,light,wine,sides,sin,cos,PI,ribbon} from './scenics.js?v=54';
 import {travelFraction} from './motion.js?v=32.8';
 import {platform} from './belfry.js?v=54';
-import {scale} from './meridian.js?v=54';
+import {scale} from './meridian.js?v=57';
 const {smootherstep:smooth,lerp}=T.MathUtils;
 // Cabin motion has its own clock. The doors are fully shut for the whole journey.
 export const departure=2.42,arrival=departure+2.6,transfer=(departure+arrival)/2;
@@ -69,7 +69,9 @@ function capsule(parent){
       strip(m,bronze,r,0,3.34,0,.036);
       for(let i=0;i<11;i++)oval(l,light,.035*s,.25+i*.281,r,.021,.021,.021,7,4);
     }
-    const dial=group(leaf,s*.749,1.958,1.769,s*.4),v=new Figure(dial);
+    // Seat the dial in the leaf's pocket so the hands clear the curved
+    // inner wall when the leaf retracts around it.
+    const dial=group(leaf,s*.808,1.958,1.907,s*.4),v=new Figure(dial);
     for(const [r,c,z] of [[.513,gold,0],[.461,ink,.03],[.409,0x3a5b65,.046],[.363,0x73a297,.062]]){
       v.rod(c,[0,0,-.075-z],[0,0,.09+z],r,r,32);
     }
@@ -104,8 +106,11 @@ export function clockLift(park,site,tower){
     if(g.parent!==park)park.add(g);
     g.position.copy(origin);g.rotation.y=tower.angle;set(1);
   }
+  function dock(){
+    site.add(g);g.position.set(0,0,landingZ);g.rotation.y=PI;set(1,1);
+  }
   hide();
-  return {hide,cabin,
+  return {hide,dock,cabin,
     start(p,camera){hide();p0.copy(p);eye.copy(camera.position);rot.copy(camera.quaternion);},
     render(t,p,camera,returning){
       const above=t>=transfer,room=t>=departure&&t<=arrival?cabin:above?site:park;

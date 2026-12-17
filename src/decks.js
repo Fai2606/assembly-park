@@ -104,16 +104,14 @@ export function bedHeight(x,z){
 const gardenBounds=[
   ...gardeners.filter(g=>g[5]).map(([,x,z,,,r])=>[x,z,-r,0,2.64]),
   ...urns.map(([x,z])=>[x,z,-.8,0,5.1]),
-  [34.28,0,.72,15.6,6.83],
-  ...[-1,1].flatMap(s=>[[19.5,15.44*s,15.5,.56,5.1],[32.59,8.59*s,.68,2.03,2.26]])
+  [34.28,0,.72,15.6,6.83,true],
+  ...[-1,1].flatMap(s=>[[19.5,15.44*s,15.5,.56,5.1,true],[32.59,8.59*s,.68,2.03,2.26,true]])
 ];
 const tau=PI*2;
 export function crown(x){return 3.56*cos(Math.min(abs(x),edge)*PI/(2*edge))**2;}
 export function surface(u,v,l,foot=0){
   if(l===1&&abs(v-bridges[1])<=2)return crown(u);
   const x=abs(u)-edge;
-  if(l===1&&u>0&&[10.32,17.5,24.68].some(k=>hypot(x-k,v-7.531)<1.16))return .136;
-  if(l===1&&u<0&&menu.some(o=>hypot(o.x-x,o.z-v)<1.16))return .164;
   if(l===1&&u<0&&x>8.5&&x<31.5&&abs(v-8.4)<6.5)return .086;
   if(l===3&&u<0)return prismHeight(x,v,foot);
   if(l===2&&u>0&&x>=32)return playHeight(x,v,foot);
@@ -124,7 +122,7 @@ export function surface(u,v,l,foot=0){
   return 0;
 }
 // Bounds in the local coordinates of each wing, with the origin at the
-// balcony rail. Negative radii denote round obstacles. Last value is height.
+// balcony rail. Negative radii denote round obstacles. The fifth value is height.
 // Aisles at seats 0, 6 and 14 let the visitor reach the chart table.
 // Radius, half-length and breadth also describe the delegates' footprints.
 export const delegates=[
@@ -168,14 +166,16 @@ export const furniture=[
     [[30,0,-6.3,0,14]]
   ]
 ];
-export function solid(x,z,l,r=.55,eye=0,foot=0,spring=null){
+export function solid(x,z,l,r=.55,eye=0,foot=0,spring=null,lens=false){
   const a=abs(x),u=a-edge;
   if(a>edge+span(l,x)-r||eye>storey-.56&&u>-.2)return true;
   if(l){
-    const bridge=abs(z-bridges[l])<2-r;
+    // The guardrail sits inboard of the deck. Allow room for the rounded
+    // top bar and the small side-to-side movement of the bear as it walks.
+    const bridge=abs(z-bridges[l])<(lens?2:1.94-.071-.03)-r;
     if(abs(u)<r+.24&&abs(abs(z-mailZ)-1.748)<r+.12&&eye<3.92)return true;
     if(abs(z)>width-r&&(u>-.2||eye<1.18))return true;
-    if(u<r&&!bridge&&!(u>-.65&&landingAt(x,z,l)))return !eye||eye<1.18;
+    if(u<r&&!bridge&&!(u>-.65&&landingAt(x,z,l)))return !lens&&(!eye||eye<1.18);
     if(eye>7.22&&eye<9.54&&abs(u)<.52&&abs(z)<6.8)return true;
     if(bridge&&u<0)return false;
   }else{
@@ -188,7 +188,7 @@ export function solid(x,z,l,r=.55,eye=0,foot=0,spring=null){
     if(hypot(a-7.48,z-28.2)<.75+r)return true;
     const radial=hypot(a-12,z-4);
     if(radial<3.32+r)return true;
-    if(radial<6.97+r&&!landingAt(x,z,l)){
+    if(!lens&&radial<6.97+r&&!landingAt(x,z,l)){
       const angle=(Math.atan2(z-4,a-12)+tau)%tau;
       const underside=storey*((angle-.48)/(tau-.96)-.026)/.948-.72;
       if(angle>.34&&underside<(eye||1.94))return true;
@@ -205,7 +205,9 @@ export function solid(x,z,l,r=.55,eye=0,foot=0,spring=null){
   // The glazed inspection wall projects a metre into the wash aisle.
   if(!l&&x<0&&eye&&abs(z)>14.81-r)return true;
   if(l===3&&x<0&&u>4.5&&(abs(z)>14.69-r||prismSolid(u,z,r,eye,foot)))return true;
-  if(l===2&&x>0&&playSolid(u,z,r,eye,foot))return true;
+  if(l===2&&x>0&&playSolid(u,z,r,eye,foot,lens))return true;
+  // Reuse the solid footprints for the chase arm. The existing height test
+  // lets the lens clear low furniture while keeping it out of machinery.
   for(const [cx,cz,w,d,h] of furniture[l][Number(x>0)]){
     if((eye||foot)>h||spring&&cx===spring.x&&cz===spring.z)continue;
     if(w<0?hypot(u-cx,z-cz)<r-w:rounded(u-cx,z-cz,w,d,r))return true;
@@ -214,6 +216,9 @@ export function solid(x,z,l,r=.55,eye=0,foot=0,spring=null){
 }
 // Quick inspection views, reached through the same on-foot controller.
 export const stops={
+  brush:[-32.24,2.3,0,-PI/2],washback:[-32.24,11.32,0,PI/2],dryer:[-27.93,-10.4,0,0,0,.275],
+  tanks:[-27.9,-.8,0,0],desk:[0,-4.9,0,PI/2],guidepost:[14.05,12.9,0,-PI/2],
+  plant:[-48.88,.5,2,-PI/2],pot:[-23.97,8.08,2,-PI/2],modelrim:[28.82,-10.4,1,-PI/2,0,.34],
   burger:[-25.82,-1.01,1,-PI/2-.968],sundae:[-36,3.97,1,-PI/2],citrus:[-46.18,-1.01,1,-PI/2+.968],
   sofa:[-35.1,8.69,1,0],loveseat:[-41.4,11,1,PI],
   mobile:[-56.6,-9.78,3,PI+.24,8.08],

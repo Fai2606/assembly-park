@@ -1,5 +1,6 @@
+import {prop} from './prop.js';
 import * as T from '../vendor/three.module.min.js';
-import {midwayKey,midwayKeys,midwayZ} from './decks.js?v=45';
+import {midwayKeys,midwayZ} from './decks.js?v=45';
 import {treadle} from './treadles.js?v=54';
 import {Figure,group,finish,flush,drum,oval,sign,parasol,arch,performer,
   navy,ink,petrol,sea,foam,red,wine,salmon,cream,lemon,ivory,bronze,light,sides,sin,cos,PI,tau} from './works.js?v=54';
@@ -7,7 +8,8 @@ import {Figure,group,finish,flush,drum,oval,sign,parasol,arch,performer,
 const brass=0xcf9851,claret=0x993943,dark=0x244c4c,leaf=0x477962;
 const {smoothstep}=T.MathUtils;
 const point=(x,y,z,r,a)=>[x+r*cos(a),y+r*sin(a),z];
-function wheel(g,f,l){
+function wheel(g){
+  const support=prop(g,'Midway wheel'),f=new Figure(support);
   const x=-5.68,y=3.891,z=-2.91,r=2.88;
   for(const s of sides){
     for(const k of sides){
@@ -16,7 +18,9 @@ function wheel(g,f,l){
     }
     f.rod(petrol,[x,y,z],[x,y,z+s*.648],.256);
   }
-  const rim=group(g,x,y,z),m=new Figure(rim),bulbs=new Figure(rim),cars=[];
+  f.finish();
+  const rim=group(support,x,y,z),m=new Figure(rim),bulbs=new Figure(rim),cars=[];
+  // The gondolas hang vertically as the rim spins.
   rim.name='Midway · wheel';
   for(const s of sides){
     const p=(i,radius)=>point(0,0,s*.353,radius,i*PI/32);
@@ -246,13 +250,13 @@ export function* pocketPark(parent){
     if(i%2===0)oval(l,light,x,-.094,s*7.322,.042);
   }
   yield;
-  const turn=wheel(g,f,l);yield;
+  const turn=wheel(g);yield;
   const run=yield* railway(g,f,l);yield;
   const boats=town(g,f,l),burst=fireworks(g);yield;
   const keys=['WHEEL','COASTER','FIREWORKS'].map((label,i)=>{
     const x=midwayKeys[i];
     sign(g,label,x-17.5,-.533,7.244,3.343,.56,0,'#622736');
-    return {duration:[5,8.3,5.14][i],show:treadle(parent,x,midwayZ,label,[sea,wine,0xc17d31][i]),down:false,press:0,age:60};
+    return {duration:[5,8.3,5.14][i],show:treadle(parent,x,midwayZ,label,[sea,wine,0xc17d31][i]),down:false,age:60};
   });
   finish(f,l);
   // Integrate a trapezoidal speed curve analytically. Every run parks
@@ -265,19 +269,17 @@ export function* pocketPark(parent){
     return (t-a*.5)/span;
   }
   let contacts=0,cycles=0,halfTurns=0;
-  return (dt,t,x,z,h)=>{
-    const pressed=midwayKey(x,z,h);
+  return (dt,t,plates)=>{
     for(const [i,key] of keys.entries()){
-      const hit=pressed===i;
+      const plate=plates?.[i].plate,hit=!!plate?.lit;
       if(hit&&!key.down&&key.age>=key.duration){
         contacts++;key.age=0;
         if(i===0)halfTurns++;
         if(i===1)cycles++;
       }
       key.down=hit;
-      key.press=T.MathUtils.damp(key.press,hit?1:0,19,dt);
       key.age+=dt;
-      key.show(key.press,key.age<key.duration);
+      key.show(plate);
     }
     const laps=cycles-1+progress(keys[1].age,keys[1].duration,.69,.92);
     turn(PI*(halfTurns-1+progress(keys[0].age,keys[0].duration,.35,1.46)));

@@ -4,7 +4,7 @@ import { Figure } from './works.js?v=54';
 import { mobile, packSurface } from './mobile.js?v=43.6';
 import { hatch, hall, sample, dock, dry, landing, waterline } from './passage.js?v=45';
 import {storey,levels} from './decks.js?v=45';
-import { operations } from './operations.js?v=54';
+import { operations } from './operations.js?v=57';
 
 const {PI,sin,cos}=Math, tau=PI*2;
 const shell=0x365c60,ink=0x13293b,steel=0x83a69f,brass=0xce9051,
@@ -272,7 +272,9 @@ export function underground(tube,surface){
     // The underground set fits in 180 units. Preserve fine inlays at distance.
     const {near,far}=camera;
     camera.near=.16;camera.far=180;camera.updateProjectionMatrix();
-    try{renderer.render(scene,camera);}finally{
+    try{
+      renderer.render(scene,camera);
+    }finally{
       room?.restore();
       camera.near=near;camera.far=far;camera.updateProjectionMatrix();
     }

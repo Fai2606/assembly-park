@@ -20,8 +20,6 @@ function keyFor(p,c,amount,crease){
 // Already indexed, smooth surfaces (e.g. the flexible trunk) keep their normals.
 export function softenCoat(root,amount=softness,crease=78){
   if(!amount)return;
-  const threshold=Math.cos(crease*Math.PI/180);
-  const a=new T.Vector3(),b=a.clone(),u=a.clone(),v=a.clone(),sum=a.clone();
   root.traverse(o=>{
     if(!o.isMesh||o.geometry.index||done.has(o.geometry))return;
     const {position:p,normal:n,color:c}=o.geometry.attributes;
@@ -32,30 +30,7 @@ export function softenCoat(root,amount=softness,crease=78){
       n.array.set(hit);n.needsUpdate=true;
       memo.delete(key);memo.set(key,hit);return;
     }
-    const bins=new Map(),angles=new Float32Array(p.count),from=n.clone();
-    for(let i=0;i<p.count;i++){
-      const j=i-i%3;
-      a.fromBufferAttribute(p,i);
-      u.fromBufferAttribute(p,j+(i+1)%3).sub(a);
-      v.fromBufferAttribute(p,j+(i+2)%3).sub(a);
-      angles[i]=u.angleTo(v);
-      const hash=Math.imul(Math.round(a.x*1e4),73856093)^Math.imul(Math.round(a.y*1e4),19349663)^Math.imul(Math.round(a.z*1e4),83492791);
-      const list=bins.get(hash);
-      if(list)list.push(i);else bins.set(hash,[i]);
-    }
-    for(const corners of bins.values())for(const i of corners){
-      a.fromBufferAttribute(from,i);sum.setScalar(0);
-      for(const j of corners){
-        if(c.getX(i)!==c.getX(j)||c.getY(i)!==c.getY(j)||c.getZ(i)!==c.getZ(j)||
-          Math.abs(p.getX(i)-p.getX(j))>.0001||Math.abs(p.getY(i)-p.getY(j))>.0001||Math.abs(p.getZ(i)-p.getZ(j))>.0001)continue;
-        b.fromBufferAttribute(from,j);
-        if(a.dot(b)>threshold)sum.addScaledVector(b,angles[j]);
-      }
-      if(sum.lengthSq()>.000001){
-        a.lerp(sum.normalize(),amount).normalize();n.setXYZ(i,a.x,a.y,a.z);
-      }
-    }
-    n.needsUpdate=true;
+    smoothCorners(p,n,amount,crease,c);
     if(n.array.byteLength>maxBytes)return;
     while(bytes+n.array.byteLength>maxBytes){
       const first=memo.keys().next().value;
@@ -63,4 +38,35 @@ export function softenCoat(root,amount=softness,crease=78){
     }
     memo.set(key,n.array.slice());bytes+=n.array.byteLength;
   });
+}
+
+// Angle-weighted normals for triangle soups. Pass colours for coat markings
+// that should split a surface. Enamel stripes can share their lighting.
+export function smoothCorners(p,n,amount,crease,c){
+  const threshold=Math.cos(crease*Math.PI/180);
+  const a=new T.Vector3(),b=a.clone(),u=a.clone(),v=a.clone(),sum=a.clone();
+  const bins=new Map(),angles=new Float32Array(p.count),from=n.clone();
+  for(let i=0;i<p.count;i++){
+    const j=i-i%3;
+    a.fromBufferAttribute(p,i);
+    u.fromBufferAttribute(p,j+(i+1)%3).sub(a);
+    v.fromBufferAttribute(p,j+(i+2)%3).sub(a);
+    angles[i]=u.angleTo(v);
+    const hash=Math.imul(Math.round(a.x*1e4),73856093)^Math.imul(Math.round(a.y*1e4),19349663)^Math.imul(Math.round(a.z*1e4),83492791);
+    const list=bins.get(hash);
+    if(list)list.push(i);else bins.set(hash,[i]);
+  }
+  for(const corners of bins.values())for(const i of corners){
+    a.fromBufferAttribute(from,i);sum.setScalar(0);
+    for(const j of corners){
+      if(c&&(c.getX(i)!==c.getX(j)||c.getY(i)!==c.getY(j)||c.getZ(i)!==c.getZ(j))||
+        Math.abs(p.getX(i)-p.getX(j))>.0001||Math.abs(p.getY(i)-p.getY(j))>.0001||Math.abs(p.getZ(i)-p.getZ(j))>.0001)continue;
+      b.fromBufferAttribute(from,j);
+      if(a.dot(b)>threshold)sum.addScaledVector(b,angles[j]);
+    }
+    if(sum.lengthSq()>.000001){
+      a.lerp(sum.normalize(),amount).normalize();n.setXYZ(i,a.x,a.y,a.z);
+    }
+  }
+  n.needsUpdate=true;
 }
