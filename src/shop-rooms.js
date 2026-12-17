@@ -1,7 +1,10 @@
-import {register,feature,lettering} from './shop-counter.js?v=54';
-import {records,wool,flowers} from './shop-windows.js?v=54';
-import {rain,photo,socks,tea,balloons} from './curiosities.js?v=54';
-import {post,gelato,books} from './shop-trades.js?v=54';
+import {tableService,saucer,wedge,cloche} from './shop-meal.js';
+import {panels,byWindow} from './service-walls.js?v=57';
+import {register,feature,lettering} from './shop-counter.js?v=56';
+import {records,wool,flowers} from './shop-windows.js?v=56';
+import {rain,photo,socks,tea,balloons} from './curiosities.js?v=57';
+import {post,gelato,books} from './shop-trades.js?v=56';
+import {optics,keys,eggs,music,pillows} from './arcade-shops.js?v=57';
 import * as T from '../vendor/three.module.min.js';
 import {Figure,group,finish,drum,oval,hose,arch,coin,ribbon,checks,parasol,performer,panel,sign,
         cos,sin,PI,tau,sides,navy,ink,petrol,sea,foam,red,wine,salmon,cream,lemon,bronze,light} from './scenics.js?v=54';
@@ -41,9 +44,12 @@ function envelope(parent,bake){
     const w=j%2?17.8:16.6;
     const p=group(parent,[-0,-8.3,0,8.3][j],0,[-8.9,0,8.9,0][j],j*PI/2);
     const a=new Figure(p),b=new Figure(p);
-    a.box(wall,0,3.62,-.106,w,7.24,.212);
+    const side=j===1?-1:j===3?1:0,dir=side||1;
+    panels(parent.userData.windows?.[side],0,3.62,w,7.24,
+      (u,y,b,h)=>a.box(wall,u*dir,y,-.106,b,h,.212));
     for(let i=-18;i<=18;i++){
       const x=w*i/37;
+      if(byWindow(parent,side,x*dir,.044))continue;
       a.box(bake?0xe3b08e:0x6da196,x,3.56,.011,.082,4.2,.017);
     }
     a.box(c,0,.9,.054,w,1.8,.1);
@@ -84,9 +90,9 @@ function envelope(parent,bake){
   }
   finish(f,l);
 }
-function confection(f,x,y,z,type,scale=1){
+function confection(f,x,y,z,type,scale=1,base=f){
   const h=scale;
-  drum(f,cream,x,y,z,.256*h,.028*h,.273*h,14);
+  drum(base,cream,x,y,z,.256*h,.028*h,.273*h,14);
   if(type===0){
     oval(f,0xca762e,x,y+.134*h,z,.231*h,.133*h,.196*h,10,5);
     for(let i=-1;i<=1;i++)f.rod(0xf6c779,[x+(.081*i-.023)*h,y+.236*h,z-.08*h],[x+(.081*i+.027)*h,y+.248*h,z+.067*h],.014*h);
@@ -226,12 +232,33 @@ function* bakery(parent){
   oval(f,brass,0,1.251,-2.855,.159,.144,.159,14,6,0);
   drum(f,cocoa,0,1.377,-2.855,.027,.049);oval(f,brass,0,1.432,-2.855,.044);
   const shelf=group(parent,-.621,1.201,-3.62),b=new Figure(shelf);
-  b.block(cherry,0,.026,0,.836,.067,.724,.11);
-  confection(b,0,.064,0,1,1.22);finish(b);
-  const dome=group(parent,-.621,1.26,-3.62),cap=new Figure(dome);
-  drum(cap,brass,0,0,0,.374,.064);
-  oval(cap,petrol,0,.057,0,.356,.412,.356,18,7,0);
-  drum(cap,brass,0,.43,0,.049,.134,.061);oval(cap,brass,0,.554,0,.077);finish(cap);
+  shelf.name='Serving shelf';
+  b.block(cherry,0,.026,-.115,.661,.067,.571,.11);
+  drum(b,brass,0,.06,0,.18,.087,.141);
+  finish(b);
+  const {dish,china}=saucer(parent,'Cake saucer',wine);
+  const slice=group(china);slice.name='Layer cake';
+  const pieces=[0,1,2].map((_,i)=>{
+    const g=group(slice,0,.069,0,tau*i/3),cake=new Figure(g);
+    // A single petit gateau, already cut into three equal wedges.
+    let h=0;
+    for(const [color,thickness] of [[cocoa,.028],[rose,.018],[walnut,.034],[cream,.029],[0xfff5da,.011]]){
+      wedge(cake,color,h,h+thickness,.197);
+      h+=thickness;
+    }
+    oval(cake,cream,0,h+.008,.135,.057,.029,.046);
+    oval(cake,red,0,h+.053,.135,.041,.047,.04,12,8);
+    for(const s of sides)oval(cake,petrol,s*.017,h+.094,.134,.018,.006,.01,8,4);
+    finish(cake);return g;
+  });
+  const meal=tableService(parent,{dish,china,ready:1.68,home:[-1.97,-1.59],color:wine,
+    portion(n,bite){
+      pieces.forEach((part,i)=>part.visible=n<i+.52);
+      slice.visible=n<2.52;
+      bite.edge=.135;
+      return .289;
+    }});
+  const dome=cloche(shelf,0,.061,0,.377,petrol,'Cake cover',.118);
   for(const z of [-.27,4.43])cafe(f,5.37,z);
   // Arched tea room mirrors and a velvet banquette.
   for(let j=-1;j<=1;j++){
@@ -271,12 +298,13 @@ function* bakery(parent){
     }
     oval(f,bronze,x,4.41,.52,.186,.49,.186);oval(l,light,x,3.96,.52,.094);
   }
-  finish(f,l);feature(parent,0,-1.111,wine);yield;
-  let clock=0,last=-20,armed=true;
-  const ring=()=>{if(clock-last>4.7)last=clock;return true;};
-  const near=p=>hypot(p.x,p.z+1.11)<2.55;
+  finish(f,l);
+  const padZ=.69,plate=feature(parent,0,padZ,wine);yield;
+  let clock=0,last=-20;
+  const ring=()=>{if(clock-last>4.7+meal.extra){last=clock;meal.start();}return true;};
+  const near=p=>hypot(p.x,p.z-padZ)<2.55;
   return {
-    padZ:-1.111,
+    padZ,plate,meal,
     sight:(x,z)=>x> -6.35&&x<6.75&&z> -6.9&&
       (z> -2.52||x>3.46)&&!box(x,z,-5.67,0,.92,4.45),
     clear:(x,z)=>space(x,z)&&(z> -2.12||x>3.884&&z> -6.72)&&x<6.07&&x> -6.21&&!box(x,z,-5.67,0,1.56,4.96)&&
@@ -284,15 +312,13 @@ function* bakery(parent){
     title:p=>near(p)?'Ring for cake':'Exit',action:p=>near(p)&&ring(),
     animate(t,p){
       clock=t;
-      const d=hypot(p.x,p.z+1.11);
-      if(armed&&d<.836){ring();armed=false;}else if(d>1.51)armed=true;
-      const u=t-last,call=smooth(u,0,.44)*(1-smooth(u,.45,1.33));
+      const u=meal.clock(t-last),call=smooth(u,0,.44)*(1-smooth(u,.45,1.33));
       neck.rotation.x=.29+.52*call+.04*sin(t*2);head.rotation.x=.1+.265*call;
       head.rotation.y=.07+.39*Math.tanh(p.x*.42);
       till(smooth(u,.18,.58)*(1-smooth(u,1.11,1.31)));
       shelf.position.z=-3.62+1.434*smooth(u,.46,1.38)*(1-smooth(u,3.22,4.02));
-      dome.position.z=shelf.position.z;
-      dome.position.y=1.26+.87*smooth(u,1.03,1.62)*(1-smooth(u,2.75,3.28));
+      dish.position.set(-.621,1.349,shelf.position.z);
+      dome.rotation.x=-1.843*smooth(u,1.03,1.62)*(1-smooth(u,2.75,3.28));
     }
   };
 }
@@ -497,21 +523,19 @@ function* toys(parent){
     for(const s of sides)f.rod(i?0xa1ffd5:0xff6d57,[s*1.334,1.763-.353*i,2.46],[s*1.334,1.763-.353*i,2.49],.139,.139,18);
     finish(new Figure(p),f);return p;
   });
-  feature(parent,0,2.24,sea);
+  const plate=feature(parent,0,2.24,sea);
   sign(parent,'DISPATCH',0,.023,3.48,1.911,.426,0,'#102e39').rotation.x=-PI/2;
-  let clock=0,last=-40,distance=5.7,armed=true;
+  let clock=0,last=-40,distance=5.7;
   const dispatch=()=>{if(clock-last>2.1)last=clock;return true;};
   const near=p=>hypot(p.x,p.z-2.24)<2.53||hypot(p.x-3.286,p.z+1.05)<2.42;
   return {
-    padZ:2.24,
+    padZ:2.24,plate,
     sight:(x,z)=>abs(x)<6.66&&z> -7.23&&!(x>1.83&&z< -1.85)&&hypot(x+3.14,z+.21)>2.09,
     clear:(x,z)=>space(x,z)&&abs(x)<6.4&&z> -6.94&&!(z< -1.41&&x>1.61)&&hypot(x+3.14,z+.21)>2.348&&
       !sides.some(s=>hypot(x-1.334*s,z-2.25)<.529),
     title:p=>near(p)?'Dispatch train':'Exit',action:p=>near(p)&&dispatch(),
     animate(t,p){
       const dt=min(.06,t-clock);clock=t;
-      const d=hypot(p.x,p.z-2.24);
-      if(armed&&d<.875){dispatch();armed=false;}else if(d>1.42)armed=true;
       const u=t-last,start=smooth(u,0,1.207),run=start*(1-smooth(u,14,16.4));
       dots[0].visible=run<=.1;dots[1].visible=!dots[0].visible;
       distance+=dt*run*4.91;
@@ -522,4 +546,4 @@ function* toys(parent){
     }
   };
 }
-export const shops={bakery,toys,post,gelato,books,records,wool,flowers,rain,photo,socks,tea,balloons};
+export const shops={bakery,toys,post,gelato,books,records,wool,flowers,rain,photo,socks,tea,balloons,optics,keys,eggs,music,pillows};

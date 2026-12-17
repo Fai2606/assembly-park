@@ -36,7 +36,7 @@ function portal(f,z,r,edge){
   for(const s of sides)for(let k=0;k<4;k++)
     f.box(k%2?light:teal,s*(.46+k*.31),3.81+k*.044,z+.323,.25,.29-k*.035,.06);
 }
-const granite=0xb49661,stone=0xe5c580,limestone=0xf2d59a,lapis=0x223953,ochre=0xe4a335;
+const alabaster=0xeccf93,granite=0xb49661,stone=0xe5c580,limestone=0xf2d59a,lapis=0x223953,ochre=0xe4a335;
 function glyph(f,x,y,z,r,k){
   const line=(a,b,c,d)=>f.rod(granite,[x+a*r,y+b*r,z],[x+c*r,y+d*r,z],.063*r,.063*r,5);
   line(0,-.68,0,.24);
@@ -142,12 +142,18 @@ function tumblingCourt(g,dynamic,animations){
     play(dt,x,z,inside,positions);
   });
 }
-// Cut back any buried parts of the shoulders, headdress and chin at the
-// room lining. Keep the same triangles for visible stone and collision.
+// Both working rooms are kept clear. Cut only the sandstone shell, then
+// weld the shared vertices so that the shoulders and back shade smoothly.
 function hollowCourt(f){
+  const indices=f.indices;
+  const flatten=data=>indices.flatMap(i=>data.slice(i*3,i*3+3));
+  f.xyz=flatten(f.xyz);f.rgb=flatten(f.rgb);f.indices=null;
+  carve(f,[[0,1,11.04],[0,-1,11.04],[1,1,18.56],[1,-1,-8.75],[2,1,8.62],[2,-1,10.64]]);
+  carve(f,[[0,1,8.75],[0,-1,8.75],[1,1,8.28],[2,1,7.67],[2,-1,8.46]]);
+}
+function carve(f,planes){
   const xyz=f.xyz,rgb=f.rgb;
   f.xyz=[];f.rgb=[];
-  const planes=[[0,1,11.04],[0,-1,11.04],[1,1,18.56],[1,-1,-8.75],[2,1,8.62],[2,-1,10.64]];
   for(let j=0;j<xyz.length;j+=9){
     let poly=[xyz.slice(j,j+3),xyz.slice(j+3,j+6),xyz.slice(j+6,j+9)];
     for(const [k,d,w] of planes){
@@ -170,98 +176,145 @@ function hollowCourt(f){
     }
   }
 }
+// Cut the mask, nose and pleats from bevelled, flat-faced sections.
+// The two small round inlays stay level on the face.
+function royalPortrait(g){
+  const m=new Figure(g),gold=0xf2bd3e,blue=0x174682;
+  // Flat faces with a small radius at the four corners. A common cross
+  // section keeps the stripes flush, including where they turn a corner.
+  function carved(c,x,rows,cut,ends,skip){
+    m.surface(c,20,rows,([y,w,d,z],u,v,i)=>{
+      if(i===undefined)return [x,y,z];
+      const k=Math.floor(i/5),a=k*PI/2+(i%5)*PI/8;
+      const sx=k===0||k===3?1:-1,sz=k<2?1:-1;
+      return [x+w*.5*(sx*(1-cut)+cut*cos(a)),y,z+d*.5*(sz*(1-cut)+cut*sin(a))];
+    },ends,skip);
+  }
+  function pleats(x,rows,cut){
+    for(let i=1;i<rows.length;i++)carved(i%2?blue:gold,x,[rows[i-1],rows[i]],cut,
+      i===1?[0]:i===rows.length-1?[1]:[]);
+  }
+  pleats(0,[[18.63,17,10.6,5.81],[20.16,20.5,11.3,6.34],[21.17,21.6,12.1,6.86],
+    [22.71,21.6,12.4,7.08],[23.71,21.3,12.5,7.12],[25.22,20.2,12.53,7.38],
+    [26.22,18.4,12.66,7.76],[27.69,16.1,12.71,8.19],[28.59,14.4,12.82,8.48],
+    [30.55,12.5,13.27,8.92],[31.23,11.97,13,9.34],[32.4,10.87,12.54,9.44],
+    [33.2,9.52,11.68,9.52],[33.53,8.93,11.02,9.53]],.33);
+  for(const s of sides){
+    pleats(s*7.27,[[13.41,4.65,3.64,13.76],[15.03,5.07,4.32,13.55],
+      [16.04,5.2,4.43,13.31],[17.59,5.35,4.54,12.96],[18.63,5.58,4.75,12.7],
+      [20.16,6.29,5.12,12.42],[21.17,6.85,5.24,12.25],[22.71,6.88,5.3,12.13],
+      [23.71,6.76,5.27,12.02],[25.22,6.1,5.13,11.94],[26.22,4.98,4.87,11.76],
+      [27.69,3.33,4.49,11.55],[28.59,1.52,3.95,11.26],[29.13,.18,3.15,10.97]],.185);
+  }
+  carved(alabaster,0,[[18.66,4.36,4.14,13.66],[18.86,4.99,4.61,13.66],
+    [19.31,5.71,5.03,13.55],[20.4,7.18,5.46,13.46],[21.74,8.91,6.32,13.184],
+    [22.62,9.69,6.83,12.99],[23.53,9.96,6.91,12.97],[27.98,9.96,6.91,12.97],
+    [29.29,9.76,6.86,12.95],[30.42,9.3,6.51,12.83]],.375,[0,1],(j,i)=>j===4&&i===4);
+  for(const s of sides){
+    m.block(alabaster,s*5.11,24.09,13.48,1.06,2.43,2.22,.32);
+    const x=s*2.59;
+    m.rod(alabaster,[x,25.58,16.37],[x,25.58,16.68],.858,.801,16);
+    m.rod(0x382a22,[x,25.58,16.65],[x,25.58,16.72],.532,.532,16);
+  }
+  carved(alabaster,0,[[21.99,1.98,2.08,17.32],[22.09,2.31,2.56,17.48],
+    [22.34,2.48,2.76,17.56],[23.98,2.48,2.76,17.56],[24.36,2.42,2.65,17.49],
+    [26.84,1.98,.89,16.39]],.31);
+  // The front panel between chin rows 3 and 4 is open. Connect its
+  // exact four edges to the bevel, reveal and back of the carved slot.
+  const lip=(x,y,recess=0)=>[x,y,16.19+.154*(y-20.4)/1.34-recess];
+  const chin=[lip(-8.91*.3125,21.74),lip(8.91*.3125,21.74),
+    lip(7.18*.3125,20.4),lip(-7.18*.3125,20.4)];
+  const slot=(x,h,d)=>[lip(-x,21.04+h,d),lip(x,21.04+h,d),
+    lip(x,21.04-h,d),lip(-x,21.04-h,d)];
+  const opening=slot(1.31,.441,0),edge=slot(1.224,.377,.093),back=slot(1.18,.363,.85);
+  m.join(alabaster,chin,opening);
+  m.join(0xd5b679,opening,edge);
+  for(let i=0;i<4;i++){
+    const c=[0x775435,0xaa7e48,0xe1bf7d,0xaa7e48][i],j=(i+1)%4;
+    m.tri(c,edge[i],back[i],back[j]);m.tri(c,edge[i],back[j],edge[j]);
+  }
+  m.tri(0x553c2a,back[0],back[2],back[1]);
+  m.tri(0x553c2a,back[0],back[3],back[2]);
+  m.block(blue,0,16.03,15.56,1.61,5.94,1.45,.24);
+  m.block(gold,0,13.24,15.56,1.69,.52,1.61,.2);
+  carved(blue,0,[[28.59,12.75,9.97,11.84],[28.81,13.02,10.31,11.84],
+    [29.23,13.07,10.35,11.84],[30.55,12.52,10.03,11.78]],.265,[0]);
+  carved(gold,0,[[30.55,12.52,10.03,11.78],[31.23,11.34,9.94,11.39]],.265,[1]);
+  carved(gold,0,[[28.85,.61,.66,16.74],[30.02,1.09,1.03,16.71],
+    [31.86,1.86,1.25,16.71],[32.53,1.56,1.16,16.71],[32.81,1.1,.84,16.71]],.47);
+  m.finish();
+}
 function sphinx(park,dynamic,animations){
   const g=group(park,'Sphinx',pool.x,lawn,pool.z),f=new Figure(g);
   address(g,55,'Sphinx',true,25,44,{front:13.3,side:-2.77});
-  // Leave a full 17.4 m span for the bath and its dry arcade. Keep the passage open
-  // all the way between the paws and under the false beard.
-  f.box(stone,0,4.35,-9.11,18.2,8.7,1.14);
-  // Hollow upper body. A solid bottom cap here would sever the climbing passage.
-  const ring=(w,d,y)=>[[-w+2,y,d],[w-2,y,d],[w,y,d-2],[w,y,2.1-d-11.6],
-    [w-2,y,-d-11.6],[2.2,y,-d-11.6],[-2.2,y,-d-11.6],[-w+2,y,-d-11.6],[-w,y,2.1-d-11.6],[-w,y,d-2]];
-  const a=ring(12.54,10.7,8.46),b=ring(12.15,10.59,14.42),c=ring(11.66,10.49,18.78);
-  f.join(stone,a,b);f.join(limestone,b,c);
-  for(let i=0;i<c.length;i++)f.tri(stone,[0,18.78,-5.8],c[i],c[(i+1)%c.length]);
-  f.box(stone,0,13.14,11.52,20,5.91,3.92);
-  f.box(stone,0,7.02,10.3,5.12,3.19,5.29);
-  f.box(stone,0,8.6,11.44,6,6.43,3.6);
-  f.form(stone,0,15.47,5,[[0,22,17],[1.43,20.3,15.1],[4.63,14.5,14.1]],.42);
+  // Two hollow chambers sit back to back. Leave the entry between the
+  // forelegs and the climbing passage between the haunches open.
+  f.box(alabaster,0,4.35,-9.11,18.2,8.7,1.14);
   for(const s of sides){
-    f.box(stone,s*6.91,4.25,-16.2,4.76,8.5,12.1);
-    f.form(0xd6b475,s*11.16,0,-4.5,[[0,4.68,33],[4.6,4.79,33],[9.7,4.79,31.6],[12.5,4.32,26]],.24);
-    f.form(stone,s*12.18,0,-14.4,[[0,6.69,16],[4.8,6.73,16.2],[9.1,6.6,14],[12.7,5.91,10.2],[13.6,4.9,6.38]],.49);
-    f.block(stone,s*12,2.4,-7.31,5.5,4.9,18,.48);
-    f.box(stone,s*5.95,4.35,10.54,7.3,8.7,5.56);
-    f.form(stone,s*11.24,0,8.5,[[0,4.91,13.67],[8.6,4.96,13.2],[11.7,5.35,12],[14.2,4.53,10.5,0,-s*.55],[15.54,3.66,8.5,0,-s*.89]],.56);
-    // Long lion forearms, individual knuckles and rounded toes.
-    f.form(limestone,s*8.13,0,17.08,[[0,8.65,18.1],[3,8.66,18.23],[5,7.94,17.13,-.42],[6.23,6.46,14.8,-1.04],[7.6,6.54,8.2,-4.86]],.23);
-    for(let j=0;j<4;j++){
-      const x=s*(5.16+2*j),z=25.18+.49*sin(j*PI/3);
-      f.form(limestone,x,0,z,[[0,1.93,4.5],[2.12,1.98,4.7],[3.58,1.89,4.3,-.14],[4.22,1.48,3.53,-.32]],.38);
-      f.block(stone,x,1.06,z+2.22,1.1,1.78,.44,.5);
-    }
-    f.block(stone,s*7.75,8.88,14.84,6.85,2.46,.69);
-    for(let k=0;k<4;k++)glyph(f,s*(5.54+k*1.49),8.91,15.19,.89,k);
+    f.box(alabaster,s*6.91,4.25,-16.2,4.76,8.5,12.1);
+    f.box(alabaster,s*5.95,4.35,10.54,7.3,8.7,5.56);
     f.box(granite,s*2.71,2.83,13.43,.97,5.66,.68);
-    f.box(limestone,s*2.71,2.83,13.79,.83,5.5,.16);
+    f.box(alabaster,s*2.71,2.83,13.79,.83,5.5,.16);
     for(let i=0;i<5;i++)glyph(f,s*2.71,.65+i*1.09,13.892,.58,i);
   }
+  f.box(alabaster,0,7.1,10.41,5.12,3.29,5.6);
   f.box(granite,0,5.87,13.6,7.4,.63,1.04);
-  f.box(limestone,0,6.24,13.61,7.77,.19,1.17);
+  f.box(alabaster,0,6.24,13.61,7.77,.19,1.17);
   f.box(lapis,0,6.69,13.35,5.94,.76,.38);
-  f.rod(ochre,[0,6.7,13.58],[0,6.7,13.83],.53,.48,12);
+  f.rod(ochre,[0,6.7,13.58],[0,6.7,13.83],.53,.48,16);
   for(const s of sides)for(let j=0;j<5;j++)
-    f.block(j%2?stone:ochre,s*(.72+.44*j),6.73+.06*j,13.64,.39,.59-.06*j,.21);
-  // Scale the headdress and face about the shoulders. The chest and the
-  // entrance to the grotto keep their original footprint.
-  const crownStart=f.xyz.length;
-  // Pleated nemes. A continuous, widening backcloth and two forward
-  // lappets give the crown its flared silhouette in three-quarter view.
-  f.form(lapis,0,15.99,6.43,[
-    [0,24,12],[1.26,27.4,13.2],[2.54,28,14,0,0,ochre],
-    [3.8,27.8,14.48],[5.06,27.13,14.8,0,0,ochre],[6.33,26.32,14.8],
-    [7.61,25.05,14.6,0,0,ochre],[8.87,23.81,14.5],[10.13,22.59,14.4,0,0,ochre],
-    [11.4,21.61,14.48],[12.66,20.4,14.53,0,0,ochre],[13.93,19.21,14.82],
-    [15.19,17.6,15.3,.14,0,ochre],[16.46,15.7,15.84,.43],[17.73,13.21,15.74,.54,0,ochre],
-    [19.01,10.59,13.7,.57],[19.92,6.65,11.5,.46,0,ochre],[20.31,4.28,8,.38]
-  ],.36);
-  for(const s of sides){
-    f.form(lapis,s*7.39,10.24,15.15,Array.from({length:7},(_,j)=>{
-      const t=j/6;return [j*1.16,8.84+1.19*t,2.09+4.05*t,-3.78*t,s*1.08*t,j%2?lapis:ochre];
-    }),.11);
-  }
-  f.form(stone,0,15.67,11.5,[[0,8.19,7.3],[1.69,9.5,9.15,.09],[4.3,11.5,9.62],
-    [7.6,13.1,9.31],[10.06,13.12,8.92],[12.4,12.86,9.76],
-    [14.8,12.09,9.46],[16.11,10.21,8.51]],.35);
-  for(const s of sides){
-    // Keep the temple and the earring in front of the striped headdress.
-    f.form(stone,6.21*s,21.41,13.78,[[0,1.07,1.42],[.41,1.65,1.94],
-      [2.85,1.99,2.18],[3.65,1.71,1.95],[3.94,1.07,1.48]],.46);
-    f.rod(ochre,[6.42*s,21.76,14.31],[6.42*s,21.76,14.99],.63,.51,14);
-    // A level lid over an uncarved stone eye, with no pinched inner brow.
-    f.form(stone,s*2.99,24.08,15.77,[[0,2.04,.84],[.46,3.53,1.28],[1.41,3.69,1.26],[1.62,3.31,1.13]],.46);
-    f.form(limestone,s*2.99,24.43,16.24,[[0,2.13,.37],[.31,2.95,.79],[1.17,2.8,.87]],.52);
-    f.block(stone,s*2.91,25.99,16.21,4.55,.67,1.53,.63);
-  }
-  f.form(limestone,0,21.81,16.14,[[0,1.79,1.92,.58],[.43,1.99,2.49,.72],[4.47,1.31,1.69,.06]],.34);
-  f.block(stone,0,20.17,16.31,3.94,.75,1.28,.45);
-  f.block(granite,0,19.8,16.43,3.44,.114,.76);
-  f.block(stone,0,19.47,16.26,3.27,.58,1.01,.4);
-  f.block(stone,0,17.88,15.21,4.76,2.43,2.18,.54);
-  f.form(0x893b29,0,8.17,17.94,Array.from({length:12},(_,j)=>{
-    const t=j/11;return [9.32*t,2.16+.31*t,2.18,-2.66*t,0,j%2?0x893b29:ochre];
-  }),.18);
-  f.block(lapis,0,30.54,15.95,12.87,1.3,1.57);
-  f.block(ochre,0,30.3,16.8,12.33,.39,.23);
-  f.form(ochre,0,29.84,16.58,[[0,1.2,1],[2.2,1.63,1.06],[3.72,2.58,2.21,-.16],[4.73,2.41,2.76,.17],[5.1,1.68,2.4]],.47);
-  f.block(lapis,0,33.77,18.1,1.94,.24,.46);
-  for(let i=crownStart;i<f.xyz.length;i+=3){
-    f.xyz[i]*=.82;
-    f.xyz[i+1]=14+(f.xyz[i+1]-14)*.83;
-    f.xyz[i+2]=12+(f.xyz[i+2]-12)*.91;
-  }
-  hollowCourt(f);
+    f.block(j%2?alabaster:ochre,s*(.72+.44*j),6.73+.06*j,13.64,.39,.59-.06*j,.21);
   f.finish();
+
+  const hide=new Figure(g);
+  // Horizontal sections around the rib cage. A high, gently domed
+  // spine leaves the upper court intact without a square roofline.
+  const pow=(t,n)=>Math.sign(t)*Math.abs(t)**n;
+  hide.surface(alabaster,32,[
+    [8.32,-4.76,12.54,17.65,.57],[10.4,-4.91,12.94,17.66,.56],
+    [13.8,-5.02,12.96,17.49,.56],[16.48,-4.91,12.65,16.94,.54],
+    [18.77,-4.8,12.1,16.4,.54],[19.74,-3.97,10.95,14.83,.63],
+    [20.59,-2.8,8.26,12.05,.83],[20.98,-1.2,4.12,8.13,.97]
+  ],([y,z,w,d,n],u,v)=>[w*pow(u,n),y,z+d*pow(v,n)], [1]);
+  hide.upright(alabaster,[[7.1,11.53,3.65,1.91],[8.1,10.26,6.88,3.45],
+    [10.51,9.71,9.25,4.51],[13.62,9.04,10.41,5.73],[16.29,8.55,9.79,6.54],
+    [18.78,8.46,8.06,6.56],[20.67,8.77,6.17,5.57],[22.21,9.2,5.25,4.88]],24);
+  for(const s of sides){
+    // A shoulder rolls forward over each forearm. The back feet tuck
+    // against the ribs and the hocks sit lower than the broad haunches.
+    const side=(tint,rows,n=16)=>hide.upright(tint,rows.map(([y,z,w,d,x])=>[y,z,w,d,s*x]),n);
+    side(alabaster,[[-.15,-2,2.45,13.97,11.46],[2.32,-2.3,2.76,15.6,11.59],
+      [6.43,-2.91,2.39,14.82,11.2],[9.45,-3,2.01,12.76,10.93]]);
+    side(alabaster,[[-.12,-14,4.86,8.49,10.06],[2.46,-13.81,5.74,9.53,10.18],
+      [5.72,-13.53,5.77,9.79,10.21],[9.75,-13.74,5.49,9.11,10.29],
+      [13.27,-14.1,4.56,7.72,10.2],[16.33,-14.44,3.45,5.91,9.34],
+      [18.36,-13.49,2.64,4.13,8.21],[19.21,-12.93,1.52,2.79,7.12]],20);
+    side(alabaster,[[-.08,-6.86,2.58,9.3,13.46],[1.69,-6.55,2.93,9.58,13.44],
+      [3.58,-7.01,2.66,8.88,13.12],[5.24,-9.83,1.54,5.45,12.74]]);
+    side(alabaster,[[-.14,9.99,4.2,5.83,9.6],[4.39,10.15,4.32,6.11,9.43],
+      [8.62,9.42,4.18,6.16,9.81],[12.45,8.01,4.23,6.77,10.18],
+      [15.57,6.91,3.89,6.51,10.08],[18.62,5.46,3.39,5.33,9.08],
+      [20.4,4.28,2.27,3.86,7.9],[21.21,3.96,1.24,2.46,7.18]],18);
+    hide.barrel(alabaster,[[9.12,-.1,10.55,8.28,9.19*s],[12,-.18,9.32,8.86,8.88*s],
+      [15.7,-.36,7.45,8.08,8.53*s],[18.77,-.38,5.88,7.23,8.42*s],
+      [21.12,-.32,5.41,7.13,8.36*s],[23.7,-.23,5.3,7.91,8.34*s],
+      [25.86,-.21,4.34,8.34,8.33*s],[27.23,-.15,3.21,6.93,8.31*s]],16);
+    for(let j=0;j<4;j++){
+      const x=5.22+j*2.07,z=26.55+.94*sin(j*PI/3),d=sin(j*PI/3)*.41;
+      side(alabaster,[[-.14,z,1.08,2.12,x],[.76,z,1.18,2.18,x],[1.88,z-.02,1.18,2.09,x],
+        [2.81+d,z-.21,1.07,1.94,x],[3.49+d,z-.83,.89,1.65,x],[3.81+d,z-1.28,.42,.93,x]],12);
+    }
+  }
+  hide.sweep(alabaster,[[13.61,4.54,-16.48,1.34],[15.43,3.52,-15.07,1.22],
+    [16.11,2.69,-11.91,1.11],[16.25,2.16,-7.6,.92],[16.01,1.74,-3.01,.81],
+    [16.04,1.23,.91,.75],[16.65,1.17,3.43,.69],[17.59,1.19,4.56,.86],
+    [18.12,1.3,5.86,1.02],[18.02,1.24,7.04,.65],[17.67,1.16,7.83,.08]],10);
+  // Crop the smooth shell to the same room used for contact, including
+  // places where the folds of the shoulders curve into the doorway.
+  hollowCourt(hide);
+  hide.smooth=true;
+  hide.finish();
+  royalPortrait(g);
   grotto(g,dynamic,animations);
   tumblingCourt(g,dynamic,animations);
 }
@@ -428,10 +481,10 @@ function datePalm(park,x,z,h,seed){
 }
 export function desert(park,dynamic,animations){
   sphinx(park,dynamic,animations);pyramid(park,dynamic,animations);
-  const palms=[[-65,-88,8.5],[-60,-83,7],[-59,-75,11.6],[-34,-76,8.6],
-    [-30,-79,6.1],[-24,-71,11.1],[10,-75,9.75],[16,-92,12.2],[18,-98,7.1],
-    [-65,-111,6.2],[-23.8,-80.1,6.2],[-29,-129,6],[-91,-78,10],[-86,-74,6.5],
-    [-22,-149,8.4],[-25,-146,6.4],[16,-147,8.4]];
+  const palms=[[-68,-92,8.5],[-66,-82,7],[-63.5,-74.5,10.2],[-31,-73.7,8.6],
+    [-29,-80,6.1],[-67.5,-103,10.8],[9,-87,9.75],[16,-92,12.2],[18,-98,7.1],
+    [-68,-112,6.2],[-23.8,-80.1,6.2],[-29,-129,6],[-99,-78,10],[-96,-74,6.5],
+    [-22,-159,8.4],[-25,-141,6.4],[16,-159,8.4]];
   palms.forEach(([x,z,h],i)=>datePalm(park,x,z,h,i));
   // Paired paving strips lead from the palms to the two doorways.
   for(const [x,z,len] of [[pool.x,pool.z+14,16],[-9,-83,11]]){

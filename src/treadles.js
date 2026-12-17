@@ -1,15 +1,40 @@
-import {Figure,group,finish,drum,oval,ribbon,coin,light,cream,navy,bronze,red,PI,sin,cos,tau} from './scenics.js?v=54';
+import {Figure,group,finish,drum,lampGlow,ribbon,coin,cream,navy,bronze,red,PI,sin,cos,tau} from './scenics.js?v=54';
+
+import {settle} from './foot-switch.js';
+export {footSwitch,contactTime,settle} from './foot-switch.js';
+
+// A continuous warm band with a soft edge. No extra bulbs on the bezel.
+export function contactRing(parent,x,y,z,inner,width){
+  const ring=group(parent,x,y,z),band=new Figure(ring);
+  ring.name='Contact ring';
+  ribbon(band,[0xffdf68],0,0,0,inner,width);
+  ribbon(band,[0xfffad6],0,.003,0,inner+width*.23,width*.54);
+  finish(new Figure(ring),band);
+  const r=inner+width*.5;
+  lampGlow(ring,Array.from({length:26},(_,i)=>[r*sin(tau*i/26),.009,r*cos(tau*i/26),r*.098]));
+  const radii=ring.children.at(-1).geometry.attributes.radius;
+  let pulse=0;
+  ring.press=plate=>{
+    ring.visible=!!plate?.lit;
+    const flash=ring.visible?Math.max(0,settle(plate.impact)):0;
+    if(flash===pulse)return;
+    pulse=flash;
+    radii.array.fill(r*.098*(1+1.92*flash));
+    radii.needsUpdate=true;
+  };
+  ring.visible=false;
+  return ring;
+}
 
 // Cast-brass foot switch with the menu item or attraction inlaid in enamel.
 // The face stays legible from the opposite side of the island.
 export function treadle(parent,x,z,kind,tint){
-  const g=group(parent,x,0,z),f=new Figure(g),l=new Figure(g);
+  const g=group(parent,x,0,z),f=new Figure(g);
   g.name='Foot switch · '+kind;
   drum(f,navy,0,.023,0,1.36,.079,1.325,52);
   drum(f,bronze,0,.102,0,1.319,.038,1.266,52);
   ribbon(f,[navy],0,.143,0,1,.22);
-  for(let i=0;i<22;i++)oval(l,light,1.14*cos(i*tau/22),.149,1.14*sin(i*tau/22),.039);
-  finish(f,l);
+  f.finish();
   const key=group(g),face=new Figure(key);
   drum(face,tint,0,.091,0,1.032,.167,.961,48);
   ribbon(face,[cream],0,.263,0,.873,.025);
@@ -51,10 +76,9 @@ export function treadle(parent,x,z,kind,tint){
     }
   }
   face.finish();
-  const flash=group(g),bulbs=new Figure(flash);
-  ribbon(bulbs,[0xfff1b1],0,.157,0,.99,.264,64);
-  finish(new Figure(flash),bulbs);flash.visible=false;
-  return (value,on)=>{
-    key.position.y=-.103*value;flash.visible=on;
+  const flash=contactRing(g,0,.149,0,1.025,.193);
+  return plate=>{
+    key.position.y=(plate?.height??.258)-.258;
+    flash.press(plate);
   };
 }

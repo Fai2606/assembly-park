@@ -1,12 +1,12 @@
 import * as T from '../vendor/three.module.min.js';
 import {makeBird} from './aviary.js?v=54';
-import {circusPlayer} from './fairground.js?v=54';
+import {circusPlayer} from './fairground.js?v=57';
 import {makeCast} from './menagerie.js?v=54';
-import {seaCast} from './reef.js?v=54';
-import {lagoonCast} from './lagoon.js?v=54';
+import {seaCast} from './reef.js?v=57';
+import {lagoonCast} from './lagoon.js?v=57';
 import {fritillary} from './arboretum.js?v=54';
 import {otter} from './otters.js?v=54';
-import {kitten,coats} from './kittens.js?v=54';
+import {kitten,coats} from './kittens.js?v=57';
 import {lake} from './track.js?v=13';
 import {stageFloor} from './encore.js?v=45';
 import {roof} from './decks.js?v=45';
@@ -109,8 +109,8 @@ function castCircle(g){
   for(const [i,[name,size]] of animals.entries()){
     const a=i*tau/animals.length,r=['elephant','giraffe','saurian','crocodile','komodo'].includes(name)?9.86:8.33+.43*cos(i*2);
     const pos=point(a,r,0);
-    cast(g,name,pos,size,PI+a,'watch');
-    shade.push([pos[0],pos[2],.82*size,1.16*size,.58,a]);
+    const scale=cast(g,name,pos,size,PI+a,'watch').scale.x;
+    shade.push([pos[0],pos[2],.82*scale,1.16*scale,.58,a]);
   }
   const acts=[1.38,2.68,5.14,.19];
   const cats=coats.map((_,i)=>{

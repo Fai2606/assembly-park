@@ -1,5 +1,6 @@
+import {prop} from './prop.js';
 import * as T from '../vendor/three.module.min.js';
-import {group,drum,oval,hose,sides,navy,bronze,cream,ivory,petrol,sea,wine,PI,tau,sin,cos} from './works.js?v=54';
+import {Figure,finish,group,drum,oval,hose,sides,navy,bronze,cream,ivory,petrol,sea,wine,PI,tau,sin,cos} from './works.js?v=54';
 
 // Shared bookbinder's die. The spine is a separate curved strip. Paper,
 // boards, cloth, slipcases and the actual cabinet have different depths.
@@ -125,8 +126,15 @@ function standard(f,l,x,z){
   drum(f,bronze,x+.178,2.3,z,.007,.31);oval(f,gilt,x+.178,2.294,z,.024);
 }
 export function readingRoom(parent,f,l){
-  stacks(parent,f,l);
-  for(const [u,v] of [[15.4,12.37],[26.59,4.23]])standard(f,l,u,v);
+  const bookcase=prop(parent,'Bookcase'),shelves=new Figure(bookcase),lights=new Figure(bookcase);
+  stacks(bookcase,shelves,lights);finish(shelves,lights);
+  for(const [u,v] of [[15.4,12.37],[26.59,4.23]]){
+    const lamp=prop(parent,'Reading lamp'),stand=new Figure(lamp),lit=new Figure(lamp);
+    standard(stand,lit,u,v);finish(stand,lit);
+  }
+  coffeeTable(new Figure(prop(parent,'Tea table')));
+}
+function coffeeTable(f){
   for(const [y,h,r,a,c] of [[.102,.094,.91,.748,walnut],[.196,.493,.42,.276,bronze],
     [.689,.109,.276,1.72,walnut],[.798,.036,1.723,1.723,gilt],[.834,.063,1.732,1.73,ivory]]){
     drum(f,c,22,y,7,r,h,a,48);
@@ -149,4 +157,5 @@ export function readingRoom(parent,f,l){
   }
   f.box(0x305152,22.4,1.1,7.42,.673,.012,.429);
   for(const s of sides)f.box(gilt,22.4,1.109,7.42+s*.155,.42,.006,.022);
+  f.finish();
 }

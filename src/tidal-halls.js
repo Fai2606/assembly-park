@@ -1,3 +1,4 @@
+import * as T from '../vendor/three.module.min.js';
 import {Figure,drum,cos,sin,tau,sides} from './scenics.js?v=54';
 import {limestone,stone,marble,shade,shadow,kelp,rose,band,fan} from './thalassa.js?v=54';
 import {sanctuary} from './sea-king.js?v=54';
@@ -113,8 +114,11 @@ export function* tidalHalls(parent){
   const f=new Figure(parent);
   stairs(f);harbour(f);limestone(f);yield;
   const roof=new Figure(parent);
-  for(const [x,z] of columns)colonnade(roof,x,z);
-  pediment(roof);limestone(roof);yield;
+  for(const [x,z] of columns){
+    colonnade(roof,x,z);
+  }
+  pediment(roof);limestone(roof);
+  yield;
   const king=sanctuary(parent);
   return state=>king(state);
 }

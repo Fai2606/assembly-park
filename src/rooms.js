@@ -47,5 +47,5 @@ export function visitGroup(parent,name,builder,layer=3){
     for(const resource of resources)resource.dispose();
     root=build=content=null;
   }
-  return {prepare,release,get current(){return content;}};
+  return {prepare,release,get current(){return content;},get root(){return content?root:null;}};
 }

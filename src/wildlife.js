@@ -1,14 +1,40 @@
 import * as T from '../vendor/three.module.min.js';
+import {herdFeet,restLeg,strideLength} from './footfalls.js?v=61';
+import { webbedFeet } from './bounding.js?v=65';
+import { travelFraction } from './motion.js?v=32.8';
 import { nearRoad } from './avenues.js?v=54';
+import {meadowElephants} from './meadow-elephants.js';
 import { margin,roadSide } from './land.js?v=43.6';
 
 const {sin,cos,PI,hypot}=Math;
 const up=new T.Vector3(0,1,0),tau=2*PI;
+const pivotSpan=.94; // radians travelled in one four-beat cycle
+
+// A walker follows a straight leg of its route, pivots, then follows the
+// next one. Ease the actual yaw so both the feet and the body slow together.
+function turnHeading(a,angle,dt,pace,fast){
+  const yaw=a.g.rotation.y;
+  let arc=a.arc;
+  if(!arc||Math.abs(arc.end-yaw-angle)>.00001||arc.fast!==fast){
+    if(Math.abs(angle)<.00001){a.arc=null;return yaw+angle;}
+    const cadence=(fast?3.37:pace)/strideLength(a.legs,fast?1:0);
+    const rate=pivotSpan*cadence*1.25;
+    const cruise=Math.abs(angle)/rate;
+    // Shorten both ramps on short turns. The integrated velocity still
+    // covers exactly the requested angle at any frame rate.
+    const ramp=Math.min(fast?.14:.34,cruise*.7);
+    const duration=cruise+ramp;
+    a.arc=arc={start:yaw,end:yaw+angle,time:0,fast,duration,ease:ramp/duration};
+  }
+  arc.time+=dt;
+  if(arc.time>=arc.duration){a.arc=null;return arc.end;}
+  return arc.start+(arc.end-arc.start)*travelFraction(arc.time/arc.duration,arc.ease,arc.ease);
+}
 
 // Measure without the world yaw, contact shadows, or the car's antenna.
 // Grazers use mobile body colliders. Keep the static triangle map for
 // the taller exhibits and articulated figures that stay on their stands.
-export function wildlife(park,dynamic,shadow,liftedCows=[],plants=[]) {
+export function wildlife(park,dynamic,shadow,liftedCows=[],plants=[],ground=null) {
   const footprints=[],small=[],jumpers=[],walkers=[],zebras=[];
   const bounds=new T.Box3(),local=new T.Box3(),inverse=new T.Matrix4(),matrix=new T.Matrix4();
   const normal=new T.Vector3(),turn=new T.Quaternion(),next=new T.Vector3();
@@ -54,17 +80,21 @@ export function wildlife(park,dynamic,shadow,liftedCows=[],plants=[]) {
       path:g.userData.circuit,legs:g.children.filter(n=>n.userData.step),
       p:g.position.clone(),v:new T.Vector3(),axis:new T.Vector3(),mode:'idle',timer:0,locked:false});
   }
+  // Add the two longer circuits after the ordinary herd. They steer and
+  // plant their own feet, without consuming any of the existing cast slots.
+  const elephants=ground?meadowElephants(park,dynamic,shadow,ground,plants,footprints):null;
   function walker(g,size){
     const i=small.length+walkers.length;
     return {g,size,home:g.position.clone(),heading:g.rotation.y,start:g.position.clone(),
       goal:g.position.clone(),phase:i*1.311,delay:.16+(i*1.917)%3.82,
-      mode:'idle',sway:0,rest:0,trips:0,legs:g.children.filter(n=>n.userData.step)};
+      mode:'idle',arc:null,sway:0,run:0,rest:0,trips:0,legs:g.children.filter(n=>n.userData.step)};
   }
   let terrain;
   function launch(a,x,z,power){
     a.g.userData.displaced=true;
+    if(a.g.userData.webbedFeet)webbedFeet(a.g,0);
     if(a.stroll){
-      a.stroll.mode='idle';a.stroll.delay=2;a.stroll.sway=0;
+      a.stroll.mode='idle';a.stroll.arc=null;a.stroll.delay=2;a.stroll.sway=0;
       a.g.userData.walking=false;
     }
     a.progress=0;
@@ -74,7 +104,7 @@ export function wildlife(park,dynamic,shadow,liftedCows=[],plants=[]) {
     a.axis.set(z,.3,-x).normalize();
     a.v.set(x*power,6.75+.32*power,z*power);
     a.g.scale.setScalar(a.size);
-    for(const leg of a.legs){leg.rotation.x=0;leg.scale.y=1;leg.position.y=leg.userData.height??leg.position.y;}
+    for(const leg of a.legs)restLeg(leg);
   }
   function hit(p,yaw,speed){
     const dx=sin(yaw),dz=-cos(yaw);
@@ -118,6 +148,7 @@ export function wildlife(park,dynamic,shadow,liftedCows=[],plants=[]) {
     return radial.set(x-d*dx,0,z-d*dz).lengthSq();
   }
   function jumpContact(x,y,z,r,out){
+    if(elephants?.contact(x,y,z,r,out))return true;
     for(const a of obstacles){
       const p=a.anchor||a.g.position;
       if(Math.abs(x-p.x)>r+2*a.size||Math.abs(z-p.z)>r+2*a.size)continue;
@@ -249,15 +280,6 @@ export function wildlife(park,dynamic,shadow,liftedCows=[],plants=[]) {
     a.mode=run?'dash':'stroll';
     a.delay=0;a.rest=run?2.9:0;
   }
-  function plantHoof(leg,angle,bob,lift){
-    const {height,sole,toe}=leg.userData;
-    // The low point moves between heel and toe as the hoof rolls.
-    // Account for both ends, including the fore/aft offset of each foot.
-    const tilt=sin(angle);
-    const lowest=sole*tilt+toe*Math.abs(tilt);
-    leg.rotation.x=angle;
-    leg.scale.y=(height+bob-lift*height-lowest)/(height*cos(angle));
-  }
   function walk(a,dt,car,cat){
     const {g,home,goal,size}=a,p=g.position;
     a.rest-=dt;
@@ -272,13 +294,14 @@ export function wildlife(park,dynamic,shadow,liftedCows=[],plants=[]) {
     const facing=d>.015?Math.atan2(x,z):back?a.heading:g.rotation.y;
     const diff=facing-g.rotation.y;
     const error=Math.atan2(sin(diff),cos(diff));
-    const yaw=g.rotation.y+T.MathUtils.clamp(error,-dt*(fast?6:3.2),dt*(fast?6:3.2));
     const pace=g.name==='camel'?.54:g.name==='bison'?.51:g.name==='dairy'?.61:g.name==='zebra'?.78:.72;
+    const yaw=turnHeading(a,error,dt,pace,fast);
     const stride=Math.min(d,dt*size*(fast?3.37:pace)*Math.max(0,cos(error))**3);
     if(terrain.arrivalLane?.near(p.x,p.z,g.userData.clearance+stride+.12)){
+      a.arc=null;
       if(g.userData.walking){
         g.userData.walking=false;a.sway=0;
-        for(const leg of a.legs)plantHoof(leg,0,0,0);
+        for(const leg of a.legs)restLeg(leg);
         p.y=terrain.groundAt(p.x,p.z)??home.y;
       }
       return;
@@ -291,21 +314,24 @@ export function wildlife(park,dynamic,shadow,liftedCows=[],plants=[]) {
       // Leave room for both bumpers, including when turning in place.
       if(nextDistance<(a.width*size+(catNear?.68:1.52))**2&&nextDistance<=distanceSq(a,u,v,g.rotation.y)){
         g.userData.walking=false;
-        a.sway=0;
-        for(const leg of a.legs)plantHoof(leg,0,0,0);
+        a.arc=null;a.sway=0;
+        for(const leg of a.legs)restLeg(leg);
         p.y=terrain.groundAt(p.x,p.z)??home.y;
         return;
       }
     }
+    const pivot=yaw-g.rotation.y;
     g.rotation.y=yaw;
     g.userData.walking=stride>.00001||Math.abs(error)>.18||a.sway>.006;
     if(d>.015&&stride>0){
       p.x+=x/d*stride;p.z+=z/d*stride;
-      a.phase+=stride/size*(fast?3.67:6.19);
-    }else if(d<=.015&&Math.abs(error)<.06){
+    }else if(d<=.015&&!a.arc){
       if(back){
         p.copy(home);g.rotation.y=a.heading;
-        a.mode='idle';a.delay=1.63+1.31*(1+sin(a.phase));
+        // Carry the last pivot through its weight transfer before sleeping.
+        if(a.sway<.006){
+          a.mode='idle';a.delay=1.63+1.31*(1+sin(a.phase));
+        }
       }else if(a.mode==='retrace'){
         a.mode='back';
       }else if((a.delay+=dt)>(fast?.52:1.44)){
@@ -313,19 +339,25 @@ export function wildlife(park,dynamic,shadow,liftedCows=[],plants=[]) {
         a.goal.copy(a.start);
       }
     }
-    const effort=Math.min(1,stride/Math.max(.0001,dt*size*pace)+Math.min(.6,Math.abs(error)*.28));
-    if(effort>0&&stride<.001)a.phase+=dt*6;
-    a.sway=T.MathUtils.damp(a.sway,Math.min(1,effort)*(fast?.54:.33),13,dt);
-    const bob=.083*a.sway*Math.abs(sin(a.phase));
-    for(const leg of a.legs){
-      const swing=leg.userData.step;
-      plantHoof(leg,swing*a.sway*sin(a.phase),bob,.38*a.sway*Math.max(0,swing*cos(a.phase)));
+    // Integrate the distance actually walked. Turning on the spot still
+    // needs four separate footfalls, even if the centre barely moves.
+    const forward=d>.015?stride/size:0;
+    a.run=T.MathUtils.damp(a.run,fast&&forward>dt*pace?1:0,9,dt);
+    const cycles=Math.max(forward/strideLength(a.legs,a.run),Math.abs(pivot)/pivotSpan);
+    a.phase+=tau*cycles;
+    a.sway=T.MathUtils.damp(a.sway,Math.min(1,cycles/Math.max(.0001,dt*.4)),19,dt);
+    if(cycles>.00001){
+      a.reach=forward*cos(error-pivot)/cycles;
+      a.side=forward*sin(error-pivot)/cycles;
+      a.turn=pivot/cycles;
     }
+    const bob=(.007+.017*a.run)*a.sway*(1-cos(a.phase*2));
+    herdFeet(a.legs,g.name,a.phase,a.sway,a.run,bob,a.reach,a.turn,a.side);
     p.y=(terrain.groundAt(p.x,p.z)??home.y)+size*bob;
     if(a.mode==='idle'){
       p.copy(home);a.sway=0;
       g.userData.walking=false;
-      for(const leg of a.legs){leg.rotation.x=0;leg.scale.y=1;leg.position.y=leg.userData.height;}
+      for(const leg of a.legs)restLeg(leg);
     }
   }
   // Most flights end on open grass. Only search for a path when something
@@ -385,6 +417,7 @@ export function wildlife(park,dynamic,shadow,liftedCows=[],plants=[]) {
     shade.position.set(p.x,y,p.z);
     shade.rotation.y=g.rotation.y;shade.scale.setScalar(1-bounce*.12);
     p.y=y+.21*size*bounce;
+    if(g.userData.webbedFeet)webbedFeet(g,t,.45*Math.min(1,(d+reach)/.38));
     g.rotation.x=-.08*sin(tau*t);
     g.scale.y=size*(1-.045*sin(PI*u*2));
     if(u<1)return;
@@ -396,7 +429,8 @@ export function wildlife(park,dynamic,shadow,liftedCows=[],plants=[]) {
     shade.position.copy(home);shade.rotation.y=a.heading;
     a.mode='idle';g.userData.displaced=false;
   }
-  function update(time,dt,stepTime,car,cat){
+  function update(time,dt,stepTime,car,cat,bird){
+    elephants?.update(time,dt,car,cat,bird,terrain.arrivalLane);
     for(const a of walkers)if(dt||a.mode!=='idle')walk(a,stepTime,car,cat);
     for(const a of small){
       const {g,shade,path,p,h,size}=a;
@@ -431,9 +465,10 @@ export function wildlife(park,dynamic,shadow,liftedCows=[],plants=[]) {
         a.home.set(px,y,pz);a.heading=-angle;
         g.rotation.set(leap?-.101*sin(tau*step):0,-angle,0,'YXZ');
         g.scale.y=size*(1-.059*arc);
-        for(const leg of a.legs){
-          const swing=leg.userData.step;
-          plantHoof(leg,swing*.42*sin(angle*18)*gait,0,.16*gait*Math.max(0,swing*cos(angle*18)));
+        if(leap)webbedFeet(g,step);
+        if(a.legs.length){
+          const span=strideLength(a.legs,0);
+          herdFeet(a.legs,g.name,angle*r*tau/(size*span),Math.min(1,4*gait),0,0,span,-span*size/r);
         }
         continue;
       }
@@ -470,5 +505,5 @@ export function wildlife(park,dynamic,shadow,liftedCows=[],plants=[]) {
       lane.near(g.position.x,g.position.z,reach+(g.name==='saurian'?5:.22))||
       path&&lane.near(path.x,path.z,path.r+reach));
   }
-  return {bind(map){terrain=map;map.wildlife={hit,startle,jumpContact,catContact,blocksArrival};syncLift();},update,syncLift};
+  return {bind(map){terrain=map;map.wildlife={hit,startle,jumpContact,catContact,blocksArrival,elephantContact:elephants?.contact};syncLift();},update,syncLift};
 }

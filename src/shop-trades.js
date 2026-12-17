@@ -1,7 +1,10 @@
+import {tableService,saucer} from './shop-meal.js';
+import {panels} from './service-walls.js?v=57';
+import {dairyCollar} from './menagerie.js?v=54';
 import * as T from '../vendor/three.module.min.js';
 import {Figure,group,finish,drum,oval,hose,arch,coin,ribbon,checks,performer,panel,sign,floorShade,
         sin,cos,PI,tau,sides,navy,ink,petrol,sea,foam,red,wine,salmon,cream,lemon,bronze,light} from './scenics.js?v=54';
-import {register,feature,lettering} from './shop-counter.js?v=54';
+import {register,feature,lettering} from './shop-counter.js?v=56';
 import {mobile} from './mobile.js?v=43.6';
 
 const brass=0xe3b05e,blue=0x204867,claret=0x922e39,walnut=0x61342b,pine=0x18463f;
@@ -15,27 +18,24 @@ function tile(f,c,x,z,w,d,y=.008){
 
 export {shell,service,tile,disk,pulse,pendant,brass};
 
-// Both the contact switch and the action button start the same mechanical
-// cycle. Walking off mid-stroke leaves the machine to finish its delivery.
-function service(parent,{padZ,label,tint,duration,aisle,play}){
-  feature(parent,0,padZ,tint);
-  let time=0,started=-100,armed=true;
+// Only start a meal once the guest reaches the switch. Other trades can
+// be triggered directly from anywhere in their usual interaction area.
+function service(parent,{padZ,label,tint,duration,aisle,play,detail,meal}){
+  const plate=feature(parent,0,padZ,tint);
+  let time=0,started=-100;
   const distance=p=>hypot(p.x,p.z-padZ);
   function start(){
-    if(time-started>=duration)started=time;
+    if(time-started>=duration+(meal?.extra??0)){started=time;meal?.start();}
     return true;
   }
   return {
-    counterSign:!!parent.userData.counterSign,
-    padZ,clear:(x,z)=>z<7.36&&aisle(x,z,.42),sight:(x,z)=>aisle(x,z,.126),
+    meal,detail,counterSign:!!parent.userData.counterSign,
+    padZ,plate,clear:(x,z)=>z<7.36&&aisle(x,z,.42),sight:(x,z)=>aisle(x,z,.126),
     title:p=>distance(p)<2.74?label:'Exit',
     action:p=>distance(p)<2.74&&start(),
-    animate(t,p,coat){
+    animate(t,p,coat,glasses){
       time=t;
-      const d=distance(p);
-      if(armed&&d<.858){start();armed=false;}
-      if(d>1.46)armed=true;
-      play(t,t-started,Math.tanh(p.x*.39),coat);
+      play(t,meal?meal.clock(t-started):t-started,Math.tanh(p.x*.39),coat,glasses,p);
     }
   };
 }
@@ -51,7 +51,8 @@ function shell(parent,half,wall,base,trim,floor,ceiling){
     f.box(brass,0,7.002,j*2.44,half*2,.046,.066);
   }
   for(const s of sides){
-    f.box(wall,s*(half+.064),3.62,0,.128,7.24,17.8);
+    panels(parent.userData.windows?.[s],0,3.62,17.8,7.24,
+      (u,y,w,h)=>f.box(wall,s*(half+.064),y,u,.128,h,w));
     f.box(base,s*(half-.052),.702,0,.104,1.404,17.8);
     for(const y of [.19,1.39,5.91,6.89]){
       f.box(trim,s*(half-.094),y,0,.192,.163,17.8);
@@ -64,7 +65,8 @@ function shell(parent,half,wall,base,trim,floor,ceiling){
       for(const k of sides)l.box(light,s*(half-.16),6.417,z+.419*k,.062,.04,.757);
     }
   }
-  f.box(wall,0,3.62,-8.94,half*2,7.24,.14);
+  panels(parent.userData.windows?.[0],0,3.62,half*2,7.24,
+    (u,y,w,h)=>f.box(wall,u,y,-8.94,w,h,.14));
   for(const y of [.17,1.39,5.91,6.93])f.box(trim,0,y,-8.78,half*2,.18,.21);
   finish(f,l);
 }
@@ -318,20 +320,19 @@ function caseOfGelato(parent){
   }
   finish(f,l);
 }
+// A waffle funnel guides each flavour into a separate place on the
+// same porcelain dish. No second dessert is created for the handoff.
 function waffle(f){
-  drum(f,0xc68238,0,.107,0,.061,.874,.376,20);
+  drum(f,0xc68238,0,2.8,.231,.141,.817,.389,24);
   for(let i=0;i<10;i++)for(const s of sides){
     const at=k=>{
-      const a=tau*i/10+k*s*.237,r=.07+k*.052;
-      return [r*sin(a),.116+.142*k,r*cos(a)];
+      const a=tau*i/10+k*s*.212,r=.143+k*.0414;
+      return [r*sin(a),2.8+.136*k,.231+r*cos(a)];
     };
-    for(let k=0;k<6;k++)f.rod(0xf4b963,at(k),at(k+1),.011,.011,6);
+    for(let k=0;k<6;k++)f.rod(0xf4b963,at(k),at(k+1),.009,.009,5);
   }
-  drum(f,0xe9a452,0,.935,0,.401,.087,.398);
+  drum(f,brass,0,2.779,.231,.165,.09,.171);
 }
-
-// Three rotating hoppers index over the cone. The drops follow gravity
-// until they touch the previous scoop, then ride out on the same trolley.
 function fountain(parent){
   const p=group(parent,0,.479,-3.273),f=new Figure(p),l=new Figure(p);
   for(const s of sides){
@@ -340,7 +341,7 @@ function fountain(parent){
     for(const y of [.813,1.713,3.694,4.144])drum(f,brass,x,y,-.67,.241,.087);
     f.rod(cream,[x,3.896,-.67],[x,3.896,-.31],.126);
     f.rod(brass,[x,3.884,-.306],[0,3.884,-.306],.079);
-    f.box(brass,s*.401,.802,.613,.056,.076,2.49);
+    f.box(brass,s*.232,.802,.613,.056,.076,2.49);
   }
   drum(f,petrol,0,3.891,-.661,1.476,.211);
   drum(f,brass,0,4.083,-.661,1.514,.096);
@@ -359,41 +360,44 @@ function fountain(parent){
   drum(f,cream,0,3.677,.231,.312,.221,.404);
   drum(f,brass,0,3.617,.231,.331,.071,.347);
   finish(f,l);finish(m);
-  const cart=group(p,0,.844,.231),plate=new Figure(cart);
+  const funnel=new Figure(p);waffle(funnel);finish(funnel);
+  const cart=group(p,0,.813,.231),plate=new Figure(cart);
   cart.name='Sundae trolley';
-  drum(plate,raspberry,0,0,0,.585,.094,.574);
-  drum(plate,milk,0,.094,0,.501,.058,.494);
-  waffle(plate);
-  for(let j=0;j<4;j++){
-    const a=j*PI/2;
-    plate.rod(brass,[.313*sin(a),.153,.313*cos(a)],[.264*sin(a),.586,.264*cos(a)],.024);
-  }
-  drum(plate,brass,0,.554,0,.279,.061);
+  drum(plate,raspberry,0,0,0,.323,.059,.314);
+  drum(plate,milk,0,.059,0,.301,.034,.286);
+  drum(plate,brass,0,.093,0,.203,.065,.192);
   finish(plate);
+  const {dish,china}=saucer(parent,'Ice cream saucer',raspberry);
+  const sundae=group(china);sundae.name='Three scoops';
   const scoops=flavours.slice(0,3).map((color,i)=>{
-    const q=group(cart),s=new Figure(q);
-    oval(s,color,0,0,0,.392,.338,.392,16,8);
+    const q=group(sundae,0,0,0,i*tau/3),s=new Figure(q);
+    oval(s,color,0,0,0,.097,.09,.097,16,8);
     for(let j=0;j<10;j++){
-      const a=j*tau/10,x=.322*sin(a),z=.322*cos(a);
-      oval(s,color,x,-.127,z,.092,.071,.092,7,4);
-      s.rod(j%2?milk:raspberry,[x,.184,z],[x+.066*cos(a),.177,z-.066*sin(a)],.013);
-    }
-    if(i===2){
-      oval(s,red,0,.397,0,.102);s.rod(pine,[0,.451,0],[.106,.659,0],.013);
+      const a=j*tau/10,x=.078*sin(a),z=.078*cos(a);
+      oval(s,color,x,-.043,z,.023,.019,.024,8,4);
+      if(j%2)s.rod(j%3?milk:raspberry,[x*.55,.08,z*.55],[x*.55+.016*cos(a),.078,z*.55-.016*sin(a)],.004);
     }
     finish(s);return q;
   });
-  return u=>{
+  const meal=tableService(parent,{dish,china,ready:4.15,home:[-1.82,-1.05],color:raspberry,
+    portion(n,bite){
+      sundae.visible=n<2.52;
+      scoops.forEach((q,i)=>q.visible=q.visible&&n<i+.52);
+      bite.edge=.115;
+      return .249;
+    }});
+  function dispense(u){
     rack.rotation.y=-tau/3*(ease(u,.833,1.472)+ease(u,1.85,2.49)+ease(u,5.93,6.981));
     cart.position.z=.231+1.333*pulse(u,2.998,3.956,5.96,6.974);
+    dish.position.set(0,p.position.y+cart.position.y+.159,p.position.z+cart.position.z);
     scoops.forEach((q,i)=>{
-      const a=.377+1.03*i,k=T.MathUtils.clamp((u-a)/.431,0,1);
+      const a=.367+1.03*i,k=T.MathUtils.clamp((u-a)/.468,0,1);
       q.visible=u>a&&u<7.44;
-      q.position.y=T.MathUtils.lerp(2.483,1.116+i*.395,k*k);
-      const r=ease(u,a,a+.142)*(1-ease(u,6.963,7.414));
-      q.scale.setScalar(.001+r);
+      const r=.115*ease(k,0,.89),angle=i*tau/3;
+      q.position.set(r*sin(angle),T.MathUtils.lerp(1.908,.159,k*k),r*cos(angle));
     });
-  };
+  }
+  return {meal,dispense};
 }
 
 export function* gelato(parent){
@@ -471,14 +475,11 @@ export function* gelato(parent){
   finish(bar);yield;
   const cow=performer(parent,'dairy',1.952,1);
   cow.body.position.set(-3.62,.527,-6.074);cow.body.rotation.y=.447;
-  const collar=new Figure(cow.body);
-  collar.rod(raspberry,[0,.998,.776],[0,.998,.961],.412,.372,18);
-  collar.rod(brass,[0,.998,.845],[0,.998,.882],.408,.407,18);
-  drum(collar,brass,0,.455,.972,.126,.175,.066,12);finish(collar);
-  const dispense=fountain(parent);
+  dairyCollar(cow.body,raspberry,brass);
+  const {meal,dispense}=fountain(parent);
   lettering(parent,'Bella Gelato','PISTACCHIO   /   CREMA   /   FRAGOLA',0,6.371,-2.208,6.31,1.142,'#b33149');
   floorShade(parent,.02,shade);
-  return service(parent,{padZ:1.461,label:'Order gelato',duration:7.5,tint:raspberry,
+  return service(parent,{meal,padZ:1.461,label:'Order gelato',duration:7.5,tint:raspberry,
     aisle:(x,z,r)=>abs(x)<7.076-r&&z> -2.456+r&&
       !(abs(x)<.642+r&&z< -1.069+r)&&
       !(abs(x)>4.544-r&&(abs(z-.233)<2.121+r||abs(z-5.076)<2.121+r)),
@@ -582,98 +583,152 @@ function bookTable(parent,x,z){
   readingLamp(f,l,x,1.096,z-.166);
   finish(f,l);
 }
-function printedLeaf(g,s){
-  panel(g,1.178*s,.284,0,1.992,1.581,0,(c,w,h)=>{
-    c.fillStyle='#ffefd4';c.fillRect(0,0,w,h);
-    c.strokeStyle='#c48b49';c.lineWidth=4;
-    c.strokeRect(.02*w,.02*h,.96*w,.96*h);
-    c.fillStyle='#8c3039';c.textAlign='center';
-    c.font='bold '+Math.floor(.137*h)+'px Georgia';
-    c.fillText(s<0?'Assembly Park':'The Big Top',w*.5,h*.254,w*.88);
-    c.fillStyle='#205346';c.font='bold '+Math.floor(.062*h)+'px Georgia';
-    c.fillText(s<0?'A   FOLDING   ATLAS':'MINIATURE   EDITION',w*.5,h*.867);
-    c.translate(w*.5,h*.556);c.scale(h,h);
-    if(s<0){
-      c.lineWidth=.014;
-      c.beginPath();c.arc(0,0,.208,0,tau);c.stroke();
-      for(let i=0;i<12;i++){
-        const x=.208*cos(i*PI/6),y=.208*sin(i*PI/6);
-        c.beginPath();c.moveTo(0,0);c.lineTo(x,y);c.stroke();
-        c.fillStyle=i%2?'#902e38':'#266765';c.beginPath();c.arc(x,y,.027,0,tau);c.fill();
-      }
-    }else{
-      for(let j=-3;j<4;j++){
-        c.fillStyle=j%2?'#ac3544':'#efc269';
-        c.beginPath();c.moveTo(0,-.211);c.lineTo((j-.5)*.072,0);c.lineTo((j+.5)*.072,0);c.fill();
-        c.fillRect((j-.5)*.061,.002,.062,.161);
-      }
+function atlasCover(g){
+  // The outside of the turning board. Hot-foil tent and printer's rules.
+  const cover=panel(g,-1.265,-.337,0,2.299,1.955,0,(c,w,h)=>{
+    c.scale(w/600,h/510);c.fillStyle='#872638';c.fillRect(0,0,600,510);
+    const gold='#f7ca76',ivory='#ffefd5',pine='#153e41';
+    c.strokeStyle=gold;c.lineWidth=4;c.strokeRect(12,12,576,486);
+    c.lineWidth=1.5;c.strokeRect(22,22,556,466);
+    for(const x of [46,554])for(const y of [46,464]){
+      c.beginPath();c.arc(x,y,9,0,tau);c.stroke();
     }
-  },mobile?256:512).rotation.x=-PI/2;
+    c.textAlign='center';c.fillStyle=ivory;
+    c.font='bold 58px Georgia';c.fillText('Assembly Park',300,103);
+    c.fillStyle=gold;c.font='bold 19px Georgia';c.fillText('A   F O L D I N G   A T L A S',300,453);
+    c.beginPath();c.arc(300,270,135,0,tau);c.fillStyle=pine;c.fill();c.stroke();
+    for(let j=0;j<9;j++){
+      c.fillStyle=j%2?'#d04c38':ivory;
+      c.beginPath();c.moveTo(300,180);c.lineTo(192+j*24,284);c.lineTo(216+j*24,284);c.fill();
+      c.fillRect(210+j*20,284,20,73);
+    }
+    c.fillStyle=pine;c.beginPath();c.arc(300,325,24,PI,tau);c.fillRect(276,325,48,34);c.fill();
+    c.fillStyle=gold;c.fillRect(298,149,4,39);
+    c.beginPath();c.moveTo(302,151);c.lineTo(352,160);c.lineTo(302,170);c.fill();
+    for(const s of sides)for(let i=0;i<5;i++){
+      const x=300+s*(166+21*(i%2)),y=163+i*54;
+      c.beginPath();c.moveTo(x-10,y);c.lineTo(x,y-16);c.lineTo(x+10,y);c.lineTo(x,y+16);c.fill();
+    }
+  },mobile?384:768);
+  cover.rotation.set(PI/2,0,PI);
 }
+
+// Die-cut cards share a fold along the x axis. The blanks fit between
+// the pages at full scale, including all the moving parts of the wheel.
 function paperPark(parent){
-  const p=group(parent,0,1.326,-2.771),f=new Figure(p);
-  const folios=sides.map(s=>{
+  const slope=.48,base=1.252+.335*cos(slope)+1.04*sin(slope);
+  const p=group(parent,-1.225,base,-2.864);
+  p.rotation.x=slope;p.name='Folding atlas';
+  const cradle=new Figure(parent);
+  // The linen-covered reading rest meets the lower cover on the same plane.
+  const a=1.252,b=a+2.08*sin(slope),z=p.position.z-.335*sin(slope);
+  const front=z+1.04*cos(slope),back=z-1.04*cos(slope);
+  const pt=(s,rear,low)=>[s*2.542,low?1.246:(rear?b:a)-.004,rear?back:front];
+  for(const s of sides){
+    cradle.tri(walnut,pt(s,0,0),pt(s,1,0),pt(s,1,1));
+    cradle.rod(brass,[s*2.531,a,front],[s*2.531,b,back],.023);
+  }
+  for(const t of [0,1]){
+    const A=pt(-1,1,0),B=pt(1,1,0),C=pt(1,t,t),D=pt(-1,t,t);
+    cradle.tri(pine,A,B,C);cradle.tri(pine,A,C,D);
+  }
+  finish(cradle);
+  const boards=sides.map(s=>{
     const g=group(p),a=new Figure(g);
     g.name=s<0?'West cover':'East cover';
-    a.block(wine,s*1.241,0,0,2.479,.128,2.079,.071);
-    a.block(0xe8cb8e,s*1.191,.156,0,2.341,.193,1.982,.048);
-    a.box(cream,s*1.19,.257,0,2.337,.033,1.946);
-    for(let j=0;j<4;j++)a.box(bronze,s*1.194,.095+.04*j,.994,2.246,.008,.013);
-    a.box(brass,s*2.211,.279,0,.034,.009,1.791);
-    a.box(brass,s*1.219,.28,.867,2.024,.011,.031);
+    a.block(wine,s*1.25,-.277,0,2.491,.116,2.079,.05);
+    a.block(0xe8cb8e,s*1.227,-.151,0,2.324,.139,1.982,.046);
+    a.box(cream,s*1.229,-.073,0,2.319,.019,1.952);
+    for(let j=0;j<3;j++)a.box(bronze,s*1.23,-.187+.035*j,.993,2.232,.006,.01);
+    for(const v of sides)a.box(brass,1.217*s,-.06,.869*v,2.036,.005,.022);
+    a.box(brass,s*2.225,-.06,0,.022,.005,1.746);
     finish(a);
-    printedLeaf(g,s);
+    if(s<0)atlasCover(g);
     return g;
   });
-  f.rod(wine,[0,.114,-1.031],[0,.114,1.031],.174);
-  for(const z of [-.938,-.829,.829,.938])f.rod(brass,[0,.114,z-.025],[0,.114,z+.025],.187);
-  finish(f);
-  // Folded scenery lifts from the gutter only after the covers lie flat.
-  const stage=group(p,0,.289,.069),a=new Figure(stage),l=new Figure(stage);
-  stage.name='Paper midway';
-  for(let j=-3;j<=3;j++){
-    const u=j*.549,y=.415+.191*cos(j*2.02);
-    a.box([salmon,foam,lemon,cream,red,cream,sea][j+3],u,y*.5,-.381,.538,y,.411);
-    for(const d of sides)a.box(navy,u+.129*d,y*.618,-.16,.117,.189,.043);
-    a.box(petrol,u,y+.02,-.37,.547,.073,.478);
+  const spine=new Figure(p);
+  spine.rod(wine,[0,0,-1.029],[0,0,1.029],.071,.071,12);
+  for(const z of [-.95,-.863,.863,.95])spine.rod(brass,[0,0,z-.018],[0,0,z+.018],.079,.079,12);
+  finish(spine);
+  const cards=[];
+  function hinge(side,tier,name){
+    const sign=side?1:-1;
+    const leaf=group(boards[side],sign*1.237,-.057+tier*.023,[.54,.682,.814][tier]);
+    leaf.name=name;
+    cards.push({leaf,ratio:[.204,.224,.361][tier]});
+    return leaf;
   }
-  for(let i=0;i<16;i++){
-    const pt=(j,r,h)=>[-1.166+r*sin(j*PI/8),h,.064+r*cos(j*PI/8)];
-    const c=i%2?red:cream;
-    a.tri(c,pt(i,.641,.711),pt(i+1,.641,.711),pt(0,0,1.566));
-    a.join(c,[pt(i,.547,.01),pt(i+1,.547,.01)],[pt(i,.547,.704),pt(i+1,.547,.704)]);
+  // Draw both halves of each paper face once. No degenerate joined rings.
+  function strip(f,c,x,y,u,v,w,z=0){
+    const d=hypot(v-y,u-x),a=(v-y)*w/d/2,b=(x-u)*w/d/2;
+    const A=[x+a,y+b,z],B=[x-a,y-b,z],C=[u-a,v-b,z],D=[u+a,v+b,z];
+    f.tri(c,A,B,C);f.tri(c,A,C,D);
   }
-  drum(a,brass,-1.166,1.527,.064,.025,.623,.025,7);
-  a.tri(red,[-1.166,2.146,.064],[-.512,2.073,.064],[-1.166,1.936,.064]);
-  a.box(navy,-1.166,.207,.617,.387,.409,.039);
-  disk(a,navy,-1.166,.404,.637,.191);
-  arch(a,[brass],-1.166,.404,.646,.191,.033,.022,16);
-  for(let j=0;j<11;j++)oval(l,light,-1.166+.636*cos(j*PI/10),.719,.064+.636*sin(j*PI/10),.033,.033,.033,6,4);
-  for(const s of sides)a.rod(petrol,[.911+s*.634,.018,.354],[.911,1.222,.354],.068);
-  const pivot=group(stage,.911,1.222,.201),wheel=new Figure(pivot);
+  const rect=(f,c,x,y,w,h,z=0)=>strip(f,c,x,y,x,y+h,w,z);
+  function round(f,c,x,y,z,r,n=12){
+    const pt=i=>[x+r*cos(i*tau/n),y+r*sin(i*tau/n),z];
+    for(let i=0;i<n;i++)f.tri(c,[x,y,z],pt(i),pt(i+1));
+  }
+  for(const i of [0,1]){
+    const f=new Figure(hinge(i,0,'Scalloped hills'));
+    for(let j=0;j<4;j++){
+      const x=(j-1.5)*.462,h=.731+.348*cos(1.9*j+i);
+      const z=.002*j;
+      f.tri(j%2?sea:0x679675,[x-.329,0,z],[x+.328,0,z],[x,h,z]);
+      f.tri(cream,[x-.081,h*.761,z+.002],[x+.081,h*.761,z+.002],[x,h+.008,z+.002]);
+    }
+    finish(f);
+    const shops=new Figure(hinge(i,2,'Paper midway'));
+    for(let j=0;j<5;j++){
+      const x=(j-2)*.401,h=.192+.115*(j%2);
+      const colour=[petrol,red,sea,wine,blue][(j+2*i)%5];
+      rect(shops,colour,x,0,.395,h);
+      shops.tri(colour,[x-.197,h,0],[x+.197,h,0],[x,h+.137,0]);
+      rect(shops,cream,x,0,.078,h*.61,.003);
+      for(const d of sides)rect(shops,lemon,x+.117*d,h*.442,.046,.065,.003);
+      for(let k=-3;k<=3;k++)rect(shops,k%2?colour:cream,x+.054*k,h-.039,.054,.053,.004);
+    }
+    finish(shops);
+  }
+  const tent=new Figure(hinge(0,1,'Big top'));
+  rect(tent,brass,0,1.38,.024,.277);
+  tent.tri(red,[0,1.667,.002],[.445,1.594,.002],[0,1.523,.002]);
+  for(let i=-5;i<=5;i++){
+    const col=i%2?red:cream;
+    const a=(i-.5)/5.5,b=(i+.5)/5.5;
+    const pt=t=>[t*.834,.8-.063*t*t,0];
+    tent.tri(col,[0,1.463,0],pt(a),pt(b));
+    rect(tent,col,.126*i,0,.126,.786,-.003);
+    round(tent,col,.151*i,.77-.051*a*b,.003,.079);
+  }
+  round(tent,brass,0,.442,.003,.226,18);rect(tent,brass,0,0,.452,.444,.004);
+  round(tent,navy,0,.442,.006,.195,18);rect(tent,navy,0,0,.39,.444,.007);
+  for(let i=-5;i<=5;i++)round(tent,lemon,.15*i,.841-.057*i*i/25,.006,.021,8);
+  finish(tent);
+  const stand=hinge(1,1,'Wheel trestle'),legs=new Figure(stand);
+  for(const s of sides)strip(legs,petrol,0,.923,s*.583,0,.085);
+  const pivot=group(stand,0,.921,.006),wheel=new Figure(pivot);
   pivot.name='Paper wheel';
   for(let j=0;j<12;j++){
-    const edge=i=>[.891*sin(i*PI/6),.891*cos(i*PI/6),0],q=edge(j);
-    wheel.rod(0xe49538,[0,0,0],q,.023);
-    wheel.rod(0xe49538,q,edge(j+1),.039);
-    disk(wheel,j%2?red:sea,q[0],q[1],.109,.131,.207,10);
-    disk(wheel,cream,q[0],q[1],.129,.068,.021,9);
+    const a=j*PI/6,b=(j+1)*PI/6,x=.668*sin(a),y=.668*cos(a);
+    strip(wheel,brass,0,0,x,y,.019);
+    strip(wheel,wine,x,y,.668*sin(b),.668*cos(b),.048,.002);
+    round(wheel,j%2?petrol:red,x,y,.004,.103);round(wheel,cream,x,y,.006,.058);
   }
-  disk(a,red,.911,1.222,.468,.164,.156);disk(l,light,.911,1.222,.483,.084);
-  finish(a,l);finish(wheel);
-  return u=>{
-    const open=pulse(u,0,1.53,8.21,9.73);
-    // The front edge stays on the lectern as the atlas reclines.
-    p.rotation.x=.76*(1-open);
-    p.position.y=1.326+1.04*sin(p.rotation.x);
-    folios.forEach((g,i)=>{
-      g.rotation.z=sides[i]*.332*(1-open);
-      g.position.x=.277*sin(g.rotation.z);
-    });
-    const rise=pulse(u,1.527,2.724,7.11,8.21);
-    stage.visible=rise>.003;stage.scale.y=.001+rise;
-    pivot.rotation.z=-tau*ease(u,1.71,8.129);
+  round(wheel,red,0,0,.004,.116);round(wheel,lemon,0,0,.006,.066);
+  finish(wheel);finish(legs);
+  const unfold=u=>{
+    const open=pulse(u,.124,3.19,6.633,9.683);
+    // Hinges start on each board. tan(fold) is bounded by clearance
+    // at the spine, keeping the two stacks apart while the lid turns.
+    const half=open*PI/2;
+    p.position.x=-1.225*(1-ease(open,0,.78));
+    boards[0].rotation.z=-PI*(1-open);
+    for(const {leaf,ratio} of cards)
+      leaf.rotation.x=-Math.atan2(cos(half),ratio*sin(half));
+    pivot.rotation.z=-tau*ease(u,2.38,7.382);
   };
+  unfold(0);return unfold;
 }
 
 export function* books(parent){
@@ -736,13 +791,14 @@ export function* books(parent){
   finish(desk,lit);
   const keeper=performer(parent,'giraffe',1.19,1);
   keeper.body.position.set(3.746,.021,-5.618);keeper.body.rotation.y=-.832;
-  const unfold=paperPark(parent);
+  const unfold=paperPark(parent),detail={amount:0,width:6.15,height:4.26,y:2.473,z:-2.66};
   floorShade(parent,.023,[...shade,[0,-2.349,6.771,1.681],[3.746,-5.618,1.087,1.74,.344,-.832]]);
-  return service(parent,{padZ:1.273,label:'Open the atlas',duration:9.8,tint:pine,
+  return service(parent,{padZ:1.273,label:'Open the atlas',duration:9.8,tint:pine,detail,
     aisle:(x,z,r)=>abs(x)<6.47-r&&z> -1.645+r&&
       !(abs(x)>5.151-r&&abs(z-.238)<.682+r)&&
       !(abs(x)>3.268-r&&abs(z-5.526)<.761+r),
     play(t,u,look){
+      detail.amount=pulse(u,0,1.14,8.49,9.72);
       unfold(u);till(pulse(u,.19,.57,1.02,1.48));
       const read=pulse(u,.357,2.112,7.162,9.682);
       keeper.neck.rotation.x=.06+.229*read+.021*sin(t*1.24);

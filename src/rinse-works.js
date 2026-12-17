@@ -1,5 +1,7 @@
+import {prop} from './prop.js';
 import * as T from '../vendor/three.module.min.js';
 import {makeCast} from './menagerie.js?v=54';
+import {herdFeet,strideLength} from './footfalls.js?v=61';
 import {lane,ramZ,ramHeight,bed,detour,queueX,step,startZ,washQueue,merge,approachHeight} from './washline.js?v=36.2';
 import {Figure,group,finish,flush,drum,oval,sign,rail,arch,checks,ribbon,floorShade,hose,parasol,
   navy,ink,petrol,sea,foam,red,wine,salmon,cream,nickel,ivory,bronze,light,sides,sin,cos,PI,tau} from './works.js?v=54';
@@ -84,8 +86,15 @@ function* entrance(parent,f,l){
   lights.material=new T.MeshBasicMaterial({color:light,side:T.DoubleSide});
   for(const side of sides){
     const x=queueX+side*1.61;
-    rail(f,x,.05,-13.76,x,3.62,.82);
-    for(let i=0;i<5;i++)oval(f,brass,x,.934,startZ-i*step,.098);
+    for(let j=0;j<4;j++){
+      const section=new Figure(prop(parent,'Queue rail')),a=-13.76+j*4.345;
+      rail(section,x,.05,a,x,a+4.345,.82);
+      for(let i=0;i<5;i++){
+        const z=startZ-i*step;
+        if(z>=a&&z<a+4.345)oval(section,brass,x,.934,z,.098);
+      }
+      section.finish();
+    }
   }
   f.block(0x3d6a64,queueX,.029,-5.06,3.26,.033,18.04,.07);
   for(let i=0;i<5;i++){
@@ -102,8 +111,10 @@ function* entrance(parent,f,l){
       l.rod(j===0?foam:light,[x,.08,lane],[x-.53,.08,lane+.83*s],.034);
     }
   }
-  placard(parent,'B E A R S    /    I N',6.46,1.52,lane+2.47,2.12,.516,-PI/2);
-  for(const s of sides)drum(f,bronze,6.46,.024,lane+2.47+s*.89,.043,1.34);
+  const signpost=prop(parent,'Wash sign'),posts=new Figure(signpost);
+  placard(signpost,'B E A R S    /    I N',6.46,1.52,lane+2.47,2.12,.516,-PI/2);
+  for(const s of sides)drum(posts,bronze,6.46,.024,lane+2.47+s*.89,.043,1.34);
+  posts.finish();
   flush(f,l);yield;
   gangway(f,merge,26,lane);
   // End the turn tangent to the circular piston. The final rollers used
@@ -356,42 +367,45 @@ function* patrons(parent){
   for(const [kind,scale] of order){
     const body=cast(parent,kind,[0,0,0],scale,0,'walker');
     const head=body.getObjectByName('Head'),legs=body.children.filter(o=>o.userData.step);
-    riders.push({body,head,legs});
+    riders.push({body,head,legs,phase:riders.length*.604});
     if(riders.length%2===0)yield;
   }
   return (t,{id,pose:p,age})=>{
-    const {body,head,legs}=riders[id];
-    const gait=p.stride+.71*p.swim;
-    const phase=(age>=0?age*11:p.z*4.8)+id*.604;
-    const bob=.039*gait*Math.abs(sin(phase));
+    const rider=riders[id],{body,head,legs}=rider;
+    const run=age<0?.16:.58,gait=p.stride+.71*p.swim;
+    const distance=Math.hypot(p.x-body.position.x,p.z-body.position.z);
+    const span=strideLength(legs,run);
+    if(gait&&distance<2)rider.phase+=2*Math.PI*distance/(body.scale.x*span);
+    const bob=.013*gait*(1-Math.cos(2*rider.phase));
     body.position.set(p.x,p.y+bob,p.z);
     body.rotation.set(p.pitch,p.a,p.roll,'YXZ');
     if(head)head.rotation.set(.062*sin(t*2.36+id)-.23*p.swim,.127*sin(t*1.52+id),.051*cos(2*t+id));
-    for(const leg of legs){
-      const {step,height,sole,toe}=leg.userData;
-      const a=.39*step*sin(phase)*gait,up=.13*gait*Math.max(0,step*cos(phase));
-      leg.rotation.x=a;
-      leg.scale.y=(height+bob-up*height-sole*sin(a)-toe*Math.abs(sin(a)))/(height*cos(a));
-    }
+    herdFeet(legs,body.name,rider.phase,gait,run,bob,span);
   };
 }
 export function* rinseWorks(parent){
   const f=new Figure(parent),l=new Figure(parent);
   const signal=yield* entrance(parent,f,l);flush(f,l);yield;
-  yield* bypass(parent,f,l);flush(f,l);yield;
-  const brush=shampoo(parent,f,l);yield;
-  flush(f,l);yield;
-  const pool=bath(parent,f,l);flush(f,l);yield;
-  const lift=pressureLift(parent,f,l);yield;
-  const dry=wind(parent,f,l);yield;
-  flush(f,l);yield;
+  const tunnel=prop(parent,'Wash chute'),rims=new Figure(tunnel),lamps=new Figure(tunnel);
+  yield* bypass(tunnel,rims,lamps);finish(rims,lamps);yield;
+  const machines=new Map();
+  const machine=(label,build)=>{
+    const g=prop(parent,label),frame=new Figure(g),lit=new Figure(g);
+    machines.set(build,g);
+    const run=build(g,frame,lit);finish(frame,lit);return run;
+  };
+  const brush=machine('Shampoo rollers',shampoo);yield;
+  const pool=machine('Bath',bath);yield;
+  const lift=machine('Pressure lift',pressureLift);yield;
+  const dry=machine('Dryer',wind);yield;
   const foamUp=suds(parent),passenger=yield* patrons(parent);yield;
   for(const [x,z,c] of [[13.3,-1.6,rouge],[27,-1,petrol]]){
+    const f=new Figure(prop(parent,'Soap tank'));
     drum(f,wine,x,.04,z,1.23,.247);
     drum(f,c,x,.276,z,1.103,3.32);
     for(const y of [.469,.62,3.44])drum(f,cream,x,y,z,1.118,.062);
     oval(f,c,x,3.59,z,1.102,.53,1.102,24,6,0);
-    instrument(f,x,2.16,z+1.06,.637);
+    instrument(f,x,2.16,z+1.06,.637);f.finish();
   }
   const coil=[[13.3,4.07,-1.6],[12.04,6.71,-1.6],[11.77,9.68,-1.6],[13.12,11.4,-1.6]];
   for(let i=0;i<=54;i++)coil.push([14.12+i*.197,11.23+1.03*cos(i*PI/9),-1.6+sin(i*PI/9)]);
@@ -400,7 +414,11 @@ export function* rinseWorks(parent){
     const z=side*13.61;
     hose(f,[sea,cream],.184,[[1.41,13.39,z],[2.21,8.3,z],[6.41,7.35,z],[28.9,7.35,z],[32.42,6.1,z],[32.42,.08,z]],54);
   }
-  floorShade(parent,.038,[[20,6.3,14,3.4],[17.4,-10.4,7,3.4],[28.8,3.2,3,3],[33.74,0,3.68,16.7,.44]]);
+  floorShade(machines.get(shampoo),.038,[[14.71,6.3,5.4,3.4]]);
+  floorShade(machines.get(bath),.038,[[22.3,6.3,8.6,3.4]]);
+  floorShade(machines.get(wind),.038,[[17.4,-10.4,7,3.4]]);
+  floorShade(machines.get(pressureLift),.038,[[28.8,3.2,3,3]]);
+  floorShade(parent,.038,[[33.74,0,3.68,16.7,.44]]);
   finish(f,l);
   const idle=washQueue();
   let last=0;

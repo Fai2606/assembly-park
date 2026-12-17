@@ -1,12 +1,16 @@
 import { address } from './directory.js?v=54';
+import {lobbyHeight,lobbyLeaf,lobbyLintel,officeRise} from './lobbies.js?v=68';
 import * as T from '../vendor/three.module.min.js';
 import { Figure,makeCast } from './menagerie.js?v=54';
 import { panel as plaque,lampGlow } from './scenics.js?v=54';
 import { floorShade } from './midway.js?v=32.10';
+import {pinballHall} from './arcade.js';
+import {table,fieldFloor,fieldBlock,lensBlock} from './arcade-plan.js';
+import {hall} from './ballroom-plan.js?v=76';
 import { visitGroup } from './rooms.js?v=38';
 import { garland } from './nightlights.js?v=54';
 import { lawn } from './land.js?v=43.6';
-import { balcony,balustrade } from './cabaret.js?v=54';
+import { balcony,balustrade,boothWall } from './cabaret.js?v=54';
 import { hatShop, hatRoom, nearCarousel, danceParty, danceRoom, onDancer } from './clubhouse.js?v=54';
 
 const {PI,sin,cos,abs}=Math, tau=2*PI;
@@ -14,6 +18,7 @@ const navy=0x193956,teal=0x21777e,blue=0x497db0,cream=0xfff3d6,red=0xd23541,
   gold=0xffc449,steel=0x608494,pale=0xd0e0e0,china=0xe5edf2,silver=0x9db5ca;
 const brass=0xcb945c,bronze=0x704133;
 const liveries={
+  'Pinball':{trim:0x963243,panel:0x81bdb6,seat:0xca684a},
   'Sky deck':{trim:0x277578,panel:0x8cc4c1,seat:0xcc5f43},
   'Hat works':{trim:0x376455,panel:0xe8aa96,seat:0x72987c},
   'Disco':{trim:0x944c46,panel:0xe5ba77,seat:0x7dab9c}
@@ -86,13 +91,12 @@ function steelPanel(parent,x,y,z,w,h){
   panel.scale.set(w,h,1);panel.position.set(x,y,z);parent.add(panel);
 }
 
-export function slidingDoors(g,dynamic,y,z,entry=false){
-  const width=entry?1.34:1.13,height=entry?2.56:2.53;
+export function slidingDoors(g,dynamic,y,z,entry=false,width=entry?1.34:1.13,height=entry?2.56:2.53){
   const leaves=[-1,1].map(s=>{
     const leaf=node(g,s*width/2,y,z),f=new Figure(leaf);
     if(entry){
       pane(leaf,0,height/2,0,width-.035,height-.04);
-      f.box(gold,-s*.48,1.19,0,.064,.86,.16);
+      f.box(gold,-s*(width/2-.19),1.19,0,.064,.86,.16);
     }else{
       f.box(steel,0,height/2,0,width,height,.076);
       steelPanel(leaf,0,height/2,.043,width-.029,height-.073);
@@ -180,6 +184,7 @@ function lounge(f,x,y,z,c){
   }
 }
 
+const pendantY=lobbyHeight-1.74;
 function waitingBay(f,s,half,bottom,front,h,colors){
   const {trim,panel,seat}=colors;
   if(s<0)reception(f,half,bottom,front,colors);
@@ -207,7 +212,7 @@ function waitingBay(f,s,half,bottom,front,h,colors){
   // Warm opal pendants, repeated on the same axis as the ceiling coffers.
   const count=half>6?4:2;
   for(let i=0;i<count;i++){
-    const x=s*(2.925+i*(half-3.555)/(count-1)),z=front-1.89,y=h-.846;
+    const x=s*(2.925+i*(half-3.555)/(count-1)),z=front-1.89,y=pendantY;
     f.rod(bronze,[x,y+.217,z],[x,h,z],.021);
     f.rod(brass,[x,y+.216,z],[x,y+.298,z],.133,.091,12);
     f.form(cream,x,y,z,[[-.24,.135,.135],[-.195,.326,.326],[-.091,.466,.466],
@@ -240,7 +245,7 @@ function* skyReception(root,y,front){
     }
     for(let j=0;j<4;j++)f.box(j%2?brass:navy,s*(1.016+.019*j),y+2.733+j*.073,z-.02,.54-.042*j,.023,.04);
     for(const x of [2.925,4.52]){
-      const h=3.77-.846,v=front-1.89;
+      const h=pendantY,v=front-1.89;
       for(const t of [-1,1])f.rod(brass,[s*x,h+t*.088,v],[s*x,h+t*.088+.021,v],.24,.24,16);
       f.rod(bronze,[s*x,h-.293,v],[s*x,h-.216,v],.042,.105,10);
     }
@@ -264,7 +269,7 @@ function* skyReception(root,y,front){
   n.rod(gold,[0,0,0],[0,0,.032],.03,.03,12);n.finish();
   for(const i of [-1,0,1])f.box(i===0?navy:brass,0,y+.015,z+.038+i*.067,2.24,.019,.039);
   lampGlow(root,[-1,1].flatMap(s=>[[1.472*s,y+2.17,z-.081,.186],
-    [2.925*s,2.924,front-1.89,.269],[4.52*s,2.924,front-1.89,.269]]));
+    [2.925*s,pendantY,front-1.89,.269],[4.52*s,pendantY,front-1.89,.269]]));
   f.finish();
   yield;
   // Miniature brass refractor on the reception counter. Its finder and
@@ -348,10 +353,16 @@ function lobby(g,dynamic,label,front,w,h){
   if(half>4.8)shadows.push([seat,front-2.82,.83,.79]);
   if(half>6)shadows.push([1-half,front-1.13,.646,.624],[half-.95,front-1.72,.65,.62]);
   floorShade(g,bottom+.025,shadows);
-  // Rebate the glass into the sill and lintel. Each tower has a different
-  // head height. The sliding track covers the gap over the shorter doors.
-  const sill=.625,head=h-.47,rail=bottom+2.56;
-  f.box(steel,0,(head+rail)/2,front-.081,2.835,head-rail+.038,.35);
+  // Retain the lift car and furniture at visitor scale under the taller hall.
+  const sill=.625,head=h-.47,rail=bottom+lobbyLintel,jamb=lobbyLeaf+.06;
+  f.box(steel,0,(head+rail)/2,front-.081,2*jamb+.035,head-rail+.038,.35);
+  // Stepped metalwork above the lift, on the lobby side of the shaft.
+  const sillY=bottom+3.26,span=h-sillY,back=front-3.54;
+  f.box(trim,0,sillY+span/2,back,3.95,span,.195);
+  for(let j=-5;j<=5;j++){
+    const length=span-.34-.28*abs(j);
+    bays.box(j%2?brass:pale,j*.303,sillY+length/2,back+.118,.114,length,.069);
+  }
   // The side skins run uninterrupted, with rear wall and plinth inset.
   // Their end caps used to occupy the exact same planes at the corners.
   f.box(steel,0,h/2,-front,w-.4,h,.2);
@@ -361,14 +372,16 @@ function lobby(g,dynamic,label,front,w,h){
     f.box(pale,s*(half+.015),h/2,-front,.172,h,.276);
     f.box(steel,s*(half+.011),.122,0,.042,.244,2*front-.21);
     waitingBay(bays,s,w/2,bottom,front,h,colors);
-    const bay=half-1.6;
-    f.box(steel,s*(1.4+bay/2),.32,front,bay,.64,.24);
-    f.box(cream,s*(1.4+bay/2),.62,front,bay,.1,.32);
-    pane(g,s*(1.4+bay/2),(head+sill)/2,front,bay,head-sill,true);
+    const bay=half-jamb-.2;
+    f.box(steel,s*(jamb+bay/2),.32,front,bay,.64,.24);
+    f.box(cream,s*(jamb+bay/2),.62,front,bay,.1,.32);
+    pane(g,s*(jamb+bay/2),(head+sill)/2,front,bay,head-sill,true);
     f.box(pale,s*(half-.086),h/2,front+.03,.34,h,.256);
     const n=w>12?4:2;
-    for(let j=0;j<=n;j++)f.box(pale,s*(1.4+bay*j/n),head/2,front,.13,head,.25);
-    f.box(gold,s*1.405,rail/2,front+.145,.05,rail,.058);
+    for(let j=0;j<=n;j++)f.box(pale,s*(jamb+bay*j/n),head/2,front,.13,head,.25);
+    f.box(gold,s*(jamb+.005),rail/2,front+.145,.05,rail,.058);
+    f.box(steel,s*(jamb+bay/2),rail,front+.048,bay,.14,.216);
+    f.box(cream,s*(jamb+bay/2),rail+.103,front+.064,bay,.052,.211);
     // Fluted bronze jambs with three tiers of folded opal glass.
     const x=s*2.416,bayZ=front-3.48;
     f.block(0xede3c8,x,h*.5,bayZ-.2,.852,h,.46,.144);
@@ -395,13 +408,15 @@ function lobby(g,dynamic,label,front,w,h){
     if(s>0)planter(bays,2.425,bottom,front-2.55,trim);
   }
   f.box(steel,0,h-.25,front,w-.4,.5,.32);
-  f.block(trim,0,3.04,front+.19,4.53,.68,.65,.19);
-  f.box(china,0,2.75,front+.506,4.27,.073,.065);
-  sign(g,label.toUpperCase(),3.06,front+.52,3.55,.435);
-  garland(g,[-1.96,1.96].map(x=>[x,3.04,front+.534]),0xffe9b5,.92);
+  const signY=rail+.643;
+  f.box(pale,0,rail+.086,front+.36,4.91,.172,1.12);
+  f.block(trim,0,signY,front+.19,4.76,.85,.65,.19);
+  f.box(china,0,signY-.366,front+.506,4.42,.073,.065);
+  sign(g,label.toUpperCase(),signY+.02,front+.52,3.74,.545);
+  garland(g,[-2.06,2.06].map(x=>[x,signY,front+.534]),0xffe9b5,.92);
   bays.finish().children.at(-1).userData.interior=true;
   f.finish();
-  return slidingDoors(g,dynamic,bottom,front-.19,true);
+  return slidingDoors(g,dynamic,bottom,front-.19,true,lobbyLeaf,lobbyLintel);
 }
 
 // A through-car with telescoping leaves, so nothing sweeps past the edges
@@ -420,7 +435,7 @@ function liftCar(){
   }
   for(const s of [-1,1]){
     const x=s*1.324;
-    f.box(teal,x,1.23,0,.083,2.5,2.4);
+    f.box(teal,x,1.23,0,.083,2.5,2.69);
     f.box(0xc8dbd3,s*1.27,1.55,0,.053,1.38,2.396);
     for(let i=-9;i<=9;i++)f.box(0x26505a,s*1.266,.45,i*.121,.045,.64,.064);
     for(const y of [.11,.767,.86,2.23,2.37])f.box(y===2.37?cream:silver,1.223*s,y,0,.116,.057,2.39);
@@ -436,9 +451,11 @@ function liftCar(){
   }
   f.finish();
   const end=node(car),panel=new Figure(end);
-  panel.box(navy,0,2.251,-1.201,2.78,.476,.127);
+  // Enclose the full depth of both telescoping tracks. A shallow jamb
+  // leaves a line of sight from inside at an oblique angle.
+  panel.box(navy,0,2.251,-1.271,2.78,.476,.272);
   for(const s of [-1,1]){
-    panel.box(teal,s*1.192,1.02,-1.163,.392,2.05,.091);
+    panel.box(teal,s*1.188,1.02,-1.248,.432,2.05,.318);
     panel.box(silver,s*1.013,1.018,-1.098,.055,2.04,.077);
     const x=1.095*s;
     panel.block(silver,x,1.27,-1.092,.148,.411,.063,.29);
@@ -484,6 +501,8 @@ function liftCar(){
 
 export function shaft(g,dynamic,z,lo,hi,height,colors){
   const casing=node(g,0,0,z),walls=new Figure(casing),lining=new Figure(casing);
+  // A close lens can touch the upper lift doors from inside the ballroom.
+  // Fade just the shaft there. From the street it still follows the building.
   dynamic.add(casing);
   const length=hi-lo,top=hi+height;
   walls.box(teal,0,top-.061,0,3.04,.12,3.04);
@@ -532,14 +551,17 @@ export function shaft(g,dynamic,z,lo,hi,height,colors){
   walls.finish();
   lining.finish().children.at(-1).userData.airborne=true;
   const platform=liftCar();
-  platform.position.y=lo;platform.visible=false;
-  casing.add(platform);moving(platform,dynamic);
+  platform.name='Lift car';
+  platform.position.set(0,lo,z);platform.visible=false;
+  // The car is independent of the shaft's architectural fade.
+  g.add(platform);moving(platform,dynamic);
   casing.traverse(n=>n.layers.enable(3));
+  platform.traverse(n=>n.layers.enable(3));
   const ends=platform.children.slice(1).reverse().map(end=>{
     const [,pointer,...leaves]=end.children;
     return {pointer,leaves};
   });
-  return (y,ride,ground,above,dt)=>{
+  const move=(y,ride,ground,above,dt)=>{
     const below=landings[0](ground,dt),upstairs=landings[1](above,dt);
     platform.visible=!!ride||below>0||upstairs>0;
     if(!platform.visible)return;
@@ -550,12 +572,15 @@ export function shaft(g,dynamic,z,lo,hi,height,colors){
       for(let j=0;j<4;j++)leaves[j].position.x=(j<2?-1:1)*travel*(j%2 ? .5 : 1);
     }
   };
+  move.setCarHeight=y=>{platform.position.y=y;};
+  return move;
 }
 
 function panorama(g,dynamic,y,height,r){
   const f=new Figure(g);
   // The open trunk flares into the floor. None of its rings cap the lift.
-  const profile=[[9.05,3.7,pale],[11,2.38,0x94b6d8],[29,2.31,0x94b6d8],
+  const base=lobbyHeight+officeRise;
+  const profile=[[base,3.7,pale],[base+1.95,2.38,0x94b6d8],[29,2.31,0x94b6d8],
     [31.2,5.87,steel],[y-.4,7.46,cream],[y,7.46,red]];
   for(let i=1;i<profile.length;i++){
     const [a,b]=profile[i-1],[c,d,tint]=profile[i];
@@ -563,7 +588,7 @@ function panorama(g,dynamic,y,height,r){
   }
   for(let j=0;j<6;j++){
     const a=j*PI/3;
-    f.rod(steel,[2.38*sin(a),11,2.38*cos(a)],[2.31*sin(a),29,2.31*cos(a)],.093);
+    f.rod(steel,[2.38*sin(a),base+1.95,2.38*cos(a)],[2.31*sin(a),29,2.31*cos(a)],.093);
   }
   const roof=y+height;
   f.rod(cream,[0,roof,0],[0,roof+.7,0],7.49,7.22,40);
@@ -633,60 +658,103 @@ function* sightseers(group){
 }
 
 function privateFloor(g,y,center,party){
-  const shell=node(g,0,y),f=new Figure(shell);
+  const shell=node(g,party?danceRoom.offset:0,y);
+  const floorUnit=node(shell),f=new Figure(floorUnit);
   const {radius:w,front,back}=party?danceRoom:hatRoom;
-  const mid=(front-back)/2,h=party?1.55:hatRoom.height;
-  const wall=party?navy:0x7295b8,floor=party?navy:0xc6d9eb;
+  const mid=(front-back)/2,h=party?hall.spring*danceRoom.scale:hatRoom.height;
+  const wall=party?0x183756:0x7295b8,floor=party?0x203853:0xc6d9eb;
   for(const s of [-1,1]){
     const far=s>0?front:-back;
-    f.box(wall,(w-.09)*s,h/2,mid,.18,h,front+back);
-    f.box(wall,0,h/2,far-s*.09,2*w-.36,h,.18);
-    f.box(floor,(w+1.5)/2*s,-.092,mid,w-1.5,.18,front+back);
-    const end=center+s*1.5;
-    f.box(floor,0,-.092,(far+end)/2,3,.18,abs(end-far));
+    const side=new Figure(node(shell));
+    side.box(wall,(w-.09)*s,h/2,mid,.18,h,front+back);
+    side.finish();
+    const endWall=new Figure(node(shell));
+    endWall.box(wall,0,h/2,far-s*.09,2*w-.36,h,.18);
+    endWall.finish();
+    // A continuous ballroom floor, with a single opening for the lift.
+    const tile=(x1,x2,z1,z2)=>f.box(floor,(x1+x2)/2,-.092,(z1+z2)/2,x2-x1,.18,z2-z1);
+    if(party){
+      const liftX=-danceRoom.offset;
+      tile(s<0?-w:liftX+1.5,s<0?liftX-1.5:w,center-1.5,front);
+      if(s<0){
+        tile(-w,w,-back,center-1.5);
+        tile(liftX-1.5,liftX+1.5,center+1.5,front);
+      }
+    }else{
+      tile(s<0?-w:1.5,s<0?-1.5:w,-back,front);
+      const end=center+s*1.5;
+      tile(-1.5,1.5,Math.min(far,end),Math.max(far,end));
+    }
   }
   if(party){
     // A dark curved lining follows the actual striped roof, including its ends.
-    const liner=new T.Mesh(new T.CylinderGeometry(w-.1,w-.1,front+back-.24,20,1,false,-PI/2,PI),
-      new T.MeshBasicMaterial({color:0x112541,side:T.BackSide}));
-    liner.rotation.x=-PI/2;liner.position.set(0,1.53,mid);shell.add(liner);
+    const liner=new T.Mesh(new T.CylinderGeometry(w-.1,w-.1,front+back-.24,56,1,false,-PI/2,PI),
+      new T.MeshBasicMaterial({color:0x102441,side:T.BackSide}));
+    liner.scale.z=.49;liner.rotation.x=-PI/2;liner.position.set(0,h,mid);
+    shell.add(liner);
   }else{
-    f.box(0xd2e5f3,0,h-.08,mid,2*w,.16,front+back);
+    const ceiling=new Figure(node(shell));
+    ceiling.box(0xd2e5f3,0,h-.08,mid,2*w,.16,front+back);
+    ceiling.finish();
+    const shaftTop=new Figure(node(shell));
+    shaftTop.box(navy,0,(h+5.91)/2,center,3.16,h-5.91,3.16);
+    shaftTop.finish();
+    const plinth=new Figure(node(shell));
+    plinth.box(navy,0,.37,hatRoom.line-4.96,15.12,.74,6.3);
+    plinth.finish();
   }
-  if(!party)f.box(navy,0,(h+5.91)/2,center,3.16,h-5.91,3.16);
-  // The machinery has one fixed footprint. Individual hats never enter
-  // the collision map, including when the belt is moving.
-  if(!party)f.box(navy,0,.37,hatRoom.line-4.96,15.12,.74,6.3);
   f.finish();
-  // Private sets have their own walkable bounds. Their scenery must not
-  // introduce invisible bird perches or walls outside the building.
+  // The bird can't perch on the hidden upper floor from the street.
   shell.traverse(n=>n.userData.airborne=true);
   return shell;
 }
 
+// The tiled walk keeps the lobby's centreline and meets the angled kerb.
+// Fan out the last few courses so the final row has no clipped corners.
+function discoWalk(g,front){
+  const path=new Figure(g),a=g.rotation.y,edge=118.7-3.66,h=.054;
+  const at=(x,i)=>{
+    const kerb=(edge-g.position.z+x*sin(a))/cos(a);
+    return [x,h,front+.6*i+Math.max(0,(i-19)/6)*(kerb-front-15)];
+  };
+  const tile=(c,x,u,i,j)=>{
+    path.tri(c,at(x,i),at(x,j),at(u,i));path.tri(c,at(u,i),at(x,j),at(u,j));
+  };
+  for(let j=0;j<25;j++)for(let k=-2;k<2;k++){
+    tile((j+k)%2?0x97bfb3:0xffedcc,k*.58,(k+1)*.58,j,j+1);
+  }
+  for(const s of [-1,1]){
+    tile(0xc4424c,1.16*s,1.26*s,0,25);
+    tile(0x214d51,1.26*s,1.34*s,0,25);
+  }
+  path.finish().children.at(-1).userData.pavement=true;
+  return (x,z,pz)=>abs(x)<1.34&&z>=front&&pz<=edge?lawn+h:null;
+}
+
 export function towerLift(g,dynamic,animations,stop){
-  const workshop=stop==='hatworks',party=stop==='disco',enclosed=workshop||party;
-  const label=workshop?'Hat works':party?'Disco':'Sky deck';
-  const front=workshop?8.78:party?6.62:5.21,w=workshop?17.58:party?9.17:10.3;
-  const y=workshop?44.44:party?15.32:29+2.7*1.4,height=workshop?50.35-y:party?6.6:2.47*1.4;
+  const workshop=stop==='hatworks',party=stop==='disco',pinball=stop==='pinball';
+  const extended=party||pinball,enclosed=workshop||extended;
+  const label=workshop?'Hat works':party?'Disco':pinball?'Pinball':'Sky deck';
+  const front=workshop?8.78:party?6.62:pinball?4.95:5.21,w=workshop?17.58:party?9.17:pinball?11.48:10.3;
+  const y=workshop?44.44:party?15.32:pinball?22.65:29+2.7*1.4,height=workshop?50.35-y:extended?8.7:2.47*1.4;
   const center=front-5.21,lo=lawn+.085-g.position.y,r=6.96;
-  address(g,workshop?38:party?39:40,label,true,w,2*front,{side:-1.405,high:2.32});
-  const entrance=lobby(g,dynamic,label,front,w,workshop?3.53:3.77);
+  address(g,workshop?38:party?39:pinball?61:40,label,true,w,2*front,{side:-1.84,high:2.64,reach:1.55});
+  const walk=party?discoWalk(g,front):null;
+  const entrance=lobby(g,dynamic,label,front,w,lobbyHeight);
   const cap=new Figure(g);
-  const h=workshop?3.43:3.77;
   // Ceiling strips around the open shaft and upper ledge.
-  for(const top of enclosed?[h]:[h,9.05])for(const s of [-1,1]){
+  for(const top of enclosed?[lobbyHeight]:[lobbyHeight,lobbyHeight+officeRise])for(const s of [-1,1]){
     cap.box(pale,s*(w/4+.87),top-.11,0,w/2-1.3,.24,front*2+.54);
     const far=s*(front+.27),end=center+s*1.52;
     cap.box(pale,0,top-.11,(far+end)/2,3.04,.24,abs(far-end));
   }
   cap.finish();
   const receptionDetail=enclosed?null:visitGroup(g,'Sky Deck reception',root=>skyReception(root,lo,front),0);
-  const moveCar=shaft(g,dynamic,center,lo,y,party?3.82:height,liveries[label]);
+  const moveCar=shaft(g,dynamic,center,lo,y,extended?3.82:height,liveries[label]);
   const drum=enclosed?null:panorama(g,dynamic,y,height,r);
-  const shop=enclosed?privateFloor(g,y,center,party):null;
+  const shop=pinball?node(g,0,y,center):enclosed?privateFloor(g,y,center,party):null;
   if(shop){dynamic.add(shop);shop.visible=false;shop.traverse(n=>n.layers.set(3));}
-  const contents=shop?visitGroup(shop,label,party?danceParty:hatShop):
+  const contents=shop?visitGroup(shop,label,pinball?pinballHall:party?danceParty:hatShop):
     visitGroup(drum,'Sky deck guests',function*(group){
       // Start with a clear view at the landing, then travel with the floor.
       const travel=lift.ride?.up?Math.max(0,6.26-lift.ride.t):0;
@@ -696,54 +764,83 @@ export function towerLift(g,dynamic,animations,stop){
   const angle=g.rotation.y,u=sin(angle),v=cos(angle);
   const room=party?danceRoom:hatRoom;
   const x=g.position.x+center*u,z=g.position.z+center*v;
-  const lift={x,z,angle,workshop,party,label,stop,lower:lawn+.085,upper:g.position.y+y,spin:0,ride:null,
-    room:workshop?'hatshop':party?'party':'panorama',landing:workshop?-3.76:party?-4.23:-5.56,
-    dance:party?danceRoom.center-center:null,revolving:!!drum,
+  const lift={x,z,angle,workshop,party,pinball,label,stop,lower:lawn+.085,upper:g.position.y+y,spin:0,ride:null,
+    room:workshop?'hatshop':party?'party':pinball?'arcade':'panorama',landing:workshop?-3.76:extended?-4.72:-5.56,
+    danceSide:party?room.offset:0,privateVisit:false,
+    setCarHeight(py){moveCar.setCarHeight(py-g.position.y);},
+    dance:party?danceRoom.center-center:null,danceScale:party?danceRoom.scale:1,revolving:!!drum,
     approach:{x:x+8.23*u,z:z+8.23*v,size:3.44},
     side:p=>(p.x-x)*v-(p.z-z)*u,depth:p=>(p.x-x)*u+(p.z-z)*v,
     point:(d,side=0)=>[x+d*u+side*v,z+d*v-side*u],
-    occupied(a,d){
-      if(enclosed&&d> -2.24&&abs(a)<2.58&&(abs(a)>.72||d>-.9))return true;
-      if(party)return balustrade(a,d-this.dance)||onDancer(a,d-this.dance);
+    overlook(p){
+      const x=abs(this.side(p)/table.scale),v=this.depth(p)/table.scale+table.lift;
+      return T.MathUtils.smoothstep(p.y-this.upper,3.6,4.76)*
+        (1-T.MathUtils.smoothstep(x,7.72,10.6))*(1-T.MathUtils.smoothstep(v,-8.25,-7.1));
+    },
+    tableView(p){
+      const x=abs(this.side(p)/table.scale),v=this.depth(p)/table.scale+table.lift;
+      return (1-T.MathUtils.smoothstep(x,4.2,7.3))*(1-T.MathUtils.smoothstep(abs(v),4.43,7.19));
+    },
+    occupied(a,d,py=this.upper){
+      if(pinball)return fieldBlock(a/table.scale,d/table.scale+table.lift,(py-this.upper)/table.scale,contents.current?.bats);
+      if(workshop&&d> -2.24&&abs(a)<2.58&&(abs(a)>.72||d>-.9))return true;
+      if(party){
+        const x=(a-room.offset)/room.scale,z=(d-this.dance)/room.scale;
+        return balustrade(x,z)||onDancer(x,z);
+      }
       if(workshop)return d+center<hatRoom.line-1.21||d+center>room.front-.77||abs(a)>12.71||
         nearCarousel(abs(a),d+center,.71);
       return contents.current?.blocked(a,d);
     },
     inside(p){
-      return enclosed&&p.y>=this.upper-.18&&p.y<this.upper+(party?6.6:3.66)&&this.floor(p.x,p.z,p.y)!=null;
+      return enclosed&&p.y>=this.upper-.18&&p.y<this.upper+(extended?8.7:3.66)&&this.floor(p.x,p.z,p.y)!=null;
     },
     roomWall(px,py,pz){
+      if(pinball)return lensBlock(((px-x)*v-(pz-z)*u)/table.scale,(py-this.upper)/table.scale,
+        ((px-x)*u+(pz-z)*v)/table.scale+table.lift);
       const side=abs((px-x)*v-(pz-z)*u),z0=(px-x)*u+(pz-z)*v+center;
       if(party){
-        // The vinyl, its brass hub and the curved canopy sit INSIDE the shell.
-        const z=z0-room.center,h=py-this.upper;
-        if(z< -6.39||side>8.804||z< -2&&z> -4.39&&side>4.19&&side<6.34&&h<5.19||
-           h>1.39+Math.sqrt(Math.max(0,8.93**2-side**2)))return true;
+        const a=((px-x)*v-(pz-z)*u-room.offset)/room.scale;
+        return z0>room.front-.42||boothWall(a,(py-this.upper)/room.scale,(z0-room.center)/room.scale);
       }
       return side>room.radius-.39||z0<.42-room.back||z0>room.front-.42||
-        py>this.upper+(party?1.37+Math.sqrt(Math.max(0,(room.radius-.26)**2-side**2)):hatRoom.height-.38)||
-        (workshop&&(z0<hatRoom.line-1.72||py<this.upper+4.98&&nearCarousel(side,z0,.25)))||
-        (party&&py<this.upper+2.21&&onDancer(side,z0-room.center));
+        py>this.upper+hatRoom.height-.38||
+        (workshop&&(z0<hatRoom.line-1.72||py<this.upper+4.98&&nearCarousel(side,z0,.25)));
     },
-    release:contents.release,
+    get impact(){return extended?contents.current?.impact()??0:0;},
+    get dusk(){return contents.current?.dusk;},
+    get cushions(){return contents.current?.bounce;},
+    get recordSpeed(){return contents.current?.turn??0;},
+    get performing(){return party&&contents.current?.solo()>=0;},
+    playfield(cat,dt){return contents.current?.playfield?.(cat,dt)??0;},
+    release(){this.privateVisit=false;if(shop)shop.visible=false;if(party)contents.current?.stop();contents.release();},
     floor(px,pz,py,exact=false){
       const a=(px-x)*v-(pz-z)*u,b=(px-x)*u+(pz-z)*v;
       if(py>this.upper-.25&&py<this.upper+height){
-        if(enclosed?abs(a)<room.radius&&b+center>-room.back&&b+center<room.front:a*a+b*b<r*r)
-          return this.upper+(party?balcony(a,b-this.dance,exact):0);
+        if(pinball){
+          const u=a/table.scale,v=b/table.scale+table.lift;
+          return abs(u)<table.width&&v>table.back&&v<table.front?
+            this.upper+table.scale*fieldFloor(u,v,(py-this.upper)/table.scale)+
+              (py<this.upper+1?contents.current?.support(u,v)??0:0):null;
+        }
+        if(enclosed?abs(a-this.danceSide)<room.radius&&b+center>-room.back&&b+center<room.front:a*a+b*b<r*r)
+          return this.upper+(party?room.scale*balcony((a-room.offset)/room.scale,(b-this.dance)/room.scale,exact)+
+            (contents.current?.support(a-room.offset,b-this.dance)??0):0);
       }
-      if(py<this.lower+3.84&&abs(a)<w/2&&abs(b+center)<front+.12)return this.lower;
+      if(py<g.position.y+lobbyHeight&&abs(a)<w/2&&abs(b+center)<front+.12)return this.lower;
+      if(walk&&py<this.lower+3.84)return walk(a,b+center,pz);
       return null;
     },
     prepare(complete=false){
       const work=contents.prepare(complete);
-      if(shop&&complete){shop.visible=true;work(0);}
+      if(shop&&complete){this.privateVisit=extended;shop.visible=true;work(0);}
     }
   };
-  animations.push((time,dt,visitor,distance,passenger,cat,guest=cat)=>{
+  animations.push((time,dt,visitor,distance,passenger,cat,guest=cat,mode,step=dt)=>{
     lift.spin=drum?tau*dt/60:0;
     if(drum)drum.rotation.y+=lift.spin;
-    const reach=party?21:18;
+    if(extended&&lift.ride)lift.privateVisit=lift.ride.up;
+    const reach=pinball&&lift.privateVisit?48:party&&lift.privateVisit?room.radius*2+room.front:18;
     const near=cat&&abs(cat.x-x)<reach&&abs(cat.z-z)<reach;
     const d=near?lift.depth(cat):Infinity,side=near?abs(lift.side(cat)):Infinity;
     const above=near&&cat.y>lift.upper-.42&&cat.y<lift.upper+height,ground=near&&cat.y<lift.lower+3.4;
@@ -760,8 +857,9 @@ export function towerLift(g,dynamic,animations,stop){
     moveCar(ride?cat.y-g.position.y:above?y:lo,ride,
       ready&&ground&&d>-.25&&d<4.44,ready&&above&&d<.25&&d>-4.44,dt);
     lift.blackout=0;
-    if(!ride&&!above){
+    if(!ride&&(!above||extended&&!lift.privateVisit)){
       if(shop)shop.visible=false;
+      if(party)contents.current?.stop();
       contents.release();
       return;
     }
@@ -769,7 +867,7 @@ export function towerLift(g,dynamic,animations,stop){
     if(drum)work?.update(time,dt);
     else{
       shop.visible=!!work&&cat.y>lift.upper-5;
-      if(shop.visible)lift.blackout=work(time,lift.side(cat),d-lift.dance)||0;
+      if(shop.visible)lift.blackout=work(time,lift.side(cat)-lift.danceSide,d-(lift.dance??0),cat.y-lift.upper,step)||0;
     }
   });
   return lift;

@@ -1,8 +1,9 @@
 import {Figure,group,finish,drum,oval,hose,arch,coin,ribbon,checks,performer,floorShade,
         sin,cos,PI,tau,sides,navy,ink,petrol,sea,foam,red,wine,salmon,cream,lemon,bronze,light} from './scenics.js?v=54';
-import {register,lettering} from './shop-counter.js?v=54';
-import {shell,service,tile,disk,pulse,pendant,brass} from './shop-trades.js?v=54';
+import {register,lettering} from './shop-counter.js?v=56';
+import {shell,service,tile,disk,pulse,pendant,brass} from './shop-trades.js?v=56';
 import {audio} from './park-sound.js?v=48';
+import {panels} from './service-walls.js?v=57';
 
 const {abs,hypot}=Math;
 const oak=0xac633e,walnut=0x61332c,plum=0x482440,copper=0xd5663b,blue=0x21567a,rose=0xd84561,pine=0x164b3d;
@@ -10,7 +11,10 @@ const vinyl=0x171529;
 const dyes=[red,lemon,sea,0x77b6cc,cream,0xd97983,0x684371];
 
 function drawers(f,x,z,y,w,d,n,c,trim){
-  f.block(c,x,y/2,z,w,y,d,.095);
+  // The cap owns the entire top face. Ending the carcass underneath it
+  // avoids overlapping faces along the two-tone cabinet top.
+  const carcass=y-.126;
+  f.block(c,x,carcass/2,z,w,carcass,d,.095);
   f.block(trim,x,y-.078,z,w+.14,.156,d+.122,.087);
   f.block(trim,x,.103,z,w+.061,.187,d+.04,.076);
   for(let i=0;i<n;i++){
@@ -482,15 +486,38 @@ function bucket(f,x,y,z,c,r,seed){
   }
 }
 
+// The florist's fitted panelling sits inside the masonry. Cut it to the
+// same openings, reversing local X on the left-hand display.
+function floristLining(parent,f,side){
+  const dir=side||1,outer=side?-.28:-8.87,inner=side?.135:-8.452;
+  // Splay the recess towards the room so the thick display doesn't mask
+  // the view when walking past the corner. The exterior sash stays put.
+  const windows=(parent.userData.windows?.[side]??[]).map(p=>{
+    const x=p.u*dir,w=p.w+.72,{bottom,top}=p;
+    const rim=(r,z)=>[[x-r,bottom,z],[x+r,bottom,z],[x+r,top,z],[x-r,top,z]];
+    f.join(pine,rim(p.w/2,outer),rim(w/2,inner));
+    for(const k of sides){
+      f.box(pine,x+k*(w/2+.04),(bottom+top)/2,inner,.09,top-bottom,.089);
+      f.box(pine,x,k>0?top+.05:bottom-.05,inner,w+.17,.11,.089);
+    }
+    return {...p,w};
+  });
+  const lining=(color,x,y,z,w,h,d)=>panels(windows,x*dir,y,w,h,
+    (u,v,b,t)=>f.box(color,u*dir,v,z,b,t,d));
+  return {lining,head:windows[0]?.top};
+}
+
 function floristWall(parent,s){
   const g=group(parent,s*8.023,0,0,-s*PI/2),f=new Figure(g);
+  const {lining,head}=floristLining(parent,f,s);
+  const spring=head?head+.056:3.919,base=1.464;
   for(let j=-2;j<=2;j++){
     const x=j*3.096;
-    f.box(pine,x,2.69,.04,2.948,4.681,.155);
-    arch(f,[brass],x,3.919,.208,1.334,.063,.072,22);
+    lining(pine,x,2.69,.04,2.948,4.681,.155);
+    arch(f,[brass],x,spring,.208,1.334,.063,.072,22);
     for(const k of sides){
-      f.box(brass,x+k*1.366,2.696,.215,.063,2.465,.054);
-      f.box(0x568062,x+1.498*k,3.267,.163,.109,5.416,.258);
+      lining(brass,x+k*1.366,(spring+base)/2,.215,.063,spring-base,.054);
+      lining(0x568062,x+1.498*k,3.267,.163,.109,5.416,.258);
     }
     for(let i=0;i<10;i++){
       const u=x+1.166*cos(i*.731),y=5.274-i*.22;
@@ -580,18 +607,19 @@ export function* flowers(parent){
     for(const s of sides)f.tri(i%2?salmon:cream,leaf(1.013,a),leaf(2.936,a),leaf(2.168,a+s*.106));
   }
   for(const r of [1.051,3.026,3.299])ribbon(f,[brass],0,.023,1.627,r,.063,52);
+  const {lining,head}=floristLining(parent,f,0);
   for(let i=-8;i<=8;i++){
     const x=.921*i;
-    f.box(i%2?0x275a45:0x316652,x,3.527,-8.614,.927,6.766,.125);
-    f.box(0x77a178,x,3.524,-8.528,.043,6.717,.075);
+    lining(i%2?0x275a45:0x316652,x,3.527,-8.614,.927,6.766,.125);
+    lining(0x77a178,x,3.524,-8.528,.043,6.717,.075);
   }
   for(const s of sides){
-    const x=4.844*s;
-    arch(f,[cream],x,3.214,-8.38,2.316,.112,.161,28);
-    for(const r of [1.164,2.107])arch(f,[brass],x,3.214,-8.292,r,.045,.089,24);
+    const x=4.844*s,fan=head?head+.06:3.214,radius=head?2.04:2.36;
+    arch(f,[cream],x,fan,-8.38,radius-.044,.112,.161,28);
+    for(const r of [.493,.893])arch(f,[brass],x,fan,-8.292,r*radius,.045,.089,24);
     for(let i=0;i<=10;i++){
       const a=i*PI/10;
-      f.rod(brass,[x,3.214,-8.275],[x+2.36*cos(a),3.214+2.36*sin(a),-8.275],.028);
+      f.rod(brass,[x,fan,-8.275],[x+radius*cos(a),fan+radius*sin(a),-8.275],.028);
     }
     drawers(f,x,-3.941,1.215,4.29,1.351,3,0x4c8264,pine);
     drawers(f,4.982*s,5.816,.913,3.058,1.721,3,0x4c8264,pine);
@@ -619,6 +647,8 @@ export function* flowers(parent){
   drum(bed,pine,0,1.504,-3.752,.201,1.842,.152);
   for(const y of [1.765,2.604,2.781,3.059])drum(bed,brass,0,y,-3.75,.238,.094);
   for(const s of sides)drum(bed,brass,s*2.929,6.874,-3.738,.037,.372);
+  // Leave the suspended sign below the park wordmark while the cat settles.
+  parent.userData.counterSign=true;
   lettering(parent,'Bloom & Co.','FRESH  CUTS   /   DAILY   /   ARRANGEMENTS',0,6.378,-3.74,6.781,1.048,'#235239');
   finish(bed);yield;
   const till=register(parent,-3.949,1.217,-3.832),stag=performer(parent,'stag',1.974,1);

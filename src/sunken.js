@@ -1,6 +1,8 @@
+import {contactRing} from './treadles.js?v=54';
+import {reefFade} from './reef-fade.js?v=75';
 import * as T from '../vendor/three.module.min.js';
 import {hatch} from './passage.js?v=45';
-import {elephantBody} from './menagerie.js?v=54';
+import {elephantBand} from './menagerie.js?v=54';
 import {dressSeabed} from './seabed.js?v=54';
 import {salvage} from './salvage.js?v=54';
 import {visitGroup,localMaterial} from './rooms.js?v=38';
@@ -15,6 +17,7 @@ const ink=0x313943,red=0xc64034,cream=0xffe7bd,brass=0xc89455,patina=0x457871;
 // The ring of little air bubbles is local to the switch that was pressed.
 function switchAt(parent,i,y,r,base){
   const mount=group(parent,0,y,0),foot=new Figure(mount);
+  // A carried switch stays with its moving mount, including the hinged lid.
   mount.scale.setScalar(r);
   const low=(base-y)/r;
   drum(foot,patina,0,low,0,1.15,-.315-low,1.06,32);
@@ -27,6 +30,7 @@ function switchAt(parent,i,y,r,base){
     [.951,-.114],[.929,-.064],[.872,-.01],[.719,.044],[.481,.092],[.241,.118],[0,.127]]
     .map(([x,y])=>new T.Vector2(x,y)),36),lacquer);
   cap.name='Enamel switch '+(i+1);mount.add(cap);
+  const glow=contactRing(mount,0,-.166,0,.938,.095);
   const fizz=group(mount),pearl=new Figure(fizz);
   for(let j=0;j<25;j++){
     const a=tau*j/25,d=.67+.27*sin(j*4.2);
@@ -36,13 +40,20 @@ function switchAt(parent,i,y,r,base){
   finish(new Figure(fizz),pearl);
   return state=>{
     const age=state.age(i);
-    const on=state.hit(i);
+    const plate=state.plate(i),on=!!plate?.lit;
     if(on!==cap.userData.on){
       cap.userData.on=on;
       lacquer.color.setHex(on?0xe5a442:0xd6352a);
       lacquer.emissive.setHex(on?0xaa5e15:0x420604);
+      // During a direct arrival reefFade displays a temporary clone.
+      // Recolour it on contact too, without disturbing its current opacity.
+      if(cap.material!==lacquer){
+        cap.material.color.copy(lacquer.color);
+        cap.material.emissive.copy(lacquer.emissive);
+      }
     }
-    cap.position.y=on?-.189*Math.min(1,age*6):0;
+    cap.position.y=plate?.height??0;
+    glow.press(plate);
     fizz.visible=on&&age<1.33;
     if(fizz.visible){fizz.position.y=age*2;fizz.scale.setScalar(1+age*.71);}
   };
@@ -90,19 +101,12 @@ function* stoneCircle(root){
 }
 
 // The belly bands follow the same section planes as the moving elephant.
-// Both edges of each band are sampled independently, including the bevels.
+// Both edges of each band are sampled independently, around the rounded flank.
 function harness(body){
   const f=new Figure(body),leather=0x7e392c;
-  function point(z,offset,s,j){
-    const i=elephantBody.findIndex(row=>row[0]>=z),a=elephantBody[i-1],b=elephantBody[i];
-    const part=k=>T.MathUtils.lerp(a[k],b[k],(z-a[0])/(b[0]-a[0]));
-    const lo=part(1)-offset,hi=part(2)+offset,r=part(3)/2+offset;
-    const [x,y]=[[0,hi],[.6*r,hi],[r,.8*hi+.2*lo],[r,.8*lo+.2*hi],[.6*r,lo],[0,lo]][j];
-    return [x*s,y,z];
-  }
   function strap(c,z,w,d,s,start,end){
     for(let j=start;j<end;j++){
-      const a=point(z-w,d,s,j),b=point(z+w,d,s,j),p=point(z+w,d,s,j+1),q=point(z-w,d,s,j+1);
+      const a=elephantBand(z-w,d,s,j),b=elephantBand(z+w,d,s,j),p=elephantBand(z+w,d,s,j+1),q=elephantBand(z-w,d,s,j+1);
       f.tri(c,a,b,p);f.tri(c,a,p,q);
     }
   }
@@ -110,16 +114,16 @@ function harness(body){
     // A piped saddle blanket over a shaped bolster.
     for(let i=0;i<16;i++){
       const z=-.695+i*.062;
-      strap(i%2?0x195b60:patina,z,.031,.019,s,0,2);
-      const [x,y]=point(z,.02,s,2);
-      const [u,v]=point(z+.062,.02,s,2);
+      strap(i%2?0x195b60:patina,z,.031,.019,s,0,4);
+      const [x,y]=elephantBand(z,.02,s,4);
+      const [u,v]=elephantBand(z+.062,.02,s,4);
       const tip=[(x+u)/2,y-.121,z+.031];
       f.tri(i%2?brass:cream,[x,y,z],[u,v,z+.062],tip);
     }
     for(const z of [-.414,.092]){
-      strap(leather,z,.054,.036,s,0,5);
-      for(const k of sides)strap(brass,z+k*.041,.0036,.041,s,1,5);
-      const x=point(z,.054,s,2)[0],h=1.248;
+      strap(leather,z,.054,.036,s,0,8);
+      for(const k of sides)strap(brass,z+k*.041,.0036,.041,s,1,8);
+      const x=elephantBand(z,.054,s,4)[0],h=1.248;
       for(const k of sides){
         f.box(brass,x,h+k*.079,z,.024,.018,.158);
         f.box(brass,x,h,z+k*.07,.024,.161,.018);
@@ -256,7 +260,7 @@ export function buildReef(root,diver){
   const spots=[];
   function site(where,build,name,r){
     const g=group(sites,where.x,hatch.y,where.z);
-    spots.push({g,detail:visitGroup(g,name,build,0),r});
+    spots.push({g,fade:reefFade(),detail:visitGroup(g,name,build,0),r});
     return g;
   }
   const front=site(hatch,tidalHalls,'The drowned harbour',155);
@@ -310,6 +314,7 @@ export function buildReef(root,diver){
   let time=0;
   const gate={
     leave:state.leave,previewHall:state.previewHall,act:state.act,tap:state.tap,
+    get impact(){return state.impact;},get stop(){return state.stop;},
     get shoulder(){return state.shoulder;},
     get framing(){return state.framing;},
     get mask(){return state.mask;},get lane(){return state.lane;},get action(){return state.action;},
@@ -319,19 +324,22 @@ export function buildReef(root,diver){
       const observer=sub||(visitor?.y < -4?visitor:null);
       let sceneryBudget=2;
       for(let i=0;i<spots.length;i++){
-        const {g,detail,r}=spots[i];
-        // A side view sees the whole cutaway. Stream the same meshes as
-        // the dive, one generator step per frame, independent of the train.
-        if(overview){
-          if(!detail.current&&sceneryBudget>0){detail.prepare();sceneryBudget=0;}
-          if(i<exhibits)detail.current?.(state,time);
-          continue;
+        const {g,detail,r,fade}=spots[i];
+        const pinned=overview||g===front&&state.pressing;
+        const d=pinned?0:observer?Math.hypot(observer.x-g.position.x,observer.z-g.position.z):Infinity;
+        // Prepare behind the haze, before the first visible metre.
+        if(!detail.current&&d<r+9){
+          if(!overview&&i<exhibits)detail.prepare(d<r*.71||state.pressing);
+          else if(sceneryBudget>0){
+            detail.prepare();
+            sceneryBudget=overview?0:sceneryBudget-1;
+          }
         }
-        const d=observer?Math.hypot(observer.x-g.position.x,observer.z-g.position.z):Infinity;
-        if(i>=exhibits){
-          if(d<r&&!detail.current&&sceneryBudget>0){sceneryBudget--;detail.prepare();}
-        }else if(d<r||g===front&&state.pressing)detail.prepare(d<r*.71||state.pressing)?.(state,time);
-        if(d>r+14&&!(g===front&&state.pressing))detail.release();
+        if(detail.current&&i<exhibits)detail.current(state,time);
+        const amount=detail.root&&fade.update(detail.root,d,r,dt);
+        if(!pinned&&(!observer||d>r+14&&!amount)){
+          fade.clear();detail.release();
+        }
       }
       throne.position.x=state.slide;throne.updateWorldMatrix(true,false);
       const tilt=1.37*state.lid(3);

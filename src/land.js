@@ -9,7 +9,7 @@ export const pool={x:-47,z:-100.5,rx:6.72,rz:7.36,level:lawn+.055};
 export function poolRadius(x,z){
   return Math.hypot((x-pool.x)/pool.rx,(z-pool.z)/pool.rz);
 }
-export const coast={x:61,z:1,rx:195,rz:195};
+export const coast={x:61,z:1,rx:195*1.1,rz:195*1.1};
 
 // The same closed contours define the drawing, car edge and landing surface.
 // Chords are short enough to keep the shoreline accurate within a few cm.
@@ -71,7 +71,7 @@ export function elevation(a,pad) {
   if(rise>0 && d< -5.7){
     const [x,,z]=shorePoint(a,false,pad);
     // Keep the coastal bank below the Milliner cottage's floor.
-    rise*=smoothstep(Math.hypot(x-179,z-86),8.9,14);
+    rise*=smoothstep(Math.hypot(x-190.8,z-94.5),10,16);
     const verge=smoothstep(streetPlan.distance(x,z,24),9,24);
     rise*=1-(1-verge)*smoothstep(-d,5.7,11);
     // Flatten the giant's walking strip while leaving the guardrail and
@@ -227,6 +227,7 @@ export function makeGround(park,texture) {
   // A deep, rolled shoreline with a shallow underside in the swimmable
   // interior. Keep the sand ramp, lake level and dive clearances intact.
   const shelf=paint(0x599e9c);
+  shelf.userData.tunnelSlab=true;
   ribbon(terrain,paint(0x775137),[false,-.71,-20.19],[false,-2.26,-21.43],true);
   ribbon(terrain,shelf,[false,-2.26,-21.43],[false,-5.76,-11.4],true);
   ribbon(terrain,shelf,[false,-5.76,-11.4],[true,-9.6,-11.4],true);

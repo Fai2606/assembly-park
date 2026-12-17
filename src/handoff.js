@@ -1,6 +1,6 @@
 import * as T from '../vendor/three.module.min.js';
 import {lake} from './track.js?v=13';
-import {beachHeight,roadPoint,roadSide,margin} from './land.js?v=43.6';
+import {beachHeight,roadPoint,roadSide,margin,coast,da,outsideDeck} from './land.js?v=43.6';
 
 const {sin,cos,PI}=Math;
 const {smoothstep,lerp}=T.MathUtils;
@@ -70,6 +70,35 @@ function arrivalLane(start,end,dir,car){
   };
 }
 
+// A valid ground hit can be on the strip *outside* the continuous sea rail.
+// Test the corners of the largest dry car, including its overhangs. roadSide
+// follows the normal of the bridge as well as the curved parts of the road.
+// The outer rail runs at +5. Leave room for posts and between-sample travel.
+function supportsCar(terrain,x,z,dx,dz){
+  for(const along of [-2.05,2.05]){
+    const u=x+along*dx,v=z+along*dz;
+    let height;
+    for(const across of [-1.12,1.12]){
+      const px=u+across*dz,pz=v-across*dx;
+      const offset=roadSide(px,pz);
+      if(offset>4.55||outsideDeck(px,pz,.15)||margin(px,pz,true)<.15)return false;
+      // Wheels can pitch on a hill, but cannot follow a steep cross-slope.
+      const y=beachHeight(px,pz);
+      if(height!==undefined&&Math.abs(y-height)>.38)return false;
+      // The inner rail has exits. Probe the actual mesh at the corners so
+      // the rounded driving collider cannot clip a post while turning in.
+      if(Math.abs(offset+5)<.8&&terrain.blocked?.(px,y+.75,pz,.4,true,null,false))return false;
+      height=y;
+    }
+  }
+  return true;
+}
+
+// Try ahead first, then a parallel exchange, then both directions along
+// the road. The longest search needs to clear the giant's walking circuit.
+const laneSteps=[3,0,-3];
+for(let d=5;d<=21;d+=2)laneSteps.push(d,-d);
+
 // Project the visitor onto the nearest usable ground. Try both sides of
 // the view before widening the search around a building or shoreline.
 export function arrivalRoute(terrain,source,bearing,mode,parked,random=false){
@@ -91,25 +120,47 @@ export function arrivalRoute(terrain,source,bearing,mode,parked,random=false){
     }else atGrade(end,car);
     const start=end.clone().addScaledVector(dir,-length);
     if(flying)start.y+=9;
+    // Leave space to pull away, even for an instant change without a film.
+    const exit=car?end.clone().addScaledVector(dir,1.8):end;
     let lane=null;
     if(!flying){
-      lane=arrivalLane(start,end,dir,car);
+      lane=arrivalLane(start,exit,dir,car);
       if(lane.near(source.x,source.z,car?1.52:.86)||!car&&parked&&lane.near(parked.x,parked.z,2.04))return null;
       if(terrain.addresses?.some(b=>lane.intersects(b.x,b.z,b.w/2,b.d/2,b.angle)))return null;
       if(terrain.arrivalBlocked?.(lane)||terrain.wildlife?.blocksArrival?.(lane))return null;
     }
     const steps=Math.ceil(length/(flying?1.8:.45));
-    let prev=end.y;
-    for(let i=0;i<=steps;i++){
-      q.lerpVectors(end,start,i/steps);
+    const extra=car?4:0;
+    let prev;
+    for(let i=0;i<=steps+extra;i++){
+      if(i<extra)q.lerpVectors(exit,end,i/extra);
+      else q.lerpVectors(end,start,(i-extra)/steps);
+      if(car&&!supportsCar(terrain,q.x,q.z,dir.x,dir.z))return null;
       if(!flying)atGrade(q,car);
-      if(Math.abs(q.y-prev)>.55&&!flying||!clear(q,a))return null;
+      if((!flying&&i&&Math.abs(q.y-prev)>.55)||!clear(q,a))return null;
       prev=q.y;
     }
     start.copy(q);
     return {start,end,angle:a,lane};
   }
   if(!random){
+    // Near the perimeter, look along the two traffic lanes before searching
+    // across the road. This also recovers a visitor already beyond the rail.
+    const offset=car?roadSide(source.x,source.z):null;
+    if(car&&offset>=-5.2){
+      const base=Math.atan2(source.z-coast.z,source.x-coast.x);
+      const preferred=offset>=0?1:-1;
+      for(const delta of laneSteps){
+        for(const s of [preferred,-preferred]){
+          const a=base+s*delta*da;
+          const p=new T.Vector3(...roadPoint(a,s*2.18));
+          const [x,,z]=roadPoint(a+s*.002,s*2.18);
+          const angle=Math.atan2(x-p.x,p.z-z);
+          const route=tryPath(p,angle,6)||tryPath(p,angle,3.2);
+          if(route)return route;
+        }
+      }
+    }
     const side=Math.random()<.5?1:-1;
     const forwardStep=flying?2.8:car?3.6:2.55;
     for(const reach of [0,3,7,12,19,28,40,56,78,103,136]){
@@ -241,6 +292,7 @@ export function driveOff(terrain,car,shadow,animate,route,camera,parked){
     return a;
   }
   function clear(a){
+    if(!route.underwater&&!supportsCar(terrain,q.x,q.z,sin(a),-cos(a)))return false;
     if(route.underwater?!openWater(terrain,q):terrain.hitsCar(q.x,q.z,a,normal))return false;
     if(!route.lane)return true;
     for(const reach of [-.92,.92])if(route.lane.near(q.x+reach*sin(a),q.z-reach*cos(a),1.05))return false;

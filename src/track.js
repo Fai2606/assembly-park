@@ -46,8 +46,8 @@ control.push(
   [109,11,12], [94,1,10], [82,-11,10], [65,-21,10],
   [40,-26,1], [17,-23,1], [-4,-29,15], [-4,-42,40],
   [17,-51,56], [45,-48,53], [69,-35,36], [75,-20,23],
-  [70,-8,20], [59,6,24], [47,15,32],
-  [40, 28, 46], [34, 36, 66], [24, 39, 83], [6, 32, 96],
+  [70,-8,20], [59,7,24], [47,19.5,32],
+  [40, 36.6, 46], [34, 47.4, 66], [24, 49.2, 83], [6, 36, 96],
   [-8, 24, 99], [-17, 19, 97], [-23, 16.3, 90], [-24, 16, 82],
   [-19, 16, 76], [-10, 16, 73], [-3.3, 16, 69],
   [0, 16, 64], [0, 16, 58],
@@ -93,8 +93,8 @@ export const zones = [
   { name: 'Loch Ness', start: lake.approach },
   { name: 'Polar Lagoon', start: lake.dive },
   { name: 'Lakeside Rise', start: lake.surface },
-  { name: 'Lantern Grotto', start: distanceAtControl(spiralEndIndex + 13.92), end: distanceAtControl(spiralEndIndex + 17.69) },
-  { name: 'The Parade Avenue', start: distanceAtControl(spiralEndIndex + 17.69) },
+  { name: 'Lantern Grotto', start: distanceAtControl(spiralEndIndex + 13.92), end: distanceAtControl(spiralEndIndex + 18.34) },
+  { name: 'The Parade Avenue', start: distanceAtControl(spiralEndIndex + 18.34) },
   { name: 'Cloud Nine Station', start: distanceAtControl(control.length - 3.6) },
 ];
 export const tunnels = zones.filter(zone => zone.end);

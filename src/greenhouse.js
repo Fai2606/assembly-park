@@ -3,7 +3,7 @@ import * as T from '../vendor/three.module.min.js';
 import { Figure } from './scenics.js?v=54';
 import { press } from './orchid-press.js?v=54';
 import { nurseryPlants } from './botany.js?v=54';
-import { slidingDoors } from './towers.js?v=54';
+import { slidingDoors } from './towers.js?v=57';
 import { visitGroup } from './rooms.js?v=38';
 import { lawn } from './land.js?v=43.6';
 
@@ -50,14 +50,23 @@ function* nursery(root){
 const low=.08,mid=4.72,left=-1.64,right=7.5,back=-5.6,turn=-2.36,start=3.88;
 const lowerSteps=21,upperSteps=29;
 const cx=(right+10.74)/2,cz=(back+turn)/2;
-function staircase(f){
-  function rail(a,b,n){
+const slot=(a,d)=>a>=left&&a<=right&&d<turn&&d>back;
+function stairHeight(a,d,exact=false){
+  const climb=(t,n)=>exact?Math.ceil(t*n)/n:t;
+  if(slot(a,d))return mid+(H-mid)*climb((right-a)/(right-left),upperSteps);
+  if(a>=right&&d<start)return low+(mid-low)*climb(Math.min(1,(start-d)/(start-turn)),lowerSteps);
+}
+function staircase(root){
+  const treads=new T.Group();
+  root.add(treads);
+  const f=new Figure(treads);
+  function rail(g,a,b,n){
     const at=(p,h)=>[p[0],p[1]+h,p[2]];
-    f.rod(gold,at(a,1.04),at(b,1.04),.061);
-    f.rod(teal,at(a,.12),at(b,.12),.083);
+    g.rod(gold,at(a,1.04),at(b,1.04),.061);
+    g.rod(teal,at(a,.12),at(b,.12),.083);
     for(let i=0;i<=n;i++){
       const p=a.map((v,k)=>T.MathUtils.lerp(v,b[k],i/n));
-      f.rod(steel,p,at(p,1.04),.038,.038,5);
+      g.rod(steel,p,at(p,1.04),.038,.038,5);
     }
   }
   for(const first of [true,false]){
@@ -70,17 +79,34 @@ function staircase(f){
       f.box(ivory,x,y+rise*.5-.036,z,first?3.25:run+.018,.072,first?run+.018:3.25);
     }
     for(const s of [-1.58,1.58]){
-      rail(at(0,s),at(n,s),first?7:10);
-      f.rod(navy,at(0,s),at(n,s),.118,.118,5);
+      const side=new T.Group();
+      root.add(side);
+      const guard=new Figure(side);
+      rail(guard,at(0,s),at(n,s),first?7:10);
+      guard.rod(navy,at(0,s),at(n,s),.118,.118,5);
+      guard.finish().children.at(-1).userData.stairDeck=true;
     }
   }
   f.box(teal,cx,mid-.18,cz,3.24,.36,3.24);
   f.box(ivory,cx,mid-.036,cz,3.25,.074,3.25);
-  rail([10.7,mid,turn],[10.7,mid,back+.04],3);
-  rail([right,mid,back+.04],[10.7,mid,back+.04],3);
-  for(const z of [turn+.06,back-.06])rail([left,H,z],[right,H,z],9);
-  rail([right+.06,H,turn],[right+.06,H,back],3);
-  for(const s of [-1,1])rail([s*(W-.2),H,-5.56],[s*(W-.2),H,5.56],10);
+  const mesh=f.finish().children.at(-1);
+  mesh.userData.stairDeck=true;
+  const guard=(label,spans)=>{
+    const unit=new T.Group();
+    root.add(unit);
+    const builder=new Figure(unit);
+    for(const [a,b,n] of spans)rail(builder,a,b,n);
+    builder.finish().children.at(-1).userData.stairDeck=true;
+  };
+  guard('Orchid house stair landing rail',[
+    [[10.7,mid,turn],[10.7,mid,back+.04],3],
+    [[right,mid,back+.04],[10.7,mid,back+.04],3]
+  ]);
+  guard('Orchid house roof opening rail',[
+    ...[turn+.06,back-.06].map(z=>[[left,H,z],[right,H,z],9]),
+    [[right+.06,H,turn],[right+.06,H,back],3]
+  ]);
+  for(const s of [-1,1])guard('Orchid house roof edge rail',[[[s*(W-.2),H,-5.56],[s*(W-.2),H,5.56],10]]);
 }
 
 function structure(g,facade){
@@ -131,10 +157,14 @@ function structure(g,facade){
       f.rod(ivory,[x,7.26,z],[x,7.33,z],.41,.41,10);
     }
   }
-  const slab=(a,b,c,d)=>f.box(0xdce4da,(a+b)/2,H-.135,(c+d)/2,b-a,.27,d-c);
+  const platform=new T.Group();
+  g.add(platform);
+  const deck=new Figure(platform);
+  const slab=(a,b,c,d)=>deck.box(0xdce4da,(a+b)/2,H-.135,(c+d)/2,b-a,.27,d-c);
   slab(-W,W,turn,D);slab(-W,W,-D,back);
   slab(-W,left,back,turn);slab(right,W,back,turn);
-  staircase(f);
+  deck.finish().children.at(-1).userData.stairDeck=true;
+  staircase(g);
   f.finish().children.at(-1).userData.stairDeck=true;
   const sheet=glass.finish().children.at(-1);
   sheet.material=new T.MeshLambertMaterial({color:0x76bbdc,transparent:true,
@@ -164,17 +194,13 @@ export function orchidHouse(g,dynamic,facade){
   const inside=p=>near(p.x,p.z)&&abs(side(p.x,p.z))<W&&abs(depth(p.x,p.z))<D;
   const [x,z]=point(0,D+2.62);
   const stairs=[point(0,4.89),point(cx,4.89),point(cx,cz),point(-2.71,cz),point(-2.71,0)];
-  const slot=(a,d)=>a>=left&&a<=right&&d<turn&&d>back;
   // The body and follow camera use a continuous incline. Only the paws
   // follow individual treads, so the camera never bumps up each step.
-  const climb=(t,n,exact)=>exact?Math.ceil(t*n)/n:t;
   function height(a,d,y,exact=false){
-    if(slot(a,d))return mid+(H-mid)*climb((right-a)/(right-left),upperSteps,exact);
-    if(y>=H-.15)return H;
-    if(a>=right&&d<start)return low+(mid-low)*climb(Math.min(1,(start-d)/(start-turn)),lowerSteps,exact);
-    return low;
+    if(y>=H-.15&&!slot(a,d))return H;
+    return stairHeight(a,d,exact)??plants.current?.support(a,d,low)??low;
   }
-  return {roof,point,side,depth,angle,inside,upper:lawn+H,approach:{x,z,size:3.06},
+  return {roof,point,side,depth,angle,inside,get impact(){return plants.current?.impact??0;},upper:lawn+H,approach:{x,z,size:3.06},
     floor(x,z,y,exact){
       if(!near(x,z))return;
       const a=side(x,z),d=depth(x,z);
@@ -224,7 +250,7 @@ export function orchidHouse(g,dynamic,facade){
       if(h>=H-.15&&((abs(d)<1.1&&a<2.1)||(a> -3.3&&a<left&&d<0)))
         return {title:'Downstairs',path:[point(-2.71,Math.min(0,d)),...stairs.slice(0,4).reverse()]};
     },
-    update(visitor,cat,mode,dt){
+    update(visitor,cat,mode,dt,step=dt){
       // Let the trailing camera clear the threshold before closing.
       const gap=cat?depth(cat.x,cat.z)-D:Infinity;
       const open=gap> -5.15&&gap<4.95&&abs(cat.y-lawn)<2.63&&abs(side(cat.x,cat.z))<2.44;
@@ -232,7 +258,8 @@ export function orchidHouse(g,dynamic,facade){
       if(mode==='toy'||dist>51**2)plants.release();
       else if(dist<42**2){
         const show=plants.prepare(dist<14**2);
-        show?.(dt,cat?side(cat.x,cat.z):Infinity,cat?depth(cat.x,cat.z):Infinity,cat?cat.y-lawn:Infinity);
+        show?.update(dt,cat?side(cat.x,cat.z):Infinity,cat?depth(cat.x,cat.z):Infinity,
+          cat?cat.y-lawn:Infinity,mode==='cat',step);
       }
       doors(open&&!!plants.current,dt);
     }

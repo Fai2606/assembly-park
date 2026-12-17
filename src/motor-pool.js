@@ -3,6 +3,9 @@ import {hall,bayZ} from './passage.js?v=45';
 const {PI,hypot,atan2,sin,cos}=Math,{smoothstep:smooth,lerp}=T.MathUtils;
 const stop=hall.x+bayZ,straight=-PI/2;
 export const clearance=4.86;
+// Bias jumps towards the bonnet at the apex so the bear's haunches clear
+// the raised glass, including when the turntable has reversed the car.
+export const sillLead=.54;
 
 // A single angle drives both the steel race and the wheels above it.
 // Latch only when the animal clears the swept volume of the car.
@@ -82,10 +85,11 @@ export function reboarding(car,root,bay,camera){
     next.set(stop+r*cos(a),hall.y,hall.z+r*sin(a));
     seat.copy(bay.position).applyQuaternion(car.quaternion).add(car.position);
     next.lerp(seat,smooth(jump,0,1));
+    next.x-=sin(car.rotation.y)*sillLead*arc;
     next.y+=1.41*arc;
     const shift=!near&&age===dt?0:next.distanceTo(root.position);
     const face=side<0?0:PI;
-    const turn=rotation+delta(rotation,face)*smooth(walk,0,.94)+delta(face,PI+car.rotation.y)*smooth(jump,.06,.92);
+    const turn=rotation+delta(rotation,face)*smooth(walk,0,.94)+delta(face,PI+car.rotation.y)*smooth(jump,.06,.83);
     root.position.copy(next);
     root.rotation.set(.26*sin(2*PI*jump)-.12*sin(PI*smooth(age,walkTime-.1,walkTime+.13)),turn,-side*.096*arc,'YXZ');
     root.scale.setScalar(lerp(1.21,bay.scale.x,smooth(jump,.1,.88)));
