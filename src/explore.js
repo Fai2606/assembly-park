@@ -824,7 +824,10 @@ export function createExplorers(scene,terrain,canvas,boardRide,zeppelin,surface)
       if(e.buttons&2)g.chord={x:e.clientX,y:e.clientY};
       else if(g.chord){
         if(onFoot())walker.jump();
-        if(mode==='drive'&&!walking&&g.chord.looking)g.freeLook=false;
+        if(mode==='drive'&&!walking){
+          if(g.chord.looking)g.freeLook=false;
+          g.resumeGrip=true;
+        }
         if(mode==='fly'&&perched)beat();
         g.chord=null;
       }
@@ -911,7 +914,20 @@ export function createExplorers(scene,terrain,canvas,boardRide,zeppelin,surface)
     }else if(viewCamera&&!boardRide(x,y))walker.pick(viewCamera,x,y);
   });
   canvas.addEventListener('pointercancel',e=>{if(e.pointerId===pointer)release();});
-  canvas.addEventListener('lostpointercapture',e=>{if(e.pointerId===pointer)letGo();});
+  canvas.addEventListener('lostpointercapture',e=>{
+    if(e.pointerId!==pointer)return;
+    // Chrome may drop capture more than once after right-button release.
+    // Keep the same wheel origin until the driver actually lets go.
+    if(gesture?.resumeGrip&&!gesture.pan&&e.pointerType==='mouse'&&e.buttons===1&&canvas.isConnected){
+      canvas.setPointerCapture(e.pointerId);
+      if(canvas.hasPointerCapture(e.pointerId))return;
+    }
+    letGo();
+  });
+  // A release over a HUD control can arrive before capture takes effect.
+  window.addEventListener('pointerup',e=>{
+    if(e.pointerId===pointer&&gesture?.resumeGrip)letGo();
+  });
   canvas.addEventListener('pointerleave',e=>{clearHover();if(!gesture && e.pointerType==='mouse')horizontal=vertical=0;});
   window.addEventListener('blur',release);
   document.addEventListener('visibilitychange',release);
