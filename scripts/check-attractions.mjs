@@ -197,7 +197,14 @@ for(const seat of [stops.sofa,stops.loveseat,[-42.1,6,1,Math.PI]]){
     const start=p.clone(),plate=room.getObjectByName('Order · '+name.toUpperCase());
     let returning=false;
     for(let i=0;i<705;i++){
-      move(1);serve(data.order);
+      move(1);serve(data.order,data.floorKeys.menu);
+      const pad=room.getObjectByName('Foot switch · '+name.toUpperCase());
+      const key=data.floorKeys.menu.find(k=>k.plate.lit);
+      assert.equal(pad.getObjectByName('Contact ring').visible,!!key);
+      if(data.order?.age>1&&data.order.age<4){
+        assert(key);near(p.y-hall.y-storey,key.plate.height);
+      }
+      if(data.order?.age>6)assert(key,'The back feet still overlap the menu switch');
       const fork=room.getObjectByName('Serving fork');
       if(fork.position.y<-.001){
         assert(fork.position.z-.562>4.82,'Lowered fork inside counter');
@@ -216,6 +223,10 @@ for(const seat of [stops.sofa,stops.loveseat,[-42.1,6,1,Math.PI]]){
       }
     }
     assert(returning&&!bear.inTransit&&!plate.visible);near(p.y-hall.y,storey);
+    // The meal is over but the switch only releases as the bear moves away.
+    assert(data.floorKeys.menu.some(k=>k.plate.lit));
+    bear.reverseView();move(50);move(42,1);
+    assert(data.floorKeys.menu.every(k=>k.plate.value===0));
   }
 }
 {
@@ -231,22 +242,29 @@ for(const seat of [stops.sofa,stops.loveseat,[-42.1,6,1,Math.PI]]){
   for(const [i,name] of ['wheelkey','arcade','fireworks'].entries()){
     bear.dismount(0,stops[name]);
     for(let j=0;j<60;j++){
-      move(1,j<25?1:0);const [x,z]=local(p);
-      state=run(1/60,j/60+i,x-edge,z,p.y-hall.y-storey);
+      move(1,j<25?1:0);
+      state=run(1/60,j/60+i,data.floorKeys.midway);
     }
     assert.equal(state.contacts,i+1);assert(wheel.rotation.z>0);
     assert.equal(burst.visible,i===2);
   }
   assert(state.laps>0&&state.laps<1);
-  for(let i=0;i<32;i++)run(.1,3+i*.1,24.68,7.531,0);
+  for(let i=0;i<32;i++)run(.1,3+i*.1,data.floorKeys.midway);
   const parked=wheel.rotation.z;
   assert.equal(parked,Math.PI);assert(burst.visible);
-  for(let i=0;i<16;i++)run(.1,6.2+i*.1,24.68,7.531,0);
+  for(let i=0;i<16;i++)run(.1,6.2+i*.1,data.floorKeys.midway);
   assert(!burst.visible);assert.equal(wheel.rotation.z,parked);
-  for(let i=0;i<260;i++)state=run(.1,3+i*.1,0,0,0);
+  bear.dismount(0,stops.midway);
+  for(let i=0;i<260;i++)state=run(.1,3+i*.1,data.floorKeys.midway);
   assert(!burst.visible&&state.laps===1);
   const still=wheel.rotation.z;
-  assert.equal(run(.1,29,10.32,7.531,0).contacts,4);
+  bear.dismount(0,[edge+10.32,7.531,1,0]);
+  move(6);
+  assert.equal(run(.1,29,data.floorKeys.midway).contacts,3);
+  near(p.y-hall.y-storey,.258-.103*4/9);
+  move(3);
+  assert.equal(run(.05,29.05,data.floorKeys.midway).contacts,4);
+  near(p.y-hall.y-storey,.155);
   assert(wheel.rotation.z>still);
 }
 
