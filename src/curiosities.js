@@ -1,15 +1,19 @@
-import {MathUtils,Box3} from '../vendor/three.module.min.js';
+import {catFeet,catStride,restCat} from './footfalls.js?v=61';
+import {tableService,saucer} from './shop-meal.js';
+import {MathUtils,Box3,Vector3,Quaternion} from '../vendor/three.module.min.js';
 import {Figure,group,finish,drum,oval,hose,arch,coin,ribbon,checks,performer,panel,floorShade,
         sin,cos,PI,tau,sides,navy,ink,petrol,sea,foam,red,wine,salmon,cream,lemon,bronze,light} from './scenics.js?v=54';
-import {register,lettering} from './shop-counter.js?v=54';
-import {shell,service,tile,disk,pulse,pendant,brass} from './shop-trades.js?v=54';
-import {coats} from './kittens.js?v=54';
+import {register,lettering,feature} from './shop-counter.js?v=56';
+import {shell,service,tile,disk,pulse,pendant,brass} from './shop-trades.js?v=56';
+import {coats,catEye} from './kittens.js?v=57';
 import {audio} from './park-sound.js?v=48';
 
 const {abs,hypot}=Math,{smootherstep:ease}=MathUtils;
 const blue=0x22548a,sky=0x8dccde,wood=0x773926,plum=0x432c45,rose=0xdd6881,
   coral=0xdc473c,pine=0x12433e,jade=0x3c988a,stone=0xd7dfd2,vanilla=0xffdf93;
 const hex=c=>'#'+c.toString(16).padStart(6,'0');
+export {part,cue,clerk,consoleDesk,header,seal,portrait};
+
 function part(parent,name,x,y,z,draw){
   const g=group(parent,x,y,z),f=new Figure(g);
   g.name=name;draw(f);finish(f);return g;
@@ -175,13 +179,6 @@ export function* rain(p){
       m.rod(0x76cdfd,[r*sin(a),0,r*cos(a)*.32],[r*sin(a),.198,r*cos(a)*.32],.029,.009,6);
     }
   }));
-  const runoff=part(p,'Runoff',0,.753,z,m=>{
-    for(let j=0;j<12;j++){
-      const a=j*PI/6;
-      for(let i=0;i<6;i++)oval(m,i%2?foam:sky,(2.14+.29*i/6)*sin(a),2.501-.412*i,(2.14+.29*i/6)*cos(a),.041,.119,.041,6,4);
-      oval(m,cream,2.44*sin(a),.05,2.44*cos(a),.17,.054,.17,8,4);
-    }
-  });
   const sound=cue([[.7,521],[1.25,772],[5.6,305]]);
   return service(p,{padZ,label:'Test the umbrella',duration:7.1,tint:petrol,
     aisle:(x,v,r)=>abs(x)<6.67-r&&v> -3.09+r&&hypot(x,v-z)>2.84+r,
@@ -189,13 +186,12 @@ export function* rain(p){
       const spread=pulse(u,.45,1.46,5.87,6.81),wet=pulse(u,1.69,2.25,5.11,5.61);
       const radius=.083+.917*spread;
       brolly.scale.set(radius,1.26-.26*spread,radius);brolly.rotation.y=.2*sin(u*4)*spread;
-      runoff.visible=wet>.01;runoff.scale.set(1,Math.max(.01,wet),1);runoff.rotation.y=brolly.rotation.y;
       shower.forEach((g,i)=>{g.visible=wet>.01;g.position.y=4.938-((u*2.41+i/6)%1)*.956;g.scale.y=.13+wet;});
       till(pulse(u,.11,.31,.82,1.16));nod(t,look,-.76*spread,.123*wet*sin(3*t));sound(u);
     }});
 }
 
-function portrait(c,w,h,k){
+function portrait(c,w,h,k,glasses=false){
   const [,fur,mark]=coats[k]??['',0x81674e,0x473127];
   const draw=(x,y,a,b,color,rot=0)=>{
     c.fillStyle=hex(color);c.beginPath();c.ellipse(x,y,a,b,rot,0,tau);c.fill();
@@ -233,11 +229,21 @@ function portrait(c,w,h,k){
       shape(mark,[x,y-11],[x,y+3],[x-s*41,y+12]);
     }
   }
+  const radius=25,pupil=radius*catEye.pupil,inset=k===coats.length?radius*catEye.inset:0;
   for(const s of sides){
-    draw(200+56*s,216,31,32,ink);draw(200+56*s,216,27,28,0x91ac58);
-    draw(200+56*s,216,20,25,ink);draw(193+56*s,203,6,7,cream);
+    draw(200+56*s,216,radius,radius,catEye.white);
+    draw(200+(56-inset)*s,216,pupil,pupil,catEye.black);
     draw(200+27*s,273,37,31,cream);
     for(let i=-1;i<=1;i++)shape(cream,[200+s*42,274+i*6],[200+s*147,274+i*25],[200+s*42,277+i*6]);
+  }
+  if(glasses){
+    c.strokeStyle='#ffca61';c.lineWidth=7;
+    c.beginPath();c.arc(200,223,18,PI,2*PI);c.stroke();
+    c.strokeStyle='#a5212d';c.lineWidth=10;
+    for(const s of sides){
+      c.beginPath();c.arc(200+56*s,216,41,0,tau);c.stroke();
+      c.beginPath();c.moveTo(200+97*s,216);c.lineTo(200+132*s,207);c.stroke();
+    }
   }
   shape(ink,[182,252],[218,252],[200,272]);shape(salmon,[186,254],[214,254],[200,267]);
   c.restore();c.textAlign='center';c.fillStyle='#582235';c.font='italic bold 27px Georgia';c.fillText('Still Life     •     Nº 20',200,430);c.restore();
@@ -328,15 +334,15 @@ export function* photo(p){
   let previous=100;
   return service(p,{padZ,label:'Take a portrait',duration:8.15,tint:petrol,
     aisle:(x,z,r)=>abs(x)<6.69-r&&z> -2.211+r&&(abs(x)<4.49-r||z> -1.996+r),
-    play(t,u,look,k=4){
+    play(t,u,look,k=4,glasses){
       const bellows=pulse(u,.42,1.357,2.23,2.744),expose=pulse(u,1.989,2.098,2.19,2.283);
       lens.scale.z=.464+.566*bellows+.052*sin(u*12)*bellows;
       iris.position.z=lens.position.z+1.986*lens.scale.z;
       iris.rotation.z=3*expose;iris.scale.setScalar(.001+.89*expose);iris.visible=expose>.001;
       if(previous<2.11&&u>=2.11){
         const map=card.material.map,cv=map.image;
-        portrait(cv.getContext('2d'),cv.width,cv.height,k);
-        map.needsUpdate=true;print.userData.coat=k;
+        portrait(cv.getContext('2d'),cv.width,cv.height,k,glasses);
+        map.needsUpdate=true;print.userData.coat=k;print.userData.glasses=!!glasses;
       }
       previous=u;
       const show=pulse(u,2.728,3.791,7.154,8.079);
@@ -347,25 +353,150 @@ export function* photo(p){
 }
 
 function sock(f,x,y,z,c,r,side=1){
-  // A ribbed cuff, heel and contrast toe, hanging by the cuff.
-  f.box(c,x,y-.431*r,z,.413*r,.831*r,.134*r);
-  for(const [k,col] of [cream,c,cream].entries())f.box(col,x,y-(.051+.085*k)*r,z,.449*r,.087*r,.152*r);
-  f.block(c,x+.159*r*side,y-.837*r,z,.738*r,.349*r,.142*r,.255);
-  oval(f,cream,x+.506*r*side,y-.839*r,z,.168*r,.169*r,.082*r,9,5);
-  oval(f,lemon,x-.084*r*side,y-.901*r,z,.132*r,.115*r,.084*r,9,5);
-  for(let j=-1;j<=1;j++)disk(f,cream,x+.108*r*j,y-(.44+.103*(j%2===0))*r,z+.075*r,.034*r,.018,7);
+  // The welt, ankle, rounded heel and toe share a continuous knitted profile.
+  // Turn the cross-section through the instep instead of intersecting blocks.
+  const sections=[
+    [0,0,0,.192,.065],[0,.04,0,.209,.071],[0,.09,0,.209,.071],
+    [0,.16,0,.205,.069],[0,.226,0,.204,.068],[0,.245,0,.182,.065],
+    [0,.56,0,.179,.065],[.009,.65,.27,.177,.071],[.038,.723,.59,.18,.079],
+    [.102,.783,1.02,.181,.081],[.193,.805,1.39,.172,.081],
+    [.352,.813,1.57,.163,.082],[.456,.813,1.57,.157,.08],
+    [.528,.811,1.57,.135,.071],[.588,.811,1.57,.085,.054],[.612,.811,1.57,.036,.026]
+  ];
+  let prev;
+  for(const [j,[u,v,a,w,d]] of sections.entries()){
+    const loop=Array.from({length:8},(_,k)=>{
+      const b=tau*k/8,h=w*cos(b);
+      return [x+side*(u+h*cos(a))*r,y-(v-h*sin(a))*r,z+d*r*sin(b)];
+    });
+    if(prev)f.join(j<=2||j===4||j>=13?cream:c,prev,loop);
+    if(!j||j===sections.length-1){
+      for(let k=1;k<7;k++)f.tri(cream,loop[0],loop[k],loop[k+1]);
+    }
+    prev=loop;
+  }
 }
 function washer(f,x,y,z,r,c){
   f.block(c,x,y,z,2.199*r,2.468*r,1.498*r,.136);
   f.block(cream,x,y+.882*r,z+.754*r,2.016*r,.459*r,.098*r,.082);
   for(let j=0;j<4;j++)disk(f,[red,lemon,navy,sea][j],x+r*(-.82+.221*j),y+.871*r,z+.838*r,.068*r,.062*r,10);
   for(let j=0;j<2;j++)disk(f,j?navy:brass,x+.706*r,y+.871*r,z+(.858+.041*j)*r,r*(.188-j*.051),.066*r,16);
-  for(const [k,col] of [ink,brass,cream,navy,0x355b70].entries())
-    disk(f,col,x,y-.195*r,z+(.809+k*.04)*r,(.914-k*.061)*r,.08*r,26);
+  // Build one bevelled profile for each smaller machine. Only the glass
+  // needs a face. Four hidden discs disappear behind that single centre.
+  const glass=y-.195*r;
+  const rings=[[.914,.746],[.914,.81],[.853,.844],[.792,.892],[.731,.929],[.67,.969]];
+  for(let j=0;j<5;j++){
+    const [a,b]=rings[j],[u,v]=rings[j+1];
+    hoop(f,[ink,ink,brass,cream,navy][j],x,glass,u*r,z+v*r,a*r,z+b*r,22);
+  }
+  disk(f,0x355b70,x,glass,z+.969*r,.67*r,.02*r,22);
   for(const a of sides)f.box(navy,x+.796*r*a,y-1.246*r,z,.284*r,.149*r,.844*r);
 }
+// Odd Socks. Shell, drum and threshold share the same cross section.
+// The lip is open, including at floor level. A short runner leads to a
+// flat chord inside the cylinder. The tread drops clear once pressed.
+const axis=2.13,deck=.475,mouth=-1.67,spinZ=-3.42,bore=1.95;
+function hoop(m,c,x,y,r,z,s,w,n=40){
+  const ring=(radius,depth)=>Array.from({length:n},(_,j)=>{
+    const a=tau*j/n;
+    return [x+radius*cos(a),y+radius*sin(a),depth];
+  });
+  m.join(c,ring(r,z),ring(s,w));
+}
+function laundryShell(m){
+  const panel=(d,w,h)=>Array.from({length:40},(_,i)=>{
+    const u=cos(i*tau/40),v=sin(i*tau/40),r=Math.min(w/abs(u),h/abs(v),(w+h-.159)/(abs(u)+abs(v)));
+    return [u*r,axis+v*r,d];
+  });
+  const inside=Array.from({length:40},(_,i)=>[2.057*cos(i*tau/40),axis+2.057*sin(i*tau/40),mouth]);
+  const corner=panel(mouth,2.294,2.058),edge=panel(mouth-.063,2.359,2.12);
+  m.join(red,inside,corner);m.join(red,corner,edge);m.join(wine,edge,panel(-6.13,2.359,2.12));
+  // A turned ivory rim and a dark rubber seal, with a narrow brass trim.
+  let a=2.057,d=mouth;
+  for(const [b,z,c] of [[2.057,-1.527,navy],[2.046,-1.479,brass],[2.009,-1.479,brass],
+        [1.993,-1.455,cream],[1.942,-1.455,cream],[1.927,-1.511,cream],[1.927,-1.735,ink],[2.058,-1.796,ink]]){
+    hoop(m,c,0,axis,b,z,a,d);a=b;d=z;
+  }
+  m.block(red,0,4.603,-3.86,4.703,.83,4.456,.114);
+  m.block(cream,0,4.601,-1.609,4.492,.668,.12,.122);
+  m.block(navy,-.81,4.616,-1.53,2.232,.369,.097,.14);
+  for(let i=0;i<5;i++){
+    disk(m,[coral,lemon,foam,sky,cream][i],-1.647+i*.414,4.615,-1.447,.099,.051,12);
+  }
+  for(const s of sides){
+    const x=1.16+s*.525;
+    disk(m,brass,x,4.601,-1.476,.26,.09);
+    disk(m,navy,x,4.601,-1.398,.213,.084);
+    for(let j=-3;j<=3;j++){
+      const a=j*.586;
+      disk(m,cream,x+.228*sin(a),4.601+.228*cos(a),-1.466,.013,.012,6);
+    }
+  }
+  // The entry ramp stops a finger's width short of the rotating platform.
+  const strip=(x0,x1,c)=>{
+    if(x0>x1)[x0,x1]=[x1,x0];
+    const a=[x0,.015,.524],b=[x1,.015,.524],u=[x0,deck,-1.766],v=[x1,deck,-1.766];
+    m.tri(c,a,b,u);m.tri(c,u,b,v);
+  };
+  strip(-.881,.881,petrol);
+  for(const s of sides){
+    const x=.973*s;
+    strip(.881*s,.919*s,cream);strip(.919*s,x,brass);
+    const f=[x,.015,.524],b=[x,.015,-1.766],h=[x,deck,-1.766];
+    m.tri(navy,s>0?b:f,s>0?f:b,h);
+  }
+  for(let j=0;j<3;j++){
+    const t=.276+j*.217,y=.026+t*(deck-.015),z=.524-2.29*t;
+    for(const s of sides){
+      const a=[0,y+.022,z-.111],b=[.177*s,y,z],c=[.177*s,y-.008,z+.042],d=[0,y+.014,z-.069];
+      if(s>0){m.tri(cream,a,c,b);m.tri(cream,a,d,c);}
+      else{m.tri(cream,a,b,c);m.tri(cream,a,c,d);}
+    }
+  }
+}
+function laundryDrum(p){
+  const rotor=part(p,'Running drum',0,axis,spinZ,m=>{
+    const front=-1.787-spinZ,back=-5.894-spinZ;
+    // One continuous running surface, including the previously hidden
+    // sector at the bottom. The stripes are part of the wall itself.
+    const at=(i,z)=>[bore*sin(i*tau/60),bore*cos(i*tau/60),z];
+    for(let i=0;i<60;i++){
+      const a=at(i,back),b=at(i+1,back),c=at(i+1,front),d=at(i,front);
+      const color=i%10?petrol:0x439693;
+      m.tri(color,a,b,c);m.tri(color,a,c,d);
+      if(i%2)continue;
+      for(const z of [front-.271,back+.44]){
+        const pt=(u,v)=>[1.93*sin(u),1.93*cos(u),v];
+        const t=tau*(i+.5)/60;
+        const A=pt(t-.025,z-.098),B=pt(t+.025,z-.098),C=pt(t+.025,z+.098),D=pt(t-.025,z+.098);
+        m.tri(navy,A,B,C);m.tri(navy,A,C,D);
+      }
+    }
+    hoop(m,navy,0,0,bore,front,bore+.079,front,60);
+    disk(m,navy,0,0,back+.008,bore+.024,.078,48);
+    for(let j=0;j<30;j++){
+      const a=j*tau/30;
+      disk(m,j%5?sea:foam,1.726*cos(a),1.726*sin(a),back+.043,j%5?.045:.078,.038,8);
+    }
+    disk(m,petrol,0,0,back+.086,.628,.086,24);
+    disk(m,brass,0,0,back+.124,.372,.044,20);
+    disk(m,cream,0,0,back+.152,.311,.034,20);
+    disk(m,sea,0,0,back+.184,.206,.037,18);
+    for(let i=0;i<3;i++){
+      const a=i*tau/3;
+      disk(m,brass,.112*sin(a),.112*cos(a),back+.194,.029,.013,7);
+    }
+  });
+  // The dock and its switch retract together to expose the curved drum.
+  const dock=part(p,'Drum tread',0,deck,spinZ,m=>{
+    m.box(0x287676,0,-.061,-.273,2.05,.122,3.789);
+    for(const s of sides)m.box(brass,s*.974,.009,-.273,.053,.021,3.769);
+    m.box(navy,0,-.065,1.625,1.858,.108,.016);
+  });
+  return {rotor,dock};
+}
+
 export function* socks(p){
-  const padZ=1.681;
   shell(p,8.3,foam,navy,sea,cream,0xf0c997);yield;
   const f=new Figure(p),l=new Figure(p);
   checks(f,0x5caca9,16.38,17.71,0,0,.005,.777);
@@ -377,20 +508,20 @@ export function* socks(p){
       washer(m,x,1.274,0,.967,i%2?sea:red);
       for(let j=0;j<4;j++){
         const c=[cream,sky,salmon,lemon][(i+4+j)%4];
-        m.block(c,x+.043*sin(j),2.55+.243*j,0,1.772,.244,.913,.266);
-        for(const a of sides)m.box(navy,x+.654*a,2.55+.243*j,.46,.061,.183,.019);
+        m.block(c,x+.043*sin(j),2.592+.245*j,0,1.772,.244,.913,.266);
+        for(const a of sides)m.box(navy,x+.654*a,2.592+.245*j,.46,.061,.183,.019);
       }
       const y=5.442+.215*cos(i);
       for(let j=-1;j<=1;j++){
         const u=x+.637*j;
-        sock(m,u,y,.352,[red,sea,wine,blue][(i+j+4)%4],.762,i%2?1:-1);
+        sock(m,u,y,.352,[red,sea,wine,blue][(i+j+4)%4],.616,i%2?1:-1);
         m.box(wood,u,y+.061,.371,.072,.243,.184);
       }
       m.rod(navy,[x-1.134,y+.086,.344],[x+1.134,y+.086,.344],.029);
     }
     finish(m);yield;
     for(const z of [-4.21,.39,5.17])pendant(f,l,4.679*s,z,5.151,coral,.52);
-    consoleDesk(f,4.13*s,-3.168,3.948,1.151,sea,wood);
+    consoleDesk(f,4.277*s,-3.168,3.583,1.151,sea,wood);
     for(let i=0;i<7;i++){
       const x=s*(2.545+i*.769),h=4.063+.439*cos(i);
       hose(f,[i%2?red:cream],.137,[[x,.2,-7.633],[x,h-.629,-7.633],[x,h,-7.43],[x-s*.777,h,-7.066],[x-s*.995,h+1.66,-7.066]],18);
@@ -401,69 +532,169 @@ export function* socks(p){
     f.block(i%2?lemon:cream,4.572,1.278+i*.213,-3.19,1.662,.221,.919);
     f.box(red,4.572,1.276+i*.213,-2.716,.168,.201,.043);
   }
-  const y=2.552,z=-5.479;
-  washer(f,0,y,z,1.902,red);
-  f.box(navy,0,4.99,-2.831,12.8,.18,.244);
+  laundryShell(f);
+  f.box(navy,0,5.47,-1.197,12.8,.151,.164);
   for(const s of sides){
-    drum(f,brass,6.16*s,.06,-2.831,.067,5.174);
-    disk(f,navy,6.16*s,4.99,-2.466,.341,.237);
-    disk(f,brass,6.16*s,4.99,-2.44,.242,.042);
+    drum(f,brass,6.16*s,5.465,-1.197,.069,1.764);
+    disk(f,navy,6.16*s,5.47,-1.05,.284,.237);
+    disk(f,brass,6.16*s,5.47,-1.02,.213,.042);
   }
   // A short clerk stands on the stack of clean towels behind the till.
   for(let i=0;i<4;i++){
     f.block(i%2?cream:sky,-3.779,.126+i*.25,-5.024,2.17,.254,2.05,.15);
     f.box(red,-4.43,.125+i*.25,-3.994,.133,.22,.018);
   }
-  header(p,f,l,'Odd Socks','W A S H   I N   P A I R S    •    R E T U R N   S I N G L Y',wine,6.209,-2.931);
+  header(p,f,l,'Odd Socks','W A S H   I N   P A I R S    •    R E T U R N   S I N G L Y',wine,6.419,-1.283);
   finish(f,l);yield;
-  const drumFace=part(p,'Sock carousel',0,y-.371,z+1.866,m=>{
-    for(let i=0;i<32;i++){
-      const a=i*PI/16;
-      disk(m,i%2?sky:foam,1.169*cos(a),1.169*sin(a),.027,.041,.019,7);
+  const {rotor:drumFace,dock:buttonBase}=laundryDrum(p);
+  const racks=sides.map(s=>part(p,'Laundry clips',s*4.38,5.482,-.983,m=>{
+    m.rod(brass,[-1.043,-.243,.023],[1.043,-.243,.023],.025,.025,8);
+    for(const d of sides){
+      disk(m,brass,d*.608,0,.011,.123,.245);
+      disk(m,ink,d*.608,0,.04,.046);
+      m.rod(navy,[d*.608,-.045,.023],[d*.608,-.243,.023],.029,.029,7);
     }
-    for(const [i,c] of [red,sky,lemon,rose,sea,cream].entries()){
-      const a=i*tau/6;
-      const v=group(m.parent,.669*sin(a),.669*cos(a),.091);
-      v.rotation.z=-a+.51;
-      const w=new Figure(v);sock(w,0,.312,0,c,.699);finish(w);
+    for(let i=-1;i<=1;i++){
+      const u=i*.79;
+      m.box(wood,u,-.304,.018,.068,.243,.146);
+      sock(m,u,-.368,.025,(s<0?[rose,sea,red]:[blue,rose,sea])[i+1],.843,-s);
     }
-    for(let i=0;i<11;i++){
-      const a=i*2.4,r=.971*Math.sqrt(i/11);
-      oval(m,i%3?foam:cream,r*sin(a),r*cos(a),.251,.08+.025*(i%4),.117,.072,8,4);
-    }
-  });
-  const trolley=part(p,'Lost property',-5.529,4.97,-2.546,m=>{
-    for(const s of sides){
-      disk(m,brass,s*.201,0,.011,.139,.246);
-      disk(m,ink,s*.201,0,.031,.056);
-    }
-    m.block(navy,0,-.185,.01,.806,.231,.366);
-    m.box(lemon,0,-.195,.205,.702,.039,.044);
-  });
-  const prize=part(trolley,'One left sock',0,-.32,0,m=>{
-    m.box(wood,0,-.291,.024,.19,.611,.142);
-    sock(m,0,-.421,.033,rose,1.843,-1);
-    for(let i=0;i<2;i++)m.box(cream,.045,-1.067-.152*i,.17,.746,.066,.038);
-  });
+  }));
   const till=register(p,-5.224,1.16,-3.211),nod=clerk(p,'rabbit',-3.779,1.005,-5.024,2.35,.33);
-  const sound=cue([[.166,328],[.522,493],[3.283,739],[4.178,659],[4.418,494]]);
-  return service(p,{padZ,label:'Spin the wash',duration:8.892,tint:petrol,
-    aisle:(x,z,r)=>abs(x)<5.842-r&&z> -2.495+r,
-    play(t,u,look){
-      const wash=ease(u,.354,3.912),ride=pulse(u,3.062,4.829,6.793,8.551);
-      drumFace.rotation.z=-tau*4*wash+.054*sin(u*33)*sin(wash*PI);
-      trolley.position.x=-5.529+5.529*ride;
-      prize.rotation.z=sin(u*6.42)*.416*sin(PI*ride)+.089*sin(t*2.3);
-      nod(t,look,.46*sin(u*10)*sin(PI*wash),.279*ride);till(pulse(u,.043,.419,.86,1.12));sound(u);
-    }});
+  // Only the real switch makes contact. The approach action walks into
+  // the opening. Someone standing beside the washer cannot start a cycle.
+  buttonBase.name=p.name;
+  const plate=feature(buttonBase,0,0,red);
+  buttonBase.name='Drum tread';
+  const key=buttonBase.getObjectByName('Service button');
+  const pointers=sides.map(s=>part(p,'Cycle pointer',1.16+s*.525,4.601,-1.384,m=>{
+    m.block(cream,0,.093,0,.047,.179,.038,.24);
+    disk(m,brass,0,0,.025,.05,.05,10);
+  }));
+  const sound=cue([[.22,330],[.44,494],[1.41,175],[2.92,220],[4.49,175],[5.37,659],[5.56,880]]);
+  const eye=new Vector3(),aim=new Vector3(),from=new Quaternion();
+  let elapsed=Infinity,runner=null,occupied=false,phase=0;
+  const gait={boots:false,effort:0};
+  const rotating=()=>elapsed<6.14;
+  const bottom=axis-bore+.004;
+  const curve=x=>axis-Math.sqrt(Math.max(0,bore*bore-x*x))+.004;
+  function rest(){
+    if(!runner)return;
+    restCat(runner);runner=null;gait.effort=0;
+  }
+  function cancel(){
+    rest();elapsed=Infinity;drumFace.rotation.z=0;buttonBase.position.y=deck;buttonBase.visible=true;
+    for(const [i,g] of racks.entries())g.position.x=sides[i]*4.38;
+  }
+  const hold={get active(){return occupied&&rotating();},x:0,z:spinZ,sitting:false,face:PI/2,cancel,gait};
+  // Integral of a linear acceleration ramp, cruise and equal braking ramp.
+  // Two complete turns. The same arc distance drives the existing paw rig.
+  const ramp=.88,duration=4.41,maxRate=2*tau/(duration-ramp);
+  function angle(t){
+    const u=MathUtils.clamp(t-.887,0,duration);
+    if(u<ramp)return maxRate*u*u/(2*ramp);
+    if(u>duration-ramp)return 2*tau-maxRate*(duration-u)**2/(2*ramp);
+    return maxRate*(u-ramp/2);
+  }
+  function run(cat,dt,travel){
+    runner=cat;
+    const unit=cat.root.scale.x/(p.parent?.scale.x??1);
+    const speed=travel/Math.max(.0001,dt);
+    const trot=MathUtils.smoothstep(speed,1.5,5.35),weight=MathUtils.smoothstep(speed,0,.71);
+    phase+=tau*travel/(unit*catStride(cat,trot));
+    const {body,head,tail}=cat;
+    body.position.y=cat.height+weight*(.024+.019*(1-cos(2*phase)));
+    body.rotation.set(.051*trot,0,.029*weight*sin(phase),'YXZ');
+    head.rotation.set(-.042*trot+.031*cos(phase*2)*weight,.062*sin(elapsed*3),0);
+    tail.rotation.x-=.46*trot+.081*weight*sin(phase);
+    const height=buttonBase.position.y+plate.height;
+    const base=Math.max(height,bottom);
+    // Feet at the two ends of a stride stand higher than the drum centre.
+    gait.effort=weight;
+    // A boot toe extends beyond the pad on the curved liner.
+    const toe=gait.boots ? .126 : .085;
+    catFeet(cat,phase,weight,trot,(_,z)=>(Math.max(height,curve((Math.abs(z)+toe)*unit)) - base)/unit);
+  }
+  const reach=q=>q.z<4.59&&Math.abs(q.x)<1.075;
+  const inDrum=(x,z)=>Math.abs(x)<.781&&z>spinZ-.58;
+  return {
+    padZ:spinZ,plate,hold,order:true,contactHeight:deck+.263,counterSign:true,
+    clear(x,z){
+      if(z>=7.36||abs(x)>5.612)return false;
+      if(z<-.989)return inDrum(x,z);
+      return z>-.572||abs(x)<.79||abs(x)>1.388;
+    },
+    sight:(x,z)=>abs(x)<5.92&&z>-5.51&&(z>-1.289||abs(x)<1.721),
+    support(x,z){
+      if(abs(x)>1.05)return 0;
+      const ramp=deck*MathUtils.clamp((.524-z)/2.29,0,1);
+      if(rotating()&&z<-1.77)return Math.max(curve(x),buttonBase.position.y+plate.support(hypot(x,z-spinZ)));
+      return ramp+plate.support(hypot(x,z-spinZ));
+    },
+    point(ray){
+      return ray.intersectObject(key,true).length?{x:0,z:spinZ}:null;
+    },
+    title:q=>reach(q)?'Spin the wash':'Exit',
+    action(q){
+      if(!reach(q))return false;
+      if(!rotating()&&plate.lit&&hypot(q.x,q.z-spinZ)<1.495){elapsed=0;phase=0;}
+      return true;
+    },
+    blur:cancel,
+    frame(camera){
+      if(!rotating())return false;
+      const k=pulse(elapsed,.06,.742,5.417,6.121);
+      // A level view of the whole machine while the drum rolls. Allow
+      // for the nearer rim when fitting the disc in a portrait viewport.
+      const view=Math.max(4.587,3.708/camera.aspect);
+      from.copy(camera.quaternion);
+      camera.position.lerp(p.localToWorld(eye.set(0,2.353,mouth+view)),k);
+      camera.lookAt(p.localToWorld(aim.set(0,2.319,spinZ)));
+      camera.quaternion.slerp(from,1-k);
+      camera.fov=MathUtils.lerp(camera.fov,67,k);
+      camera.updateProjectionMatrix();camera.updateMatrixWorld();
+      return true;
+    },
+    contact(dt,q,on,cat){
+      occupied=!!cat;
+      if(runner&&runner!==cat){cancel();return;}
+      elapsed+=dt;
+      if(!rotating()){rest();return;}
+      const turn=angle(elapsed);
+      buttonBase.position.y=deck-.398*pulse(elapsed,.36,.91,5.286,5.89);
+      buttonBase.visible=buttonBase.position.y+plate.height>=bottom-.024;
+      drumFace.rotation.z=-turn;
+      if(cat&&elapsed>=.373&&elapsed<5.91)run(cat,dt,(turn-angle(elapsed-dt))*bore);
+      else rest();
+    },
+    animate(t,q){
+      const age=Number.isFinite(elapsed)?elapsed:0;
+      pointers[0].rotation.z=.668-1.352*pulse(age,.14,.48,5.15,5.59);
+      pointers[1].rotation.z=-tau*ease(age,.641,5.41);
+      const ride=pulse(age,4.787,5.723,6.212,7.407);
+      for(const [i,g] of racks.entries())g.position.x=sides[i]*(4.38-.763*ride);
+      nod(t,Math.tanh(q.x*.39),.25*sin(age*7)*pulse(age,.85,1.385,4.839,5.462),.235*ride);
+      till(pulse(age,.06,.42,.816,1.17));sound(elapsed);
+    }
+  };
 }
 
-function teacup(f,x,y,z,r,c){
+function teacup(f,x,y,z,r,c,open=false){
   drum(f,c,x,y,z,.696*r,.092*r,.817*r,16);
   drum(f,cream,x,y+.088*r,z,.316*r,.128*r,.352*r,14);
-  drum(f,c,x,y+.21*r,z,.341*r,.58*r,.569*r,16);
-  for(const h of [.255,.681,.788])drum(f,h===.681?cream:brass,x,y+h*r,z,(.292+.369*h)*r,.041*r,(.301+.369*h)*r,16);
-  drum(f,wood,x,y+.83*r,z,.512*r,.013*r,.512*r,14);
+  if(open){
+    // Open flared porcelain, with a return on the rim and a real inside.
+    const ring=(h,w)=>Array.from({length:20},(_,i)=>[x+w*r*sin(i*PI/10),y+h*r,z+w*r*cos(i*PI/10)]);
+    const lip=ring(.829,.601),inner=ring(.829,.54);
+    f.join(c,ring(.21,.345),ring(.786,.587));
+    f.join(brass,ring(.786,.587),lip);f.join(brass,lip,inner);
+    f.join(cream,inner,ring(.25,.301));
+    drum(f,cream,x,y+.21*r,z,.342*r,.041*r,.321*r,20);
+  }else{
+    drum(f,c,x,y+.21*r,z,.341*r,.58*r,.569*r,16);
+    for(const h of [.255,.681,.788])drum(f,h===.681?cream:brass,x,y+h*r,z,(.292+.369*h)*r,.041*r,(.301+.369*h)*r,16);
+    drum(f,wood,x,y+.83*r,z,.512*r,.013*r,.512*r,14);
+  }
   for(let i=0;i<8;i++){
     const p=k=>[x+r*(.468+.296*sin(k*PI/8)),y+r*(.55+.183*cos(k*PI/8)),z];
     f.rod(c,p(i),p(i+1),.043*r,.043*r,6);
@@ -548,9 +779,26 @@ export function* tea(p){
   finish(f,l);yield;
   const z=-3.102;
   const kettle=part(p,'Tilt kettle',-2.12,3.51,z,teapot);
-  const tray=part(p,'Tea trolley',0,1.21,z,m=>{
-    drum(m,brass,0,0,0,.576,.088);drum(m,pine,0,.091,0,.507,.069);teacup(m,0,.161,0,.438,cream);
+  const {dish:tray,china}=saucer(p,'Tea trolley',jade);
+  const carriage=part(p,'Tea carriage',0,1.19,z,m=>{
+    drum(m,pine,0,0,0,.177,.057,.138);
+    drum(m,brass,0,.057,0,.146,.025,.156);
   });
+  const porcelain=new Figure(china);
+  teacup(porcelain,0,.069,0,.265,cream,true);
+  finish(porcelain);
+  const tea=part(china,'Tea level',0,.253,0,m=>drum(m,0xac5022,0,-.009,0,1,.009,1,20));
+  let filled=0;
+  const meal=tableService(p,{dish:tray,china,ready:5.94,home:[-1.84,-1.01],color:pine,rotate:false,
+    portion(n,bite){
+      const level=filled*(1-n/3);
+      tea.visible=level>.004;
+      tea.position.y=.136+.142*level;
+      tea.scale.x=tea.scale.z=.079+.063*level;
+      bite.edge=.075-.018*n;
+      bite.depth=.292-tea.position.y;
+      return .292;
+    }});
   const stream=part(p,'Tea stream',0,2.927,z,m=>drum(m,0xb6671e,0,-1,0,.041,1,.063,10));
   const steam=[];
   for(let j=0;j<3;j++)steam.push(part(p,'Fragrant steam',0,0,0,m=>
@@ -562,22 +810,24 @@ export function* tea(p){
   const nod=clerk(p,'elephant',3.751,.016,-5.651,3.612,-.52);
   const till=register(p,5.678,1.193,-2.84);
   const sound=cue([[.22,587],[2.142,439],[4.371,880,.33],[5.11,988,.35]]);
-  return service(p,{padZ,label:'Pour the tea',duration:8.01,tint:petrol,
+  return service(p,{meal,padZ,label:'Pour the tea',duration:8.01,tint:petrol,
     aisle:(x,z,r)=>abs(x)<6.665-r&&z> -2.04+r,
     play(t,u,look){
       const pour=pulse(u,.61,1.816,3.193,4.171),flow=pulse(u,1.821,2.103,2.948,3.182);
-      kettle.rotation.z=-.526*pour;stream.visible=flow>.002;stream.scale.y=1.205*flow;
+      kettle.rotation.z=-.526*pour;stream.visible=flow>.002;stream.scale.y=1.386*flow;
       const sweet=pulse(u,3.324,4.207,4.579,5.362),fall=ease(u,4.237,4.451);
       spoon.rotation.y=-PI*.5*(1-sweet);spoon.rotation.x=1.34*pulse(u,4.167,4.329,4.481,4.731);
       sugar.visible=u<4.452||u>7.864;
-      sugar.position.set(1.76*(1-cos(spoon.rotation.y)),2.41-.708*fall,z+1.76*sin(spoon.rotation.y));
+      sugar.position.set(1.76*(1-cos(spoon.rotation.y)),2.41-.869*fall,z+1.76*sin(spoon.rotation.y));
       if(u>7.864)sugar.position.y=2.41;
       sugar.rotation.z=fall*2.71;
-      tray.position.z=z+1.047*pulse(u,4.86,5.87,6.913,7.707);
+      filled=ease(u,1.94,3.163)*(1-ease(u,7.34,7.701));
+      tray.position.set(0,1.273,z+1.155*pulse(u,4.86,5.87,6.913,7.707));
+      carriage.position.z=tray.position.z;
       steam.forEach((g,i)=>{
         const v=(t*1.18+i*.331)%1;
-        g.position.set(.12*(i-1)+.05*sin(t*3+v),1.724+v*.58,tray.position.z);
-        g.scale.setScalar(.01+sin(v*PI)*pulse(u,2.33,3.09,6.876,7.63));
+        g.position.set(.12*(i-1)+.05*sin(t*3+v),1.571+v*.58,tray.position.z);
+        g.scale.setScalar(.01+sin(v*PI)*pulse(u,2.33,3.09,5.46,5.93));
       });
       nod(t,look,pour,.132*sin(u*4)*sweet);till(pulse(u,.09,.31,.87,1.15));sound(u);
     }});

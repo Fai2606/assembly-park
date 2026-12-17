@@ -1,4 +1,5 @@
 import * as T from '../vendor/three.module.min.js';
+import {footSwitch} from './foot-switch.js';
 import {hatch} from './passage.js?v=45';
 
 // Positions are in lake coordinates. The second switch rides with the elephant.
@@ -12,12 +13,23 @@ export function tideways(saddle){
   const age=[0,0,0,0],lids=[1,0,0,0],ray=new T.Raycaster();
   const positions=[heads,null,saucer,shell].map((s,i)=>s?
     new T.Vector3(s.x,hatch.y+[4.25,0,4.58,4.26][i],s.z):new T.Vector3());
+  // Crossing the rim, tapping and using the action key all trip the same
+  // self-latching mechanism. Only the bottom of the stroke earns a light.
+  // Keep it here, outside streamed models, so rebuilding a site is silent.
+  const travel=.189,latched={height:-travel,lit:true,impact:0};
+  let active=-1,plate=null,stop=0;
   function press(i){
-    if(i<0||mask&(1<<i))return false;
-    mask|=1<<i;near=lane=-1;return true;
+    if(i<0||plate||(mask&1<<i))return false;
+    active=i;plate=footSwitch(1,0,0,travel);
+    near=lane=-1;return true;
   }
+  function disengage(){active=-1;plate=null;stop=0;}
   function update(dt,p){
-    if(mask===15)reveal=min(4.5,reveal+dt);
+    if(!p)disengage();
+    // The gate runs before vehicle integration. Consume only the part of
+    // this frame spent stopped since the previous frame's impact.
+    stop=min(dt,plate?.impact??0);
+    if(mask===15)reveal=min(4.5,reveal+dt-stop);
     if(saddle)saddle.getWorldPosition(positions[1]);
     near=lane=-1;framing=shoulder=0;
     for(let i=0;i<4;i++){
@@ -37,12 +49,16 @@ export function tideways(saddle){
         if(dist<23)lids[i]=min(1,lids[i]+dt*1.48);
         if(dist>28)lids[i]=Math.max(0,lids[i]-dt*1.16);
       }
-      if((mask&1<<i)||lids[i]<.86||h< -1.3||h>8.5)continue;
+      if(plate||(mask&1<<i)||lids[i]<.86||h< -1.3||h>8.5)continue;
       if(i===2&&(Math.abs(p.x-q.x)>5.26||p.z-q.z>8.05||p.z-q.z< -6.4))continue;
       if(d<11.8)near=i;
       if(d<(i===1?4.8:5.15)&&h<6.75)press(i);
     }
-    if(!p||near>=0)return;
+    if(plate){
+      if(plate.step(dt,0))mask|=1<<active;
+      if(plate.lit&&plate.impact<1e-8){active=-1;plate=null;}
+    }
+    if(!p||near>=0||plate)return;
     const x=p.x-hatch.x,y=p.y-hatch.y,z=p.z-hatch.z;
     if(reveal>=4.5&&y<50&&hypot(x,z)<175)lane=2;
     else if(!mask&&y>31&&y<51&&x> -50&&x<91&&z> -22&&z<81)lane=3;
@@ -54,6 +70,9 @@ export function tideways(saddle){
       ray.setFromCamera({x,y},camera);
       return ray.ray.distanceToPoint(positions[near])<4.8&&press(near);
     },
+    plate:i=>i===active?plate:(mask&1<<i)?latched:null,
+    get impact(){return plate?.impact??0;},
+    get stop(){return stop;},
     get shoulder(){return shoulder;},
     get framing(){return framing;},
     get lane(){return lane;},
@@ -63,8 +82,8 @@ export function tideways(saddle){
     get pressing(){return mask===15&&reveal<4.5;},get reveal(){return reveal;},
     get slide(){return smootherstep(reveal,.8,3.88)*14;},
     // Surfacing or switching characters dismisses the panel, not the discoveries.
-    leave(){if(mask===15)reveal=4.5;near=lane=-1;framing=shoulder=0;lids.fill(0,1);},
-    previewHall(){mask=15;age.fill(4);reveal=4.5;}
+    leave(){disengage();if(mask===15)reveal=4.5;near=lane=-1;framing=shoulder=0;lids.fill(0,1);},
+    previewHall(){disengage();mask=15;age.fill(4);reveal=4.5;}
   };
 }
 

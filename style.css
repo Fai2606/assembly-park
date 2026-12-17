@@ -148,24 +148,25 @@ button:focus-visible, .viewport:focus-visible { outline: 3px solid #ffe268; outl
 #thumbpad.steering .rim {opacity:.36}
 #thumbpad.steering:not([hidden]) {animation:none}
 @media (prefers-reduced-motion:no-preference){
-  #thumbpad.steering:not([hidden]){
+  #thumbpad.steering:not([hidden]) .steering-wheel{
     animation:open-wheel .18s cubic-bezier(.2,.75,.3,1);
   }
-  /* Keep the top of the 66px wheel fixed under the initial press. */
+  /* Open around the fixed hub so even a quick shift sees the right centre. */
   @keyframes open-wheel {
-    from {transform:translateY(110px) scale(0)}
-    to {transform:translateY(110px) scale(.3)}
+    from {scale:0}
+    to {scale:1}
   }
 }
 /* Keep the two-line wordmark centred independently of the corner controls. */
 .park-logo {
   position:absolute;left:50%;transform:translateX(-50%);top:0;
-  font:400 clamp(42px,3.55vw,62px)/.84 "Eyescream Display",serif;
+  font:400 clamp(48.3px,4.0825vw,71.3px)/.84 "Eyescream Display",serif;
   font-variation-settings:"wght" 400;
   letter-spacing:-.034em;text-align:center;color:#000;
-  text-shadow:none;transition:color .36s ease-in-out;
+  text-shadow:none;transition:color .36s ease-in-out,opacity .28s ease-in-out;
   user-select:none;pointer-events:none;
 }
+#ride.at-base-gate .park-logo {opacity:0}
 .in-observatory .park-logo:not([data-ink]), .topbar:has(#moon[aria-pressed=true]) .park-logo:not([data-ink]),
 .park-logo[data-ink="white"] {color:#fff}
 /* Echo the four enamel lamps on the west balcony, below the wordmark. */
@@ -205,7 +206,7 @@ button:focus-visible, .viewport:focus-visible { outline: 3px solid #ffe268; outl
 }
 @media(max-height:440px) and (min-width:561px){
   #prism-meter {top:54px;font-size:11px}
-  .topbar:has(#prism-meter[aria-hidden=false]) .park-logo {font-size:26px}
+  .topbar:has(#prism-meter[aria-hidden=false]) .park-logo {font-size:29.9px}
 }
 @keyframes reveal-controls {from{opacity:0}to{opacity:1}}
 @media (prefers-reduced-motion:no-preference){
@@ -333,7 +334,7 @@ button:focus-visible, .viewport:focus-visible { outline: 3px solid #ffe268; outl
 }
 @media(max-width:660px),(max-height:510px){
   .topbar{inset-inline:12px;top:max(12px,env(safe-area-inset-top))}
-  .park-logo{font-size:clamp(27px,8vw,38px)}
+  .park-logo{font-size:clamp(31.05px,9.2vw,43.7px)}
   .topbar{--disc:38px;--glyph:21px}
   #hints{font-size:10.4px;line-height:1.8;bottom:max(13px,env(safe-area-inset-bottom))}
 }
@@ -364,9 +365,30 @@ button:focus-visible, .viewport:focus-visible { outline: 3px solid #ffe268; outl
 @media(hover:hover) and (pointer:fine){
   :is(#ride[data-view="drive"],#ride[data-view="cat"].has-room-action) #door::after{content:attr(aria-label) "  ·  E"}
 }
+/* Keep the paper clear while typing. Other activities use the existing HUD. */
+#ride[data-view="cat"]:has(#door[aria-label="Finish"]:not([hidden])) :is(.park-logo,#hints,#touch-actions,#thumbpad){visibility:hidden}
+#ride[data-view="cat"] #door:is(
+  [aria-label="Ride"],[aria-label="Land"],[aria-label="Claim"],[aria-label="Spin"],[aria-label="Chase"],
+  [aria-label="Switch on"],[aria-label="Style"],[aria-label="Tip a cup"],[aria-label="Weigh"],[aria-label="Blow"],
+  [aria-label="Type"],[aria-label="Finish"]
+):not([hidden]){
+  display:flex;gap:6px;align-items:center;justify-content:center;width:max-content;padding:0 15px 0 10px;
+  &::after {content:attr(aria-label);font:600 13px/1.1 Arial,sans-serif;white-space:nowrap}
+}
+@media(hover:hover) and (pointer:fine){
+  #ride[data-view="cat"] #door[aria-label="Finish"]::after{content:"Finish  ·  Esc"}
+}
 #prism-meter.sea svg {padding:.29em;stroke-width:1.65;stroke-linecap:round}
 #prism-meter.sea svg.on {background:#a3382d}
-#door:hover{background-color:#214965}
+.actions:has(#clock-exit:not([hidden])){flex-direction:column-reverse;align-items:flex-end}
+#clock-exit:not([hidden]){
+  display:flex;align-items:center;gap:6px;width:max-content;white-space:nowrap;padding:0 15px 0 10px;
+}
+#clock-exit::after{content:attr(aria-label);font:600 13px/1.1 Arial,sans-serif}
+@media(hover:hover) and (pointer:fine){
+  #clock-exit::after{content:attr(aria-label) "  ·  S"}
+}
+#door:hover,#clock-exit:hover{background-color:#214965}
 #door:active{background-color:#113146}
 @media(max-width:460px){
   .topbar #door{margin-top:6px}

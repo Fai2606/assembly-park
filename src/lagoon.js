@@ -1,17 +1,22 @@
+import {schoolFade} from './reef-fade.js?v=75';
+import {flipper,bandedFish} from './marine.js?v=73';
+import {portalCut} from './city-plan.js?v=69';
 import * as T from '../vendor/three.module.min.js';
 import { mobile } from './mobile.js?v=43.6';
 import { lake, clearanceAt } from './track.js?v=13';
 import { coast, shorePoint, ribbon, margin, segments, strata } from './land.js?v=43.6';
 import {sitesClear} from './tideways.js?v=45';
-import { buildReef, oceanLife, escape, sandWalk, snorkeller } from './reef.js?v=54';
+import { buildReef, oceanLife, escape, sandWalk, snorkeller } from './reef.js?v=57';
 import { hatch } from './passage.js?v=45';
 import { otters } from './otters.js?v=54';
-import { Figure,bearRig,polarCoat,swimRing } from './menagerie.js?v=54';
+import {floatBear} from './float-bear.js';
+import { Figure,polarCoat } from './menagerie.js?v=54';
 
 const {sin,cos,PI,atan2}=Math, tau=PI*2;
 const vec=(...p)=>new T.Vector3(...p);
 const mat=color=>new T.MeshLambertMaterial({color,side:T.DoubleSide});
 const rock=new T.DodecahedronGeometry(1,0);
+const paddle=new T.SphereGeometry(1,14,9);
 function add(parent,object,x=0,y=0,z=0) {
   object.position.set(x,y,z);
   parent.add(object);
@@ -110,25 +115,33 @@ function swimmer(parent,size=2.93) {
   bear.scale.setScalar(size);
   const snow=0xfff9e7, paw=0xf2e7c9, black=0x292533;
   const body=new Figure(bear);
-  body.outline(snow,[[-1.42,-.19,.18,.51],[-1.13,-.45,.49,.94],[-.56,-.53,.53,1.09],[.26,-.48,.55,1.13],[.74,-.32,.58,.91],[1.26,-.15,.44,.58]],.49);
-  body.block(snow,0,.18,-1.43,.25,.26,.26,.45);
+  body.barrel(snow,[[-1.51,-.04,.23,.27],[-1.4,-.23,.39,.712],[-1.15,-.422,.501,1.01],
+    [-.77,-.51,.51,1.122],[-.33,-.543,.52,1.17],[.15,-.495,.554,1.134],
+    [.49,-.426,.57,1.027],[.77,-.312,.543,.85],[1.07,-.162,.485,.648],[1.3,-.13,.409,.53]],16);
+  body.barrel(snow,[[-1.627,.145,.224,.107],[-1.57,.094,.3,.223],[-1.365,.046,.334,.31]],8);
   const head=add(bear,new T.Group(),0,.17,1.09);
   const face=new Figure(head);
-  face.outline(snow,[[-.15,-.29,.28,.57],[.16,-.34,.38,.71],[.43,-.28,.29,.58],[.58,-.22,.14,.412],[.84,-.164,.1,.29]],.44);
-  face.block(black,0,.041,.849,.281,.167,.137,.34);
+  face.face(snow,[[-.2,-.279,.29,.526],[-.034,-.313,.353,.67],[.183,-.326,.357,.68],
+    [.351,-.297,.319,.618],[.445,-.261,.245,.539],[.556,-.2,.173,.431],
+    [.692,-.179,.119,.361],[.812,-.153,.091,.309],[.867,-.09,.033,.218]],12,
+    {row:4,y:.055,h:.038,d:.036,rim:0x51413c,pupil:.85});
+  face.barrel(black,[[.73,.036,.102,.195],[.81,-.014,.135,.267],[.876,-.046,.1,.248],[.909,.017,.079,.128]],10);
   const feet=[];
   for(const s of [-1,1]){
-    face.rod(snow,[s*.207,.283,.019],[s*.251,.332,.084],.121,.106,10);
-    face.rod(0x96867e,[s*.23,.333,.081],[s*.25,.342,.099],.072,.063,10);
-    face.eye(s,.296,.084,.442,.043);
+    face.upright(snow,[[.18,.036,.084,.075,s*.205],[.287,.046,.115,.102,s*.217],
+      [.36,.033,.089,.074,s*.236],[.397,.018,.043,.036,s*.24]],10);
+    face.rod(0x96867e,[s*.227,.31,.106],[s*.237,.323,.138],.069,.051,10);
     for(const fore of [false,true]){
       const shoulder=add(bear,new T.Group(),s*.348,-.15,fore?.61:-.92);
       const leg=new Figure(shoulder);
-      leg.form(snow,0,0,0,[[-.72,.29,.31,-.19],[-.52,.36,.43,-.133],[-.19,.46,.57],[.15,.37,.39]],.4);
+      leg.upright(snow,[[-.742,-.171,.08,.085],[-.657,-.163,.148,.167],[-.491,-.126,.178,.21],
+        [-.253,-.085,.222,.26],[-.052,-.021,.25,.314],[.158,.02,.226,.256],[.343,.025,.136,.161]],12);
       const wrist=add(shoulder,new T.Group(),0,-.62,-.16);
       const flipper=new Figure(wrist);
-      flipper.form(snow,0,0,0,[[-.53,.287,.26,.099],[-.41,.24,.28,.043],[0,.305,.33],[.095,.28,.31]],.39);
-      flipper.block(paw,0,-.506,.195,.33,.186,.485,.34);
+      flipper.upright(snow,[[-.516,.077,.129,.135],[-.414,.047,.14,.14],
+        [-.262,.012,.128,.123],[-.084,0,.151,.16],[.044,0,.15,.15],[.129,0,.088,.085]],10);
+      flipper.barrel(paw,[[-.074,-.534,-.425,.163],[.029,-.601,-.369,.295],
+        [.181,-.606,-.397,.345],[.316,-.607,-.415,.364],[.423,-.599,-.465,.277],[.45,-.544,-.504,.155]],10);
       for(let i=-1;i<=1;i++)flipper.rod(black,[i*.091,-.555,.398],[i*.091,-.567,.469],.023,.009);
       leg.finish();flipper.finish();
       feet.push({shoulder,wrist,s,fore});
@@ -158,9 +171,7 @@ function floatingBear(parent){
   const float=add(parent,new T.Group());
   float.name='Polar bear in a swim ring';
   float.scale.setScalar(1.62);
-  const {coat,trim,ball}=polarCoat;
-  const {neck,arms,legs}=bearRig(float,-1.205,coat,trim,ball);
-  swimRing(float,.947,.947,.332,0xe8364e);
+  const paddle=floatBear(float,polarCoat.coat,polarCoat.ball);
   let ox=0,oz=0;
   return (t,dt,p,bird)=>{
     const x=68+4.23*sin(.157*t),z=30+1.65*cos(.214*t);
@@ -170,13 +181,7 @@ function floatingBear(parent){
     oz=T.MathUtils.damp(oz,push*dz,2.2,dt);
     float.position.set(x+ox,lake.level+.085+.091*sin(2.2*t),z+oz);
     float.rotation.set(.043*sin(2.2*t),.72*sin(.34*t),.071*cos(1.81*t),'YXZ');
-    neck.rotation.set(.107+.055*cos(2.6*t),.32*cos(1.3*t),.063*sin(1.6*t));
-    for(const {s,shoulder} of arms)shoulder.rotation.set(-.63+.064*s*sin(2*t),0,s*.26);
-    for(const {s,hip} of legs){
-      const angle=-.29+s*.36*sin(3.41*t);
-      hip.rotation.x=angle;
-      hip.position.set(.268*s,.81*(1-cos(angle)),-.81*sin(angle));
-    }
+    paddle(t);
   };
 }
 
@@ -230,7 +235,7 @@ function nessie(parent,merge,[x,y,z,yaw]=[67,lake.level-3.89,-5,.94]) {
       // Put the socket inside the ribs so the blade stays attached as it turns.
       const joint=add(beast,new T.Group(),s*3.49,-1.22,front?3.69:-4.52);
       joint.name=front?'Front flipper':'Rear flipper';
-      shape(joint,rock,jade,[s*2.85,0,0],[4.08,.76,1.75]);
+      shape(joint,paddle,jade,[s*2.85,0,0],[4.08,.76,1.75]);
       paddles.push({joint,s,front});
     }
   }
@@ -264,9 +269,20 @@ function reefFish(parent,swatch) {
   const school=add(parent,new T.Group());
   const m=new Figure(school);
   const cream=0xffedaf;
-  m.outline(swatch,[[-1.24,-.41,.45,.08],[-.72,-.096,.09,.13],[-.4,-.398,.451,.36],[-.25,-.52,.55,.43,cream],[.197,-.48,.52,.48],[.356,-.442,.448,.44,cream],[.677,-.266,.239,.311],[.849,-.107,.067,.163]],.44);
-  for(const s of [-1,1])m.eye(s,.209,.081,.477,.058);
-  m.tri(swatch,[0,.421,-.38],[0,.735,-.44],[0,.47,.28]);
+  bandedFish(m,swatch,cream,[[-.83,0,.082,.086],[-.639,0,.12,.119],[-.505,.01,.258,.216],
+    [-.435,.018,.363,.29,1],[-.33,.022,.463,.377,1],[-.264,.024,.501,.42],
+    [-.039,.027,.54,.483],[.198,.018,.503,.48],[.25,.012,.487,.471,1],[.363,.007,.442,.441,1],
+    [.404,.006,.415,.426],[.557,.018,.358,.4],[.699,.014,.262,.329],
+    [.804,-.015,.14,.196],[.853,-.026,.063,.091]],10,
+    {row:11,y:.067,h:.038,d:.038});
+  for(const s of [-1,1]){
+    flipper(m,swatch,s,[[.153,.015,.2,.02,.056],[.226,-.026,.118,.075,.121],
+      [.272,-.064,-.007,.077,.129],[.291,-.097,-.154,.024,.044]],6);
+  }
+  m.upright(swatch,[[.309,-.045,.083,.423],[.508,-.072,.067,.379],
+    [.597,-.135,.04,.273],[.629,-.254,.017,.079]],6,[1]);
+  m.upright(swatch,[[-.396,-1.166,.012,.028],[-.34,-1.113,.026,.094],[-.188,-.979,.038,.164],
+    [0,-.861,.057,.187],[.191,-.97,.042,.171],[.362,-1.13,.025,.091],[.408,-1.181,.013,.029]],6);
   m.finish();
   return school;
 }
@@ -278,22 +294,21 @@ function manta(root,x,y,z,size,phase) {
   const ray=add(root,new T.Group());
   ray.name='Reef manta';
   const m=new Figure(ray),blue=0x213e71,pale=0xa7ede1,sky=0x4796b3;
-  m.outline(blue,[[-1.8,-.04,.1,.32],[-.72,-.24,.31,1.51],[.59,-.274,.36,1.9],[1.43,-.17,.207,1.37]],.42);
-  m.outline(pale,[[-1.24,-.18,-.12,.68],[.5,-.33,-.09,1.84],[1.41,-.194,-.05,1.32]],.46);
-  m.rod(blue,[0,0,-1.25],[0,.164,-3.9],.082,.012);
+  m.face((row,u,v)=>v>.22?pale:blue,[[-1.84,-.037,.067,.155],[-1.52,-.109,.173,.524],
+    [-1.117,-.199,.249,1.126],[-.68,-.286,.311,1.562],[.108,-.331,.378,1.92],
+    [.659,-.28,.354,1.91],[1.07,-.243,.285,1.733],[1.275,-.199,.236,1.661],[1.446,-.126,.107,1.237]],16,
+    {row:7,y:.054,h:.039,d:.041,iris:0x121727});
+  m.sweep(blue,[[0,0,-1.56,.097],[0,.04,-2.36,.053],[0,.103,-3.41,.025],[0,.16,-3.9,.01]]);
   const wings=[];
   for(const s of [-1,1]){
-    m.rod(sky,[s*.578,.02,1.22],[s*.73,.044,2.034],.191,.082);
-    m.rod(0xffda69,[s*.662,.083,1.162],[s*.83,.096,1.203],.118);
-    m.eye(s,.837,.1,1.204,.073);
-    const wing=add(ray,new T.Group(),s*.69,0,0);
+    m.barrel((row,u,v)=>v>.14?pale:sky,[[1.014,-.131,.17,.339,s*.598],[1.276,-.167,.157,.357,s*.584],
+      [1.535,-.134,.139,.34,s*.622],[1.811,-.082,.095,.234,s*.654],[2.008,.009,.112,.138,s*.747],[2.066,.061,.11,.082,s*.784]],10);
+    const wing=add(ray,new T.Group(),s*.655,0,0);
     const f=new Figure(wing);
-    const edge=[[0,0,1.28],[1.06,.013,.946],[3.22,.09,.246],[2.33,0,-.08],[.75,-.04,-.928],[-.37,0,-1.25],[-.34,0,1.11]];
-    edge.forEach(([a,b,c],j)=>{
-      const [u,v,w]=edge[(j+1)%edge.length];
-      f.tri(j===0?sky:blue,[s*a,b,c],[s*u,v,w],[s*.65,.247,.07]);
-      f.tri(pale,[s*a,b,c],[s*u,v,w],[s*.65,-.175,.07]);
-    });
+    flipper(f,([x],u,v)=>v<-.18?pale:s*u>.72||x>2.74?sky:blue,s,
+      [[-.325,0,.06,.264,1.27],[.038,.001,.094,.261,1.176],[.34,.011,.089,.236,1.066],
+        [.854,.026,.07,.192,.875],[1.36,.052,.074,.146,.673],[1.921,.092,.086,.114,.46],
+        [2.461,.134,.118,.077,.276],[2.942,.182,.168,.047,.143],[3.232,.257,.188,.018,.041]],12);
     f.finish();wings.push({wing,s});
   }
   m.finish();ray.scale.setScalar(size);
@@ -313,12 +328,14 @@ function jelly(root,x,y,z,size,k){
   const pod=add(root,new T.Group(),x,y,z);
   const m=new Figure(pod);
   const suit=[0xff8367,0x62e7da,0xb391fb][k%3];
-  m.form(suit,0,0,0,[[0,2.71,2.71],[.19,2.88,2.88],[.7,2.36,2.36],[1.02,1.42,1.42],[1.12,.73,.73]],.58);
+  m.surface(([y])=>y<.074?0xffefbc:suit,32,[[.06,1.19,.092],[.039,1.35,.094],
+    [.091,1.41,.089],[.286,1.399,.034],[.565,1.277,0],[.808,1.04,0],[.985,.753,0],
+    [1.112,.377,0],[1.152,.114,0]],([h,r,w],u,v,i)=>[u*r,h+w*cos((i??0)*PI*.5),v*r]);
   for(let j=0;j<8;j++){
-    const a=PI*j/4,u=cos(a),v=sin(a);
-    m.rod(0xffefbc,[1.25*u,.16,1.25*v],[1.27*u,-.13,1.27*v],.177,.154,7);
-    m.rod(suit,[u,0,v],[u*.79,-1.38,v*.79],.097,.066);
-    m.rod(0xffefbc,[u*.79,-1.38,v*.79],[u*1.21,-2.27-k%3*.59,v*1.21],.071,.021);
+    const a=PI*j/4,u=cos(a),v=sin(a),len=2.35+.52*(k%3)+.213*cos(j*PI);
+    m.sweep(([[,y]])=>y<-.52*len?0xffefbc:suit,[[1.103*u,.124,1.103*v,.125],
+      [u,-len*.18,v,.09],[.797*u,-len*.362,.797*v,.079],[.765*u,-len*.51,.765*v,.073],
+      [.84*u,-len*.598,.84*v,.063],[1.175*u,-len*.81,1.175*v,.044],[1.214*u,-len,1.214*v,.017]],6);
   }
   m.finish();
   const off=vec();
@@ -338,24 +355,7 @@ function jelly(root,x,y,z,size,k){
 // sand. The details share the habitat's batched vertex-colour material.
 function tidePool(plant,i) {
   const f=new Figure(plant);
-  if(i%7===0) {
-    for(const u of [-1,0,1]){
-      const height=5.3+1.68*cos(u+i),base=u*1.05;
-      const blade=(n,k)=>{
-        const a=n/10;
-        const leaf=Math.sqrt(Math.max(0,sin(PI*a)))*(.86+.19*cos(n*PI));
-        return [base+sin(7.1*a+i+u)*.32+u*a*.87+k*leaf,a*height,cos(a*6+i)*.37-.24*Math.abs(k)];
-      };
-      for(let n=0;n<10;n++){
-        for(const s of [-1,1]){
-          const a=blade(n,0),b=blade(n,s),c=blade(n+1,s),d=blade(n+1,0);
-          const tint=s<0?0x19987f:0x43ba85;
-          f.tri(tint,a,b,c);f.tri(tint,a,d,c);
-          if(n>0&&n<9&&n%2===0)f.tri(0x95d77b,a,d,blade(n+1,s*.71));
-        }
-      }
-    }
-  }else if(i%7===1){
+  if(i%7===1){
     for(let n=0;n<4;n++){
       const x=cos(n*4)*1.13,z=sin(n*4)*1.12,y=1+n*.67;
       f.rod(0xd7635e,[x*.39,.38,z*.39],[x,y,z],.35,.48,6);
@@ -376,62 +376,19 @@ function tidePool(plant,i) {
   }
   f.finish();
 }
-// A stony fan branches in one plane. The shorter beds grow as cupped
-// sea lettuce, narrow eelgrass, or feathered fronds with paired leaflets.
-function reefGarden(plant,kind,seed){
+// A stony fan branches in one plane.
+function reefFan(plant,seed){
   const f=new Figure(plant);
-  if(kind===3){
-    const c=[0xf25569,0xe89b37,0xe57192][seed%3];
-    const branch=(a,angle,len,r,depth)=>{
-      const b=[a[0]+sin(angle)*len,a[1]+cos(angle)*len,a[2]+.19*sin(angle*5+seed)];
-      f.rod(c,a,b,r,r*.68,5);
-      if(!depth)return;
-      const fork=.33+.15*cos(5*angle+seed);
-      branch(b,angle*.83-fork,len*.72,r*.69,depth-1);
-      branch(b,angle*.83+fork,len*.78,r*.72,depth-1);
-    };
-    branch([0,0,0],.15*sin(seed),1.83,.28,4);
-  }else if(kind===4){
-    // Wavy, flared leaves. The outer skirt drapes over the rock.
-    const shades=seed%2?[0x338263,0x80c958,0x99d975]:[0x1a8067,0x1ea595,0x69d2a4];
-    for(let i=0;i<10;i++){
-      const a=seed+i*2.4;
-      const leaf=(t,v)=>{
-        const r=t*(2.56-.178*i),b=a+v*.64;
-        return [r*sin(b),.61+t*(.68+.24*i)+.83*sin(t*PI)+t*t*.22*cos(v*9+a),r*cos(b)];
-      };
-      for(let j=0;j<4;j++)for(let k=-3;k<3;k++){
-        const t=j*.25,u=t+.25,v=k/3,w=(k+1)/3;
-        const c=shades[j===3?2:i%2];
-        f.tri(c,leaf(t,v),leaf(u,v),leaf(u,w));
-        if(j)f.tri(c,leaf(t,v),leaf(u,w),leaf(t,w));
-      }
-    }
-  }else if(kind===5){
-    for(let i=0;i<6;i++){
-      const a=seed+i*2.4,h=3.6+2.6*cos(i*1.11)**2;
-      const point=(t,w)=>[1.93*t*sin(a)+w*cos(a),t*h,1.93*t*cos(a)-w*sin(a)];
-      f.rod(0x217852,point(.08,0),point(1,0),.11,.037,5);
-      for(let j=2;j<9;j++)for(const s of [-1,1]){
-        const t=j*.1,w=s*.79*sin(t*PI);
-        const tip=point(t+.13,w);
-        f.tri(j%2?0x4dbe83:0x2c9f74,point(t,0),tip,point(t+.083,0));
-        f.tri(0x8dd075,point(t+.083,0),tip,point(t+.164,w*.64));
-      }
-    }
-  }else{
-    const shade=[0x409e72,0x92b84a,0x167466,0x4ac0a6][seed%4];
-    for(let n=0;n<14;n++){
-      const a=n*2.4+seed,h=2.4+3.33*sin(n*3.81+seed)**2;
-      const edge=(t,s)=>[(.83+1.15*t)*cos(a)+1.41*t*t+s*.143*(1-t**4),
-        t*h,(.83+1.15*t)*sin(a)+.34*sin(6*t+a)];
-      for(let k=0;k<6;k++){
-        const t=k/6,u=(k+1)/6,c=n%4===0?0xaacb65:shade;
-        f.tri(c,edge(t,-1),edge(t,1),edge(u,-1));
-        if(k<5)f.tri(c,edge(u,-1),edge(t,1),edge(u,1));
-      }
-    }
-  }
+  const c=[0xf25569,0xe89b37,0xe57192][seed%3];
+  const branch=(a,angle,len,r,depth)=>{
+    const b=[a[0]+sin(angle)*len,a[1]+cos(angle)*len,a[2]+.19*sin(angle*5+seed)];
+    f.rod(c,a,b,r,r*.68,5);
+    if(!depth)return;
+    const fork=.33+.15*cos(5*angle+seed);
+    branch(b,angle*.83-fork,len*.72,r*.69,depth-1);
+    branch(b,angle*.83+fork,len*.78,r*.72,depth-1);
+  };
+  branch([0,0,0],.15*sin(seed),1.83,.28,4);
   f.finish();
 }
 
@@ -440,63 +397,107 @@ function reefGarden(plant,kind,seed){
 export const lagoonCast={nessie,swimmer,manta,jelly,starfish,reefFish};
 function starfish(parent,x,z,a,size,colour,y=lake.floor+.047){
   const f=new Figure(add(parent,new T.Group(),x,y,z));
-  const point=n=>{
-    const r=(n%2?.48:1.58)*size;
-    return [r*cos(a+n*PI/5),.04,r*sin(a+n*PI/5)];
-  };
-  for(let j=0;j<10;j++){
-    f.tri(colour,[0,.39*size,0],point(j),point(j+1));
-    if(j%2===0){
-      const [x,,z]=point(j);
-      f.tri(0xffed9c,[.81*x,.17*size,.81*z],[x*.31+.074,.38*size,z*.31],[x*.31-.074,.38*size,z*.31]);
-    }
-  }
+  const arm=[1.51,.87,.652,.536,.5,.536,.652,.87];
+  f.surface(([y])=>y>.27?0xffd684:colour,40,[[.008,.92],[.035,1],[.126,.956],[.219,.77],[.279,.51],[.337,.213]],
+    ([y,k],u,v,i=0)=>{
+      const r=k*size*(k<.52?.589:arm[i%8]);
+      return [(u*cos(a)-v*sin(a))*r,size*y*(1-.51*k*(arm[i%8]- .48)),(v*cos(a)+u*sin(a))*r];
+    });
   f.finish();
 }
 
-// Each bed is a fan of folded kelp fronds. Two relative displacements
-// move the current up the blade without moving the holdfast off the rock.
-function kelpForest(root,beds){
-  const f=new Figure(root);
-  for(const [i,[x,z]] of beds.entries()){
-    const strands=3+(i*3)%5;
-    for(let j=0;j<strands;j++){
-      const seed=i*1.82+j*2.4, length=(18+5.48*sin(i*3.4))*(1-.53*j/strands);
-      const width=1.23+.58*cos(seed*3.52);
-      function edge(k,side){
-        const t=k/18,angle=seed*.63+.55*sin(4*t+seed);
-        const w=width*Math.pow(Math.max(0,sin(PI*t)),.55)*(1+.14*cos(35*t+seed));
-        const lean=(.84+j*1.33)*t+.76*sin(t*7+seed)*t;
-        const rib=side===0?.25*w:.12*sin(30*t+side+seed)*w;
-        return [x+lean*cos(seed)+side*w*cos(angle)-rib*sin(angle),
-          lake.floor+length*t,
-          z+lean*sin(seed)+side*w*sin(angle)+rib*cos(angle)];
-      }
-      for(let k=0;k<18;k++)for(const side of [-1,1]){
-        const a=edge(k,0),b=edge(k,side),c=edge(k+1,side),d=edge(k+1,0);
-        const tint=(j%2?[0x358f65,0x61ac68]:[0x147e72,0x2b9b79])[side>0?1:0];
-        f.tri(tint,a,b,c);f.tri(tint,a,c,d);
-      }
-    }
-  }
-  const kelp=f.finish().children.at(-1);
-  kelp.name='Kelp beds';
-  const geo=kelp.geometry,pos=geo.attributes.position;
-  geo.morphTargetsRelative=true;
-  geo.morphAttributes.position=[0,PI/2].map(shift=>{
-    const delta=new T.BufferAttribute(new Float32Array(pos.count*3),3);
-    for(let i=0;i<pos.count;i++){
-      const h=(pos.getY(i)-lake.floor)/21;
-      const phase=shift+.083*pos.getX(i)+.07*pos.getZ(i)-4*h;
-      delta.setXYZ(i,1.84*h*h*sin(phase),0,.77*h*h*cos(phase));
-    }
-    return delta;
-  });
-  kelp.updateMorphTargets();
-  return t=>{
-    kelp.morphTargetInfluences[0]=cos(.81*t);
-    kelp.morphTargetInfluences[1]=sin(.81*t);
+// Each blade is a single indexed surface. The rib, rolled shoulder and
+// pale growing edge share vertices, including one common tip. No decals.
+function seaGarden(){
+  const clock={value:0};
+  const leaf=new T.MeshLambertMaterial({side:T.DoubleSide,vertexColors:true});
+  leaf.customProgramCacheKey=()=>'sea-current';
+  leaf.onBeforeCompile=shader=>{
+    shader.uniforms.seaTime=clock;
+    shader.vertexShader='attribute vec3 tide; uniform float seaTime;\n'+shader.vertexShader.replace(
+      '#include <begin_vertex>',`#include <begin_vertex>
+        transformed.xz += vec2(tide.x*sin(seaTime)+tide.y*cos(seaTime),
+          .42*(tide.x*cos(seaTime)-tide.y*sin(seaTime)))*tide.z;`);
   };
+  function grow(plant,kind,seed){
+    const giant=kind===7,low=kind===4,fern=kind===5,thin=kind===6;
+    plant.name=giant?'Kelp beds':low?'Sea lettuce':fern?'Feather weed':thin?'Eelgrass':'Ribbon kelp';
+    const f=new Figure(plant),flex=[],tint=new T.Color();
+    f.indices=[];
+    // Vertices along a row run from one margin to the other. For the
+    // smaller fronds the middle row alone carries the fold.
+    function blade(n,point,root,tip,wide=false){
+      const cols=wide?[-1,-.13,0,.13,1]:[-1,0,1];
+      const base=new T.Color(root),bud=new T.Color(tip),stride=cols.length;
+      const phase=seed*.71+flex.length*.005;
+      for(let i=0;i<=n;i++){
+        const t=i/n,start=f.xyz.length/3;
+        for(const u of i===n?[0]:cols){
+          const p=point(t,u);
+          f.xyz.push(...p);
+          tint.copy(base).lerp(bud,.06+.94*t**1.45);
+          if(!u)tint.lerp(bud,wide?.31:.135);
+          else if(Math.abs(u)===1)tint.multiplyScalar(.97+.09*u);
+          f.rgb.push(tint.r,tint.g,tint.b);
+          const height=p[1]/(giant?21:6),a=phase-3.2*height;
+          flex.push(cos(a),sin(a),(giant?1.47:.27)*height*height);
+        }
+        if(!i)continue;
+        for(let j=0;j<stride-1;j++){
+          const a=start-stride+j,b=start+j;
+          if(i===n)f.indices.push(a,a+1,start);
+          else f.indices.push(a,a+1,b,b,a+1,b+1);
+        }
+      }
+    }
+    const count=giant?4+seed%4:low?9:fern?4:thin?12:5;
+    for(let j=0;j<count;j++){
+      const a=seed*1.82+j*2.4,dx=cos(a),dz=sin(a),rank=j/count;
+      const local=(r,y,w)=>[dx*r-dz*w,y,dz*r+dx*w];
+      if(low){
+        const span=2.78-1.86*rank;
+        blade(mobile?6:8,(t,u)=>{
+          const w=(.13+.72*sin(PI*t)**.57)*(1-.29*rank);
+          const wave=.081*sin(14*t+u*2+a)*u*u;
+          return local(.09+span*t,.64+(.46+rank*2.29)*t+(.92-.33*rank)*sin(PI*t)+w*(.22*u*u+wave),u*w);
+        },seed%2?0x146545:0x086756,j%3?0x98cf59:0x59dda0);
+      }else if(fern){
+        const h=4.15+1.79*sin(a)**2;
+        const axis=(t,w)=>local(.24+1.85*t*t+.11*sin(5*t+a),t*h,w);
+        blade(9,(t,u)=>axis(t,u*(.081-.05*t)),0x186c59,0x76c96c);
+        for(let k=0;k<6;k++)for(const s of [-1,1]){
+          const b=.23+k*.111+s*.019,len=.84*sin(b*PI);
+          blade(3,(t,u)=>{
+            const p=axis(b+.163*t*t+u*(.006+.042*sin(PI*t)),s*(.018+len*t));
+            p[2]+=.17*t*sin(a+k)+.039*(1-u*u)*sin(t*PI);
+            return p;
+          },0x208668,k%2?0x6bd396:0x9acd6e);
+        }
+      }else if(thin){
+        blade(6,(t,u)=>{
+          const p=local(.58+1.23*t,(2.83+2.74*sin(a)**2)*t,u*(.121+.043*sin(a))*(1-.58*t));
+          p[0]+=1.12*t*t+.24*sin(6*t+a);p[2]+=.22*sin(4*t+a)+.046*u*u;
+          return p;
+        },0x11685d,j%3?0x58c798:0xb0ca62);
+      }else{
+        const h=(giant?19.7+3.67*sin(3.4*seed):6.81+.49*cos(seed))*(1-.54*rank);
+        const width=(giant?1.27:.654)*(1+.21*cos(a));
+        const reach=giant?1.2+j*.92:.38+j*.49;
+        blade(giant?(mobile?15:21):(mobile?10:14),(t,u)=>{
+          const w=width*(.082+.918*sin(PI*t)**.69)*(1+.082*cos(18*t+a));
+          const twist=.61*sin(4*t+a)+.41*t;
+          const roll=w*(.28*u*u+.082*u*u*sin(19*t+a+u)+.061*(1-Math.abs(u)));
+          const lean=.17+reach*t**1.42+.049*h*sin(6*t+a)*t;
+          return local(lean+roll*cos(twist)+w*u*sin(twist),
+            t*h-.069*h*t**7+.094*w*u*sin(13*t+a),w*u*cos(twist)-roll*sin(twist)+.047*h*sin(6*t+a));
+        },j%2?0x086050:0x09566a,[0x5bd196,0x9ac961,0x41c5aa][j%3],true);
+      }
+    }
+    const mesh=f.finish().children.at(-1);
+    mesh.geometry.setAttribute('tide',new T.Float32BufferAttribute(flex,3));
+    mesh.material=leaf;
+  }
+  return {grow,sway:t=>{clock.value=t*.78;}};
 }
 
 // The top of the basin stays visible from the miniature and above the lake.
@@ -508,13 +509,14 @@ export function buildLagoon(scene,merge) {
   const mist={value:new T.Color(0x55d7d4)};
   const water=new T.ShaderMaterial({
     side:T.DoubleSide, transparent:true,depthWrite:false,
-    uniforms:{mist,depth:{value:0},cover:{value:0},night:{value:0}},
+    uniforms:{mist,depth:{value:0},cover:{value:0},night:{value:0},swimmer:{value:new T.Vector3(0,1e4,0)}},
     vertexShader:`varying vec3 place;
       void main(){vec4 p=modelMatrix*vec4(position,1.);
         place=p.xyz;gl_Position=projectionMatrix*viewMatrix*p;}`,
-    fragmentShader:`varying vec3 place;uniform float depth,cover,night;uniform vec3 mist;
+    fragmentShader:`varying vec3 place;uniform float depth,cover,night;uniform vec3 mist,swimmer;
       void main(){
         vec2 p=place.xz;
+        ${portalCut('p',15,44)}
         float edge=clamp(length((p-vec2(72.,6.))/vec2(41.5,36.)),0.,1.);
         vec3 c=mix(vec3(.008,.35,.71),vec3(.054,.73,.79),edge*.91);
         c=mix(c,vec3(.45,.94,.91),depth*.63);
@@ -524,7 +526,18 @@ export function buildLagoon(scene,merge) {
         // Keep the familiar top surface from the island and toy camera.
         vec3 ray=place-cameraPosition;
         float up=clamp(ray.y/max(length(ray),.001),0.,1.);
-        float alpha=ray.y>0. ? mix(.44,.14,smoothstep(0.,.77,up)) : .74;
+        // Diffuse the deeper northern shelf when looking down from the bank.
+        // Looking up from a dive still shows the clear glass and its traffic.
+        float shelf=1.-smoothstep(6.,23.,abs(place.z+22.));
+        float alpha=ray.y>0. ? mix(.44,.14,smoothstep(0.,.77,up)) : mix(.74,.946,shelf);
+        // A swimmer straddles the surface. Clear just the foreground
+        // water between the lens and the swimmer, preserving the distant
+        // shelf and the view from the bank and above the island.
+        vec3 delta=swimmer-cameraPosition;
+        float along=dot(delta,ray)/max(dot(ray,ray),.001);
+        float radius=length(delta-max(.0,along)*ray);
+        float clear=(1.-smoothstep(.85,1.62,radius))*smoothstep(.74,1.,along);
+        alpha=mix(alpha,min(alpha,.15),clear);
         gl_FragColor=vec4(c,mix(alpha,1.,cover));
         #include <colorspace_fragment>
       }`,
@@ -631,7 +644,8 @@ export function buildLagoon(scene,merge) {
     const gap=17+random()*10;
     if(clear(px,pz)&&patches.every(([x,z])=>Math.hypot(px-x,pz-z)>gap))patches.push([px,pz]);
   }
-  const sway=kelpForest(root,beds);
+  const {grow,sway}=seaGarden();
+  for(const [i,[x,z]] of beds.entries())grow(add(habitat,new T.Group(),x,floor,z),7,i);
   const communities=[
     [3,1,3,4,6],[4,5,4,0,6],[5,6,0,6,5],[6,2,6,1,4],
     [1,4,1,3,5],[0,6,4,2,0],[2,1,4,6,1]
@@ -654,8 +668,9 @@ export function buildLagoon(scene,merge) {
       const plant=add(habitat,new T.Group(),px,floor,pz);
       plant.rotation.y=angle+random()*PI;
       plant.scale.set(s,s*(.84+.32*random()),s);
-      if(kind<3)tidePool(plant,(k+j)*7+kind);
-      else reefGarden(plant,kind,i);
+      if(kind===1||kind===2)tidePool(plant,(k+j)*7+kind);
+      else if(kind===3)reefFan(plant,i);
+      else grow(plant,kind,i);
     }
     for(let n=0;n<k%3;n++){
       const a=k*2.4+.31*n;
@@ -669,6 +684,7 @@ export function buildLagoon(scene,merge) {
       sponge.rotation.z=-j*.14;
     }
   }
+  habitat.name='Seabed';
   merge(habitat);
   const diver=snorkeller(root);
   const {sites,gate}=buildReef(root,diver);
@@ -682,7 +698,7 @@ export function buildLagoon(scene,merge) {
     manta(root,103,-32,80,1.52,4),
     manta(root,-33,-44,-9,2.3,1),
   ];
-  for(const [x,y,z] of [[96,-48,4],[70,-38,-12],[18,-33,32],[43,-38,69],[-22,-50,3],[59,-35,45],[140,-45,49],[132,-37,-55],[20,-38,-65]]) {
+  for(const [x,y,z] of [[96,-48,4],[70,-38,-12],[18,-33,32],[43,-38,69],[-22,-50,3],[59,-35,45],[140,-45,49],[129,-39,-75],[20,-38,-65]]) {
     for(let j=0;j<5;j++){
       const px=x+6*sin(j*2.37),py=y+j*3-6,pz=z+5*cos(j*2.37);
       if(clearanceAt(px,py,pz)>11)drifters.push(jelly(root,px,py,pz,.79+.42*cos(j*3+x),j));
@@ -693,6 +709,7 @@ export function buildLagoon(scene,merge) {
     const batch=new T.InstancedMesh(geometry,material,512);
     batch.name='Reef fish';batch.count=0;batch.frustumCulled=false;
     batch.instanceMatrix.setUsage(T.DynamicDrawUsage);
+    if(mobile)schoolFade(batch);
     root.add(batch);return batch;
   });
   const pose=new T.Object3D(),base=vec();
@@ -731,6 +748,9 @@ export function buildLagoon(scene,merge) {
       sway(t);
       swim(t,dt,visitor);monster(t,dt,visitor);
       const intruder=sub??visitor;
+      const swimmer=water.uniforms.swimmer.value;
+      if(!overview&&intruder&&Math.abs(intruder.y-level)<1.74)swimmer.copy(intruder);
+      else swimmer.set(0,1e4,0);
       raft(t,dt,intruder);bear(t,dt,intruder,bird);
       moveLife(t,dt,intruder);
       diver.walk(t,dt,intruder);
@@ -738,8 +758,12 @@ export function buildLagoon(scene,merge) {
       // Keep nearby schools in a dense prefix of each instance buffer.
       if(mobile)for(const batch of batches)batch.count=0;
       for(const {batch,index,k,i,off,angle,x,y,z} of schools){
-        if(mobile && (overview ? y < -17 :
-          (x-visitor.x)**2+(y-visitor.y)**2+(z-visitor.z)**2 > 70*70))continue;
+        let opacity=1;
+        if(mobile){
+          const d2=(x-visitor.x)**2+(y-visitor.y)**2+(z-visitor.z)**2;
+          if(overview?y< -17:d2>=70*70)continue;
+          if(!overview)opacity=1-T.MathUtils.smoothstep(d2,50*50,70*70);
+        }
         const a=t*.63+k+i*.071;
         const yaw=angle+PI*.5*(1-cos(a));
         base.set(x+sin(angle)*4*sin(a)+cos(angle)*1.6*cos(a),y+.65*sin(a*2+i),
@@ -752,9 +776,16 @@ export function buildLagoon(scene,merge) {
           yaw+atan2(sin(atan2(off.x,off.z)-yaw),cos(atan2(off.x,off.z)-yaw))*turn+.14*cos(4*t+i),0,'YXZ');
         pose.scale.setScalar(.83+.29*cos(i*4.7));
         pose.updateMatrix();
-        batch.setMatrixAt(mobile ? batch.count++ : index,pose.matrix);
+        const slot=mobile?batch.count++:index;
+        if(mobile){
+          batch.geometry.attributes.seaAlpha.setX(slot,opacity);
+        }
+        batch.setMatrixAt(slot,pose.matrix);
       }
-      for(const batch of batches)batch.instanceMatrix.needsUpdate=true;
+      for(const batch of batches){
+        batch.instanceMatrix.needsUpdate=true;
+        if(mobile)batch.geometry.attributes.seaAlpha.needsUpdate=true;
+      }
       for(let i=0;i<bubbles.count;i++){
         const k=i%8;
         const a=t*.911+i;

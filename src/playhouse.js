@@ -1,3 +1,4 @@
+import {prop} from './prop.js';
 import {playNet} from './trails.js?v=43.6';
 import {galleries as maze} from './galleries.js?v=54';
 import * as T from '../vendor/three.module.min.js';
@@ -220,9 +221,10 @@ function pool(parent,f,l){
 }
 // Each loggia has its own working instrument. Crossing its threshold
 // raises the pressure on the corresponding ball return.
-function pumpRoom(parent,f,l,s){
+function pumpRoom(parent,s){
   const redSide=s<0,c=redSide?claret:peacock;
-  const g=group(parent,43.34,playMid,14.53*s,redSide?0:PI),m=new Figure(g),lit=new Figure(g);
+  const g=group(parent,43.34,playMid,14.53*s,redSide?0:PI);
+  const m=new Figure(g),lit=new Figure(g);
   m.block(c,0,1.863,0,6.01,3.73,.281,.134);
   m.block(brass,0,2.34,.142,5.72,2.43,.09,.187);
   m.block(0x183d43,0,2.34,.19,5.603,2.31,.082,.214);
@@ -262,6 +264,7 @@ function pumpRoom(parent,f,l,s){
   finish(m,lit);
   // The intake, spiral and outlet all share the same centreline. The
   // short descending leg disappears into the balls at the near edge.
+  const conduit=prop(parent,'Ball lift'),f=new Figure(conduit);
   const x=47.96,z=s*5.14;
   drum(f,peacock,x,0,z,1.19,.91,1.09);
   drum(f,brass,x,.91,z,1.12,.114);
@@ -287,7 +290,8 @@ function pumpRoom(parent,f,l,s){
   drum(f,navy,41.16,4.59,z,.727,.026);
   const feed=new T.InstancedMesh(new T.SphereGeometry(.279,14,10),new T.MeshPhongMaterial({shininess:26}),22);
   feed.frustumCulled=false;feed.instanceMatrix.setUsage(T.DynamicDrawUsage);
-  parent.add(feed);const matrix=new T.Matrix4(),p=new T.Vector3();
+  f.finish();
+  conduit.add(feed);const matrix=new T.Matrix4(),p=new T.Vector3();
   for(let j=0;j<feed.count;j++)feed.setColorAt(j,new T.Color(poolColours[(j+3)%8]));
   let phase=0,last=0;
   return (t,u,v)=>{
@@ -314,7 +318,7 @@ export function* playhouse(parent,f,l){
   flush(f,l);yield;
   floorShade(parent,.038,[[40.44,0,7.81,8.47,.46],[40.8,-10,10,4.81,.43],[40.8,10,10,4.81,.43]]);
   const pumps=[];
-  for(const s of sides){pumps.push(pumpRoom(parent,f,l,s));yield;}
+  for(const s of sides){pumps.push(pumpRoom(parent,s));yield;}
   const splash=pool(parent,f,l);yield;
   return (t,x,z,y,rotation)=>{
     for(const pump of pumps)pump(t,x,z);

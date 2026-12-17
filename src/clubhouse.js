@@ -534,7 +534,7 @@ export function* hatShop(hall){
 // Sixteen beats at 120 bpm. Footwork, a paw wave, a low spin and a
 // freeze use the playable cat's own joints, including its coat and tail.
 export function solo(t,root,yaw,bearing){
-  const [x,z]=t.point(t.dance),from=root.position.clone();
+  const [x,z]=t.point(t.dance,t.danceSide),from=root.position.clone();
   const startEye=new T.Vector3(),startAim=new T.Quaternion();
   let started=false,model;
   return {
@@ -551,7 +551,8 @@ export function solo(t,root,yaw,bearing){
       const low=sin(spin*PI),freeze=smoothstep(beat,12,13.1)*(1-smoothstep(beat,14.65,16));
       const sway=mix*(.178*sin(b)*(1-low)+.17*freeze);
       const hop=(1-low)*mix*(.112*Math.max(0,sin(2*b))+.22*Math.max(0,1-abs(beat-11.92)*2));
-      root.position.set(lerp(from.x,x,step)+cos(t.angle)*sway,t.upper,lerp(from.z,z,step)-sin(t.angle)*sway);
+      const px=lerp(from.x,x,step)+cos(t.angle)*sway,pz=lerp(from.z,z,step)-sin(t.angle)*sway;
+      root.position.set(px,t.floor(px,pz,t.upper),pz);
       root.rotation.y=PI-yaw+tau*spin+mix*(.35*cos(b)+.52*freeze);
       const {head,body,tail,legs}=cat;
       body.position.y=cat.height+hop-.21*low+.126*wave+.106*freeze-.054*mix*cos(2*b);
@@ -567,8 +568,8 @@ export function solo(t,root,yaw,bearing){
       }
       mark.position.y=.052;mark.visible=true;
       const a=bearing+tau*travelFraction(beat/16,.14,.16);
-      const radius=(camera.aspect<.79?2.18:1.99)+.10*cos(b*.5);
-      camera.position.set(x-sin(a)*radius,t.upper+1.22+.37*cos(b*.25),z+cos(a)*radius);
+      const radius=(camera.aspect<.79?2.54:2.38)+.13*cos(b*.5)+1.48*low;
+      camera.position.set(x-sin(a)*radius,t.upper+1.22+.37*cos(b*.25)+.98*low,z+cos(a)*radius);
       camera.lookAt(x,t.upper+.61,z);
       camera.position.lerp(startEye,1-mix);camera.quaternion.slerp(startAim,1-mix);
       return beat===16;

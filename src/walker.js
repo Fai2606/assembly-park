@@ -29,7 +29,7 @@ function child(g,x,y,z){
   const p=new T.Group();p.position.set(x,y,z);g.add(p);return p;
 }
 export function streetWalker(park,shadow){
-  const g=child(park,33,lawn,136.7),trunk=child(g,0,0,0);
+  const g=child(park,33,lawn,149.7),trunk=child(g,0,0,0);
   g.name='Promenade ringmaster';g.userData.perch=5;
   const body=new Figure(trunk),limbs=[];
   body.plumage(lagoon,[[2.53,0,1.05,.7,0],[3.12,0,1.48,1.04,0],[4.16,0,1.29,.91,0],

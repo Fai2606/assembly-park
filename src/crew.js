@@ -120,16 +120,16 @@ function desk(f){
 }
 
 // A rolled sleeve bends at the elbow. Hand, tools and fingers move together.
-function arm(g,coat,s,i,skin){
+function arm(g,coat,s,i,skin,tailor){
   const controls=i===2,free=s>0&&!controls;
   const e=pivot(g,.424*s,1.687,controls?.064:.059);
-  coat.plumage(jackets[i],[
+  if(!tailor)coat.plumage(jackets[i],[
     [1.636,e.position.z,.084,.078,.422*s],[1.76,.065,.098,.111,.416*s],
     [2.091,0,.111,.135,.34*s],[2.176,0,.088,.115,.317*s],
     [2.224,-.005,.045,.074,.282*s]
   ],true,8);
   const a=new Figure(e);
-  a.plumage(jackets[i],[[-.409,0,.064,.067],[-.29,0,.082,.09],[-.115,0,.092,.098],
+  if(!tailor)a.plumage(jackets[i],[[-.409,0,.064,.067],[-.29,0,.082,.09],[-.115,0,.092,.098],
     [0,0,.094,.093],[.072,0,.06,.06]],true,8);
   a.rod(ink,[0,-.442,0],[0,-.36,0],.072,.078,10);
   a.rod(braid[i],[0,-.39,0],[0,-.366,0],.078,.08,10);
@@ -154,12 +154,13 @@ function arm(g,coat,s,i,skin){
       a.rod(i===0?0x306696:lagoon,at(.13),at(.19),.077,.077,12);
     }
   }
+  if(tailor)tailor.sleeve(a,e,s,jackets[i]);
   moving(a);
   e.rotation.order='YXZ';
   return e;
 }
 
-export function crewMember(g,role){
+export function crewMember(g,role,rig,tailor){
   const i=['Technician','Navigator','Engineer','Scientist'].indexOf(role);
   g.name=role;
   const skin=[0x73bfae,0x90c4ab,0x7ba8ba,0x87bcba][i];
@@ -167,18 +168,25 @@ export function crewMember(g,role){
   const trousers=i===1?0x293e59:ink;
   for(const s of sides){
     const x=s*.184,z=s*(i===2?.038:.092);
-    f.form(leather,x,0,z,[[0,.20,.37,.067],[.064,.214,.378,.067],[.126,.182,.299,.028],[.222,.147,.158]],.48);
-    f.plumage(trousers,[[.154,z,.111,.13,x],[.32,z,.09,.098,x],[.57,z-.022,.106,.135,x],
+    const leg=rig?.legs?new Figure(pivot(g,0,1.31,0)):f;
+    leg.form(leather,x,0,z,[[0,.20,.37,.067],[.064,.214,.378,.067],[.126,.182,.299,.028],[.222,.147,.158]],.48);
+    leg.plumage(trousers,[[.154,z,.111,.13,x],[.32,z,.09,.098,x],[.57,z-.022,.106,.135,x],
       [.82,z+.024,.1,.129,x*.93],[1.19,.003,.119,.126,x*.697],[1.455,0,.113,.104,x*.612]],true,8);
+    if(leg!==f){
+      moving(leg);
+      leg.parent.children[0].position.y=-1.31;
+      rig.legs.push(leg.parent);
+    }
   }
   f.plumage(0xffffff,[[hem,0,.343,.249],[1.493,0,.3,.204],[1.643,0,.246,.167],
     [1.999,.008,.304,.206],[2.129,0,.358,.184],[2.198,-.016,.311,.15],[2.253,0,.164,.133]],true,12);
   f.rod(skin,[0,2.223,0],[0,2.572,.063],.119,.084,12);
   f.rod(ink,[0,2.212,0],[0,2.329,.018],.194,.153,12);
   f.rod(braid[i],[0,2.279,.012],[0,2.315,.017],.174,.167,12);
-  const head=portrait(g,skin,i),left=arm(g,f,-1,i,skin),right=arm(g,f,1,i,skin);
-  if(i===2)desk(f);
-  dress(f,i,.727,hem,2.253);
+  const head=portrait(g,skin,i),left=arm(g,f,-1,i,skin,tailor),right=arm(g,f,1,i,skin,tailor);
+  if(rig)Object.assign(rig,{head,left,right});
+  if(i===2&&!rig?.station)desk(f);
+  (tailor?.dress??dress)(f,i,.727,hem,2.253);
   return (time,x,z,open=0)=>{
     const t=time+i*1.43,dx=x-g.position.x,dz=z-g.position.z;
     const near=1-T.MathUtils.smoothstep(Math.hypot(dx,dz),3.2,8);

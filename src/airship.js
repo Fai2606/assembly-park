@@ -10,7 +10,7 @@ const navy=0x254657,green=0x275c9b,red=0xe94457,cream=0xfff7e1,gold=0xffdb35;
 // directly on the hull, including the two narrow bands at the stern.
 export function airship(parent){
   const ship=new T.Group();ship.name='Park airship';parent.add(ship);
-  ship.scale.setScalar(1.32);
+  ship.scale.setScalar(1.32*1.1);
   const f=new Figure(ship);
   const rings=[[-24,.65],[-22,2.74],[-19,4.34],[-16,5.72],[-15.4,5.93],
     [-14.1,6.36],[-13.6,6.51],[-9,7.58],[-3,8.16],[5,8.3],[11,7.97],
@@ -113,7 +113,7 @@ export function airship(parent){
     for(let j=2;j<edge.length;j++)fins.push(new T.Triangle(edge[0],edge[j-1],edge[j]));
   }
   function contact(point,radius,normal){
-    if(point.distanceToSquared(ship.position)>1600)return 0;
+    if(point.distanceToSquared(ship.position)>(32*ship.scale.x)**2)return 0;
     local.copy(point).applyMatrix4(inverse);
     const {x,y,z}=local,r=radius/ship.scale.x;
     if(Math.abs(x)>11+r||y>11+r||y< -13-r||z>23.6+r||z< -25-r)return 0;
@@ -161,7 +161,7 @@ export function airship(parent){
   }
   function update(time){
     const a=.78+time*PI/90;
-    ship.position.set(61+134*cos(a),107+4*sin(a*3),109*sin(a));
+    ship.position.set(61+147.4*cos(a),115+4*sin(a*3),1+119.9*sin(a));
     ship.rotation.set(-.023*cos(a*3),Math.atan2(-134*sin(a),109*cos(a)),.045*sin(a*2),'YXZ');
     rotors.forEach((r,i)=>r.rotation.z=(i?1:-1)*time*9.1);
     passengers.forEach((pose,i)=>pose(time+2.1*i));

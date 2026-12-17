@@ -1,5 +1,6 @@
+import {prop} from './prop.js';
 import * as T from '../vendor/three.module.min.js';
-import {Figure,group,drum,oval,arch,finish,flush,panel,rail,PI,tau,sin,cos,sides} from './works.js?v=54';
+import {Figure,group,drum,oval,floorShade,arch,finish,flush,panel,rail,PI,tau,sin,cos,sides} from './works.js?v=54';
 import {parterres,stairStart,tread,riser,terrace,urns,ceiling} from './decks.js?v=45';
 import {plantBeds,species} from './flora.js?v=45';
 import {arboretum} from './arboretum.js?v=54';
@@ -31,9 +32,6 @@ function paving(parent,f,start,end,y){
     c.shadowColor='#120e08ae';c.shadowOffsetY=H*.008;c.shadowOffsetX=-H*.008;c.shadowBlur=H*.014;
     for(const q of parterres)if(q.x>start&&q.x<end)
       c.fillRect(q.x-q.w/2+.08,q.z-q.d/2+.08,q.w-.16,q.d-.16);
-    for(const [x,z] of urns){
-      c.beginPath();c.ellipse(x,z,.73,.69,0,0,tau);c.fill();
-    }
     if(!y)c.fillRect(end,-16,1,32);
   },Math.round((mobile?768:1280)*w/32));
   floor.rotation.x=-PI/2;floor.material.map.anisotropy=4;
@@ -229,7 +227,11 @@ export function* botanicalGarden(parent){
     f.box(0xf17452,x,y-.024,0,.061,.059,32);
     f.rod(brass,[x-.06,y-riser+.034,-15.73],[x-.06,y-riser+.034,15.73],.031);
   }
-  for(const [x,z] of urns)topiary(f,x,z);
+  for(const [x,z] of urns){
+    const unit=prop(parent,'Topiary'),pot=new Figure(unit);
+    topiary(pot,x,z);pot.finish();
+    floorShade(unit,(x<stairStart?0:terrace)+.024,[[x,z,1.03,.97,.5]]);
+  }
   yield;
   yield* salon(parent,f,l);yield;
   const dial=herbarium(parent);yield;

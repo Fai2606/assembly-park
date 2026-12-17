@@ -1,3 +1,4 @@
+import {surface,flyover,tube,circus} from './city-plan.js?v=69';
 import { shorePoint,roadPoint,streetPlan,coast } from './land.js?v=43.6';
 import { pointAt,trackLength,lake } from './track.js?v=13';
 
@@ -20,7 +21,9 @@ function chart(addresses,trees){
     const [x,,z]=at(i*PI/128);return [x,z];
   }));
   const coastLine=outline(a=>shorePoint(a,false)),water=outline(a=>shorePoint(a,true));
-  const roads=streetPlan.streets.map(path),rim=outline(a=>roadPoint(a));
+  const course=r=>path(r.p.map(q=>[q.x,q.z]));
+  const high=course(flyover),deep=course(tube);
+  const roads=streetPlan.streets.map(path).concat(surface.map(course)),rim=outline(a=>roadPoint(a));
   const rails=path(Array.from({length:860},(_,i)=>{
     const {x,z}=pointAt(i*trackLength/859);return [x,z];
   }));
@@ -42,6 +45,10 @@ function chart(addresses,trees){
     fill(canopy,'#97c29a');draw(canopy,'#f6efcc',.42);
     for(const road of roads)draw(road,'#c8bb96',8.6);
     for(const road of roads)draw(road,paper,7.4);
+    circle(c,circus.x,circus.z,5.22,'#77ab85');
+    circle(c,circus.x,circus.z,2.5,'#d9725a');
+    draw(high,'#a19066',9.4);draw(high,paper,7.5);
+    c.setLineDash([2,3]);draw(high,'#c9a365',.83);c.setLineDash([]);
     draw(rim,'#c8bb96',11);draw(rim,paper,9.5);
     c.setLineDash([2,2.8]);draw(rim,'#d4bf93',.8);c.setLineDash([]);
     draw(water,'#fff4ce',7);fill(water,'#80bdc5');draw(water,'#579ba9',.8);
@@ -52,6 +59,10 @@ function chart(addresses,trees){
       c.quadraticCurveTo(x+1.3,z+1.35,x+2.7,z);c.stroke();
     }
     c.restore();
+    c.save();c.setLineDash([3.5,2.8]);draw(deep,'#438092',1.8);c.restore();
+    for(const q of [tube.p[0],tube.p.at(-1)]){
+      circle(c,q.x,q.z,3.7,paper);circle(c,q.x,q.z,2.64,'#286a83');
+    }
     for(const a of addresses){
       const {w,d,x,z,round}=a;
       c.save();c.translate(x,z);c.rotate(-a.angle);
@@ -69,7 +80,7 @@ function chart(addresses,trees){
     draw(rails,'#b87a65',2.11);
     c.setLineDash([2.16,1.91]);draw(rails,paper,1.08);c.setLineDash([]);
     // Sunwheel and its footings give the south quay a recognisable profile.
-    c.save();c.translate(-8,131);
+    c.save();c.translate(-11,144.5);c.scale(1.1,1.1);
     circle(c,0,0,10.1,paper);circle(c,0,0,9.3,'#dd8566');
     circle(c,0,0,8.4,paper);
     for(let i=0;i<10;i++){
@@ -126,10 +137,26 @@ export function findAddress(list,number){
   const current=id>=9&&id<=11?8:id===31||id===32?30:id;
   return list.find(a=>a.id===current);
 }
+// Opt-in comparison with No. 73. Keep every footprint and the original
+// address records intact, including the normal park map and street signs.
+export function buildingReview(list){
+  const reference=findAddress(list,73);
+  return list.filter(a=>a.streetLevel).map(a=>{
+    const same=a.name===reference?.name;
+    return {...a,sign:same?'#bf343c':'#1259b2',review:same?'Same model':'Same entrance'};
+  }).sort((a,b)=>Number(b.name===reference?.name)-Number(a.name===reference?.name)||a.id-b.id);
+}
 export function parkMap(list,trees,locate,resume,visit){
   const el=id=>document.getElementById(id);
   const dialog=el('park-map'),canvas=el('plan'),key=el('map-open'),caption=el('map-caption');
   const toggle=el('map-legend'),directory=el('map-list');
+  const review=new URLSearchParams(location.search).get('review')==='73';
+  const destinations=review?buildingReview(list):list;
+  if(review){
+    dialog.querySelector('.map-heading').textContent='Building review';
+    const [blue,red,closed]=dialog.querySelectorAll('.map-key span');
+    blue.textContent='Same entrance';red.textContent='Same model';closed.hidden=true;
+  }
   const touches=new Map();
   let w,h,pixel,k,fit,x,y,anchorX,anchorY,r,sites,draw,place,selected,queued,press;
   function paint(){
@@ -152,7 +179,7 @@ export function parkMap(list,trees,locate,resume,visit){
       if(a===selected)circle(c,u,v,r+4,ink);
       circle(c,u,v,r,paper);
       circle(c,u,v,r-max(1,r*.096),a.sign);
-      c.fillStyle=a.open?'#fff':'#39444c';
+      c.fillStyle=review||a.open?'#fff':'#39444c';
       c.fillText(a.number,u,v+r*.074);
     }
     if(place){
@@ -174,20 +201,20 @@ export function parkMap(list,trees,locate,resume,visit){
   function scale(next,px=anchorX,py=anchorY){
     const f=clamp(next,fit,fit*8);
     x=px+(x-px)*f/k;y=py+(y-py)*f/k;k=f;
-    r=clamp(7.25+k*2.73,8.4,16.5);
-    sites=layout(list,k,r,place);
+    r=review?clamp(10+k*3.5,11.5,18):clamp(7.25+k*2.73,8.4,16.5);
+    sites=layout(destinations,k,r,place);
     dialog.classList.toggle('zoomed',k>fit*1.05);
     pan(0,0);
   }
   function pan(dx,dy){
     highlight(null);
     const a=anchorX-coast.x*k,b=anchorY-coast.z*k;
-    const limit=(k-fit)*216;
+    const limit=(k-fit)*237.6;
     x=clamp(x+dx,a-limit,a+limit);y=clamp(y+dy,b-limit,b+limit);redraw();
   }
   function identify(node,a){
     const badge=document.createElement('span');
-    badge.className=a.open?'map-number':'map-number closed';
+    badge.className=review||a.open?'map-number':'map-number closed';
     badge.style.backgroundColor=a.sign;
     badge.textContent=a.number;
     node.replaceChildren(badge,' '+a.name);
@@ -201,11 +228,11 @@ export function parkMap(list,trees,locate,resume,visit){
   }
   function buildList(){
     const rows=document.createDocumentFragment();
-    for(const a of list){
+    for(const a of destinations){
       const row=document.createElement('li'),button=document.createElement('button');
       button.type='button';
       identify(button,a);
-      const status=!a.open?'Closed':a.legacy?'Old shop':'Enter';
+      const status=a.review??(!a.open?'Closed':a.legacy?'Old shop':'Enter');
       button.setAttribute('aria-label',a.number+' '+a.name+', '+status);
       button.onclick=()=>travel(a);
       button.onfocus=()=>highlight(a);
@@ -228,18 +255,18 @@ export function parkMap(list,trees,locate,resume,visit){
     // Keep the whole island accessible next to the list, or below it on a phone.
     const prev=fit?k/fit:1;
     const narrow=w/h<1.2,space=narrow?min(h*.28,186):10;
-    fit=min((w-12)/443,(h-space)/441);
+    fit=min((w-12)/487.3,(h-space)/485.1);
     anchorX=w*.5;anchorY=h*.5+(narrow?min(19,h*.03):0);
     if(!directory.hidden){
       const box=directory.getBoundingClientRect(),map=canvas.getBoundingClientRect();
       if(box.width>w*.75){
         const top=box.bottom-map.top+6,available=max(80,h-top-48);
-        fit=min(fit,available/441);
-        anchorY=max(anchorY,top+fit*220.5);
+        fit=min(fit,available/485.1);
+        anchorY=max(anchorY,top+fit*242.55);
       }else{
         const left=box.right-map.left+6;
-        fit=min(fit,max(80,w-left-6)/443);
-        anchorX=max(anchorX,left+fit*221.5);
+        fit=min(fit,max(80,w-left-6)/487.3);
+        anchorX=max(anchorX,left+fit*243.65);
       }
     }
     k=prev*fit;
@@ -258,7 +285,10 @@ export function parkMap(list,trees,locate,resume,visit){
     place=locate();el('map-you').hidden=!place;
     draw??=chart(list,trees);
     fit=0;
-    dialog.showModal();size();observer.observe(canvas);
+    dialog.showModal();
+    if(review&&canvas.clientWidth>880)legend(true);
+    else size();
+    observer.observe(canvas);
   }
   dialog.addEventListener('close',()=>{
     observer.disconnect();touches.clear();press=null;canvas.width=canvas.height=1;

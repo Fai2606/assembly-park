@@ -149,7 +149,7 @@ export function createDiorama(renderer, bounds) {
     camera.position.copy(center).addScaledVector(elevationVector, radius);
     camera.lookAt(center);
     camera.updateMatrixWorld();
-    const halfFrame = Math.max((portrait ? 218 : 227)/aspect,178+95*(elevation-baseElevation));
+    const halfFrame = 1.1*Math.max((portrait ? 218 : 227)/aspect,178+95*(elevation-baseElevation));
     const scale=overviewScale(look.ahead,portrait);
     const halfHeight = halfFrame * lerp(scale,portrait ? .34 : .41,intro);
     const shiftX = (look.offset?.x ?? 0)*2*halfHeight*aspect;

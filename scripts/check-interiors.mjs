@@ -87,7 +87,7 @@ for(const [name,stop] of Object.entries(stops)){
 
 // Only the occupied flight advances. Changing floors and visiting
 // a different gallery cannot start the three remaining decks by accident.
-const stairMeshes=room.children.filter(o=>o.name.startsWith('Escalator '));
+const stairMeshes=room.children.filter(o=>o.isInstancedMesh&&o.name.startsWith('Escalator '));
 assert.equal(stairMeshes.length,2);
 for(const stair of stairMeshes){
   const other=stairMeshes.find(o=>o!==stair);

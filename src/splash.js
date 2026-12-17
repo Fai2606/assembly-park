@@ -55,16 +55,16 @@ export function makeSplash(scene,train=false) {
     }
     mist.count=n;mist.instanceMatrix.needsUpdate=true;
   }
-  return (p,dt,frame)=>{
+  return (p,dt,frame,dry=false)=>{
     // Use the bow at the waterline. A warp to a dive site isn't an impact.
     const level=lake.level-(train?.18:.42);
     const inside=p.y<level+(wet?.06:-.06);
     const travel=dir.subVectors(p,previous).length();
-    if(ready&&travel>Math.max(7,dt*120)){
+    if(dry||ready&&travel>Math.max(7,dt*120)){
       drops.visible=ring.visible=false;
       if(mist)mist.visible=false;
     }
-    if(ready && dt>0 && wet!==inside && travel<Math.max(2,dt*120)){
+    if(!dry && ready && dt>0 && wet!==inside && travel<Math.max(2,dt*120)){
       const ratio=T.MathUtils.clamp((level-previous.y)/dir.y,0,1);
       ring.position.copy(previous).lerp(p,ratio).y=lake.level+.045;
       intensity=T.MathUtils.clamp(.64+travel/dt*.032,.74,train?1.68:1.2);

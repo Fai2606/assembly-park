@@ -36,6 +36,9 @@ export function garland(parent,points,color,size,rate=0,nightOnly=true){
         gl_PointSize=clamp(pixels*(1.+.35*peak),3.4,69.);
         hue=sqrt(tint);
         brightness=power*${!nightOnly&&rate!==0?'(.17+peak*1.86)':'(.79+peak*.86)'}*smoothstep(.45,2.8,pixels);
+        // A bloom point has no solid silhouette of its own. Attenuate
+        // near-lens glare before its additive core blanks out a follower.
+        brightness*=1.-.94*smoothstep(.14,.54,pixels/height);
       }`,
     fragmentShader:`
       varying vec3 hue;
@@ -119,8 +122,8 @@ export function lightShow(scene,night){
   const beams=[];
   // Lido, wheel and station, then the stepped and bell towers.
   const sites=[
-    [183,45,-4.7,6,0],[-8,-3.025,131,17,1.1],[0,24.15,57,6.35,2.7],
-    [99,30.38,-126,1.33,3.4,true],[114,56.11,-126,4.16,4.7,true]
+    [195.2,41.55,-5.27,6,0],[-11,-3.025,144.5,17,1.1],[0,23.875,57,6.35,2.7],
+    [102.8,36.52,-138.7,1.33,3.4,true],[119.3,69.005,-138.7,4.16,4.7,true]
   ];
   for(const [x,y,z,gap,base,city] of sites){
     for(const s of [-1,1]){

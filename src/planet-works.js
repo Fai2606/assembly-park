@@ -4,7 +4,8 @@ import {crewMember} from './crew.js?v=54';
 import {localMaterial} from './rooms.js?v=38';
 import {ink,midnight,teal,green,foam,gold,bronze,red,wine,cream,bulb,ring,flywheel,gallery,cast,sconce,tile,ticket,rails} from './foundry.js?v=54';
 
-const colors=[0x559b98,0xe79889,0xb36551,0x96b9bc,0xe2b370,0xb64b4b];
+import {pedal,pedals,planet,pigments,turning} from './orbital.js';
+const colors=[...pigments,0x96b9bc,0xe2b370,0xb64b4b];
 export const deck=11.32;
 const posts=[[-5.38,2.76,.845,'Navigator'],[5.31,2.697,-.818,'Engineer'],[9.59,-4.41,-1.314,'Technician'],[-9.33,-6.71,1.34,'Scientist']];
 // Collision is built with the park. The more expensive foundry machinery
@@ -84,13 +85,17 @@ function globe(root){
   cast(rings);cast(l,true);
   return t=>{earth.rotation.y=t*.233;bezel.rotation.y=.73+.38*sin(t*.28);orbit.rotation.z=-t*.478;};
 }
-function press(root){
+function press(root,order,keys){
   // A stepped cam indexes the cups by one pitch, then stops while the die is down.
   const press=group(root),f=new Figure(press),l=new Figure(press);
   press.name='Ring press';
-  for(const [y,r,h,u,c] of [[0,1.03,.13,1.03,bronze],[.13,1.03,.081,1.055,cream],[.211,1.033,.14,.989,red],
-    [.351,.989,.6,.902,wine],[.951,.902,.159,.731,red],[1.11,.731,.123,.586,gold],[1.233,.42,1.55,.42,foam]])
-    drum(f,c,0,y,0,r,h,u);
+  // A hollow bell fits around the work, with a captive ring on the moving lip.
+  turning(f,0,0,0,.81,[[0,1.03,bronze],[.13,1.03,bronze],[.211,1.055,cream],[.351,.989,red],
+    [.951,.902,wine],[1.11,.731,red],[1.233,.42,gold],[1.233,0,bronze]],48);
+  turning(f,0,0,0,.81,[[.71,.81,ink],[.78,0,bronze]]);
+  drum(f,foam,0,1.211,0,.414,1.391);
+  const cargo=group(press),rim=new Figure(cargo);
+  ribbon(rim,[gold],0,0,0,.497,.19,40);cast(rim);
   for(let i=0;i<32;i++){
     const a=i*PI/16;
     f.rod(red,[.976*sin(a),.363,.976*cos(a)],[.91*sin(a),.923,.91*cos(a)],.036);
@@ -104,25 +109,31 @@ function press(root){
     drum(cup,cream,0,.072,0,.46,.048,.46);
     drum(cup,teal,0,.12,0,.46,.113,.429);
     cast(cup);
-    const sphere=group(tray,0,.581,0),blank=new Figure(sphere);
-    oval(blank,colors[i%6],0,0,0,.438,.438,.438,22,14);
-    cast(blank);
-    const disc=group(sphere),ringFig=new Figure(disc);
-    ribbon(ringFig,[cream],0,0,0,.483,.182,36);
-    ribbon(ringFig,[gold],0,0,0,.705,.036,36);cast(ringFig);
-    disc.rotation.z=i%2?.243:-.27;
-    carriers.push({tray,sphere,disc});
+    const blank=planet(tray,.438,i%3);
+    blank.g.position.y=.581;
+    carriers.push({tray,...blank,choice:i%3});
   }
   return t=>{
+    for(const [i,key] of keys.entries())key.signal(Number(i===order.choice));
     const beat=t/2.28,frac=beat%1;
     const stroke=T.MathUtils.smootherstep(frac,.37,.64)-T.MathUtils.smootherstep(frac,.76,.992);
-    press.position.y=2.864-stroke*1.437;
-    for(const [i,{tray,sphere,disc}] of carriers.entries()){
+    press.position.y=2.864-stroke*.974;
+    cargo.visible=frac<.66;
+    for(const [i,blank] of carriers.entries()){
+      const {tray,g,disc}=blank;
       const slot=(Math.floor(beat)+i)%10;
       const x=1.45*(slot-5+T.MathUtils.smootherstep(frac,0,.36));
       tray.position.set(x,1.273,0);
-      sphere.rotation.y=-t*1.1;
-      disc.visible=slot>=5||(slot===4&&frac>.68);
+      // Stamp the selected recipe as each carrier reaches the die.
+      if(slot===4&&frac>.3){
+        blank.choice=order.choice;
+        blank.paint(order.choice);
+      }
+      const release=slot===4?T.MathUtils.smoothstep(frac,.74,1):1;
+      g.rotation.z=[-.31,.23,-.45][blank.choice]*release;
+      disc.rotation.x=.18*release;
+      disc.visible=slot>=5||(slot===4&&frac>=.66);
+      g.rotation.y=-sin(t*1.1+i)*.4;
     }
   };
 }
@@ -130,7 +141,7 @@ function conveyor(g){
   const f=new Figure(g),l=new Figure(g);
   for(const [y,w,h,d,c] of [[.157,13.6,.14,1.85,bronze],[.312,13.6,.17,1.78,wine],
     [.691,13.6,.59,1.61,red],[.973,13.6,.136,1.768,gold],[1.087,13.6,.116,1.86,cream],[1.19,13.6,.085,1.65,teal]])
-    f.box(c,0,y,0,w,h,d);
+    f.box(c,0,y,0,w+(c===gold?.022:0),h,d);
   for(let i=-22;i<=22;i++){
     const x=i*.269;
     f.rod(0x658285,[x,1.163,-.81],[x,1.163,.81],.113,.113,10);
@@ -244,10 +255,10 @@ function vault(g){
     f.box(cream,x,8.1,-4.24,.214,2.03,.14);
     f.box(gold,x,8.1,-4.147,.068,1.666,.097);
   }
-  arch(f,[wine],0,4.91,-4.542,1.915,.605,.42);
-  arch(f,[gold],0,4.91,-4.313,1.978,.078,.077);
-  f.box(ink,0,8.779,-4.721,4.187,4.568,.244);
-  sign(g,'SPECIMEN   BATHS    /    02',0,5.479,-4.196,3.816,.49,0,'#782639');
+  arch(f,[wine],0,4.91,-4.261,1.915,.605,.42);
+  arch(f,[gold],0,4.91,-4.04,1.978,.078,.077);
+  f.box(ink,0,8.779,-4.378,4.187,4.568,.183);
+  sign(g,'SOLAR   THEATRE    /    02',0,5.479,-3.991,3.816,.49,0,'#782639');
   for(const side of sides){
     const wall=group(g,0,0,side>0?-13.35:11.49,side>0?0:PI);
     const d=new Figure(wall);
@@ -275,7 +286,60 @@ function vault(g){
   }
   cast(f);cast(l,true);
 }
-export function* planetWorks(root){
+// The packer feeds a switchback rail over the right-hand aisle. Once a
+// recipe has been stamped its colour travels with that world to the lift.
+function dispatch(root,order){
+  const f=new Figure(root),lights=new Figure(root);
+  const via=[[7.15,4.19,-.28],[7.15,5.48,-1.67],[6.56,6.42,-3.05],[5.08,6.89,-3.48],
+    [2.51,7.55,-3.51],[1.03,7.98,-3.42],[0,8.35,-3.46],[0,9.12,-3.53],[0,10.31,-3.53],[0,11.54,-3.53]];
+  const curve=new T.CatmullRomCurve3(via.map(p=>new T.Vector3(...p)));
+  const basis=curve.computeFrenetFrames(56,false);
+  const rails=[[],[]];
+  for(let i=0;i<=56;i++){
+    const v=curve.getPointAt(i/56);
+    const a=basis.normals[i],b=basis.binormals[i];
+    const at=(x,y)=>v.clone().addScaledVector(a,x).addScaledVector(b,y).toArray();
+    for(const j of [0,1])rails[j].push(at(j?.713:-.713,0));
+    if(i%7)continue;
+    let last;
+    for(let k=0;k<=24;k++){
+      const u=tau*k/24,point=at(.721*sin(u),.721*cos(u));
+      if(last)f.rod(i%14?gold:teal,last,point,.048);
+      last=point;
+    }
+    oval(lights,bulb,...at(0,.722),.083);
+  }
+  for(const path of rails)hose(f,[bronze],.066,path,68);
+  for(const [h,r,c] of [[9.67,.86,red],[10.01,.93,cream],[10.16,.98,teal]])
+    drum(f,c,0,h,-3.53,r,h===10.16?.65:h===10.01?.15:.34,r+.042);
+  // Inlaid wayfinding follows the two clear paths round the conveyor.
+  for(const s of sides){
+    for(const x of [9.45,9.87])f.box(bronze,x*s,.105,.9,.041,.008,9.48);
+    for(let j=0;j<6;j++)for(const a of sides){
+      const z=4.83-j*1.49;
+      lights.rod(bulb,[9.66*s+a*.146,.113,z],[9.66*s,.113,z-.132],.014);
+    }
+    for(let i=0;i<4;i++)for(const a of sides){
+      const x=s*(2.06+i*2);
+      lights.rod(bulb,[x,.113,-3.24+a*.146],[x-.18*s,.113,-3.24],.015);
+    }
+  }
+  cast(f);cast(lights,true);
+  const sample=planet(root,.381,order.choice);
+  sample.g.name='Dispatch';
+  let ticket;
+  return (t)=>{
+    const k=t/3.57,now=Math.floor(k);
+    if(now!==ticket){
+      ticket=now;
+      sample.paint(order.choice);
+      sample.g.rotation.z=[-.31,.23,-.45][order.choice];
+    }
+    curve.getPointAt(k-now,sample.g.position);
+    sample.g.rotation.y=t*.71;
+  };
+}
+export function* planetWorks(root,order){
   const ceiling=new Figure(root);
   for(const s of sides)ceiling.box(midnight,11.47*s,10.94,-.98,4.75,.17,26.2);
   for(const v of [-11.57,10.63])ceiling.box(midnight,0,10.94,v,18.5,.17,v<0?4.67:2.78);
@@ -289,7 +353,10 @@ export function* planetWorks(root){
   }
   vault(root);yield;
   conveyor(root);yield;
-  movers.push(press(root),globe(root));yield;
+  const keys=pigments.map((colour,i)=>pedal(root,(i-1)*2.45,.096,3.49,.93,colour,'Orbit',
+    ()=>{order.choice=i;}));
+  movers.push(press(root,order,keys),globe(root));yield;
+  movers.push(dispatch(root,order));yield;
   const shadows=[[0,0,9,2.51,.63],[0,0,5.04,3.19,.36]];
   for(const s of sides){
     for(const j of sides){
@@ -307,5 +374,9 @@ export function* planetWorks(root){
     yield;
   }
   floorShade(root,.094,shadows);
-  return (t,x,z)=>{for(const move of movers)move(t);for(const work of crew)work(t,x,z);};
+  const run=(t,x,z)=>{
+    for(const move of movers)move(t);
+    for(const work of crew)work(t,x,z);
+  };
+  return {run,pads:pedals(...keys)};
 }

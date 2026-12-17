@@ -1,4 +1,5 @@
-import { mergeGeometries } from '../vendor/BufferGeometryUtils.js';
+import {nearCity,portalCut} from './city-plan.js?v=69';
+import { cloudShapes } from './clouds.js?v=68';
 import { mobileRails } from './rail-mesh.js?v=30';
 import { mobile, prepareMobile } from './mobile.js?v=43.6';
 import { lakeFireworks } from './fireworks.js?v=43.6';
@@ -10,11 +11,11 @@ import { parkTime,windowLight } from './daylight.js?v=54';
 import { makeSplash } from './splash.js?v=13';
 import * as T from '../vendor/three.module.min.js';
 import { clearanceAt, frameAt, jump, lake, loopRun, trackLength, tunnels } from './track.js?v=13';
-import { createExplorers } from './explore.js?v=54';
-import { seatCats } from './kittens.js?v=54';
-import { buildLagoon } from './lagoon.js?v=54';
+import { createExplorers } from './explore.js?v=57';
+import { seatCats } from './kittens.js?v=57';
+import { buildLagoon } from './lagoon.js?v=57';
 import { loadScenery, paintedRamp } from './scenery.js?v=31.7';
-import { buildParade, mergeStaticScenery } from './parade.js?v=54';
+import { buildParade, mergeStaticScenery } from './parade.js?v=57';
 
 const { PI, sin, cos } = Math;
 const TAU = PI * 2;
@@ -140,7 +141,8 @@ function setSky(scene) {
   // Frame the shooting star in clip space for both camera types. Drawing
   // only its little moving quad also keeps the sky shader off the hot path.
   const meteor=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({
-    transparent:true,depthTest:false,depthWrite:false,blending:T.AdditiveBlending,
+    // The quad belongs at sky depth so roofs and cabins cover it.
+    transparent:true,depthTest:true,depthWrite:false,blending:T.AdditiveBlending,
     uniforms:{phase:sky.uniforms.meteor,aspect:{value:1},light:sky.uniforms.night},
     vertexShader:`
       uniform float phase,aspect;
@@ -152,7 +154,7 @@ function setSky(scene) {
         vec2 axis=normalize(vec2(1.66*aspect,-.36));
         offset=vec2((uv.x-.925)*min(.55,.53*aspect),position.y*.033);
         vec2 p=axis*offset.x+vec2(-axis.y,axis.x)*offset.y;
-        gl_Position=vec4(head+p/vec2(aspect,1.),0.,1.);
+        gl_Position=vec4(head+p/vec2(aspect,1.),1.,1.);
       }`,
     fragmentShader:`
       varying vec2 offset;
@@ -180,7 +182,7 @@ function setSky(scene) {
   key.target.position.set(54, 18, 0);
   key.position.set(-48, 215, 81);
   key.castShadow = !mobile;
-  Object.assign(key.shadow.camera, {left:-229, right:229, top:229, bottom:-229, near:5, far:450});
+  Object.assign(key.shadow.camera, {left:-252, right:252, top:252, bottom:-252, near:5, far:450});
   key.shadow.camera.updateProjectionMatrix();
   key.shadow.mapSize.set(2048,2048);
   key.shadow.bias = -.00032;
@@ -195,37 +197,24 @@ function setSky(scene) {
   return {sky:sky.uniforms,fill,key,rim,meteor};
 }
 
-function horizonClouds(scene, random) {
-  const puff = new T.SphereGeometry(1, mobile ? 9 : 14, mobile ? 6 : 10);
-  const milk = new T.MeshLambertMaterial({ color: 0xfffefe, emissive: 0x929fba, emissiveIntensity: .52 });
-  const base = new T.MeshLambertMaterial({ color: 0xe0eefc, emissive: 0x95afc6, emissiveIntensity: .48 });
-  // The big lobes overlap the base and each other, even from the sides.
-  for (let i = 0; i < 30; i++) {
-    const angle = TAU * i / 30;
-    const radius = 255 + random() * 84;
-    const bank = new T.Group();
-    bank.name = "Horizon cloud";
-    bank.position.set(53 + cos(angle) * radius, -23 + random() * 134, sin(angle) * radius);
-    bank.rotation.y = -angle + PI / 2;
-    bank.scale.setScalar(9 + random() * 13);
+const cloudPaint={vertexColors:true,emissive:0x929fba,emissiveIntensity:.52};
+
+function horizonClouds(scene,random,shapes){
+  const milk=new T.MeshLambertMaterial(cloudPaint);
+  for(let i=0;i<30;i++){
+    const angle=TAU*i/30,radius=255+random()*84;
+    const bank=new T.Mesh(shapes[i%shapes.length],milk);
+    bank.name='Horizon cloud';
+    bank.position.set(53+cos(angle)*radius,-23+random()*134,sin(angle)*radius);
+    bank.rotation.y=-angle+PI/2+(i%4<2?0:PI);
+    const size=9+random()*13;
+    bank.scale.set(size,size*(.9+.23*random()),size);
+    bank.layers.set(1);
     scene.add(bank);
-    mesh(bank, puff, base, v(0, -.04, 0), [1.16, .34, .62]);
-    for (let lobe = -2; lobe <= 2; lobe++) {
-      const breadth = .45 + .19 * random();
-      const height = .45 + .33 * (2 - Math.abs(lobe)) * (.56 + random() * .6);
-      mesh(bank, puff, milk, v(lobe * .52, height * .27 + random() * .09, random() * .27),
-        [breadth, height * .86, .48 + .19 * random()]);
-    }
-    mesh(bank, puff, milk, v(.34, .04, .35), [.64, .47, .55]);
-    mesh(bank, puff, milk, v(-.36, .02, .36), [.58, .41, .53]);
-    mergeStaticScenery(bank);
-    bank.traverse(child => child.layers.set(1));
   }
 }
 
-function cloudBank(scene,random){
-  const puff=new T.SphereGeometry(1,mobile?9:14,mobile?6:10);
-  const clouds=[];
+function cloudBank(scene,shapes){
   // Actual park coordinates, independent of camera, zoom and aspect.
   // Leave the airship's flight path and the tops of the rides clear.
   // Stagger the heights so gaps remain between silhouettes at a low tilt.
@@ -236,79 +225,17 @@ function cloudBank(scene,random){
     [166,53,-151,16],[75,72,-179,22],[-18,51,-157,15],[-100,81,-94,21],
     [-52,63,52,14],[19,94,-66,19],[103,64,82,14],[177,91,-29,16]
   ];
-  // Only the front shell contributes colour. Otherwise a stack of
-  // translucent overlapping puffs would still obscure the scene.
-  const depth=new T.MeshBasicMaterial({transparent:true,colorWrite:false,depthWrite:true});
-  for(const [x,y,z,size] of clusters){
-    const r=size*1.21;
-    const bank=new T.Group();
+  // Toy View clouds are part of the backdrop. Draw after the sky and before
+  // the island, without writing depth over the rides, visitors or airship.
+  const paint=new T.MeshLambertMaterial({...cloudPaint,depthWrite:false});
+  for(const [i,[x,y,z,size]] of clusters.entries()){
+    const bank=new T.Mesh(shapes[i%shapes.length],paint);
     bank.name='Park cloud';bank.position.set(x,y,z);
-    bank.rotation.y=-Math.atan2(z, x-61)+PI/2;
-    bank.scale.setScalar(r);
+    bank.rotation.y=-Math.atan2(z,x-61)+PI/2;
+    bank.scale.setScalar(size*1.21);
+    bank.layers.set(2);bank.renderOrder=-9;
     scene.add(bank);
-    const milk=new T.MeshLambertMaterial({color:0xfffefe,emissive:0x929fba,emissiveIntensity:.52,
-      transparent:true,depthWrite:false,depthFunc:T.EqualDepth});
-    // Keep all lobes in one local mesh, including banks that straddle
-    // multiple world-space scenery cells. The depth pass must match it.
-    const pieces=[];
-    function lobe(x,y,z,sx,sy,sz){
-      pieces.push(puff.clone().scale(sx,sy,sz).translate(x,y,z));
-    }
-    lobe(0,-.04,0,1.26,.34,.71);
-    for(let i=-2;i<=2;i++){
-      const breadth=.45+.19*random(),height=.45+.33*(2-Math.abs(i))*(.56+random()*.6);
-      lobe(i*.52,height*.27+random()*.09,random()*.27,breadth,height*.86,.48+.19*random());
-    }
-    for(const s of [-1,1])lobe(s*.36,.02,s*.4,.67,.44,.56);
-    const body=new T.Mesh(mergeGeometries(pieces),milk);
-    body.renderOrder=501;bank.add(body);
-    const mask=new T.Mesh(body.geometry,depth);mask.renderOrder=500;bank.add(mask);
-    bank.traverse(node=>node.layers.set(2));
-    clouds.push({p:bank.position,r,milk,mask,body,depth:0});
   }
-  const direction=v(0,0,0),delta=v(0,0,0);
-  const landmarks=[
-    [v(-8,44,131),47],[v(137,86,-12),38],[v(116,37,-126),30],
-    [v(-85,25,-48),29],[v(68,41,0),43],[v(119,27,126),25]
-  ];
-  const {smoothstep}=T.MathUtils;
-  let ship;
-  scene.onBeforeRender=(_,world,camera)=>{
-    if(!camera.layers.isEnabled(2))return;
-    ship??=scene.getObjectByName('Park airship');
-    if(camera.isOrthographicCamera)camera.getWorldDirection(direction);
-    // Draw the back banks before the near ones. A shared pass for
-    // every mask would punch holes at overlapping translucent edges.
-    for(const cloud of clouds){
-      const {p,r,milk}=cloud;
-      const distance=p.distanceTo(camera.position);
-      if(!camera.isOrthographicCamera)direction.subVectors(p,camera.position).normalize();
-      // Continue the viewing ray beyond this cloud. Fade only on the
-      // camera side of the lawn, a high landmark or the passing airship.
-      cloud.depth=delta.subVectors(p,camera.position).dot(direction);
-      let cover=1-smoothstep(distance,1.7*r,3*r);
-      if(direction.y<-.01){
-        const t=(8-p.y)/direction.y;
-        const d=Math.hypot(p.x+t*direction.x-61,p.z+t*direction.z);
-        cover=Math.max(cover,1-smoothstep(d,177-r,203+r));
-      }
-      for(let i=0;i<=landmarks.length;i++){
-        const target=landmarks[i];
-        delta.subVectors(target?target[0]:ship.position,p);
-        const t=delta.dot(direction);
-        if(t<=0)continue;
-        const radius=target?target[1]:24;
-        const d=delta.addScaledVector(direction,-t).length();
-        cover=Math.max(cover,smoothstep(t,0,r)*(1-smoothstep(d,radius*.83,radius+r*1.69)));
-      }
-      milk.opacity=1-.93*cover;
-    }
-    clouds.sort((a,b)=>b.depth-a.depth);
-    for(let i=0;i<clouds.length;i++){
-      clouds[i].mask.renderOrder=500+i*2;
-      clouds[i].body.renderOrder=501+i*2;
-    }
-  };
 }
 
 function ring(parent, radius, tube, surface, position, rotation) {
@@ -398,6 +325,7 @@ function makeTrack(scene, batch) {
     frameAt(d, frame);
     const top = frame.point.clone().addScaledVector(frame.up, -.46);
     const foot = v(top.x, -6.2, top.z);
+    if(nearCity(top.x,top.z,1.35))continue;
     if(Math.abs(top.x-4.65)<2.8&&top.z>62&&top.z<90)continue;
     // Span the two meadow crossings beside the horse and elephant.
     // Dropping the foot here also drops its collision proxy.
@@ -428,7 +356,7 @@ function makeTrack(scene, batch) {
 function createTunnel(scene, batch, tunnel, dark) {
   const panelCount = 32;
   const slices = Math.ceil((tunnel.end - tunnel.start) / 1.55);
-  const radius = dark ? 5.5 : 6.2;
+  const radius = dark ? 6.55 : 6.2;
   const enamel=new T.MeshPhongMaterial({color:dark?0x1754a8:0x216bc3,
     specular:0x405e83,shininess:31,side:T.DoubleSide});
   const glass=new T.MeshPhongMaterial({color:0x94deff,specular:0xbde5ff,
@@ -622,7 +550,7 @@ function makeStation(scene) {
         mesh(station, cylinder, color, v(x, .43 + course * .84, z), [width, .845, width]);
       }
       mesh(station, cube, materials.iron, v(x, 7.81, z), [2.45, .53, 2.45]);
-      mesh(station, sphere, bulbs.sulfur, v(x, 8.21, z), [.34, .28, .34]);
+      // The searchlight yoke sits directly on this plinth.
     }
 
   }
@@ -661,12 +589,13 @@ function makeStation(scene) {
 
 const paintedSphere = new T.SphereGeometry(1, 48, 32);
 
+const unitRadius=size=>size*.86*1.3;
 function paintedBall(scene, paint, position, size, index, tilt) {
   const unit = new T.Group();
   unit.position.copy(position);
   unit.rotation.set(tilt * .65, index * .54, tilt);
   unit.name=['Coral checker ball','Spotted ball','Checker ball','Striped planet','Black and white banded ball'][index];
-  unit.scale.setScalar(size*.86);
+  unit.scale.setScalar(unitRadius(size));
   scene.add(unit);
   const shell = mesh(unit, paintedSphere, paint[index % paint.length], v(0, 0, 0));
   return { unit, shell };
@@ -676,18 +605,19 @@ function populateAir(scene, assets, random) {
   const floats = [];
   const spheres = [
     [-39, 58, 19, 5.5, 2, -.32], [43, 72, -21, 4.2, 1, -.31],
-    [48, 71, -101, 6.2, 3, .47], [81, 37, -117, 5.2, 0, .55],
+    [52, 71, -97, 6.2, 3, .47], [81, 37, -117, 5.2, 0, .55],
     [169, 62, -42, 4.1, 3, -.68],
     [118, 54, 64, 4.6, 2, -.28],
     [-34, 36, 77, 4.2, 4, 0],
   ];
   for (const [x, y, z, size, color, tilt] of spheres) {
-    if (clearanceAt(x, y, z) < size + 3.5) continue;
+    if (clearanceAt(x, y, z) < unitRadius(size) + 3.5) continue;
     const { unit, shell } = paintedBall(scene, assets.paint, v(x, y, z), size, color, tilt);
     floats.push({ object: unit, shell, y, angle: tilt, amplitude: .48 + random() * .70, period: 7 + random() * 6, phase: random() * TAU });
   }
-  horizonClouds(scene, random);
-  cloudBank(scene, randomSource(92063));
+  const banks=cloudShapes(mobile);
+  horizonClouds(scene,random,banks);
+  cloudBank(scene,banks);
   return floats;
 }
 
@@ -769,7 +699,8 @@ export async function buildWorld(boardRide) {
   // The two closed upper rooms share warm indoor light at every hour.
   // The park camera never sees these lights, or the rooms' contents.
   const ceiling=new T.HemisphereLight(0xfff5dd,0xd4c8c9,1.92);
-  const spot=new T.DirectionalLight(0xffeedc,1.92),discoBlue=new T.Color(0x6799ee),discoRose=new T.Color(0xfa99ba);
+  const spot=new T.DirectionalLight(0xffeedc,1.92),discoBlue=new T.Color(0xc3d9ff),discoRose=new T.Color(0xffb4c1);
+  const floorLight=ceiling.groundColor.clone(),danceBounce=new T.Color(0xb8defb);
   spot.position.set(3,7,4);
   ceiling.layers.set(3);spot.layers.set(3);scene.add(ceiling,spot);
   const assets = loadScenery();
@@ -794,7 +725,6 @@ export async function buildWorld(boardRide) {
   });
   // Keep the sand banks and rails independent of the deep-water cut-off.
   const terrace=park.getObjectByName('Garden terrace');
-  const fleet=scene.getObjectByName('Street traffic');
   const overviewBounds = new T.Box3().setFromObject(park ?? scene);
   scene.attach(terrace);
   overviewBounds.union(new T.Box3().setFromObject(lagoon.root));
@@ -858,7 +788,7 @@ export async function buildWorld(boardRide) {
       if (!mat || graded.has(mat)) continue;
       graded.add(mat);
       if(mat.userData.windows)mat.customProgramCacheKey=()=>'houses';
-      if(mat.userData.dunes)mat.customProgramCacheKey=()=>'oasis';
+      if(mat.userData.dunes||mat.userData.tunnelSlab)mat.customProgramCacheKey=()=>mat.userData.dunes?'oasis':'undercliff';
       if(mat.userData.sand)mat.customProgramCacheKey=()=>'lagoon-sand';
       const prepare=mat.onBeforeCompile;
       mat.onBeforeCompile = (shader,renderer) => {
@@ -866,11 +796,18 @@ export async function buildWorld(boardRide) {
         if(mat.userData.windows)windowLight(shader,illumination);
         // Shade the actual ground so the dunes continue either side
         // of the highway without covering the road or changing wheel height.
+        if(mat.userData.tunnelSlab){
+          shader.vertexShader='varying vec2 slab;\n'+shader.vertexShader.replace(
+            '#include <begin_vertex>','#include <begin_vertex>\n slab=(modelMatrix*vec4(position,1.)).xz;');
+          shader.fragmentShader='varying vec2 slab;\n'+shader.fragmentShader.replace(
+            '#include <color_fragment>','#include <color_fragment>\n'+portalCut('slab',20,49));
+        }
         if(mat.userData.dunes){
           shader.vertexShader='varying vec2 oasis;\n'+shader.vertexShader.replace(
             '#include <begin_vertex>','#include <begin_vertex>\n oasis=(modelMatrix*vec4(position,1.)).xz;');
           shader.fragmentShader='varying vec2 oasis;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
             #include <color_fragment>
+            ${portalCut('oasis',0,26)}
             if(length((oasis-vec2(${pool.x.toFixed(2)},${pool.z.toFixed(2)}))/vec2(${pool.rx},${pool.rz}))<1.)discard;
             vec2 q=(oasis+vec2(32.,105.))/vec2(73.,59.);
             float rim=length(q)+.088*sin(q.x*6.+q.y*2.)+.06*sin(q.y*8.-q.x*2.)+.025*cos(q.x*14.+q.y*8.);
@@ -928,7 +865,8 @@ export async function buildWorld(boardRide) {
       scene.fog.color.copy(daylight).lerp(seawater.copy(cyan).lerp(deepSea,depth),blend);
       scene.fog.density = .0056 + .0052*blend;
       // Cull only once the surface completely hides the island.
-      park.visible=fleet.visible=cover<1;
+      park.visible=cover<1;
+      traffic.setDepth(cover>=1);
       lagoon.dive(blend,seawater,cover);
     },
     update(frame, time, dt, distance = 0, mode = 'toy',step=dt) {
@@ -951,9 +889,10 @@ export async function buildWorld(boardRide) {
       lights.meteor.visible=phase>=0&&phase<1&&terrain.observatory.active!=='shower';
       const car=explore.carPosition;
       trainSplash(frame.point,dt,mode==='onboard'?frame:null);
-      carSplash(car,dt);
+      carSplash(car,dt,null,explore.inRoadTunnel);
       const onFoot=mode==='cat'?explore.cat.position:null;
-      indoorLight(mode,onFoot||car);
+      // The dairy has separate lights on layer 3. Leave the park lit for the open door.
+      if(mode!=='cat'||!terrain.saucer?.outsideView)indoorLight(mode,onFoot||car);
       traffic.update(dt,car,explore.blocksTraffic?explore.birdPosition:null,onFoot,terrain.arrivalLane);
       cart.position.copy(frame.point);
       frameMatrix(cart.quaternion, frame);
@@ -974,8 +913,12 @@ export async function buildWorld(boardRide) {
       animateParade(time,dt,visitor,distance,passenger,step,car,onFoot,mode,
         mode==='fly'&&explore.landed?explore.birdPosition:null);
       const dim=onFoot?terrain.towers.find(t=>t.party)?.blackout||0:0;
-      ceiling.intensity=1.92-1.65*dim;spot.intensity=1.92-1.47*dim;
-      ceiling.color.setHex(0xfff5dd).lerp(discoBlue,dim);spot.color.setHex(0xffeedc).lerp(discoRose,dim);
+      // The luminous tiles give the paws and chin a cool bounce during the solo.
+      ceiling.intensity=1.92+.43*dim;spot.intensity=1.92-.11*dim;
+      ceiling.groundColor.copy(floorLight).lerp(danceBounce,dim);
+      const disco=onFoot&&terrain.towers.some(t=>t.party&&t.inside(onFoot));
+      ceiling.color.setHex(disco?0xe9f7ff:0xfff5dd).lerp(discoBlue,dim);
+      spot.color.setHex(disco?0xfffafa:0xffeedc).lerp(discoRose,dim);
       show(time);
       const sub=mode==='drive'&&explore.diving?car:null;
       lagoon.gate.update(step,sub,visitor,mode==='toy');

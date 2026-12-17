@@ -1,4 +1,5 @@
 import * as T from '../vendor/three.module.min.js';
+import {footSwitch,contactRing} from './treadles.js?v=54';
 import {foliage,fritillary} from './arboretum.js?v=54';
 import {Figure,group,finish,drum,oval,arch,hose,ribbon,checks,coin,sign,performer,
   bronze,ink,petrol,sea,wine,red,cream,light,lemon,salmon,foam,sides,PI,sin,cos,tau} from './scenics.js?v=54';
@@ -120,7 +121,12 @@ export function* press(root,h){
     const spray=group(g),r=new Figure(spray);
     for(let j=0;j<47;j++)oval(r,0x92e3df,.82*cos(j*2.4),-3*j/47,.82*sin(j*2.4),.023,.114,.023,5,3);
     r.finish();
-    sections.push({a,d,ring,heads,cap,spray,wet:0,open:0});
+    const glow=contactRing(root,a,.113,d,.68,.112);
+    const plate=footSwitch(.8,.57,.225,.1,key=>{
+      cap.position.y=key.height-.04;
+      glow.press(key);
+    });
+    sections.push({a,d,ring,heads,plate,spray,wet:0,open:0});
     butterflies.push(fritillary(root,x,3.66,z,.44,i*2.41));
     yield;
   }
@@ -136,21 +142,28 @@ export function* press(root,h){
   }
   const keeper=group(root,-8.86,h,0,PI/2),{head}=performer(keeper,'goose',1.18,1);
   let t=0;
-  return (dt,x,z,y)=>{
+  function update(dt,x,z,y,canPress,step=dt){
     t+=dt;
     head.rotation.x=.15+.22*sin(2*t);
     butterflies.forEach(beat=>beat(t));
     carriers.forEach((car,k)=>car.position.copy(belt.getPointAt((k/7+t*.031)%1)));
     for(const {x:a,z:d,flower} of topBeds)flower(.42+.58*(1-T.MathUtils.smoothstep(Math.hypot(x-a,z-d),2.17,4)));
     for(const s of sections){
-      const on=y<.52&&Math.hypot(x-s.a,z-s.d)<.85;
-      s.wet=on?11:Math.max(0,s.wet-dt);
-      s.cap.position.y=T.MathUtils.damp(s.cap.position.y,on?.079:.16,16,dt);
+      s.plate.step(step,canPress&&Math.abs(y)<.26?Math.hypot(x-s.a,z-s.d):Infinity);
+      s.wet=s.plate.lit?11:Math.max(0,s.wet-dt);
       s.spray.visible=s.wet>8.3;
       s.spray.position.y=4.88-(t*2.81)%.47;
       s.open=T.MathUtils.damp(s.open,s.wet?1:0,s.wet?2.84:.84,dt);
       s.ring.rotation.y=t*.5+s.open*3.7;
       s.heads.forEach((flower,i)=>flower(.084+.916*T.MathUtils.smoothstep(s.open,0,.56+i*.068)));
     }
-  };
+  }
+  function support(x,z,low){
+    for(const {a,d,plate} of sections){
+      const dist=Math.hypot(x-a,z-d);
+      if(dist<1.08)return plate.support(dist,low);
+    }
+    return low;
+  }
+  return {update,support,get impact(){return Math.max(0,...sections.map(s=>s.plate.impact));}};
 }

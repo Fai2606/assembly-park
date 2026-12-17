@@ -17,8 +17,13 @@ function* roadway(root,approach){
   for(const [from,to,n] of pieces){
     const parent=from===landing?approach:root;
     let f=new Figure(parent),l=new Figure(parent);
+    const lock=landing+axis-4-36;
+    const station=i=>{
+      const s=from+(to-from)*i/n;
+      return from===landing&&s<lock&&s>lock-.78?lock-.78:s;
+    };
     for(let i=0;i<n;i++){
-      const s=from+(to-from)*i/n,t=from+(to-from)*(i+1)/n;
+      const s=station(i),t=station(i+1);
       const a=section(s),b=section(t),w=widthAt(s),v=widthAt(t);
       const strip=(mat,c,u,k,h=0,d=0)=>face(mat,c,a(u,h),a(k,h),b(k+d,h),b(u+d,h));
       strip(f,i%8<3?cream:asphalt,-.062,.062);
@@ -30,14 +35,19 @@ function* roadway(root,approach){
           strip(f,c,x-side*lo,x-side*hi,0,d);
         const beam=(u,h,k,j,c,mat=f)=>face(mat,c,at(u,h),at(k,j),next(k,j),next(u,h));
         beam(0,0,0,-.24,wine);beam(0,-.24,.35,-.89,petrol);beam(.35,-.89,.35,-1.05,ivory);
-        beam(.18,.23,.18,.51,enamel);beam(.18,.51,.18,.568,light,l);
-        // Rail rings share the road stations, including at the batch seams.
-        for(const [h,r,c] of [[.72,.031,bronze],[1.09,.065,cream]]){
-          const ring=point=>Array.from({length:6},(_,k)=>point(.18+side*r*cos(k*PI/3),h+r*sin(k*PI/3)));
-          f.join(c,ring(at),ring(next));
+        // End both rails at the brass posts flanking the sliding leaves.
+        // The running surface and the edge stripes continue underneath.
+        if(from!==landing||t<=lock||s>=lock){
+          beam(.18,.23,.18,.51,enamel);beam(.18,.51,.18,.568,light,l);
+          for(const [h,r,c] of [[.72,.031,bronze],[1.09,.065,cream]]){
+            const ring=point=>Array.from({length:6},(_,k)=>point(.18+side*r*cos(k*PI/3),h+r*sin(k*PI/3)));
+            f.join(c,ring(at),ring(next));
+          }
         }
-
-        if(i%2===0){
+        if(from===landing&&Math.abs(s-lock)<1){
+          f.rod(navy,at(.18,-.03),at(.18,1.18),.151);
+          f.rod(bronze,at(.18,1.11),at(.18,1.24),.166,.127);
+        }else if(i%2===0){
           f.rod(navy,at(.18,-.04),at(.18,1.1),.076);
           f.rod(nickel,at(.18,.93),at(.18,1.06),.084);
         }
@@ -55,7 +65,15 @@ function* roadway(root,approach){
         // Set the support columns outside the roadway. Nothing cuts
         // across the lifts or the two straight, tangential approaches.
         const outside=-w-2.66,[x,,z]=a(outside);
-        if(i<2*n/3)drum(f,petrol,x,-58.44,z,.44,56.36);
+        // Return the foot of the last west support around the pipe loft,
+        // above the sight line but below the original cross-bracing.
+        if(i===66){
+          drum(f,petrol,x,-58.44,z-3.12,.44,15.36);
+          hose(f,[petrol],.44,[[x,-43.08,z-3.12],[x,-42,z-2.914],
+            [x,-39,z-.22],[x,-37.88,z]],10);
+          drum(f,petrol,x,-37.88,z,.44,35.8);
+          for(const [y,u] of [[-43.2,z-3.12],[-37.94,z]])drum(f,bronze,x,y,u,.497,.226);
+        }else if(i<2*n/3)drum(f,petrol,x,-58.44,z,.44,56.36);
         f.rod(navy,a(outside,-1.24),a(w-.6,-1.24),.26,.24,8);
         f.rod(cream,a(outside,-4.89),a(w-.8,-1.34),.25,.16);
         f.rod(bronze,a(-5.21,-3.88),a(-5.21,-1.22),.112);
@@ -102,7 +120,16 @@ function* shell(parent,jobs){
   for(const s of sides)f.box(enamel,0,-30,38.38*s,76,57,.76);
   const wall=(y,Y,z,Z)=>f.box(petrol,-38.25,(y+Y)*.5,(z+Z)*.5,.5,Y-y,Z-z);
   const k=parent.scale.z,a=(-radius-6)/k,b=(-radius+6)/k,c=(radius-7)/k,d=(radius+7)/k;
-  wall(-59,-2,-38,a);wall(-59,-2,b,c);wall(-59,-2,d,38);
+  wall(-59,-2,-38,a);
+  // The leaves retract into pockets on both sides of the road. The inner
+  // lining stays with the lock. Keep the outer lining in the shaft so
+  // only the original 14 m opening is visible on the earlier turns.
+  const left=(radius-14.5)/k,right=(radius+14.5)/k;
+  wall(-59,-2,b,left);wall(-59,-2,right,38);
+  for(const [z,Z] of [[left,c],[d,right]]){
+    wall(-59,deck,z,Z);wall(deck+11,-2,z,Z);
+    f.box(petrol,-38+.63/k,deck+5.5,(z+Z)/2,.32/k,11,Z-z);
+  }
   wall(-59,-30.8,a,b);wall(-5,-2,a,b);
   wall(-59,deck,c,d);wall(deck+11,-2,c,d);
   for(let i=0;i<4;i++){
@@ -110,10 +137,19 @@ function* shell(parent,jobs){
     for(let j=-4;j<=4;j++){
       const x=j*8.1;
       if(i===3&&Math.abs(j)>=2&&Math.abs(j)<=3)continue;
-      f.rod(navy,pt(x,-58,-37),pt(x,-2,-37),.93);
-      f.rod(cream,pt(x,-58,-36.58),pt(x,-2,-36.58),.6);
+      // The two wall ribs behind the organs neck down past the pockets.
+      const flank=i===3&&(j===-4||j===-1);
+      const foot=flank?deck+15.4:-58;
+      if(flank){
+        f.rod(navy,pt(x,-58.56,-36.84),pt(x,foot-.61,-36.84),.384);
+        f.rod(navy,pt(x,foot-.72,-36.84),pt(x,foot+.07,-37),.386,.955);
+        f.rod(bronze,pt(x,foot-.1,-37),pt(x,foot+.36,-37),.966,1.084);
+      }
+      f.rod(navy,pt(x,foot,-37),pt(x,-2,-37),.93);
+      f.rod(cream,pt(x,foot,-36.58),pt(x,-2,-36.58),.6);
       for(let k=0;k<5;k++){
         const y=-56+10.8*k;
+        if(y<foot)continue;
         f.rod(bronze,pt(x,y,-37),pt(x,y+.31,-37),1.04);
         if(i!==3)l.rod(0xf8d6a5,pt(x,y+1,-35.94),pt(x,y+8.75,-35.94),.081);
       }
@@ -127,7 +163,13 @@ function* shell(parent,jobs){
     const elbow=(x,y,z)=>pt(x,y,z);
     for(let k=0;k<3;k++){
       const u=29.8+2.17*k;
-      const pipe=[elbow(u,-58,-u),elbow(u,-13,-u),elbow(u-1,-7,-u+2),elbow(u-8,-6.6+k*1.8,-u+8),elbow(4,-6.6+k*1.8,-4)];
+      // Against the west wall, rack the three risers side by side
+      // along the return, clear of the organ loft at the end of the road.
+      const v=33.85+.08*k,foot=k===2?u-.28:u;
+      const pipe=i===2
+        ?[elbow(foot,-58.57,-v),elbow(foot,-18,-v),elbow(u,-13,-v),elbow(u-1,-7.8+.85*k,-v+2)]
+        :[elbow(u,-58,-u),elbow(u,-13,-u),elbow(u-1,-7,-u+2)];
+      pipe.push(elbow(u-8,-6.6+k*1.8,-u+8),elbow(4,-6.6+k*1.8,-4));
       hose(f,[[red,cream],[foam,ivory],[bronze]][k],.84-k*.13,pipe,42);
     }
     flush(f,l);

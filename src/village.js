@@ -1,6 +1,8 @@
 import {audio,unlock} from './park-sound.js?v=48';
+import {streetLevel,lobbyHeight,lobbyLeaf,lobbyLintel,officeRise} from './lobbies.js?v=68';
 import { address } from './directory.js?v=54';
-import {frontage} from './high-street.js?v=54';
+import {frontage,fronts,plaster,terrace} from './high-street.js?v=57';
+import {serviceWalls} from './service-walls.js?v=57';
 import * as T from '../vendor/three.module.min.js';
 import { mobile } from './mobile.js?v=43.6';
 import { mouseMill } from './clockwork.js?v=54';
@@ -10,16 +12,16 @@ import { lawn } from './land.js?v=43.6';
 import { poolBalls,poolColors } from './playroom.js?v=54';
 
 const cream=0xfff6db, ink=0x294457, brass=0xf3ad40, leaf=0x308261;
-// Pastel ceramic panels, with a different awning at each shop.
+// The older, taller shops share the plaster colours of the low terraces.
 const styles=[
-  ['BAKERY',0xf5b4bc,0x3269aa,0x254875],
-  ['TOYS',0x9cddc8,0x2160aa,0x123f73],
-  ['FLOWERS',0xf9c9ca,0x34755a,0x285447],
-  ['GELATO',0xb1cfe7,0xec7a91,0x9d374b],
-  ['POST',0xf1d670,0xda3c48,0x982735],
-  ['BOOKS',0xe0e8e7,0x306ba5,0x144a78],
-  ['CAFE',0xf6b9bc,0x327eb4,0x214a79],
-  ['MARKET',0x95badb,0x387653,0x205034]
+  ['BAKERY',plaster.zinc,0x3269aa,0x254875],
+  ['TOYS',plaster.steel,0x2160aa,0x123f73],
+  ['FLOWERS',plaster.pearl,0x34755a,0x285447],
+  ['GELATO',plaster.steel,0xec7a91,0x9d374b],
+  ['POST',plaster.zinc,0xda3c48,0x982735],
+  ['BOOKS',plaster.pearl,0x306ba5,0x144a78],
+  ['CAFE',plaster.slate,0x327eb4,0x214a79],
+  ['MARKET',plaster.steel,0x387653,0x205034]
 ];
 const atlas=new Map();
 const hex=c=>'#'+c.toString(16).padStart(6,'0');
@@ -78,14 +80,15 @@ export function facade(base,color,floors,n,variant){
     }
   },true);
 }
-function storeys(g,m,y,w,d,count,base,edge,n,style,hollow=false){
-  const h=count*2.64;
+function storeys(g,m,y,w,d,count,base,edge,style,hollow=false){
+  const h=count*officeRise;
+  const nx=Math.max(2,Math.round(w*g.scale.x/3.05)),nz=Math.max(2,Math.round(d*g.scale.z/3.05));
   // The window panels are the exterior. Recess the opaque core so
   // distant cameras never resolve both surfaces to the same depth.
   if(!hollow)m.box(base,0,y+h/2,0,w-.4,h,d-.4);
   for(const s of sides){
-    panel(g,0,y+h/2,s*(d/2+.022),w-.26,h,s===1?0:Math.PI,facade(base,edge,count,n,style));
-    panel(g,s*(w/2+.022),y+h/2,0,d-.24,h,s*Math.PI/2,facade(base,edge,count,Math.max(3,n-1),style));
+    panel(g,0,y+h/2,s*(d/2+.022),w-.26,h,s===1?0:Math.PI,facade(base,edge,count,nx,style));
+    panel(g,s*(w/2+.022),y+h/2,0,d-.24,h,s*Math.PI/2,facade(base,edge,count,nz,style));
     for(const k of sides)m.box(edge,s*(w/2-.04),y+h/2,k*d/2,.31,h+.28,.32);
   }
   if(!hollow)m.box(base,0,y+h,0,w+.24,.22,d+.38);
@@ -129,49 +132,6 @@ function stock(f,style,x,y,z,j){
     f.block(c,x+.164,y+.164,z,.142,.135,.06);
   }
 }
-// One continuous set of shopfronts, dimensioned in metres and scaled
-// with its host. Keep the central door human-sized even on long facades.
-export function streetLevel(g,width,depth,height,k,stone=0xf7f2de,edge=0x96a7ab){
-  const frame=new T.Group(),f=new Figure(frame),lights=[];
-  const scale=height/3.36,w=width/scale,d=depth/scale;
-  frame.scale.setScalar(scale);g.add(frame);
-  const accent=[0x227a80,0xc9384c,0x255798,0x26518a,0x408275][k%5];
-  f.box(ink,0,1.655,0,w+.025,3.36,d+.025);
-  for(let side=0;side<4;side++){
-    const sign=side<2?1:-1,across=side%2;
-    const length=across?d:w,at=(across?w:d)/2;
-    const point=(x,y,z)=>across?[sign*(at+z),y,-sign*x]:[sign*x,y,sign*(at+z)];
-    const box=(color,x,y,z,b,h,s)=>f.box(color,...point(x,y,z),across?s:b,h,across?b:s);
-    const bays=Math.max(1,Math.round((length/2-1.48)/1.96)),span=(length/2-1.48)/bays;
-    box(edge,0,3.19,.104,length+.23,.32,.227);
-    box(stone,0,2.995,.16,length+.26,.084,.183);
-    for(const s of sides){
-      // Recessed double doors, kick plates and brass pulls.
-      box(0x193957,s*.652,1.328,.046,1.258,2.59,.058);
-      box(0x3b6d8b,s*.652,1.459,.083,1.079,2.16,.038);
-      box(0x87b5c8,s*.652,2.39,.11,1.08,.284,.021);
-      box(brass,s*.192,1.25,.17,.055,.738,.155);
-      box(edge,s*.652,.209,.085,1.13,.173,.047);
-      box(stone,s*1.333,1.451,.119,.135,2.913,.253);
-      for(let i=0;i<bays;i++){
-        const x=s*(1.43+(i+.5)*span);
-        box((k+i)%2?0x53829f:0x487493,x,1.55,.041,span-.082,2.49,.047);
-        box(0x85aec1,x,2.553,.079,span-.082,.485,.053);
-        box(ink,x,2.32,.121,span-.056,.062,.062);
-        box(edge,x,.217,.083,span,.392,.143);
-        box(stone,x,.444,.128,span,.105,.226);
-        box(stone,x+s*span/2,1.484,.091,.127,2.977,.199);
-      }
-    }
-    box(cream,0,.05,.234,2.79,.103,.456);
-    box(cream,0,2.732,.348,3.44,.114,.822);
-    box(accent,0,2.879,.35,3.5,.186,.856);
-    box(brass,0,2.786,.775,3.45,.036,.027);
-    for(let j=-1;j<=1;j++)lights.push(point(j,2.675,.655));
-  }
-  f.finish();
-  garland(frame,lights,0xffdfa0,1.14);
-}
 // Reuse the same stock for each branch of a shop. Keep counter goods and
 // rear shelves separate so their collision bounds don't span the aisle.
 const displays=new Map();
@@ -186,7 +146,7 @@ function fitShop(g,style,roof,shade){
       if(j<4)for(let i=0;i<8;i++)stock(rear,style,(i-3.5)*.86,y+.067,-2.84,i+j*3);
     }
     for(const s of sides){
-      for(let k=0;k<3;k++)stock(front,style,s*(1.75+.79*k),1.22,2.78,k);
+      for(let k=0;k<3;k++)stock(front,style,s*(2.12+.656*k),1.22,2.78,k);
       if(style===6||style===3)stock(front,style,s*2.55,.98,0,3);
       else for(let i=0;i<4;i++)stock(front,style,s*2.71,1.1,.86-i*.49,i+4);
     }
@@ -216,17 +176,25 @@ function shop(park,x,z,angle,style,levels){
   }
   paving.finish();g.children.at(-1).userData.pavement=true;
   // Separate wall leaves and transom leave a genuine walk-through doorway.
-  m.box(base,0,2,-3.47,7.98,4,.22);
   // The cornice and the sign ends used to share the side wall's
   // outer plane at x = ±4. Terminate each piece at its own seam.
-  m.box(cream,0,3.94,0,7.92,.24,7);
+  const jamb=lobbyLeaf+.07,bay=3.88-jamb,mid=jamb+bay*.5;
+  const head=5.18;
+  m.box(cream,0,lobbyHeight-.104,0,7.92,.24,7);
+  // Use the same openings for the enamel frames and the distant glass.
+  g.userData.frontPanes=sides.map(s=>[s*mid,bay-.1,.71,head]);
+  g.userData.frontPanes.push([0,2*lobbyLeaf,.052,lobbyLintel]);
+  m.box(shade,0,(head+lobbyLintel)/2,3.48,2*jamb,head-lobbyLintel+.02,.237);
+  m.box(cream,0,lobbyLintel+.035,3.583,2*jamb,.084,.143);
   for(const s of sides){
-    m.box(base,s*3.88,2,0,.24,4,6.97);
-    m.box(roof,s*2.55,.377,3.45,2.74,.75,.22);
-    for(const u of [1.2,2.56,3.88])m.box(shade,s*u,1.68,3.52,.135,3.36,.178);
-    m.box(cream,s*2.55,2.53,3.47,2.73,.096,.23);
-    m.box(roof,s*2.56,.59,2.7,2.43,1.17,.97);
-    m.box(cream,s*2.56,1.18,2.7,2.5,.08,1.05);
+    m.box(roof,s*mid,.377,3.45,bay+.04,.75,.22);
+    m.box(shade,s*mid,.394,3.575,bay-.24,.41,.048);
+    m.box(roof,s*mid,.394,3.601,bay-.33,.32,.03);
+    for(const u of [jamb,mid,3.88])m.box(shade,s*u,head/2,3.52,.135,head,.178);
+    for(const u of [jamb,3.88])m.box(brass,s*u,2.565,3.624,.042,4.82,.041);
+    m.box(cream,s*mid,lobbyLintel+.032,3.47,bay,.096,.23);
+    m.box(roof,s*mid,.59,2.7,bay-.08,1.17,.97);
+    m.box(cream,s*mid,1.18,2.7,bay-.04,.08,1.05);
   }
   fitShop(g,style,roof,shade);
   for(const s of sides){
@@ -239,25 +207,26 @@ function shop(park,x,z,angle,style,levels){
       m.block(shade,s*2.77,.51,.12,1.49,1.02,2.02);
       m.box(cream,s*2.77,1.04,.12,1.54,.12,2.10);
     }
-    m.rod(shade,[s*1.83,3.87,.38],[s*1.83,3.28,.38],.033);
-    m.rod(roof,[s*1.83,3.13,.38],[s*1.83,3.48,.38],.54,.095,12);
-    m.rod(0xffec95,[s*1.83,3.07,.38],[s*1.83,3.14,.38],.38,.41,12);
-    panel(g,3.74*s,2.31,-.12,2.65,1.27,-s*Math.PI/2,painted('poster'+name,512,246,c=>{
+    m.rod(shade,[s*1.83,lobbyHeight-.19,.38],[s*1.83,4.49,.38],.033);
+    m.rod(roof,[s*1.83,4.18,.38],[s*1.83,4.53,.38],.54,.095,12);
+    m.rod(0xffec95,[s*1.83,4.12,.38],[s*1.83,4.19,.38],.38,.41,12);
+    panel(g,3.74*s,2.67,0,2.65,1.27,-s*Math.PI/2,painted('poster'+name,512,246,c=>{
       c.fillStyle=hex(shade);c.fillRect(0,0,512,246);
       c.strokeStyle='#faeb9a';c.lineWidth=7;c.strokeRect(13,13,486,220);
       c.fillStyle='#ffefc9';c.textAlign='center';c.font='bold 59px Helvetica,Arial';c.fillText(name,256,129);
       for(let i=-2;i<=2;i++)c.fillRect(249+i*36,171,14,14);
     }));
   }
-  m.box(roof,0,3.56,3.49,7.87,.98,.28);
-  panel(g,0,3.57,3.66,7.46,.93,0,painted(name,1024,128,c=>{
+  m.box(roof,0,5.979,3.49,7.87,1.645,.28);
+  for(const y of [5.28,6.61])m.box(brass,0,y,3.64,7.85,.053,.063);
+  panel(g,0,5.928,3.66,7.46,1.076,0,painted(name,1024,128,c=>{
     c.fillStyle=hex(shade);c.fillRect(0,0,1024,128);c.fillStyle=hex(cream);
     c.textAlign='center';
     c.font='bold 88px Helvetica,Arial';c.fillText(name,512,97);
     for(const i of [24,785]){c.fillRect(i,58,211,5);c.fillRect(i,71,211,5);}
   }));
   // The shop material is double-sided. One fold, no caps or inner shell.
-  const fold=x=>[[x,3.18,3.60],[x,2.79,4.71],[x,2.54,4.71]];
+  const fold=x=>[[x,5.19,3.60],[x,4.597,4.71],[x,4.25,4.71]];
   let left=fold(-3.85);
   for(let j=1;j<=17;j++){
     const right=fold(-3.85+j*7.7/17),color=j%2?roof:cream;
@@ -267,7 +236,7 @@ function shop(park,x,z,angle,style,levels){
     }
     left=right;
   }
-  const h=storeys(g,m,4,7.75,6.87,levels,base,0x96abc0,4,style%3);
+  const h=storeys(g,m,lobbyHeight,7.75,6.87,levels,base,0x96abc0,style%3);
   roofPlant(m,h,7.82,7,style);
   m.finish();
   return g;
@@ -420,6 +389,9 @@ function lotteryGlobe(g,y,r){
 
 // Shared podiums keep shopfronts at street scale. Above them the skyline
 // alternates between glass ribbons, setbacks and observation galleries.
+// Keep the silhouettes staggered. A higher floor means fewer, wider bays,
+// including the compressed rear elevations along the cinema lane.
+const firstFloor=lobbyHeight+.41;
 function skyline(g,m,k,base,edge,w,d){
   const sill=0xe1dfcb,metal=0x687a7b,glass=0x456268,champagne=0xd3ad68;
   const drum=(c,y,r,h,r2=r)=>m.rod(c,[0,y,0],[0,y+h,0],r,r2,32);
@@ -444,13 +416,12 @@ function skyline(g,m,k,base,edge,w,d){
     garland(g,[[0,y+h,0]],0xff7344,2.03);
   }
   if(k===9){
-    const h=22;
-    storeys(g,m,3.77,w,d,2,base,edge,6,0);
-    drum(base,9.04,3.68,2,1.57);
-    drum(base,11,1.57,h-10,1.18);
+    const top=storeys(g,m,firstFloor,w,d,1,base,edge,0),h=top+13;
+    drum(base,top,3.68,2,1.57);
+    drum(base,top+2,1.57,h-top-2,1.18);
     for(let j=0;j<6;j++){
       const a=j*Math.PI/3;
-      m.rod(metal,[1.52*Math.sin(a),11,1.52*Math.cos(a)],[1.17*Math.sin(a),h,1.17*Math.cos(a)],.106);
+      m.rod(metal,[1.52*Math.sin(a),top+2,1.52*Math.cos(a)],[1.17*Math.sin(a),h,1.17*Math.cos(a)],.106);
     }
     gallery(h,6.42);
     drum(sill,h+7,1.7,1,.75);
@@ -460,7 +431,7 @@ function skyline(g,m,k,base,edge,w,d){
     // Triangular legs support a pair of pearl-like viewing rooms.
     for(let j=0;j<3;j++){
       const x=Math.sin(j*2*Math.PI/3),z=Math.cos(j*2*Math.PI/3);
-      m.rod(base,[4.34*x,3.65,4.34*z],[x,15,z],.85,.73,12);
+      m.rod(base,[4.34*x,firstFloor-.1,4.34*z],[x,15,z],.85,.73,12);
       m.rod(sill,[1.61*x,15,1.61*z],[1.61*x,39.4,1.61*z],.49,.46,12);
     }
     for(let y=21;y<40;y+=3.46)drum(metal,y,1.73,.48);
@@ -472,7 +443,7 @@ function skyline(g,m,k,base,edge,w,d){
         const u=Math.max(.1,r*Math.cos(a)),v=Math.max(.1,r*Math.cos(b));
         if(y>40){
           if(i<-3||i>=3)drum(i===-4||i===3?champagne:edge,lo,u,hi-lo,v);
-        }else if(i===0||i===-1)windows(lo,u,hi-lo,1,23,2,v);
+        }else if(i===0||i===-1)windows(lo,u,hi-lo,1,12,2,v);
         else drum(i===1||i===-2?champagne:i>=2?edge:base,lo,u,hi-lo,v);
       }
       if(y<40)drum(sill,y-.12,r+.14,.25);
@@ -483,7 +454,7 @@ function skyline(g,m,k,base,edge,w,d){
     aerial(53.2,5.6);
     return {globe:lotteryGlobe(g,43.07,4.46)};
   }else if(k===6){
-    const top=storeys(g,m,3.77,w,d,17,metal,edge,8,2);
+    const top=storeys(g,m,firstFloor,w,d,12,base,edge,2);
     // Frame a genuine opening with two outward leaning piers and a skybridge.
     for(const s of sides){
       m.form(metal,s*3.43,top,0,[[0,3.84,d],[9.62,1.55,d*.64,0,s*1.53]],.16);
@@ -495,34 +466,34 @@ function skyline(g,m,k,base,edge,w,d){
     }
     m.box(metal,0,top+10.62,0,w+.18,2.31,d*.66);
     m.box(sill,0,top+11.86,0,w+.32,.27,d*.71);
-    for(const s of sides)panel(g,0,top+10.66,s*(d*.33+.083),w-.3,1.77,s>0?0:Math.PI,facade(metal,edge,1,8,2));
+    for(const s of sides)panel(g,0,top+10.66,s*(d*.33+.083),w-.3,1.77,s>0?0:Math.PI,facade(metal,edge,1,4,2));
     garland(g,[[-5.3,top+12.1,0],[5.3,top+12.1,0]],0xff9c58,2);
     return hangBell(g,top);
   }else if(k===7){
     // One pale flue, with two opposing runs of narrow inset windows.
-    const foot=3.78,top=72.36,baseR=5.27,capR=3.43;
+    const foot=firstFloor,top=69.36,baseR=5.27,capR=3.43;
     const radius=y=>baseR-(baseR-capR)*(y-foot)/(top-foot);
     drum(0xd5dbdb,foot,baseR,top-foot,capR);
     drum(0xe9eae3,foot,baseR+.13,.65);
     drum(0xe9eae3,top-.52,capR+.26,.61);
     drum(0x586674,top+.09,capR-.28,.04);
     for(const s of sides)for(let j=0;j<6;j++){
-      const y=11+j*10.4;
+      const y=12+j*10.4;
       const pane=(w,h,lift,c)=>{
         const p=(u,v)=>[u*w,y+v*h,s*(radius(y+v*h)+lift)];
         m.tri(c,p(-1,-1),p(1,-1),p(1,1));
         m.tri(c,p(-1,-1),p(1,1),p(-1,1));
       };
-      pane(.59,1.36,.03,0xf5f3e9);
-      pane(.451,1.21,.061,0x415772);
-      pane(.36,1.1,.085,0x6990a5);
+      pane(1.04,1.77,.03,0xf5f3e9);
+      pane(.88,1.61,.061,0x415772);
+      pane(.78,1.48,.085,0x6990a5);
     }
   }else{
-    let y=storeys(g,m,3.77,w,d,k===2?9:6,base,edge,7,k===2?1:0);
+    let y=storeys(g,m,firstFloor,w,d,k===2?6:4,base,edge,k===2?1:0);
     for(let i=1;i<=2;i++){
       const a=w-i*2,b=d-i*1.75;
       m.box(sill,0,y,0,a+1.32,.44,b+1.33);
-      y=storeys(g,m,y+.15,a,b,i===1?3:2,base,edge,7-i,2);
+      y=storeys(g,m,y+.15,a,b,i===1?2:1,base,edge,2);
     }
     m.form(metal,0,y,0,[[0,w-4,d-3.5],[1.81,w-6.67,d-6.34]],.23);
     aerial(y+1.75,k===2?5:2.9);
@@ -530,29 +501,49 @@ function skyline(g,m,k,base,edge,w,d){
 }
 function tower(park,x,z,k,n){
   const g=group(park,'Assembly tower',x,z),m=new Figure(g);
-  const colors=[[0xdadbd6,0xb3bec7],[0x98bde0,0x5885b1],[0xebb5b6,0xb97f86],[0xebe5d8,0xbac0c5],[0x8da5b4,0x59748f]];
+  const colors=[[0xc3cdd4,0x95a8b8],[0xabc2d2,0x688ea9],[0xb5c8d7,0x849db1],[0xc8d1d7,0x97aab9],[0x9db5c5,0x647f97]];
   const [base,edge]=k===7?[0xd5dbdb,0xb5bfc2]:colors[k%colors.length];
   const w=[11.6,10.6,11.94,10.9][k%4],d=k%2?10.93:9.9;
   if(k===1){
-    storeys(g,m,3.77,w,d,2,base,edge,6,0,true);
+    storeys(g,m,lobbyHeight,w,d,1,base,edge,0,true);
     m.finish();
     return {skyDeck:g};
   }
+  if(k===4){
+    // The through-car rises inside the hollow tower. The enlarged set
+    // itself is only built for passengers on the upper floor.
+    const roof=storeys(g,m,lobbyHeight,w,d,n,base,edge,k%3,true);
+    m.box(base,0,roof,0,w+.24,.22,d+.38);
+    roofPlant(m,roof,w+.17,d+.17,k);
+    m.finish();
+    return {pinballTower:g};
+  }
   const id=[58,null,59,60,61,62,63,64,65,66][k];
-  if(k===2||k===3)g.scale.z=.74; // Rear service lane behind Palace Cinema
-  address(g,id,k===9?'Generator tower':'Assembly tower',false,w-.42,(d-.5)*g.scale.z);
-  streetLevel(g,w-.42,d-.5,3.36,k,base,edge);
-  m.box(edge,0,3.57,0,w+.46,.42,d+.52);
+  if(k===2||k===3)g.scale.z=.68; // Rear service lane behind Palace Cinema
+  address(g,id,k===9?'Generator tower':'Assembly tower',true,w-.42,(d-.5)*g.scale.z,{side:-1.84,high:2.64,reach:1.55});
+  streetLevel(g,k,base,edge);
+  m.box(edge,0,firstFloor-.205,0,w+.46,.42,d+.52);
   if([2,3,5,6,7,9].includes(k)){
+    if(k===3){
+      // The lottery drum, balls and beacon move as one above the original lobby.
+      const lantern=new T.Group();
+      lantern.scale.set(1.19,1.23,1.19/g.scale.z);
+      lantern.position.y=firstFloor*(1-lantern.scale.y);
+      g.add(lantern);
+      const upper=new Figure(lantern);
+      const fixture=skyline(lantern,upper,k,base,edge,w,d);
+      upper.finish();
+      m.finish();
+      return fixture;
+    }
     const fixture=skyline(g,m,k,base,edge,w,d);
     m.finish();
     return fixture;
   }
-  const floors=n+Math.ceil(n*.31);
-  const y=storeys(g,m,3.77,w,d,floors,base,edge,k%2?7:6,k%3);
+  const y=storeys(g,m,firstFloor,w,d,n,base,edge,k%3);
   if(k%3===0)for(const s of sides){
-    m.box(base,s*w*.315,(y+3.77)/2,d*.5,.89,y-3.77,.51);
-    m.box(edge,s*w*.315,(y+3.77)/2,d*.5+.26,.18,y-3.77,.04);
+    m.box(base,s*w*.315,(y+firstFloor)/2,d*.5,.89,y-firstFloor,.51);
+    m.box(edge,s*w*.315,(y+firstFloor)/2,d*.5+.26,.18,y-firstFloor,.04);
   }
   roofPlant(m,y,w+.17,d+.17,k);
   m.finish();
@@ -668,8 +659,8 @@ function packPanels(shops,windows){
 }
 
 export function town(park){
-  rotunda(park,103,78,false);
-  rotunda(park,68,-126,true);
+  rotunda(park,107.2,85.7,false);
+  rotunda(park,68.7,-138.7,true);
   // Street frontage uses one scale throughout. Height comes from floors.
   // The first house number on each row stays fixed as blocks are rebuilt.
   const rows=[
@@ -685,15 +676,22 @@ export function town(park){
   // Extended corner stores use the free end of their row, preserving the next door.
   const newFronts=new Map([
     [24,['tea','One Lump',194,-70.97,15.8]],
-    [17,['rain','Rain Check',-61,2.03,15.8]],
+    // Keep the two streets continuous. Slide the end bays along the same
+    // pavement to give the optician and the organ works a double frontage.
+    [17,['rain','Rain Check',-61,-6.01,15.8]],
+    [18,['optics','Double Take',-61,10.045,15.8]],
+    [19,['keys','Turn Twice',-61,22.08,7.86]],
+    [25,['eggs','Sunny Side',194,-58.96,7.86]],
+    [27,['music','One Note',194,30.06,15.8]],
+    [28,['pillows','Forty Winks',194,42.09,7.86]],
     [21,['socks','Odd Socks',-61,52.03,15.8]],
     [20,['photo','Still Life',-61,34.09,15.8]],
-    [29,['balloons','Light Air',194,50.09,15.8]],
+    [29,['balloons','Light Air',194,54.12,15.8]],
     [3,['post','Air Mail',71.08,98,7.86]],
     [7,['gelato','Bella Gelato',105.8,98,15.8]],
     [15,['records','Side B',17.03,122,15.8]],
     [16,['books','The Long Page',33.12,122,15.8]],
-    [26,['wool','Wool & Weft',194,18.03,15.8]],
+    [26,['wool','Wool & Weft',194,14.01,15.8]],
     [33,['flowers','Bloom & Co.',168,-105,15.8]]
   ]);
   const shops=[];
@@ -706,25 +704,54 @@ export function town(park){
         continue;
       }
       const style=((id-3)*5+4)%8;
-      const g=shop(park,x+8.04*i*Math.abs(Math.cos(a)),z+8.04*i*Math.abs(Math.sin(a)),a,style,1+((id-2)%3));
-      address(g,first+i,g.userData.shop,true,7.98,7,{side:-1.2,high:2.29,reach:2.05,legacy:true});
+      const u=x+8.04*i*Math.abs(Math.cos(a)),v=z+8.04*i*Math.abs(Math.sin(a)),levels=1+((id-2)%3);
+      const key=Object.keys(terrace).find(k=>terrace[k].id===id);
+      if(key){
+        const g=address(group(park,'Shop',u,v,a),id,terrace[key].title,true,7.98,7,
+          {side:-1.69,high:2.64,reach:2.05});
+        g.userData.address.compact=true;
+        frontage(g,key);
+        const m=new Figure(g);
+        const h=storeys(g,m,lobbyHeight,7.75,6.87,levels,fronts[key][2],0x96abc0,style%3);
+        roofPlant(m,h,7.82,7,style);
+        m.finish();
+        continue;
+      }
+      const g=shop(park,u,v,a,style,levels);
+      address(g,first+i,g.userData.shop,true,7.98,7,{side:-1.69,high:2.64,reach:2.05,legacy:true});
       g.userData.address.row=i-(n-1)*.5;
       shops.push(g);
     }
   }
-  if(mobile){
+  const plots=park.children.filter(g=>g.name==='Shop'&&g.userData.address);
+  // Keep shared walls together. The two western terraces leave an opening
+  // onto the roundabout and the cinema still faces its partner across the street.
+  for(const g of plots){
+    const {id}=g.userData.address;
+    const [dx,dz]=id<=6?[0,10.7]:id===7?[5,10.7]:id<=14?[10,10.7]:
+      id<=16?[-2,12]:id<=20?[-13.3,-6]:id<=23?[-13.3,5]:
+      id<=29?[14.4,id<=25?-6:2]:id===33?[11,-11.6]:[-1,-13.8];
+    g.position.x+=dx;g.position.z+=dz;
+  }
+  serviceWalls(plots,g=>{
+    if(g.userData.parlour)return fronts[g.userData.parlour];
+    const [,base,roof,shade]=styles.find(([name])=>name===g.userData.shop);
+    return [shade,roof,base,ink,roof];
+  });
+  if(mobile&&shops.length){
     packPanels(shops,true);
     packPanels(shops,false);
   }
-  const towers=[[57,131,4],[72,131,6],[109,134.62,7],[124,134.62,10],[160,119,6],
-    [99,-126,7],[114,-126,11],[129,-126,6],[-56,84,4],[184,68,5]];
-  let bell,mill,skyDeck,globe;
+  const towers=[[57,131,3],[72,131],[109,134.97],[124,134.97],[160,119,5],
+    [99,-126],[114,-126],[129,-126],[-56,87.4,2],[184,70.8]];
+  let bell,mill,skyDeck,globe,pinballTower;
   towers.forEach(([x,z,n],k)=>{
-    const fixture=tower(park,x,z,k,n);
+    const fixture=tower(park,61+(x-61)*1.1,1+(z-1)*1.1,k,n);
     if(fixture?.pivot)bell=fixture;
     if(fixture?.runners)mill=fixture;
     if(fixture?.skyDeck)skyDeck=fixture.skyDeck;
+    if(fixture?.pinballTower)pinballTower=fixture.pinballTower;
     if(fixture?.globe)globe=fixture.globe;
   });
-  return {bell,mill,skyDeck,globe};
+  return {bell,mill,skyDeck,globe,pinballTower};
 }

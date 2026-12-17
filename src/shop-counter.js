@@ -1,4 +1,5 @@
 import {Figure,group,finish,drum,oval,ribbon,panel,tau,sides,navy,ink,cream,bronze} from './scenics.js?v=54';
+import {footSwitch,contactRing} from './treadles.js?v=54';
 import {mobile} from './mobile.js?v=43.6';
 const walnut=0x623329,cocoa=0x472323,ochre=0xd89647,brass=0xe0ad64;
 
@@ -38,6 +39,29 @@ function emblem(c,id){
     c.beginPath();c.moveTo(...points[0]);for(const p of points.slice(1))c.lineTo(...p);c.stroke();
   }
   switch(id){
+    case 'optics':
+      for(const x of [-45,45]){
+        c.beginPath();c.arc(x,12,36,0,tau);c.stroke();
+        line([x*1.8,10],[x*1.42,-58],[x*1.1,-58]);
+      }
+      c.strokeStyle=gold;line([-9,7],[0,3],[9,7]);line([37,1],[46,-6]);break;
+    case 'keys':
+      c.rotate(.72);
+      c.beginPath();c.arc(0,-45,37,0,tau);c.stroke();
+      line([0,-8],[0,85]);c.strokeStyle=gold;
+      line([0,46],[21,46]);line([0,76],[32,76]);break;
+    case 'eggs':
+      c.beginPath();c.moveTo(-24,-76);
+      c.bezierCurveTo(35,-94,99,-50,82,1);c.bezierCurveTo(68,28,42,94,-19,78);
+      c.bezierCurveTo(-103,69,-98,-50,-24,-76);c.stroke();
+      dot(-7,-5,39,gold);line([-25,-14],[-17,-22]);break;
+    case 'music':
+      line([21,-36],[0,-73],[-80,66],[82,66],[39,-8]);
+      c.strokeStyle=gold;line([87,-57],[2,27]);dot(2,27,12,gold);break;
+    case 'pillows':
+      c.beginPath();c.arc(3,1,77,-1.68,0.075,true);
+      c.bezierCurveTo(17,32,-26,-19,-6,-76);c.stroke();
+      c.strokeStyle=gold;line([25,-56],[69,-56],[25,-15],[69,-15]);break;
     case 'rain':
       line([0,-92],[0,-74]);c.beginPath();c.arc(0,12,85,Math.PI,tau);c.stroke();
       line([-85,12],[-42,-1],[0,12],[42,-1],[85,12]);c.strokeStyle=gold;
@@ -90,11 +114,21 @@ export function feature(p,x,z,tint){
   base.name='Service plate';
   drum(f,navy,0,-.021,0,.909,.037,.906,48);
   ribbon(f,[0xbe3038,0xffdc78],0,.018,0,.738,.17,36);
-  drum(f,tint,0,.016,0,.763,.085,.744,48);
   finish(f);
-  const icon=panel(base,0,.105,0,1.26,1.26,0,c=>emblem(c,p.name),256);
+  const key=group(base,0,.016,0),face=new Figure(key);
+  key.name='Service button';
+  drum(face,tint,0,0,0,.763,.164,.744,48);
+  finish(face);
+  const glow=contactRing(base,0,.024,0,.763,.139);
+  const icon=panel(base,0,.185,0,1.26,1.26,0,c=>emblem(c,p.name),256);
   icon.rotation.x=-Math.PI/2;icon.material.alphaTest=.42;
   icon.name=p.name+' emblem';
+  return footSwitch(.855,.64,.202,.142,plate=>{
+    const top=plate.height-base.position.y;
+    key.scale.y=(top-key.position.y)/.164;
+    icon.position.y=top+.005;
+    glow.press(plate);
+  });
 }
 export function lettering(p,text,sub,x,y,z,w,h,bg){
   return panel(p,x,y,z,w,h,0,(ctx,W,H)=>{

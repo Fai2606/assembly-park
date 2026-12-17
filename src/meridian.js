@@ -31,6 +31,7 @@ for(let i=0;i<=33;i++){
 drain.push(V(-18.38,1.64,4.26),V(-14.08,.91,14.1),V(-6,0,18),V(-3.4,0,18),V(0,0,18));
 const tubePath=new T.CatmullRomCurve3(drain);
 tubePath.arcLengthDivisions=1200;
+const bridgeHalf=1.754,footZ=18,chuteHalf=1.44;
 export const scale=.8,run=stairLength*scale;
 export const returnWay=new T.CatmullRomCurve3(drain.map(p=>p.clone().multiplyScalar(scale)));
 returnWay.arcLengthDivisions=1200;
@@ -157,13 +158,24 @@ function stairway(parent,metal,wheel,spins){
   let last;
   for(let j=0;j<=n-3;j++){
     const {p,v}=rawStep(j*stairLength/n),u=V(-v.z,0,v.x).normalize();
-    const at=(s,h=0)=>[p.x+u.x*s,p.y+h,p.z+u.z*s];
+    // Flare the three fixed boards to meet the lift bridge. Their right
+    // edge carries a continuous rail. The left edge fits the chute mouth.
+    const at=(s,h=0)=>{
+      if(j<3){
+        if(s<0)return [-bridgeHalf,h,footZ-j*chuteHalf/2];
+        return [bridgeHalf-.39*(j/3)**2,h,p.z];
+      }
+      return [p.x+u.x*s,p.y+h,p.z+u.z*s];
+    };
     if(last){
       for(const s of sides){
         const h=s*1.32;
-        if(j<4)continue;
-        for(const [y,r,c] of [[-.22,.119,iron],[.45,.032,bronze],[1.045,.058,brass]])f.rod(c,last(h,y),at(h,y),r,r,5);
-        if(j%3===0){
+        if(s<0&&j<3)continue;
+        for(const [y,r,c] of [[-.22,.119,iron],[.45,.032,bronze],[1.045,.058,brass]]){
+          const joint=j===1&&y>1?1.137:j===3&&s<0&&y>1?1.08:y;
+          f.rod(c,last(h,joint),at(h,y),r,r,6);
+        }
+        if(j%3===0||j===2){
           f.rod(teal,at(h,-.23),at(h,1.07),.069,.052,6);
           f.rod(brass,at(h,.84),at(h,1.06),.09);
           if(j%9===0)oval(l,light,...at(h,1.14),.088,.109,.088,6,4);
@@ -230,11 +242,6 @@ function stairway(parent,metal,wheel,spins){
     if(j===3||j===6)oval(l,light,...lift(a,1.177),.082,.112,.082);
   }
   for(const r of [.93,1.018])band(f,gilt,top.x,35.02,top.z,r,.026,44);
-  // Recessed direction chevrons at the start of the return tube.
-  for(let j=0;j<3;j++)for(const s of sides){
-    const x=-5.99-.42*j;
-    l.rod(white,[x,35.052,-15.52+s*.41],[x-.29,35.052,-15.52],.042);
-  }
   cast(f,l,metal);
 }
 // Change the machinery, the profile and the rhythm as the stair turns.
@@ -556,16 +563,16 @@ function casing(parent,metal,spins){
   // End the bridge at the curved sill, never inside the rising car.
   const edge=18+(6.05-1.86)/scale;
   f.box(iron,0,-.19,(edge+17.94)/2,3.572,.348,edge-17.94);
-  for(let j=0;j<15;j++)f.box(j%2?wood:ox,0,-.033,18.2+j*.35,3.46,.063,.338);
+  const step=(edge-footZ)/15;
+  for(let j=0;j<15;j++)f.box(j%2?wood:ox,0,-.033,footZ+(j+.5)*step,2*bridgeHalf,.063,step-.009);
   for(const s of sides){
-    const x=s*1.754;
-    // Leave the full width of the return chute open on the left.
-    const first=s<0?3:0;
-    for(let j=first;j<=8;j++){
-      drum(f,teal,x,-.308,18.24+j*.612,.067,1.497);
-      if(j%2===0)oval(l,light,x,1.216,18.24+j*.612,.094);
+    const x=s*bridgeHalf,first=s<0?footZ+chuteHalf:footZ,count=s<0?6:8;
+    for(let j=0;j<=count;j++){
+      const z=T.MathUtils.lerp(first,edge,j/count);
+      drum(f,teal,x,-.308,z,.067,1.497);
+      if(j%2===0)oval(l,light,x,1.216,z,.094);
     }
-    for(const y of [.061,.431,1.137])f.rod(brass,[x,y,18.23+first*.612],[x,y,edge],.047);
+    for(const y of [.061,.431,1.137])f.rod(brass,[x,y,first],[x,y,edge],.047);
     drum(f,brass,s*2.68,-14,25.56,.098,23.2);
   }
   const lift=group(parent,0,0,25.56),pl=new Figure(lift);
@@ -599,8 +606,9 @@ function pneumatic(parent,metal){
   // the path's parallel transport frame, even through the reversed bend.
   const f=new Figure(parent),l=new Figure(parent),n=400;
   let edge;
-  for(let j=2;j<=n;j++){
+  for(let j=2;j<=n-2;j++){
     const t=j/n,p=tubePath.getPointAt(t),v=tubePath.getTangentAt(t);
+    if(j===n-2)p.set(-bridgeHalf,0,footZ);
     const a=V(-v.z,0,v.x).normalize(),b=a.clone().cross(v).normalize();
     const at=(u,y,z=0)=>p.clone().addScaledVector(a,u).addScaledVector(b,y).addScaledVector(v,z).toArray();
     const rim=(k,r=2.09)=>at(r*sin(k*tau/16),1.49+r*cos(k*tau/16));
@@ -610,7 +618,7 @@ function pneumatic(parent,metal){
         if(k<3||k>12)l.rod(light,rim(k,1.93),rim(k+1,1.93),.042,.043,5);
       }
     }
-    if(edge&&j<=n-2){
+    if(edge){
       const [prev,old]=edge;
       for(const s of sides){
         f.rod(iron,prev(1.41*s,0),at(1.41*s,0),.12,.12,5);
@@ -626,8 +634,8 @@ function pneumatic(parent,metal){
         const c=j%13===0?brass:k%2?teal:ink;
         f.tri(c,rim(k),rim(k+1),old(k));f.tri(c,old(k),old(k+1),rim(k+1));
       }
-      const u=prev(-1.44,0),v=prev(1.44,0);
-      f.tri(teal,u,v,at(-1.44,0));f.tri(teal,at(-1.44,0),at(1.44,0),v);
+      const u=prev(-chuteHalf,0),v=prev(chuteHalf,0);
+      f.tri(teal,u,v,at(-chuteHalf,0));f.tri(teal,at(-chuteHalf,0),at(chuteHalf,0),v);
       f.rod(j%4?brass:gilt,u,v,.035,.035,5);
     }
     edge=[at,rim];

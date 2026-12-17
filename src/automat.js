@@ -208,7 +208,7 @@ export function* automat(parent){
     controls.push({o,portion,switchPad});yield;
   }
   finish(f,l);
-  return order=>{
+  return (order,keys)=>{
     const t=order?.age??0;
     const active=!!order;
     const a=order?.choice.angle||0;
@@ -227,9 +227,9 @@ export function* automat(parent){
     tray.position.z+=extension;tray.position.y-=drop;
     tray.position.y+=.129+.87*(1-smoothstep(t,0,.38))+.89*smoothstep(t,10.75,mealDuration);
     tray.visible=active;
-    for(const {o,portion,switchPad} of controls){
+    for(const [i,{o,portion,switchPad}] of controls.entries()){
       const chosen=order?.choice===o;
-      switchPad(chosen?1:0,chosen);
+      switchPad(keys?.[i].plate);
       portion.visible=chosen&&t<7.38;
       portion.scale.setScalar(Math.max(.001,1-bite(t)));
     }
@@ -246,7 +246,7 @@ export function meal(choice,p,view){
   return {order,update(dt,p,camera){
     const t=order.age=Math.min(mealDuration,order.age+dt),approach=smoothstep(t,4.14,5.51);
     const normal=smoothstep(t,0,.81),eat=smoothstep(t,5.51,5.96)*(1-smoothstep(t,7.22,7.68));
-    point(p,9.12-1.528*approach+.314*smoothstep(t,7.23,7.58),.164*(1-approach)).lerp(from,1-normal);
+    point(p,9.12-1.528*approach+.19*smoothstep(t,7.23,7.58),0).lerp(from,1-normal);
     const upper=1-smoothstep(t,.6,3.67),close=smoothstep(t,3.76,5.51)*(1-smoothstep(t,7.46,8.24));
     const side=a>0?-1:1;
     point(lens,lerp(12,8.4,close),3.37+2.64*upper-close*1.173,side*(1.9+close*3.678)*(1-smoothstep(t,7.69,8.35)));

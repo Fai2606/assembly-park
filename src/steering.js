@@ -47,7 +47,8 @@ export class HybridWheel {
     this.fromX=x;
     this.fromY=this.furthest=y;
     this.hookFloor=0;
-    this.cut=this.pulling=false;
+    this.cut=this.pulling=this.braking=false;
+    this.easeOff=0;
   }
   moveStart(x,y,threshold){
     // The same diagonal can be tangent to a hypothetical circle even
@@ -97,12 +98,22 @@ export class HybridWheel {
       const aligned=offset<=slack?Math.abs(x)<=margin:
         aimingIn&&inward>=side*threshold*.27-(1-side)*margin;
       if(!this.cut&&down>0){
-        this.cut=cutsRim(this.fromX-this.originX,this.fromY-this.apex,
+        // A centred stroke has no side of the rim to follow. Tiny offsets
+        // at its apex must not turn a vertical pull into a tangent.
+        this.cut=offset<=slack||cutsRim(this.fromX-this.originX,this.fromY-this.apex,
           x-this.originX,y-this.apex,threshold);
       }
       const deliberate=aligned&&(this.cut||this.slid);
-      this.pulling=deliberate&&down>=(touch?16:12);
-      if(deliberate&&down>=threshold){
+      // The steering grip can move after a shift, but the visible hub stays
+      // at the same screen Y. Mirror the return stroke about that fixed line.
+      const across=(y-hubOffset)*dir,brake=touch?16:12;
+      this.pulling=deliberate&&down>=brake;
+      // Ease back to a normal hold at the rim. Keep the original short
+      // braking stroke inside the wheel, without stopping far above/below it.
+      const toRim=(hubOffset-this.fromY)*dir-hubOffset;
+      this.easeOff=this.pulling?Math.min(1,(down-brake)/Math.max(1,toRim-brake)):0;
+      this.braking=this.pulling&&across>=brake-hubOffset;
+      if(deliberate&&down>=threshold&&across>=slack*.5){
         this.backing=!this.backing;
         this.starting=false;
         this.gripAt(x,y,true);
@@ -126,7 +137,7 @@ export class HybridWheel {
   get choosing(){
     // The short start delay applies only to power. A deliberate partial
     // pull brakes the car until the driver completes or cancels the stroke.
-    return this.pulling||(this.starting&&this.age<.15);
+    return this.braking||(this.starting&&this.age<.15);
   }
   aim(dx,touch,width){
     if(touch){

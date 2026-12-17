@@ -1,3 +1,4 @@
+import {prop} from './prop.js';
 import * as T from '../vendor/three.module.min.js';
 import {Figure,group,drum,oval,finish,panel,hose,floorShade,
   navy,ink,petrol,foam,red,wine,cream,lemon,bronze,light,sides,sin,cos,PI,tau} from './works.js?v=54';
@@ -331,7 +332,6 @@ export function specimen(f,x,z,r,seed,base=0){
 export function* survey(parent,f,l){
   const reading=recorder(parent);yield;
   const map=chart(parent);yield;
-  const shades=[];
   for(const s of sides){
     const x=19+12*s;
     // Recessed fanlight flanked by slim copper supply and return lines.
@@ -356,8 +356,9 @@ export function* survey(parent,f,l){
     b.rod(brass,[0,cy,.246],[0,cy,.297],.287);
     oval(bulbs,light,0,cy,.334,.179);
     finish(b,bulbs);
-    specimen(f,x,-12,s>0?1.072:.965,s>0?1.47:.342);
-    shades.push([x,-12,2.43,2.212,.571]);yield;
+    const pot=prop(parent,'Potted palm'),leaves=new Figure(pot);
+    specimen(leaves,x,-12,s>0?1.072:.965,s>0?1.47:.342);leaves.finish();
+    floorShade(pot,.042,[[x,-12,2.43,2.212,.571]]);yield;
   }
   // Inlaid dado panels carry through behind the bank of wireless desks.
   for(let j=0;j<5;j++){
@@ -370,6 +371,5 @@ export function* survey(parent,f,l){
     for(const y of [4.544,7.046])f.rod(bronze,[x,y,15.094],[x,y,15.562],.113);
     oval(l,light,x,5.887,15.11,.287,.731,.282);
   }
-  floorShade(parent,.042,shades);
   return t=>{reading(t);map(t);};
 }

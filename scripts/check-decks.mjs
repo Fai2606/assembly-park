@@ -44,6 +44,7 @@ console.log('All '+Object.keys(stops).length+' stops and both staircases are con
 
 // Use the real walking controller. Only texture painting needs a canvas.
 const paint=new Proxy({},{get:()=>()=>{}});
+globalThis.location={search:process.argv.includes('--lite')?'?quality=lite':'?quality=full'};
 globalThis.document={createElement:()=>({getContext:()=>paint})};
 const T=await import('../vendor/three.module.min.js');
 const {motorist}=await import('../src/motorist.js?v=45');

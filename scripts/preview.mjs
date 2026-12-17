@@ -9,7 +9,7 @@ import {fileURLToPath} from 'node:url';
 const root=fileURLToPath(new URL('../',import.meta.url));
 const files=new Set(execFileSync('git',['ls-files','-z','--','assets','vendor'],{cwd:root,encoding:'utf8'}).split('\0').filter(Boolean));
 for(const ext of ['.webp','.mp4','-540p.mp4'])files.add('assets/gugu-micky'+ext);
-files.add('index.html');files.add('style.css');
+files.add('index.html');files.add('tour.html');files.add('style.css');
 const types={'.html':'text/html','.js':'text/javascript','.css':'text/css','.woff2':'font/woff2','.woff':'font/woff',
   '.png':'image/png','.svg':'image/svg+xml','.jpg':'image/jpeg','.webp':'image/webp','.mp3':'audio/mpeg','.mp4':'video/mp4','.json':'application/json'};
 const port=Number(process.argv[2]??8451);

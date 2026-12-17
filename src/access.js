@@ -41,15 +41,56 @@ function makeFlight(x,z,angle,height,flights,count,run,gap,top,width) {
 }
 
 export const stairs=makeFlight(4.65,88.92,0,15.655,3,18,.387,2.15,.69,4.14);
-export const wheelGate=makeFlight(-8-21.35*sin(-.09),131-21.35*cos(-.09),PI-.09,.24,1,16,.49,0,5.89,5.36);
+export const wheelGate=makeFlight(-11-21.35*sin(-.09),144.5-21.35*cos(-.09),PI-.09,.24,1,16,.49,0,5.89,5.36);
 
 // Move the entire attraction back from the avenue and keep the deck
 // aligned with the doorway. The two run-outs also end on the grass.
-export const slideX=229;
-export const slideSteps=makeFlight(slideX-19,37,-PI/2,lawn+14,1,40,.35,0,2,5);
+export const slideX=245;
+// Twin escalators. d follows the original foot-to-door line. A short
+// quadratic transition flattens the steps into both comb plates.
+export const slideSteps={
+  x:slideX-19,z:37,angle:-PI/2,height:lawn+5.2,width:5,run:.28,end:14,speed:2.36,phase:0,
+  point:(u,d)=>[slideX-19+d,37+u],
+  heightAt(d){
+    const t=Math.max(0,Math.min(d,this.end)),k=.8,slope=(this.height-lawn)/(this.end-k);
+    const h=t<k?t*t/(2*k):t>this.end-k?this.end-k-(this.end-t)**2/(2*k):t-k/2;
+    return lawn+slope*h;
+  },
+  tread(d,sign){
+    const offset=sign*this.phase;
+    return this.heightAt(Math.round((d-offset)/this.run)*this.run+offset);
+  },
+  carry(p){
+    const d=p.x-this.x,u=p.z-this.z;
+    if(d<(u<0?-.82:-1.58)||d>this.end+(u<0?1.5:.82)||Math.abs(u)>2.16||Math.abs(u)<.42||
+       Math.abs(p.y-this.heightAt(d))>.16)return 0;
+    return u<0?this.speed:-this.speed;
+  },
+  permits(p,x,z){
+    const d=x-this.x,u=z-this.z;
+    if(d< -1.18||d>16||Math.abs(u)>3||p.y>this.height+2.7)return true;
+    const gap=this.heightAt(d)-p.y;
+    if(Math.abs(u)>2.87&&gap<=1.08)return d>this.end+1.18||p.y<lawn+.18;
+    if(gap>1.08){
+      // Allow the ground-level passage only where the head clears
+      // the skirt. The column positions match the truss geometry.
+      if(gap<2.16)return false;
+      if(Math.abs(Math.abs(u)-2.2)<.65&&[7.7,11.38,15].some(k=>Math.abs(k-d)<.66))return false;
+      return true;
+    }
+    if(d>this.end+1.18)return Math.abs(u)<2.03;
+    if(d<-.62||d>this.end+.62)return Math.abs(u)>.45;
+    return Math.abs(u)>=.53&&Math.abs(u)<=2.02;
+  }
+};
 
 export function accessFloor(x,z,y,exact=false) {
-  for(const a of [stairs,wheelGate,slideSteps]){
+  const d=x-slideSteps.x,u=z-slideSteps.z;
+  if(d>=0&&d<=16&&Math.abs(u)<=2.52){
+    const h=slideSteps.heightAt(d);
+    if(h-y<=1.08)return exact?slideSteps.tread(d,u<0?1:-1):h;
+  }
+  for(const a of [stairs,wheelGate]){
     if(Math.abs(a.offset(x,z))>a.width*.5+.025)continue;
     const d=a.along(x,z);
     if(d<0||d>a.landings.at(-1).edge)continue;
@@ -122,12 +163,15 @@ function entrance(park,a,isWheel){
       };
       for(let j=0;j<=6;j++)post(T.MathUtils.lerp(l.start,l.end,j/6),T.MathUtils.lerp(l.base,y,j/6));
       if(isWheel)post(l.edge,y);
-      for(const dist of isWheel?[d,l.edge-.27]:[d]){
-        const u=s*(half-.426);
-        frame.rod(navy,[u,lawn,-dist],[u,y-.48,-dist],.227,.189);
+      // Set the station's last pair of piers one bay back from the inner road.
+      const inset=!isWheel&&i===a.landings.length-1?1.48:0;
+      for(const dist of isWheel?[d,l.edge-.27]:[d-inset]){
+        const u=s*(half-.426),cap=y-Math.max(0,inset-.24)*a.rise/a.run;
+        frame.rod(navy,[u,lawn,-dist],[u,cap-.48,-dist],.227,.189);
         frame.rod(gold,[u,lawn-.025,-dist],[u,lawn+.45,-dist],.377);
-        frame.rod(paint,[u,y-2,-dist],[u,y-1.72,-dist+1.18],.115);
-        frame.rod(paint,[u,y-1.83,-dist],[0,y-.48,-dist],.124);
+        frame.rod(paint,[u,cap-2,-dist],[u,cap-1.72,-dist+1.18],.115);
+        frame.rod(paint,[u,cap-1.83,-dist],[0,cap-.48,-dist],.124);
+        if(inset)frame.rod(navy,[u,cap-1.48,-dist],[u,y-.42,-d],.147);
       }
     }
   }

@@ -143,15 +143,21 @@ export function skyline(park,x,z,kind,size,angle=0){
   if(kind===2)f.block(sea,0,-.41,0,19.5,1.04,9.48,.28);
   if(kind===0) {
     const disk=(y,r,h,c,t=r)=>f.rod(c,[0,y,0],[0,y+h,0],r,t,24);
-    disk(0,6,1,sea);disk(1,5,3,glass);disk(4,6,.6,white);
+    const crown=4,crownDepth=.6;
+    disk(0,6,1,sea);disk(1,5,crown-1,glass);disk(crown,6,crownDepth,white);
+    const footY=crown+crownDepth*.5,waistY=18;
+    // Seat each strut inside the crown. Keep the original slope and
+    // taper above it, where the supports are visible.
+    const cut=(footY-.2)/(waistY-.2);
+    const footOffset=T.MathUtils.lerp(4.6,1.54,cut),footRadius=T.MathUtils.lerp(1,.68,cut);
     for(let i=0;i<3;i++){
       const a=i*2*PI/3;
       // The two slopes meet on a single horizontal octagon. Separate
       // capped rods left a sawtooth seam where the colours changed.
       const ring=(d,y,r)=>Array.from({length:8},(_,j)=>
         [d*sin(a)+r*cos(j*PI/4),y,d*cos(a)+r*sin(j*PI/4)]);
-      const waist=ring(1.54,18,.68);
-      f.join(white,ring(4.6,.2,1),waist);
+      const waist=ring(1.54,waistY,.68);
+      f.join(white,ring(footOffset,footY,footRadius),waist);
       f.join(red,waist,ring(4,30,1));
     }
     disk(0,1.4,31,sea);disk(25,2.5,.66,brass);

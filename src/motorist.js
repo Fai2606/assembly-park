@@ -1,11 +1,14 @@
 import {slideTrip} from './corkscrew.js?v=54';
 import * as T from '../vendor/three.module.min.js';
 import {followDrag,followLag} from './motion.js?v=32.8';
+import {walkingCamera} from './walking-camera.js?v=77';
 import {hall} from './passage.js?v=45';
-import {turn as slideStart,playTop,playMouth,inner,slide,prismTunnel} from './routes.js?v=45';
-import {atTube,sofas,edge,ceiling,storey,bridges,local,place,landingAt,solid,flight,flightAngle,inSpace,cushion,midwayKey,surface} from './decks.js?v=45';
+import {sillLead} from './motor-pool.js?v=45';
+import {turn as slideStart,playTop,playMouth,inner,slide,prismTunnel,switches} from './routes.js?v=45';
+import {atTube,sofas,edge,ceiling,storey,bridges,local,place,landingAt,solid,flight,flightAngle,inSpace,cushion,midwayKey,midwayKeys,midwayZ,menu,surface} from './decks.js?v=45';
 import {encore,seat} from './encore.js?v=45';
 import {pedestrianBear} from './ursus.js?v=54';
+import {footSwitch,settle,contactTime} from './treadles.js?v=54';
 import {orderAt,meal} from './automat.js?v=54';
 import {intake,washQueue} from './washline.js?v=36.2';
 import {rinseRide} from './rinse-ride.js?v=45';
@@ -14,7 +17,15 @@ import {tubeTrip} from './pneumatic.js?v=54';
 const {PI,sin,cos,abs,hypot}=Math,{damp,clamp,lerp,smoothstep}=T.MathUtils;
 const delta=(a,b)=>Math.atan2(sin(b-a),cos(b-a));
 export function motorist(car,pilot){
-  const {root,fur,pose}=pedestrianBear(),p=root.position;
+  const {root,fur,pose,shadow}=pedestrianBear(),p=root.position;
+  // The contact patch belongs on the floor during the leap. Account for
+  // the change of scale and lean, independently of the leg animation.
+  function bayShadow(){
+    shadow.quaternion.copy(root.quaternion).invert();
+    shadow.position.set(0,(hall.y+.043-p.y)/root.scale.y,0).applyQuaternion(shadow.quaternion);
+    shadow.rotateY(root.rotation.y);shadow.rotateX(-PI/2);
+  }
+  const chase=walkingCamera(.78);
   const target=new T.Vector3(),ray=new T.Raycaster(),end=new T.Vector3(),eye=new T.Vector3();
   let level=0,clock=0,ride=null,cooldown=0,heading=0,yaw=0,bearing=0,tilt=0;
   let drift=0,speed=0,height=0,vy=0,pad=null,dest=null,coast=0,burst=0,move=0,arm=5,turn=0,spin=0;
@@ -46,12 +57,43 @@ export function motorist(car,pilot){
   let alight=0,alightTime=.34;
   const line=root.userData.line=washQueue();
   const prize=root.userData.prize=encore();
+  // The bear and each room read the same moving floor, even during a
+  // scripted meal or when the room's scenery has just streamed back in.
+  const key=(x,z,r)=>({x,z,h:0,plate:footSwitch(r,.84,.258,.103)});
+  const keys=root.userData.floorKeys={
+    menu:menu.map(({x,z})=>key(x,z,1.06)),
+    midway:midwayKeys.map(x=>key(x,midwayZ,1.156)),
+    prism:switches.map(([x,z,h])=>({x,z,h,plate:footSwitch(1.4,.84,.196,.109)}))
+  };
+  const banks=Object.values(keys);
+  const bankAt=u=>level===1?(u<0?keys.menu:keys.midway):level===3&&u<0?keys.prism:null;
   const feet=()=>p.y-height-hall.y-storey*level;
   const ground=(x,z,foot=feet())=>{
     const u=hall.z-z,v=x-hall.x;
     if(!level&&(prize.stage==='ready'||prize.stage==='done')&&hypot(u,v)<4.42)return hall.y+seat;
-    return hall.y+storey*level+surface(u,v,level,foot);
+    let floor=surface(u,v,level,foot);
+    const bank=bankAt(u);
+    if(bank)for(const key of bank){
+      const d=hypot(abs(u)-edge-key.x,v-key.z);
+      if(d<1.7&&abs(floor-key.h)<.38)floor=key.h+key.plate.support(d,floor-key.h);
+    }
+    return hall.y+storey*level+floor;
   };
+  let footStop=0;
+  function weigh(dt,walking){
+    footStop=walking?Math.max(0,footStop-dt):0;
+    const [u,v]=local(p),active=walking&&!height&&!ride&&!leap&&!chute?bankAt(u):null;
+    const y=feet();
+    let supported=false;
+    for(const bank of banks)for(const {x,z,h,plate} of bank){
+      if(active===bank&&abs(y-h)<.38){
+        const d=hypot(abs(u)-edge-x,v-z);
+        if(plate.step(dt,d)){footStop=contactTime;speed=0;}
+        if(d<1.7)supported=true;
+      }else if(plate.value)plate.step(dt,Infinity);
+    }
+    if(supported)p.y=ground(p.x,p.z);
+  }
   function halt(){speed=coast=burst=turn=0;pad=dest=holdCourse=null;}
   // The shoulders are the widest point. Three smaller circles follow the
   // muzzle and hindquarters instead of reserving a square around the bear.
@@ -97,6 +139,7 @@ export function motorist(car,pilot){
     }
   }
   function dismount(angle,start){
+    weigh(.1,false);
     level=0;root.scale.setScalar(1.21);
     if(start){
       prize.preview(start[6]);
@@ -121,6 +164,7 @@ export function motorist(car,pilot){
     fur.color.copy(pilot.userData.coat);
     heading=bearing=yaw=angle;tilt=start?.[5]??0; height=vy=spin=move=cooldown=0;arm=5;drift=0;ride=root.userData.ride=null;
     eyeY=p.y;clearance=wide=0;viewYaw=angle;lag=0;follow=tubeWeight();root.rotation.x=0;
+    chase.reset();
     halt();return true;
   }
   function near(){return !level&&p.distanceTo(car.position)<4.25;}
@@ -289,7 +333,7 @@ export function motorist(car,pilot){
     p.y=floor+height;
     if(moved&&level===1&&!cooldown&&height<.18&&u< -edge){
       const choice=orderAt(hallCoordinate(),p.x-hall.x);
-      if(choice){send(choice);return moved;}
+      if(choice&&!keys.menu.some(k=>k.plate.lit)){send(choice);return moved;}
     }
     if(moved&&atWash()&&dz>.00001){send('wash');return moved;}
     if(moved&&atPost()&&abs(u)<edge+1.83&&u*dz>0){
@@ -304,7 +348,7 @@ export function motorist(car,pilot){
       halt();height=vy=spin=0;chute={age:0,slope:0,from:p.clone()};root.userData.sliding=true;
       return moved;
     }
-    prize.contact(...local(p),level,p.y-hall.y-level*storey);
+    if(level!==3)prize.contact(...local(p),level,p.y-hall.y-level*storey);
     if(prize.stage==='up'){arrivalYaw=yaw;lastRadius=hypot(...local(p));}
     const f=flightHere();
     if(f&&abs(u)<18.47&&moved&&abs(local(p)[0])<abs(u))board(f);
@@ -314,33 +358,37 @@ export function motorist(car,pilot){
   function cameraArm(camera,dt){
     const high=ride?0:height;
     const base=hall.y+level*storey,foot=feet();
-    const backX=-sin(viewYaw),backZ=cos(viewYaw);
+    const ease=chase.enabled&&!ride&&!chute&&!sofa&&!looking&&!prize.busy;
+    if(ease)chase.update(p,bearing,tilt,dt);
+    else chase.reset();
+    const angle=ease?chase.yaw:viewYaw,pitchOffset=ease?chase.tilt:tilt;
+    const backX=-sin(angle),backZ=cos(angle);
     // Frame the full arc from a steady point above the cushions. The
     // supporting seat must never occlude a ray that starts inside it.
     wide=damp(wide,sofa?1:0,sofa?8.5:5.5,dt);
     target.copy(p);
-    target.y=lerp(p.y+lerp(1.24-.066*high,1.31,follow),base+2.75+.06*height,wide);
+    target.y=lerp((ease?eyeY:p.y)+lerp(1.24-.066*high,1.31,follow),base+2.75+.06*height,wide);
     // Lift the sightline towards the skyline when facing the model.
     const apron=level===1&&hall.z-p.z>edge+7&&!ride?
       smoothstep(backX,.54,.944)*smoothstep(p.x-hall.x,5.13,7.05)*(1-smoothstep(p.x-hall.x,10.8,13)):0;
     target.y+=1.142*apron;
     const pool=level===2? smoothstep(hall.z-p.z-edge,30,36)*(1-smoothstep(hall.z-p.z-edge,41,46))*
       (1-smoothstep(abs(p.x-hall.x),5.6,7.84))*(1-smoothstep(backZ,-.98,-.46)):0;
-    const pitch=clamp(.288+tilt-.076*apron+.315*pool,-1.02+.95*wide,1.19);
+    const pitch=clamp(.288+pitchOffset-.076*apron+.315*pool,-1.02+.95*wide,1.19);
     eye.set(backX*cos(pitch),sin(pitch),backZ*cos(pitch));
     let distance=ride?4.08:lerp(6.66+.21*high+.93*apron,9.36,wide);
     let ahead=0,horizon=target.y;
     if(follow){
       // Like the cat, trail the paws vertically and look past the head.
       // The lean reverses when looking back up a slope.
-      const lean=clamp(-root.rotation.x,-.32,.32)*cos(viewYaw-yaw);
-      const full=(level===3?4.2:3.65)+lag,boom=clamp(tilt,-.24,1.1);
+      const lean=clamp(-root.rotation.x,-.32,.32)*cos(angle-yaw);
+      const full=(level===3?4.2:3.65)+lag,boom=clamp(pitchOffset,-.24,1.1);
       const eyeHeight=eyeY+2.36+sin(boom)*3.26-2.57*lean;
       end.set(backX*cos(boom), (eyeHeight-target.y)/full, backZ*cos(boom));
       eye.lerp(end,follow);
       distance=lerp(distance,full,follow);
       ahead=1.58*follow;
-      horizon=lerp(target.y,eyeY+1.31+1.38*lean-1.58*Math.tan(clamp(tilt,-1,1)),follow);
+      horizon=lerp(target.y,eyeY+1.31+1.38*lean-1.58*Math.tan(clamp(pitchOffset,-1,1)),follow);
     }
     if(ride){
       // Follow the curve of the stair, outside the revolving cage.
@@ -350,6 +398,7 @@ export function motorist(car,pilot){
       eye.lerp(end.sub(target).normalize(),smoothstep(ride.age,0,.78)*(1-smoothstep(ride.age,4.83,5.55))).normalize();
     }
     if(chute)distance=3.82;
+    if(ease){eye.x+=chase.x/distance;eye.z+=chase.z/distance;}
     const inDrum=level===3&&!ride&&abs(hall.z-p.z)<edge+1.2&&abs(p.x-hall.x-bridges[3])<2.1;
     // Walk the ray along the same deck. On a steep descent the floor at
     // the camera can be several steps higher than the one at the bear.
@@ -357,21 +406,21 @@ export function motorist(car,pilot){
     function blocked(q){
       const {x,y,z}=q,u=hall.z-z,v=x-hall.x,h=y-base;
       if(inDrum&&abs(u)<15.15&&hypot(v-bridges[3],h-2.04)>2.55)return true;
-      if(!level&&y<hall.y+3.85&&parkedBody(x,z,.31))return true;
       const floor=ground(x,z,deck);
-      if(y-floor<.2||solid(u,v,level,.22,h,deck,sofa))return true;
+      if(y-floor<.2||solid(u,v,level,.22,h,deck,sofa,true))return true;
       if(follow&&(level===2||level===3))deck=floor-base;
       return false;
     }
-    function clearLength(){
+    function clearLength(limit=distance){
       deck=foot;
-      for(let sample=.42;sample<distance+.21;sample+=.21){
-        const d=Math.min(sample,distance);
+      for(let sample=.42;sample<limit+.21;sample+=.21){
+        const d=Math.min(sample,limit);
         end.copy(target).addScaledVector(eye,d);
         if(blocked(end))return Math.max(.24,d-.23);
       }
-      return distance;
+      return limit;
     }
+    let margin=0;
     if(!chute&&!ride){
       // First try to see over the low side of the obstruction. A narrow
       // handrail should not pull a six-metre chase camera into the fur.
@@ -390,10 +439,12 @@ export function motorist(car,pilot){
       eye.y=slope+clearance;
       // Only use the extra length already cleared by the rising camera.
       // Pull in ahead of the wall and take longer on the way back out.
-      distance=clearance>.001?clearLength():flat;
+      const reach=ease?clearLength(distance+.76):clearance>.001?clearLength():flat;
+      if(ease)margin=.3*(1-smoothstep(reach-distance,0,.53));
+      distance=Math.min(reach,distance);
     }else clearance=0;
-    const reserve=distance<5&&!follow&&!chute&&!ride?.44:0;
-    arm=Math.min(distance,damp(arm,Math.max(.32,distance-reserve),arm>distance?18:4.4,dt));
+    const reserve=Math.max(margin,distance<5&&!follow&&!chute&&!ride?.44:0);
+    arm=Math.min(distance,damp(arm,Math.max(.32,distance-reserve),arm>distance?18:ease?3.7:4.4,dt));
     camera.position.copy(target).addScaledVector(eye,arm);
     if(wide>.05&&arm<7.8){
       // At the bookshelf, trade lost horizontal clearance for elevation.
@@ -420,6 +471,26 @@ export function motorist(car,pilot){
     }
     const look=lerp(.38+1.37*close,ahead,follow);
     target.set(p.x-backX*look,horizon,p.z-backZ*look);
+    if(ease){
+      const lead=.7*arm/(arm+look);
+      target.x+=chase.x*lead;
+      target.z+=chase.z*lead;
+      const span=hypot(camera.position.x-target.x,camera.position.z-target.z);
+      const elevation=chase.pitch(Math.atan2(target.y-camera.position.y,span),dt);
+      // Keep the bear centred by adjusting lens height when it is clear.
+      const y=target.y-Math.tan(elevation)*span;
+      end.copy(camera.position);
+      if(abs(y-end.y)<1.65){
+        const steps=Math.ceil(abs(y-end.y)/.1);
+        const start=end.y;
+        for(let i=1;i<=steps;i++){
+          end.y=lerp(start,y,i/steps);
+          if(blocked(end))break;
+          camera.position.y=end.y;
+        }
+      }
+      target.y=camera.position.y+Math.tan(elevation)*span;
+    }
     root.visible=arm>1.1||camera.position.y>p.y+1.9;
     camera.up.set(0,1,0);camera.lookAt(target);
     if(alight>0){
@@ -432,14 +503,15 @@ export function motorist(car,pilot){
   return {
     root,dismount,halt,
     emerge(t,k,camera){
-      const scale=pilot.parent.scale.x,arc=sin(PI*k);
-      // Weight transfers to the forepaws first. Use the same articulated
-      // bear as the walk cycle, starting at the driver's exact seat height.
-      p.set(car.position.x+pilot.parent.position.z*(1-k)-.22*k,
-        hall.y+(.064+pilot.parent.position.y)*(1-k)+1.32*arc,car.position.z-3.06*k);
-      root.scale.setScalar(lerp(scale,1.21,k));
-      root.rotation.set(-.21*sin(2*k*PI),PI-yaw-.32*arc,.14*arc,'YXZ');
+      const scale=pilot.parent.scale.x,arc=4*k*(1-k),travel=smoothstep(k,.06,.98);
+      // Lift the paws before moving across the sill. The arriving car
+      // always faces -X, before the turntable starts.
+      p.set(car.position.x+pilot.parent.position.z*(1-travel)-.22*travel-sillLead*arc,
+        hall.y+(.064+pilot.parent.position.y)*(1-travel)+1.46*arc,car.position.z-3.06*travel);
+      root.scale.setScalar(lerp(scale,1.21,travel));
+      root.rotation.set(-.12*sin(2*k*PI),PI-yaw-.23*arc,.072*arc,'YXZ');
       pose(t,0,0,p.y-hall.y,0,.38*sin(PI*smoothstep(t,2.27,2.94)));
+      bayShadow();
       root.visible=true;eyeY=p.y;
       alight=alightTime=.89;alightEye.copy(camera.position);alightLook.copy(camera.quaternion);
     },
@@ -447,8 +519,10 @@ export function motorist(car,pilot){
       clock+=dt;
       halt();root.visible=true;
       pose(clock,arc?0:shift,arc?0:Math.min(1,shift/(dt*3+.001)),arc*1.41,0);
+      bayShadow();
     },
     leave(){journey=root.userData.order=root.userData.bathing=null;prize.interrupt();pilot.visible=true;root.visible=false;root.scale.setScalar(1.21);ride=root.userData.ride=null;halt();},
+    get following(){return root.visible&&!journey&&!prize.busy&&!chute;},
     get inPost(){return !!journey&&!journey.slide&&!journey.actor&&!journey.order;},
     get inTransit(){return !!journey;},
     get hint(){
@@ -475,8 +549,18 @@ export function motorist(car,pilot){
     },
     pad(input){if(!journey&&!prize.busy&&!ride&&!chute){pad=input;coast=0;dest=null;}},
     releasePad(){if(pad?.touch)speed=0;pad=holdCourse=null;},
-    pan(dx,dy){if(!journey&&!prize.busy&&!chute&&!ride){looking=null;bearing+=dx;viewYaw=bearing;tilt=clamp(tilt-dy,-1.23,.95);dest=null;}},
-    flick(v){if(!journey&&!prize.busy&&!chute)coast=clamp(v*.055,-.34,.34);},
+    pan(dx,dy){
+      if(journey||prize.busy||chute||ride)return;
+      const nextTilt=clamp(tilt-dy,-1.23,.95);
+      looking=null;
+      bearing+=dx;
+      chase.pan(dx,nextTilt-tilt);
+      viewYaw=bearing;
+      tilt=nextTilt;
+      dest=null;
+    },
+    flick(v){if(!journey&&!prize.busy&&!chute)coast=chase.enabled&&!sofa?clamp(v*.022,-.11,.11):clamp(v*.055,-.34,.34);},
+    get lookSensitivity(){return chase.enabled&&!sofa?.8:1;},
     get bearing(){return bearing;},
     reverseView(){if(!journey&&!prize.busy&&!chute&&!ride){looking=null;halt();spin=PI;tilt=0;}},
     jump(){if(!journey&&!prize.busy&&!chute&&!ride&&(!height||drift>.6))vy=5.22;},
@@ -499,7 +583,7 @@ export function motorist(car,pilot){
           let clear=true;
           for(let d=.24;d<hit.distance-.1;d+=.19){
             ray.ray.at(d,end);
-            if(solid(...local(end),0,.06,end.y-hall.y)){clear=false;break;}
+            if(solid(...local(end),0,.06,end.y-hall.y,0,null,true)){clear=false;break;}
           }
           if(clear)return 'car';
         }
@@ -518,10 +602,19 @@ export function motorist(car,pilot){
       clock+=dt;
       if(!level)line.advance(dt);
       const tracking=dest||burst;
-      const n=Math.max(1,Math.ceil(dt/.013));let walked=0;
-      for(let i=0;i<n&&!prize.busy&&!journey;i++)walked+=step(dt/n,pace,steer);
-      if(journey){travel(dt,camera);return;}
+      const travelTime=Math.max(0,dt-footStop);
+      const n=Math.ceil(travelTime/.013);let walked=0;
+      for(let i=0;i<n&&!prize.busy&&!journey;i++)walked+=step(travelTime/n,pace,steer);
+      if(journey){
+        chase.reset();
+        travel(dt,camera);
+        weigh(dt,!journey||!!journey.order);
+        return;
+      }
+      weigh(dt,true);
+      if(level===3)prize.contact(...local(p),level,feet()+height,keys.prism);
       if(prize.busy){
+        chase.reset();
         halt();spin=move=0;root.visible=true;
         const boarding=prize.stage==='up'&&prize.age<.68;
         if(prize.stage==='lit')cameraArm(camera,dt);
@@ -544,7 +637,7 @@ export function motorist(car,pilot){
       if(!ride&&walked&&!pad?.freeLook)tilt=damp(tilt,lerp(.035,pad?.force?.055:0,follow),lerp(3,8,follow),dt);
       faceMidway(dt,steer);
       viewYaw=bearing+delta(bearing,viewYaw)*((pad||tracking||abs(spin)+abs(coast)>.0001)?0:follow*Math.exp(-14*dt));
-      eyeY=follow?damp(eyeY,p.y,height?7:16,dt):p.y;
+      eyeY=chase.enabled&&!ride&&!chute?damp(eyeY,p.y-height*.52,11,dt):follow?damp(eyeY,p.y,height?7:16,dt):p.y;
       lag=follow?followLag(lag,tracking?walked:0,dt):0;
       const next=yaw+delta(yaw,heading)*(1-Math.exp(-14*dt));
       if(chute||ride||free(p.x,p.z,next))yaw=next;
@@ -561,7 +654,7 @@ export function motorist(car,pilot){
       const incline=chute?chute.slope:ride?ride.direction*Math.atan(storey/(5.5*(2*PI-.96)))*smoothstep(ride.age,.47,.91)*(1-smoothstep(ride.age,4.59,5)):height?0:clamp(Math.atan(rise/1.18),-.32,.32);
       root.rotation.set(damp(root.rotation.x,-incline,13,dt),PI-yaw,0,'YXZ');
       move=damp(move,clamp(walked/Math.max(dt,.0001)/5,0,1),18,dt);
-      pose(clock,walked,chute?0:move*(1-drift),height,drift);
+      pose(clock,walked,chute?0:move*(1-drift),height,drift,0,0,settle(footStop));
       cameraArm(camera,dt);
     }
   };

@@ -2,7 +2,7 @@ import * as T from '../vendor/three.module.min.js';
 import { roof } from './decks.js?v=45';
 import { concourse } from './concourse.js?v=54';
 import { Figure,flush,oval,hose,drum,arch,sign,floorShade } from './works.js?v=54';
-import {rotunda} from './rotunda.js?v=54';
+import {rotunda} from './rotunda.js?v=57';
 import {receiving} from './arrivals.js?v=54';
 import { switchboard } from './performers.js?v=54';
 import { displayFeed } from './feeds.js?v=32.1';
@@ -517,7 +517,7 @@ export function* operations(scene,surface,warm){
   }
   // The shutter and the parking bay have their own timeline. A very slow
   // device can show the approach even while balcony work is in progress.
-  const control={update(time,visible,view,bear,car,renderer){
+  const control={lock,update(time,visible,view,bear,car,renderer){
     lock.visible=visible;
     const distance=car.position.x-hall.x-36;
     room.visible=visible&&distance<20;
@@ -583,7 +583,7 @@ export function* operations(scene,surface,warm){
       break;
     }
   };
-  yield {lobby:true};
+  yield {lobby:true,room};
   yield* interiors();
   return control;
 }

@@ -112,11 +112,13 @@ export function parkTime(scene,lights,fog,night,illumination){
   const clock=parkClock();
   const {sky,fill,key,rim}=lights;
   const hands=[],lamps=[],strings=[],seen=new Set();
+  const panes=new Map(),reflection=new T.Color();
   const arcade=scene.getObjectByName('Clock arcade'),updateRooster=arcade.userData.updateRooster;
   scene.traverse(n=>{
     if(periods[n.name])hands.push(n);
     if(n.userData.garland)strings.push(n);
     const mat=n.material;
+    if(mat?.userData?.reflectsSky&&!panes.has(mat))panes.set(mat,mat.color.clone());
     if(mat?.emissive?.getHex()&&!seen.has(mat)){
       seen.add(mat);
       const tint=mat.emissive.getHex(),cloud=tint===0x929fba||tint===0x95afc6;
@@ -135,6 +137,7 @@ export function parkTime(scene,lights,fog,night,illumination){
     [key.color,0xfffbf3,0xffd4bc,0xfff4df,0xffedd9],
     [rim.color,0xf6eee0,0xfba6bb,0xa9d6ff,0x70b8d4],
     [fog,0xdceafd,0xffcbd2,0x91b2cf,0x142934],
+    [reflection,0xffffff,0xf2eaea,0x88a8c3,0x526781],
   ].map(([out,...shades])=>{
     const stops=shades.map(c=>new T.Color(c).convertLinearToSRGB());
     // Keep the sunset sky. Limit the rose wash on surfaces to 80%.
@@ -171,6 +174,11 @@ export function parkTime(scene,lights,fog,night,illumination){
     sky.lightDir.value.lerp(shade,mix).normalize();
     for(const [out,day,warm,cool,moon] of palette)
       out.copy(day).lerp(warm,warmth).lerp(cool,blue).lerp(moon,nightfall).convertSRGBToLinear();
+    // Tint the opaque sky reflections with the same dusk and dawn as the
+    // park. Leave the clear panes in front of close-up displays neutral.
+    for(const [mat,day] of panes){
+      mat.color.copy(day).multiply(reflection).lerp(day,1-smoothstep(mat.opacity,.1,.96));
+    }
     updateRooster((hr%1)*cycleMs/24000,hr,sky.horizon.value);
     fill.intensity=lerp(2.31,1.65,dark);
     key.intensity=lerp(1.82-.33*sky.twilight.value,1.08,dark);

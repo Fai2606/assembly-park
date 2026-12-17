@@ -16,9 +16,9 @@ const lateral=dragGuide(pad);
 const side=elements.get('.side-travel'),gear=elements.get('.reverse-gear');
 const panel={},hint=hintPanel(panel);
 hint('drive',true);
-assert.match(panel.textContent,/Pull down for R/);
+assert.match(panel.textContent,/Pull down past centre for R/);
 hint('reverse',true);
-assert.match(panel.textContent,/Push up for D/);
+assert.match(panel.textContent,/Push up past centre for D/);
 for(const sign of [-1,1]){
   lateral.start({x:200,y:150});
   lateral.wheel(0,0,false);
@@ -145,7 +145,8 @@ for(const touch of [false,true]){
     driver.advance(8);
     assert(drag(0,threshold)&&!driver.choosing,'A long hold or slow pull can still reverse');
     assert(!drag(0,0)&&!drag(0,-100),'Push up for D without lifting');
-    assert(drag(0,0),'Pull back down for R without lifting');
+    assert(!drag(0,0)&&!drag(0,hubOffset),'Returning to the grip and hub must keep D');
+    assert(drag(0,hubOffset+8),'Pull past the hub for R without lifting');
     driver.center();
     assert(!drag(0,0)&&!driver.backing,'Each new press starts in D');
     assert(!drag(edge(20.1),threshold)&&!drag(2*edge(20.1),2*threshold),'No reverse on an outward diagonal');
@@ -194,7 +195,7 @@ for(const touch of [false,true]){
       trace(88,87,true);   // short inward hook, well short of the hub
       trace(74,122,true);
       trace(74,53,true);   // same protection on the other gear
-      trace(51,37,false);
+      trace(51,37,true);   // an inward hook still below the hub must keep R
       trace(0,-12,false);
       trace(0,78,true);
       trace(0,20,false);
@@ -208,7 +209,8 @@ for(const touch of [false,true]){
       trace(-16,182,true); // wide curve crossing the centreline
       trace(-90,203,true);
       trace(-67,175,true);
-      trace(0,125,false);
+      trace(0,125,true); // enough distance but still below the hub
+      trace(0,20,false);
       assert.equal(changes,6);
       w.center();
       assert(!w.drag(0,0,touch,width)&&!w.target);
@@ -265,6 +267,47 @@ for(const touch of [false,true]){
     }
   }
 }
+// Long pulls can easily exceed the shift distance while still on the
+// original side. A near-centre finger may wander while holding the wheel.
+for(const touch of [false,true])for(const reverse of [false,true]){
+  for(const samples of [1,3,15,50])for(const drift of [-3,0,3]){
+    const w=new HybridWheel(),dir=reverse?-1:1,width=touch?390:1080;
+    let y=0,index=0;
+    function trace(relative,expected=reverse){
+      const end=hubOffset+dir*relative;
+      for(let i=1;i<=samples;i++){
+        const x=drift*Math.cos(++index*.4);
+        const gear=w.drag(x,y+(end-y)*i/samples,touch,width);
+        w.advance(1/30);
+        assert.equal(gear,i===samples?expected:reverse,'Shift only past the fixed hub and its jitter allowance');
+      }
+      y=end;
+    }
+    if(reverse){
+      w.drag(0,80,touch,width);
+      y=80;
+    }
+    trace(-210);
+    assert.equal(w.easeOff,0);
+    trace(-124);
+    const eased=w.easeOff;
+    assert(eased>0&&eased<1);
+    w.advance(5);
+    assert(!w.choosing,'Holding a partial return far from the wheel should keep driving');
+    trace(-52);
+    assert(!w.choosing&&w.easeOff>eased);
+    trace(-hubOffset);
+    trace(-9);
+    assert(w.choosing,'A deliberate partial pull near the hub should brake');
+    trace(0);
+    for(const off of [2,-1,1,-2,0,2])trace(off);
+    assert(w.choosing);
+    trace(touch?6:3.5,!reverse);
+    assert(!w.choosing&&w.easeOff===0);
+    w.center();
+    assert(!w.backing&&w.easeOff===0&&!w.braking);
+  }
+}
 const dash=new DriveDash(),reverseWheel=new HybridWheel();
 let speed=20;
 dash.start(speed,false);
@@ -281,4 +324,4 @@ const forward=dash.groundSpeed(0,holdThrottle,3,false);
 assert(Math.abs(forward-2*dash.reverseSpeed)<.01,'Reverse is half of a regular forward hold');
 for(let i=0;i<60;i++)speed=dash.groundSpeed(speed,0,1/60,false);
 assert(Math.abs(speed)<.01);
-console.log('Mouse and touch pass slide, curve, inward hooks, held D/R changes, 30/120 Hz and D reset.');
+console.log('Mouse and touch pass slides, curves, inward hooks, eased returns, hub jitter, D/R changes, 30/120 Hz and D reset.');

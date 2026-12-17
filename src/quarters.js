@@ -1,3 +1,4 @@
+import {prop} from './prop.js';
 import {survey,islands,specimen} from './survey.js?v=54';
 import {pocketPark} from './fairground-model.js?v=54';
 import {automat} from './automat.js?v=54';
@@ -103,15 +104,17 @@ export function* wash(parent){
 
 export function* briefing(parent){
   const f=new Figure(parent),l=new Figure(parent),x=19,z=-2;
-  const board=group(parent,x,0,z),m=new Figure(board),sound=yield* survey(parent,f,l);yield;
+  const table=prop(parent,'Chart table'),board=group(table,x,0,z),m=new Figure(board),sound=yield* survey(parent,f,l);yield;
   checks(f,0x805e5a,29,29,19.5,0,.017,1.65);
   ribbon(f,[bronze],x,.033,z,9.3,.14,68);
   coin(f,0x1f5656,x,.025,z,8.93,68);
   for(const r of [7.95,8.57])ribbon(f,[cream],x,.045,z,r,.04,68);
   // A relief map of the entire park turns slowly under the brass pointer.
+  const foundation=new Figure(table);
   for(const [y,r,h,c] of [[.05,3.3,.26,bronze],[.3,2.86,.88,navy],[1.18,5.98,.23,bronze],[1.41,5.91,.14,cream],[1.55,4.57,.08,petrol]]){
-    drum(f,c,x,y,z,r,h,r,56);
+    drum(foundation,c,x,y,z,r,h,r,56);
   }
+  foundation.finish();
   // Nautical chart rose, rotating islands and a working coastal beacon.
   drum(m,0x34667a,0,1.635,0,4.47,.084,4.47,80);
   for(const r of [2.04,3.316,4.258])ribbon(m,[foam],0,1.724,0,r,.019,96);
@@ -151,28 +154,30 @@ export function* briefing(parent){
     if(j%3===0)m.rod(cream,p,[p[0],1.735,p[2]],.022);
   }
   m.finish();yield;
-  const speakers=[];
+  const speakers=[],speakersFrame=new Figure(table);
   for(const [i,{kind,size,x:u,z:v,a}] of delegates.entries()){
     const at=(r,y)=>[x+r*sin(a),y,z+r*cos(a)];
     const {body,head}=performer(parent,kind,size,i%6);
     body.position.set(u,.067,v);body.rotation.y=PI+a;
-    floorShade(parent,.065,[[u,v,.86,.771,.436]]);
-    const desk=group(parent,x,0,z,a),pad=new Figure(desk);
+    floorShade(body,-.002/size,[[0,0,.86/size,.771/size,.436,-body.rotation.y]]);
+    const desk=group(table,x,0,z,a),pad=new Figure(desk);
     pad.block(0x783e31,0,1.576,5.31,1.42,.042,.781,.095);
     for(let j=0;j<3;j++)pad.box(j?ivory:foam,.148+.028*j,1.603+j*.009,5.34,.47,.009,.586);
     for(let j=0;j<5;j++)pad.box(nickel,.205,1.633,5.507-.062*j,.294,.005,.012);
     pad.rod(red,[.55,1.629,5.067],[.506,1.629,5.557],.014);
     drum(pad,navy,-.451,1.598,5.125,.121,.046);
     pad.finish();
+    const f=speakersFrame;
     f.rod(bronze,at(4.719,1.565),at(4.719,1.677),.14);
     hose(f,[navy],.027,[at(4.719,1.664),at(4.789,1.966),at(5.08,2.077)],9);
     f.rod(ink,at(5,2.032),at(5.211,2.113),.069,.097);
     for(let k=0;k<4;k++)f.rod(nickel,at(5.098+k*.03,2.072+k*.011),at(5.111+k*.03,2.077+k*.011),.097);
-    const live=group(parent,...at(5.22,2.124)),on=new Figure(live);
+    const live=group(table,...at(5.22,2.124)),on=new Figure(live);
     oval(on,light,0,0,0,.068);finish(new Figure(live),on);
     speakers.push({head,live});
     if(i%2===1)yield;
   }
+  speakersFrame.finish();
   flush(f,l);yield;
   for(let i=0;i<3;i++){
     const r=3.6+i*1.66,y=6.6+i*.61;
@@ -184,7 +189,8 @@ export function* briefing(parent){
   }
   flush(f,l);yield;
   const desk=yield* soundDesk(parent);yield;
-  floorShade(parent,.056,[[x,z,8.2,8.2],[18,12,12.7,2.1]]);
+  floorShade(table,.056,[[x,z,8.2,8.2]]);
+  floorShade(parent,.056,[[18,12,12.7,2.1]]);
   return (t,x,z)=>{
     sound(t);desk(t,x,z);board.rotation.y=t*.089;beacon.rotation.y=t*3.6;
     for(const [i,ship] of flotilla.entries()){
@@ -279,7 +285,10 @@ export function* canteen(parent){
     b.finish();
   }
   readingRoom(parent,f,l);flush(f,l);yield;
-  for(const u of [11,31])specimen(f,u,13,.774,u*.034,.078);
+  for(const u of [11,31]){
+    const leaves=new Figure(prop(parent,'Potted palm'));
+    specimen(leaves,u,13,.774,u*.034,.078);leaves.finish();
+  }
   for(let k=0;k<3;k++){
     const v=3.12+k*4.54;
     f.box(petrol,34.91,4.48,v,.23,5.69,4.2);
@@ -297,7 +306,7 @@ export function* canteen(parent){
   floorShade(parent,.112,[[19,-8,8,7.4],[13,9,2.44,5],[22,7,2.56,2.6],[29,8,2.4,5.2]]);
   finish(f,l);
   return (t,x,z,y,data)=>{
-    play(t,x,z);serve(data?.order);
+    play(t,x,z);serve(data?.order,data?.floorKeys?.menu);
     for(const c of cushions){
       const weight=Math.max(0,1-Math.abs(x-c.x)*.75)*Math.max(0,1-Math.abs(z-c.z)/c.wide);
       c.pad.scale.y=1-weight*(data?.compression||0)*.47;
@@ -348,13 +357,15 @@ export function* arcade(parent){
   const striker=performer(parent,'kangaroo',1.35,1);
   striker.body.position.set(8,.036,10);striker.body.rotation.y=2.36;
   const machines=pennyRow(parent);
-  floorShade(parent,.042,[[17.5,-2.17,14.5,9.37],[30.47,8.056,3.46,3.5],[8,10,1.6,1.64],[17,-14.3,5.41,1.54]]);
+  floorShade(stand,.042/.727,[[0,0,3.46/.727,3.5/.727]]);
+  floorShade(striker.body,.006/1.35,[[0,0,1.6/1.35,1.64/1.35]]);
+  floorShade(parent,.042,[[17.5,-2.17,14.5,9.37],[17,-14.3,5.41,1.54]]);
   finish(f,l);
-  return (t,x,z,h)=>{
+  return (t,x,z,h,data)=>{
     dial.rotation.y=t*.83;
     const dt=Math.min(.15,t-last);last=t;
     machines(dt,x,z);
-    const {laps,contacts}=park(dt,t,x,z,h);
+    const {laps,contacts}=park(dt,t,data?.floorKeys?.midway);
     digits.forEach((map,i)=>{
       const n=i<4?laps:contacts;
       map.offset.y=(9-Math.floor(n/10**(3-i%4))%10)/10;

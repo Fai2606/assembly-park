@@ -4,12 +4,13 @@ import { parkMap,findAddress } from './park-map.js?v=54';
 import * as T from '../vendor/three.module.min.js';
 import { mobile } from './mobile.js?v=43.6';
 import { wordmarkContrast } from './wordmark.js?v=27';
+import {lawn} from './land.js?v=43.6';
 import {hatch} from './passage.js?v=45';
 import { frameAt,lake, jump, pointAt, trackLength, tunnels } from './track.js?v=13';
 import { Ride } from './ride.js?v=31';
 import { stops as deckStops } from './decks.js?v=45';
 import { unlock } from './park-sound.js?v=48';
-import { buildWorld } from './world.js?v=54';
+import { buildWorld } from './world.js?v=57';
 import { createLook, createLookStick, pitchLimit } from './look.js?v=43.6';
 import { createDiorama } from './diorama.js?v=43.6';
 import { hintPanel } from './hints.js?v=49';
@@ -37,9 +38,25 @@ async function run() {
   const entry = params.get('view');
   const section = entry === 'toy' && params.get('stop') === 'water';
   const bubbles = entry === 'toy' && params.get('stop') === 'bubbles';
-  const pyramid = entry === 'toy' && params.get('stop') === 'pyramid';
-  const leopard = entry === 'toy' && params.get('stop') === 'leopard';
-  const rooster = entry === 'toy' && params.get('stop') === 'clock';
+  const toyStop = entry === 'toy' && params.get('stop');
+  // Azimuth, elevation, zoom and a point on the actual island.
+  const framing = new Map([
+    ['pyramid',[-.5,.26,2,-9,20,-104]],
+    ['clock',[2.68,.35,1.32,38,36,-117,true]],
+    ['sphinx',[-.37,.38,2,-47,12,-91,true]],
+    ['lantern',[-1.25,.34,1.53,32,36,67,true]],
+    ['lottery',[-.82,.34,1.49,130,36,148,true]],
+    ['saucer',[-.55,.34,1.84,94,40,-40,true]],
+    ['district',[Math.PI/2,.85,innerWidth<innerHeight?-.1:-.24,64,-10,0,true]],
+    ['skyline',[2.82,.225,innerWidth<innerHeight?1.15:.56,130,62,-84,true]],
+    ['leopard',[-1.94,.26,2,21,37,8]],
+    ['hornbill',[1.72,.416,2,141.22,45.12,-24.2,true]],
+    ['giant',[.11,.135,innerWidth<innerHeight?1.92:1.405,114,21.8,162,true]],
+    ['elephant',[-.043,.50,2,-18.6,24,-34.7,true]],
+    ['roofs',[-Math.PI/2,.447,innerWidth<innerHeight?1.72:1.88,-57,12.55,20.5,true]],
+    ['giraffe',[1.25,.324,innerWidth<innerHeight?1.93:1.25,176,30,-32,true]],
+    ['bear',[-.25,.34,2,124,22,41,true]]
+  ]).get(toyStop);
   const rear = entry === 'onboard' && params.get('stop') === 'rear';
   let fontReady=false;
   document.fonts.load('400 80px "Eyescream Display"').catch(()=>{})
@@ -92,7 +109,7 @@ async function run() {
   document.addEventListener('visibilitychange',()=>{
     if(!document.hidden)previousTime=performance.now();
   });
-  let elapsed = pyramid ? 10 : 0;
+  let elapsed = toyStop==='pyramid' ? 10 : 0;
   let hudTime = 0;
   let baseFov = 66;
   let rendered = false;
@@ -260,14 +277,14 @@ async function run() {
     const random=pass.enter(next,wet);
     const repeat=traveller(old)&&old===next;
     const newActor=traveller(next)&&source&&(source!==next||repeat);
-    const samePlace=traveller(old)&&newActor&&!random&&!explore.belowGround&&!explore.inPassage&&
+    const samePlace=traveller(old)&&newActor&&!random&&!explore.belowGround&&!explore.inPassage&&!explore.inRoadTunnel&&
       !(old==='cat'&&(cat.chamber||cat.indoors));
     const rideChange=attraction(next)&&(traveller(old)||attraction(old))||
       attraction(old)&&traveller(next);
     menu(false);
     function cut(film){
       const relocate=!platformTrip&&(newActor||random);
-      const route=relocate&&explore.planArrival(source,next,camera,random||explore.belowGround||explore.inPassage);
+      const route=relocate&&explore.planArrival(source,next,camera,random||explore.belowGround||explore.inPassage||explore.inRoadTunnel);
       if(relocate&&!route)return;
       if(next==='onboard')model.depart();
       if(film&&repeat&&route)explore.leaveCopy(route,camera);
@@ -327,7 +344,11 @@ async function run() {
   });
   reduce.addEventListener('change', () => { model.reducedMotion = reduce.matches; });
 
-  const door=element('door');
+  const door=element('door'),clockExit=element('clock-exit');
+  clockExit.addEventListener('click',()=>{
+    if(mode!=='cat'||cat.door!=='Ride again')return;
+    unlock();cat.reverseView();focusView();updateHud();
+  });
   const cat=world.explore.cat;
   if(entry==='cat')cat.change(params.get('coat'));
   const actions=element('touch-actions');
@@ -433,6 +454,7 @@ async function run() {
     const ride=platform();
     const tap=touch.matches?'Tap':'Click';
     let hint;
+    root.classList.toggle('at-base-gate',mode==='drive'&&world.explore.atBaseGate);
     root.classList.toggle('in-finale',mode==='drive'&&world.explore.inFinale);
     root.classList.toggle('in-transit',mode==='drive'&&world.explore.inTransit);
     showSwitches(diving?world.explore.tideProgress:mode==='drive'?world.explore.prismMeter:null,diving);
@@ -466,17 +488,19 @@ async function run() {
     }
     const controls=mode==='cat'&&cat.gliding?'glide':state==='drive'&&world.explore.reversing?'reverse':state;
     showHints(mode==='carousel'?'wheel':controls,touch.matches,hint);
+    clockExit.hidden=action!=='Ride again';
     door.hidden=!action;
     if(action&&door.title!==action){
       label(door,action);
       door.querySelector('path').setAttribute('d',
+        action==='Ride again'?'M4 11a8 8 0 1 0 2.4-4.9L4 8.5M4 3v5.5h5.5':
         action==='Dive to the ruins'?'M2 7q2-2 5 0t5 0t5 0t5 0M4 19h16M6 16v-5m6 5v-5m6 5v-5':
         action==='Press button'?'M2 17h20M5 17v-4h14v4M7 13V9h10v4':
         action==='Stop here'?'M7 5h3v14H7z M14 5h3v14h-3z':
         action.startsWith('Up to')?'M4 15l8-8 8 8':action.startsWith('Down to')?'M4 9l8 8 8-8':
         action==='Get out'?'M11 4H4v16h7m-2-8h12m-5-5 5 5-5 5':
         action==='Launch'?'M12 2l8 6-8 11L4 8ZM4 8h16M12 2v17q1 3 5 3':
-        ['Treetop circus','Sky deck','Hat works','Disco','Auditorium','Rooftop'].includes(action)?'M4 12l8-7 8 7M4 20l8-7 8 7':
+        ['Treetop circus','Sky deck','Hat works','Disco','Pinball','Auditorium','Rooftop'].includes(action)?'M4 12l8-7 8 7M4 20l8-7 8 7':
         ['Ride down','Downstairs'].includes(action)?'M4 4l8 7 8-7M4 12l8 7 8-7':
         action==='Resume coaster'?'M7 4v16l12-8Z':action==='Slide'?
         'M3 6h4c5 0 4 12 12 12h2M4 10v10m0-5h5M12 4a2 2 0 1 0 4 0 2 2 0 1 0-4 0m2 4 3 5h4':
@@ -495,14 +519,14 @@ async function run() {
   if(rear){
     view.pan(Math.PI,-.075);
     view.update(2);
-  }else if(pyramid||leopard||rooster){
+  }else if(framing){
     const portrait=innerWidth<innerHeight*.82;
-    const yaw=rooster?.52:leopard?-1.94:-.5;
-    toyLook.pan(yaw-(portrait?1.93:3.45),((rooster?.22:.26)-(portrait?.84:.55))/.51);
-    toyLook.setAhead(2);
+    const [yaw,elevation,zoom,x,y,z]=framing;
+    toyLook.pan(yaw-(portrait?1.93:3.45),(elevation-(portrait?.84:.55))/.51);
+    toyLook.setAhead(zoom);
     toyLook.update(2);
     toyView=createDiorama(renderer,toyBounds);
-    toyView.centerOn(toyLook,rooster?new T.Vector3(40,39,-103):leopard?new T.Vector3(21,37,8):new T.Vector3(-9,20,-104));
+    toyView.centerOn(toyLook,new T.Vector3(x,y,z));
   }else if(bubbles){
     // Frame the southern lawn with room above the mouth for the rising bubbles.
     const aspect=innerWidth/innerHeight,portrait=aspect<.82;
@@ -514,7 +538,7 @@ async function run() {
     // Fit the base of the bedrock as well as the waterfront in the side view.
     const aspect=innerWidth/innerHeight,portrait=aspect<.82;
     toyLook.pan(portrait?1.75:0,-1.45);
-    const scale=Math.max(228,185*aspect)/Math.max(227,132.45*aspect);
+    const scale=Math.max(250.8,185*aspect)/Math.max(249.7,145.695*aspect);
     toyLook.setAhead(portrait?-.46:(.82-scale)/.58);
     toyLook.update(2);
     toyView=createDiorama(renderer,toyBounds);
@@ -530,6 +554,12 @@ async function run() {
   // Exercise the normal startup and first render even in local play tests.
   const rehearsal = ['localhost','127.0.0.1','[::1]'].includes(location.hostname)
     && params.get('rehearse') === '1';
+  if(rehearsal&&entry==='onboard'&&destination==='lantern'){
+    model.depart();
+    model.stationMotion=null;
+    model.distance=tunnels[1].start-19;
+    model.speed=14;
+  }
   const duration = rehearsal ? 0 : 4.2, fadeDuration = .95;
   let introTime = 0;
   function finishOpening() {
@@ -561,13 +591,15 @@ async function run() {
       returnToToy=false;
       const {explore,visitor}=world;
       const underground=mode==='drive'&&(explore.belowGround||explore.inPassage);
+      const inTunnel=explore.inRoadTunnel;
       const submerged=mode==='drive'&&explore.diving;
       const room=departureRoof();
       const anchor=room??visitor.clone();
       if(underground)anchor.set(hatch.x,lake.level,hatch.z);
+      else if(inTunnel)anchor.y=lawn;
       else if(submerged)anchor.y=lake.level;
       toyView??=createDiorama(renderer,toyBounds);
-      toyView.depart(toyLook,camera,anchor,!!room||submerged||underground);
+      toyView.depart(toyLook,camera,anchor,!!room||submerged||underground||inTunnel);
       switchView('toy');
     }
     // Present a full WebGL frame behind the curtain first. A slow shader
@@ -642,28 +674,37 @@ async function run() {
     // Ignore the departure stop. Once the ride moves off, the next stop
     // permits a tap to leave. A reduced-motion wheel stays at the landing.
     if(leavingPlatform&&(!ready(mode)||(mode==='wheel'&&reduce.matches)))leavingPlatform=false;
-    if (hudTime > .1) {
+    // Match the underwater tally to the frame the switch actually bottoms out.
+    if (hudTime > .1 || (mode==='drive'&&world.explore.diving&&world.explore.tideProgress!==lastMask)) {
       updateHud();
       hudTime = 0;
     }
     if(!rendered&&destination){
       if(mode==='cat'&&/^\d{1,2}$/.test(destination)){
         const house=findAddress(world.addresses,destination);
-        if(house)cat.visit(house);
+        if(rehearsal&&params.get('inside')==='1'&&house?.id>=41&&house.id<=52){
+          // Local animal previews start on the open floor, facing the host.
+          const {x,z,angle,py,high}=house;
+          const start=new T.Vector3(x+.37*Math.sin(angle),py-high+.137,z+.37*Math.cos(angle));
+          cat.visit(house,{start,angle:-angle});
+        }else if(house)cat.visit(house);
       }
       if(mode==='drive'&&(Object.hasOwn(deckStops,destination)||
-        ['road','pilot','paintworks','giant','parade','manatees','penguins','divers','elephant','stone','shops','temple','maze','leftwing','rightwing','ruins','moai','scallop','king','kelp','whales','ship','wreck','passage','base','descent','coil','gate'].includes(destination))){
-        world.explore.visit(destination);
+        ['orchard','market','socks','glassway','roundabout','inner','flyover','tunnel','aquarium','returntube','road','pilot','paintworks','giant','parade','manatees','penguins','divers','elephant','stone','shops','temple','maze','leftwing','rightwing','ruins','moai','scallop','king','kelp','whales','ship','wreck','passage','base','descent','coil','gate'].includes(destination))){
+        world.explore.visit(destination,reduce.matches?0:duration);
       }
       if(mode==='fly')world.explore.visit(destination);
-      if(mode==='cat'&&['carousel','steps','gate','bear','tree','hollow','treetop','slides','pool','shops','toyfront','bakery','toys','post','gelato','books','records','wool','flowers','tea','rain','socks','photo','balloons','clock','clockstairs','chimes','gearwalk','rooster','sphinx','court','ballworks','lagoon','pyramid','base','lift','lobby','circus','rabbit','seal','fish','juggler','moon','brass','hat','shoal','stars','blue','gold','skydeck','panorama','hatworks','hatshop','hatdisplay','cinema','foyer','screening','disco','party','balcony','ufo','dairy','orchid','orchidroof'].includes(destination))cat.visit(destination);
-      if(mode==='cat')cat.portrait(params.get('portrait'));
+      if(mode==='cat'&&['motorcade','jugglerpass','coach','tunnel','returntube','aquarium','orchard','carousel','horses','zebras','deer','cows','buffalo','pigs','boars','geese','komodo','passage','sheep','roos','camels','dog','crocodile','toycorner','toyglass','flowerside','workshops','shoplane','shopfronts','discoexit','steps','gate','bear','tree','hollow','treetop','slides','pool','shops','toyfront','bakery','toys','post','gelato','books','records','wool','flowers','tea','rain','socks','photo','balloons','optics','keys','eggs','music','pillows','clock','clockstairs','chimes','gearwalk','rooster','sphinx','court','ballworks','lagoon','pyramid','base','lift','lobby','circus','rabbit','seal','fish','juggler','moon','brass','hat','shoal','stars','blue','gold','skydeck','panorama','hatworks','hatshop','hatdisplay','cinema','foyer','screening','pinball','arcade','disco','party','ballroom','balcony','ufo','dairy','orchid','orchidroof'].includes(destination))cat.visit(destination);
+      if(mode==='cat'){
+        cat.portrait(params.get('portrait'));
+        if(rehearsal&&params.get('step')==='1')cat.walkToButton();
+      }
       updateHud();
     }
     if (lookingAtToy) {
       world.setDepth(null);
       toyView ??= createDiorama(renderer, toyBounds);
-      toyView.render(world.scene,toyLook,intro,dt,!reduce.matches&&!opening.isConnected);
+      toyView.render(world.scene,toyLook,intro,dt,!framing?.[6]&&!reduce.matches&&!opening.isConnected);
       present();
       return;
     }
@@ -694,9 +735,9 @@ async function run() {
           world.carousel.board(cat,camera,reduce.matches);
         }
         if(mode==='cat'&&cat.chamber){
-          cat.renderChamber(renderer,camera);present(true);return;
+          cat.renderChamber(renderer,camera,frameStep);present(true);return;
         }
-        if(mode==='drive'&&world.explore.renderBelow(renderer,camera,elapsed)){
+        if(mode==='drive'&&world.explore.renderBelow(renderer,camera,elapsed,frameTime)){
           present(true);
           return;
         }

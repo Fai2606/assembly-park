@@ -2,20 +2,22 @@ import * as T from '../vendor/three.module.min.js';
 import { Figure } from './menagerie.js?v=54';
 import { slideSteps,slideX } from './access.js?v=54';
 import { lawn } from './land.js?v=43.6';
-import { garland } from './nightlights.js?v=54';
+import {department} from './dispatch.js?v=56';
+import {levels,levelAt,expressSlide} from './silver-slide.js?v=56';
+import {article} from './wardrobe.js?v=56';
+import {panel} from './scenics.js?v=54';
 
 const {sin,cos,abs,PI}=Math;
 const {clamp,lerp,smoothstep}=T.MathUtils;
 const white=0xfff9ea,blue=0x1463bd,navy=0x163c6b,rose=0xe66a86,
   pink=0xf78fa1,red=0xd62c43,gold=0xffda41,aqua=0x23b9ae;
 
-// Local +Z faces the stairs. The handrails, openings, cat and chase
+// Local +Z faces the escalators. The handrails, openings, cat and chase
 // camera all use the same centreline, including both curved run-outs.
-const deck=slideSteps.height;
+const deck=levels[2];
 export const slideExtension=deck-lawn-6;
 function chute(closed,x){
-  // Mirrored spirals leave a clear central stairway. Their straight leads
-  // run tangent to the outer edge, well above and below the second pass.
+  // The separate blue tube keeps the original long, straight lead.
   const radius=closed?1.33:1,top=deck-lawn+radius;
   const bend=Math.sign(x)*3.2,hub=x-bend,depth=9.56;
   const points=[[x,top,1.8],[x,top,3.69],[x,top-.32,5.73],[x,top-.98,7.89]];
@@ -28,27 +30,33 @@ function chute(closed,x){
   curve.arcLengthDivisions=512;
   return {curve,closed,radius,length:curve.getLength(),lane:37+x,hub,depth};
 }
-export const chutes=[chute(false,-11),chute(true,10.8)];
+export const chutes=[expressSlide(),chute(true,10.8)];
 export function inRoom(p){
-  return p.y>=deck-.3&&p.x>slideX-3.1&&p.x<slideX+7&&abs(p.z-37)<16;
+  return p.y>=levels[0]-.3&&p.y<deck+3.27&&p.x>slideX-3.1&&p.x<slideX+7&&abs(p.z-37)<16;
 }
 export function nearSteps(p){
-  return p.x>=slideSteps.x-5&&p.x<=slideX-3.1&&abs(p.z-37)<(p.x<slideSteps.x?4:2.56);
+  return p.x>=slideSteps.x-5&&p.x<=slideX-3.1&&
+    abs(p.y-slideSteps.heightAt(p.x-slideSteps.x))<.6&&abs(p.z-37)<(p.x<slideSteps.x?4:2.56);
 }
 export function slideFloor(x,z,y){
-  return x>=slideX-3.06&&x<slideX+7&&abs(z-37)<16&&y>deck-1.05?deck:null;
+  return x>=slideX-3.1&&x<slideX+7&&abs(z-37)<16&&y>levels[0]-.66&&y<deck+3.25?levels[levelAt(y)]:null;
 }
 export function slidePick(camera,x,y,p){
   const ray=new T.Raycaster();
   ray.setFromCamera({x,y},camera);
+  if(inRoom(p)){
+    const pick=chutes[0].terminal?.pick(ray,p);
+    if(pick)return pick;
+  }
   const {origin,direction}=ray.ray;
   if(abs(direction.x)<.001)return null;
   const d=(slideX-3.12-origin.x)/direction.x;
   if(d<0||d>36)return null;
   const hit=ray.ray.at(d,new T.Vector3());
-  if(hit.y<deck-.42||hit.y>deck+3.7)return null;
+  const floor=levels[levelAt(p.y)];
+  if(hit.y<floor-.42||hit.y>floor+3.7)return null;
   if(nearSteps(p)&&abs(hit.z-37)<3)return 'entry';
-  if(inRoom(p))return chutes.find(s=>abs(hit.z-s.lane)<2.05);
+  if(inRoom(p))return chutes.find(s=>(!s.closed||floor===deck)&&abs(hit.z-s.lane)<1.55);
 }
 
 // Travel a little beyond both ends so takeoff and landing are continuous.
@@ -56,7 +64,7 @@ function along(s,d,h){
   const t=clamp(d/s.length,0,1);
   const a=s.curve.getPointAt(t),v=s.curve.getTangentAt(t);
   const right=new T.Vector3(v.z,0,-v.x).normalize();
-  const up=v.clone().cross(right);
+  const up=s.closed?v.clone().cross(right):new T.Vector3(0,1,0);
   a.addScaledVector(v,d-t*s.length).addScaledVector(up,h-s.radius);
   if(d>s.length)a.y=lerp(a.y,h,smoothstep(d-s.length,0,2.35));
   return new T.Vector3(slideX-a.z,lawn+a.y,37+a.x);
@@ -67,7 +75,7 @@ export function slideExit(p){
   if(p.x<slideX-17.1||p.x>slideX-12||p.y>lawn+2)return null;
   for(const s of chutes){
     const depth=p.x-(slideX-s.curve.points.at(-1).z);
-    if(depth<-.39||depth>4.45||abs(p.z-s.lane)>s.radius-.29)continue;
+    if(depth<-.39||depth>4.45||abs(p.z-(s.out??s.lane))>s.radius-.29)continue;
     const bottom=along(s,s.length-Math.max(0,depth),0);
     const h=p.y-bottom.y;
     if(h>=-.17&&h<(s.closed?1.32:.89))return s;
@@ -104,12 +112,17 @@ export function slideRide(s,root,camera){
   const entry=root.position.clone(),start=camera.position.clone();
   const view=camera.getWorldDirection(new T.Vector3());
   const heading=root.rotation.y;
+  const from=s.starts?.[levelAt(entry.y)]??0;
   let distance=-1.65;
   return (dt,model)=>{
     distance+=dt*(4.3+6.5*smoothstep(distance,1,8));
-    const d=Math.min(s.length+2.35,distance),blend=smoothstep(d,-1.65,.18);
+    const d=Math.min(s.length+2.35,from+distance),blend=smoothstep(distance,-1.65,.18);
     const at=along(s,d,.025),dir=along(s,d+.12,.025).sub(at).normalize();
-    root.position.lerpVectors(entry,at,blend);
+    if(!s.closed&&distance<1.18){
+      const centre=along(s,from,.025);
+      const t=smoothstep(distance,-1.65,.68);
+      root.position.lerpVectors(entry,centre,t).lerp(at,smoothstep(distance,0,1.18));
+    }else root.position.lerpVectors(entry,at,blend);
     const yaw=Math.atan2(dir.x,dir.z),diff=yaw-heading;
     root.rotation.y=heading+Math.atan2(sin(diff),cos(diff))*blend;
     model.body.rotation.x=-Math.asin(dir.y)*blend;
@@ -125,102 +138,110 @@ export function slideRide(s,root,camera){
     // Keep the rider in shot even on the steepest bend of the silver chute.
     const subject=at.clone();subject.y+=.68;
     aim.lerp(subject,.52*(1-out));
-    camera.position.lerpVectors(start,eye,blend);
-    const forward=aim.sub(eye).normalize();
-    camera.lookAt(view.clone().lerp(forward,blend).add(camera.position));
-    return distance>=s.length+2.35;
+    if(s.closed){
+      camera.position.lerpVectors(start,eye,blend);
+      const forward=aim.sub(eye).normalize();
+      camera.lookAt(view.clone().lerp(forward,blend).add(camera.position));
+    }else{
+      // Follow the track into the first corner rather than cutting through
+      // the portal when the rider turns sideways on the shared spiral.
+      const t=smoothstep(distance,-1.65,2.73);
+      const dock=along(s,from,1.62);dock.x+=3.65;
+      camera.position.lerpVectors(start,dock,blend).lerp(eye,t);
+      const target=root.position.clone();target.y+=.64;
+      camera.lookAt(target.lerp(aim,t*.56));
+    }
+    return d>=s.length+2.35;
   };
 }
 
 export function playroom(g,f,animations){
-  // Hollow upper storey. Leave three independent walk-through openings.
-  f.box(pink,0,2.89-slideExtension/2,-2,32,5.78+slideExtension,10);
-  // The upper floor sits inside the shell, between the 5.78 sill and 9.24 soffit.
-  f.box(rose,0,7.51,-6.86,31.4,3.46,.28);
+  const base=-2.8;
+  f.box(pink,0,(base-slideExtension)/2,-2,32,base+slideExtension,10);
   f.box(pink,0,9.42,-2,32,.36,10);
-  for(const s of [-1,1]){
-    f.box(pink,s*15.85,7.51,-2,.3,3.46,10);
-    const lane=s<0?11:10.8;
-    const w=lane-1.42-2.42;
-    f.box(pink,s*(2.42+w/2),7.51,2.85,w,3.46,.3);
-    const rim=15.7-lane-1.42;
-    f.box(pink,s*(15.7-rim/2),7.51,2.85,rim,3.46,.3);
-  }
   const detail=new Figure(g);
-  detail.box(white,0,5.89,-2,31.4,.22,9.4);
-  for(let j=0;j<16;j++)for(let k=0;k<5;k++){
-    const c=(j+k)%2?0xfce6c7:white,x0=Math.max(-15.7,2*j-16),x1=Math.min(15.7,2*j-14);
-    const z0=Math.max(-6.7,1-2*k),z1=Math.min(2.7,3-2*k),y=6.008;
-    detail.tri(c,[x0,y,z0],[x0,y,z1],[x1,y,z1]);
-    detail.tri(c,[x0,y,z0],[x1,y,z1],[x1,y,z0]);
+  for(const [k,level] of levels.entries()){
+    const y=level-lawn-slideExtension,high=k===2?3.24:4.12;
+    // Floor slabs stop around the lift. The elevator has a moving floor.
+    const slab=(x,z,w,d)=>detail.box(0xf1e7df,x,y-.138,z,w,.276,d);
+    slab(0,-.34,31.4,6.04);
+    slab(-4.43,-5.04,22.54,3.36);
+    slab(13.48,-5.04,4.44,3.36);
+    const wall=(x,z,w,d)=>f.box(pink,x,y+high/2,z,w,high+.009,d);
+    wall(0,-6.86,31.4,.28);
+    for(const s of [-1,1])wall(15.85*s,-2,.30,10);
+    let start=-15.7;
+    const holes=[[-10.8,1.42],[0,2.42]];
+    if(k===2)holes.push([10.8,1.42]);
+    for(const [x,w] of holes){
+      wall((start+x-w)/2,2.85,x-w-start,.30);start=x+w;
+      const h=x===0?3.06:2.81;
+      f.box(pink,x,y+(h+high)/2,2.85,w*2,high-h,.30);
+      if(x!==0){
+        for(const s of [-1,1]){
+          detail.box(navy,x+s*1.415,y+1.4,3.02,.119,2.8,.17);
+          detail.box(white,x+s*1.399,y+1.4,3.124,.055,2.79,.07);
+        }
+        detail.box(navy,x,y+2.84,3.075,2.95,.13,.17);
+      }
+    }
+    wall((start+15.7)/2,2.85,15.7-start,.30);
+    if(k!==0){
+      // The two upper displays face the park through real glass.
+      const win=new T.Mesh(new T.PlaneGeometry(4.84,3.04),
+        new T.MeshBasicMaterial({color:0x90bfd6,transparent:true,opacity:.18,depthWrite:false,side:T.DoubleSide}));
+      win.forceSinglePass=true;win.position.set(0,y+1.54,2.99);g.add(win);
+      for(const s of [-1,1])detail.box(white,s*.91,y+1.54,3.065,.058,3.06,.13);
+      detail.box(navy,0,y+.07,3.069,4.98,.13,.194);
+      // Permanent window samples make the department legible from the
+      // street without loading all three fitting rooms. Leave an open
+      // strip of glass above the display for the view from inside.
+      detail.block(k===1?0x364476:0x782d3a,0,y+.313,2.761,4.702,.566,.419,.137);
+      detail.box(0xeebd8c,0,y+.589,2.72,4.766,.036,.48);
+      for(let j=-1;j<=1;j++){
+        const a=1.517*j;
+        const h=y+.641+(k===1?.378:0);
+        detail.rod(white,[a,y+.608,2.694],[a,y+.648,2.694],.237,.228,18);
+        if(k===1){
+          detail.rod(gold,[a,y+.648,2.694],[a,h,2.694],.034,.05);
+          detail.rod(navy,[a,h-.114,2.694],[a,h,2.694],.116,.099,16);
+        }
+        const sample=article(g,k,[1,4,7][j+1]);
+        sample.position.set(a,h,2.674);
+        sample.scale.setScalar(k===1?1.56:2.19);
+        sample.rotation.y=k===1?j*.16:-.86;
+      }
+    }
+    const name=['SCARVES','HATS','BOOTS'][k];
+    panel(g,0,y+3.31,3.43,4.89,.51,0,(ctx,W,H)=>{
+      ctx.fillStyle='#143c53';ctx.fillRect(0,0,W,H);
+      ctx.font='bold '+H*.58+'px Georgia';ctx.fillStyle='#fff7df';
+      ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('0'+(k+1)+'    /    '+name,W/2,H*.53);
+    },512);
   }
-  for(const [i,chute] of chutes.entries()){
-    const x=chute.lane-37;
-    // Close the wall above the round mouth and give the rim a lining.
-    const y=chute.curve.points[0].y-slideExtension;
-    for(let j=0;j<24;j++){
-      const edge=k=>[x+1.426*cos(k*PI/24),y+1.426*sin(k*PI/24),3.01];
-      const a=edge(j),b=edge(j+1);
-      const top=v=>[v[0],9.32,3.01];
-      const inside=v=>[v[0],v[1],2.62];
-      detail.tri(pink,a,b,top(b));detail.tri(pink,a,top(b),top(a));
-      detail.tri(i?blue:rose,a,b,inside(b));detail.tri(i?blue:rose,a,inside(b),inside(a));
-    }
-    for(const s of [-1,1]){
-      detail.box(i?blue:rose,x+1.354*s,6.66,2.89,.14,1.36,.22);
-    }
-    // Chevron floor markings pointing towards the exits.
-    for(let j=0;j<3;j++){
-      const z=-2.5+j*1.18;
-      for(const s of [-1,1])detail.tri(i?blue:rose,[x,6.022,z+.34],[x+s*.83,6.022,z-.27],[x,6.022,z+.02]);
-    }
-    for(const s of [-1,1]){
-      detail.box(i?blue:rose,x+1.41*s,7.62,2.69,.23,3.24,.46);
-      detail.box(white,x+1.41*s,7.62,2.43,.09,3.24,.08);
-    }
-  }
-  // Padded ends, candy stripes, quilted lozenges and a string of pennants.
-  const bulbs=[];
-  for(let j=0;j<32;j++){
-    const x=j-15.5;
-    const tint=[rose,blue,aqua,gold][j%4];
-    detail.block(j%2?0x8cd5dd:0xffc2be,x,6.94,-6.57,.977,1.86,.34,.28);
-    detail.tri(tint,[x-.49,9.1,-6.39],[x+.49,9.1,-6.39],[x,8.47,-6.31]);
-    bulbs.push([x,9.07,-6.25]);
-    if(j%3===1){
-      const gem=k=>[x+sin(k*PI/2)*.282,7.25+cos(k*PI/2)*.41,-6.37];
-      for(let k=0;k<4;k++)detail.tri(k%2?gold:white,gem(k),gem(k+1),[x,7.25,-6.22]);
-    }
-  }
-  for(const s of [-1,1])for(let j=0;j<9;j++)
-    detail.block([aqua,blue,rose,gold][j%4],s*15.51,7.57,j-5.94,.28,3.1,.94,.29);
   detail.finish().children.at(-1).userData.pavement=true;
-  garland(g,bulbs,0xfff4ce,.87,2.1);
-  const glass=new T.MeshBasicMaterial({color:0x83c8ef,opacity:.24,transparent:true,depthWrite:false,side:T.DoubleSide});
+  const shop=department(g,chutes,animations);
+  for(const s of chutes)s.terminal=shop;
+  const glass=new T.MeshBasicMaterial({color:0x83c8ef,opacity:.21,transparent:true,depthWrite:false,side:T.DoubleSide});
   glass.forceSinglePass=true;
-  const pane=new T.PlaneGeometry(2.2,2.98);
   const doors=[];
   for(const s of [-1,1]){
-    const panel=new T.Group();g.add(panel);
-    const m=new Figure(panel);
-    const glazing=new T.Mesh(pane,glass);
-    glazing.position.set(0,7.63,3.385);panel.add(glazing);
+    const leaf=new T.Group();g.add(leaf);
+    leaf.position.y=base+1.556;
+    const m=new Figure(leaf);
+    leaf.add(new T.Mesh(new T.PlaneGeometry(2.24,2.93),glass));
     for(const edge of [-1,1]){
-      m.box(blue,1.16*edge,7.63,3.385,.14,2.96,.13);
-      m.box(blue,0,7.63+edge*1.555,3.385,2.46,.15,.13);
-      m.box(gold,-s*.93,7.43,3.385+edge*.085,.086,.68,.13);
+      m.box(navy,1.16*edge,0,0,.125,3.04,.13);
+      m.box(navy,0,1.464*edge,0,2.43,.115,.13);
+      m.rod(0xe6b075,[-s*.93,-.45,edge*.108],[-s*.93,.33,edge*.108],.051);
     }
-    m.box(navy,0,7.37,3.385,2.18,.082,.092);
+    m.box(navy,0,-.3,0,2.18,.048,.092);
     m.finish().children.at(-1).userData.airborne=true;
-    panel.userData.movingDoor=true;doors.push(panel);
+    leaf.userData.movingDoor=true;leaf.position.z=3.364;doors.push(leaf);
   }
-  const update=ballPool(g,8.49,3.39,6,-2.48);
   animations.push((time,dt,v,distance,passenger,cat,guest=cat)=>{
-    const d=guest&&abs(guest.y-deck)<1.88?Math.hypot(guest.x-(slideX-3),guest.z-37):Infinity;
-    doors.forEach((panel,i)=>panel.position.x=(i?1:-1)*(1.23+2.37*(1-smoothstep(d,3,7))));
-    const x=v.z-37,z=slideX-v.x;
-    const inside=abs(v.y-deck)<1.88&&abs(x)<9.2&&abs(z+2.48)<4;
-    update(dt,x,z,inside);
+    const d=guest&&abs(guest.y-levels[0])<1.9?Math.hypot(guest.x-(slideX-3),guest.z-37):Infinity;
+    doors.forEach((leaf,i)=>leaf.position.x=(i?1:-1)*(1.23+2.37*(1-smoothstep(d,3,7))));
   });
 }
 

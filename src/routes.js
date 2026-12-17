@@ -45,7 +45,7 @@ export function playHeight(x,z,foot=0){
   if(abs(z)<inner)return abs(z)<=bridgeHalf?bridgeHeight(x):x>pitFront?.21:0;
   return playMid*unit((x-33)/7.3);
 }
-export function playSolid(x,z,r,eye,foot){
+export function playSolid(x,z,r,eye,foot,lens=false){
   const v=abs(z);
   if(x<bridgeStart-r-.12)return false;
   if(x>=bridgeStart-r-.1&&x<=bridgeEnd+r+.1&&abs(v-bridgeHalf)<r+.1&&eye<bridgeHeight(x)+1.23)return true;
@@ -54,7 +54,7 @@ export function playSolid(x,z,r,eye,foot){
   if(x<32.97-r)return false;
   if(x>89-r||v>outer-r)return true;
   if(x>=playMouth-r){
-    for(const pet of spectators){
+    if(!lens)for(const pet of spectators){
       const dy=(eye||foot)-pet.y;
       if(dy<-.56||dy>1.9||abs(x-pet.x)>2.4||abs(z-pet.z)>2.4)continue;
       const dx=x-pet.x,dz=z-pet.z,s=sin(pet.a),c=Math.cos(pet.a);
