@@ -6,23 +6,25 @@ import {Lacquer,Spill,pine,petrol,blue,steel,silver,midnight,opal,ice,coral,ivor
 import {makeBird} from './aviary.js?v=54';
 import {makeCast} from './menagerie.js?v=54';
 import {herdFeet} from './footfalls.js?v=61';
-import {webbedFeet} from './bounding.js?v=65';
+import {stageJump,platterFeet} from './stage-jump.js';
 import {danceRoom,platter,vinyl,dancers,tables,tableDistance,spectators,stairPoint,stair,level} from './ballroom-plan.js?v=76';
+import {cue} from './disco-cue.js';
 const {max,min}=Math;
 // A soft ribbon aligned to the eye, widening from the actual lamp to
 // its moving pool. No shadow map, postprocessing or per-actor lights.
-function followSpot(stage,side){
+function followSpot(stage,side,spots){
   const origin=group(stage,side*8.94,10.93,-5.02),head=group(origin),shade=new Lacquer(head);
   const anchor=new Figure(origin);anchor.rod(steel,[0,0,0],[0,1.08,0],.074,.074,8);anchor.finish();
   const tint=side>0?0xff897a:0x83f6e7;
   shade.rings(0,0,0,[[.22,.07,pine],[.25,-.12,steel],[.449,-.43,petrol],
     [.456,-.48,silver],[.411,-.51,ice],[.361,-.51,tint],[.001,-.51,ivory]],14,false);
   shade.flush('Lantern');
-  const pool=group(stage),spot=new Spill(pool),back=group(stage),wash=new Spill(back);
-  spot.pool((x,z)=>[2.13*x,.099,1.66*z],tint,.71,16);
-  wash.pool((x,y)=>[3.05*x,2.98*y,0],tint,.254,16);
-  spot.flush();wash.flush();
-  const down=new T.Vector3(0,-1,0),aim=new T.Vector3(),target=new T.Vector3(),light=new T.Color(tint);
+  const down=new T.Vector3(0,-1,0),aim=new T.Vector3(),target=new T.Vector3();
+  const rest=new T.Color(tint),light=rest.clone(),axis=new T.Vector4(),ink=new T.Color();
+  // Room-space centre and the two components of a turning gobo. The
+  // record and both risers receive it in their own surface materials.
+  spots.push({axis,ink});
+  const gels=[0xff2b49,0x24e473,0x3866ff,0xcd2bff].map(c=>new T.Color(c));
   const mat=localMaterial(new T.ShaderMaterial({
     transparent:true,depthWrite:false,side:T.DoubleSide,blending:T.AdditiveBlending,forceSinglePass:true,
     uniforms:{end:{value:target},hue:{value:light},power:{value:1}},
@@ -35,7 +37,7 @@ function followSpot(stage,side){
         vec3 b=(modelViewMatrix*vec4(end,1.)).xyz;
         vec3 across=cross(normalize(a),normalize(b));
         q=vec2(position.x,uv.y);
-        vec3 p=mix(a,b,q.y)+across/max(.001,length(across))*mix(.39,2.16,q.y)*q.x;
+        vec3 p=mix(a,b,q.y)+across/max(.001,length(across))*mix(.39,1.94,q.y)*q.x;
         depth=-p.z; gl_Position=projectionMatrix*vec4(p,1.);
       }`,
     fragmentShader:`
@@ -44,25 +46,34 @@ function followSpot(stage,side){
       varying vec2 q;
       varying float depth;
       void main(){
-        float opacity=(.264-.154*q.y)*pow(max(0.,1.-q.x*q.x),2.);
+        float opacity=(.393-.128*q.y)*pow(max(0.,1.-q.x*q.x),1.6);
+        opacity*=1.-smoothstep(.93,1.,q.y);
         gl_FragColor=vec4(hue,opacity*power*smoothstep(.46,2.9,depth));
       }`
   }));
   const beam=new T.Mesh(new T.PlaneGeometry(2,1),mat);
   beam.name='Follow spot';beam.frustumCulled=false;origin.add(beam);
-  return (p,act)=>{
-    const a=.25*p+side*.81,x=side*(2.48+3.46*cos(a)),z=.48+3.56*sin(a*.5);
-    pool.position.set(x,0,z);
-    back.position.set(side*(8.68+1.69*sin(a)),7.22+1.06*cos(a),-9.441);
-    target.copy(pool.position).sub(origin.position);
+  return (motion,act,hype,beat,phase)=>{
+    const a=.173*motion+side*.75;
+    const x=side*(2.13+2.52*cos(a+1.28)),z=1.05+3.13*sin(.71*a+side*.41);
+    const spin=side*.082*motion+.21;
+    axis.set(x,z,cos(spin)/1.94,sin(spin)/1.94);
+    // Stagger the gels by a fraction of a beat. The sweep is free-running,
+    // but the colour phrase lands on the same beats after every entrance.
+    if(hype>0){
+      const t=(phase+3.5+side*.144)%4,i=Math.floor(t),f=min(1,max(0,(t-i-.15)/.7));
+      light.copy(gels[i]).lerp(gels[(i+1)%4],f*f*(3-2*f)).lerp(rest,1-hype);
+    }else light.copy(rest);
+    ink.copy(light).multiplyScalar(.216+.153*hype+.028*act+.023*beat);
+    target.set(x,.05,z).sub(origin.position);
     head.quaternion.setFromUnitVectors(down,aim.copy(target).normalize());
-    mat.uniforms.power.value=.94+.45*act+.078*cos(2*p);
-    pool.children[0].material.opacity=.62+.16*act+.089*cos(2*p);
+    mat.uniforms.power.value=1.18+.18*act+.31*hype+.12*beat;
   };
 }
 
 export function groove(stage){
-  const left=followSpot(stage,-1),right=followSpot(stage,1);
+  const spots=stage.userData.followSpots=[];
+  const left=followSpot(stage,-1,spots),right=followSpot(stage,1,spots);
   const {radius,riser,rim,top,rate}=platter;
   const deck=new Lacquer(stage),turn=group(stage),track=new Lacquer(turn),lights=new Lacquer(stage);
   turn.name='Revolving record';
@@ -109,28 +120,27 @@ export function groove(stage){
   const map=lights.flush('Glass rings').geometry.attributes.color;
   map.setUsage(T.DynamicDrawUsage);
   const metal=new T.Color(0x112946),lit=new T.Color(0x54d9ce),rose=new T.Color(0xf26366),mix=new T.Color();
-  const spots=group(stage),pool=new Spill(spots);
-  for(let i=0;i<6;i++){
-    const a=i*PI/3;
-    pool.pool((u,v)=>[(3.8+2.47*u)*sin(a)+v*cos(a),.092,(3.8+2.47*u)*cos(a)-v*sin(a)],i%2?opal:coral,.23,16);
-  }
-  pool.flush();
+  const mintGel=lit.clone(),warmGel=rose.clone();
   let previous=-1;
-  return (p,act)=>{
+  return (p,act,show)=>{
+    const motion=show?.rush??p,scale=show?.reduced ? .38 : 1;
+    const time=show?.time??-1,beat=(.5+.5*cos(2*p))**2*scale;
+    const hype=(show?.hype??0)*scale*(1-T.MathUtils.smoothstep(time,cue.end-.22,cue.end));
     turn.rotation.y=p*rate/tau;
-    left(p,act);right(p,act);
-    spots.rotation.y=.104*p;
-    spots.children[0].material.opacity=.51+.36*act+.098*cos(2*p);
-    const key=Math.floor(p*4);
+    const phase=max(0,time-cue.start)/cue.cut;
+    left(motion,act,hype,beat,phase);right(motion,act,hype,beat,phase);
+    const key=Math.floor(motion*4);
     if(previous===key)return;
     previous=key;
+    mintGel.copy(lit).lerp(spots[0].ink,hype).multiplyScalar(1+1.48*hype);
+    warmGel.copy(rose).lerp(spots[1].ink,hype).multiplyScalar(1+1.48*hype);
     for(const {start,k,j} of windows){
       const a=j*PI/16;
-      const trail=max(0,cos(a*3-.38*p-.75*k))**6;
-      const wave=max(0,sin(p*2-k*1.69))**4;
-      const sync=(j+2*k+Math.floor(p/PI))%8===0;
-      const power=.066+.18*trail+(sync?.289:.026)*wave+act*(.21*trail+.14*wave);
-      mix.copy(metal).lerp(((j>>2)+k)%3?lit:rose,power);
+      const trail=max(0,cos(a*3-.38*motion-.75*k))**6;
+      const wave=max(0,sin(p*2-k*1.69))**4*scale;
+      const sync=max(0,cos(a*4+k*PI/2+motion*.25))**6;
+      const power=.066+.18*trail+(.026+.22*sync)*wave+act*(.21*trail+.14*wave)+.16*hype;
+      mix.copy(metal).lerp(((j>>2)+k)%3?mintGel:warmGel,power);
       for(let j=0;j<6;j++)map.setXYZ(start+j,mix.r,mix.g,mix.b);
     }
     map.needsUpdate=true;
@@ -140,72 +150,80 @@ export function groove(stage){
 // Use the park's leg sockets so a hoof can lift while its neighbours
 // remain planted. The lead pair mark time, the birds answer in canon.
 export function partner(stage,x,z,kind,size,index){
-  const yaw=dancers[index][4],height=vinyl(Math.hypot(x,z)),s=size/danceRoom.scale;
+  const yaw=dancers[index][4],cue=dancers[index][8],height=vinyl(Math.hypot(x,z)),s=size/danceRoom.scale;
   const marks=group(stage,x,height,z,yaw);
   marks.name='Dancing '+kind;
   const cast=makeCast([],new Set());
-  if(index%3)cast.skip();
-  if(index===16)cast.skip();
+  if(cue%3)cast.skip();
+  if(cue===16)cast.skip();
   const body=cast(marks,kind,[0,0,0],s,0,'walker');
   const head=body.getObjectByName('Head'),neck=body.getObjectByName('Neck');
   // Sample each hoof once. A horse can stand astride the two risers.
   const legs=body.children.filter(o=>o.userData.step).map(o=>{
     const u=o.position.x,v=o.position.z+o.userData.sole;
     const gx=x+s*(cos(yaw)*u+sin(yaw)*v),gz=z+s*(-sin(yaw)*u+cos(yaw)*v);
-    return {leg:[o],offset:(vinyl(Math.hypot(gx,gz)-s*o.userData.toe)-height)/s};
+    return {leg:[o],u,h:o.position.y,offset:(vinyl(Math.hypot(gx,gz)-s*o.userData.toe)-height)/s};
   });
-  const feet=body.userData.webbedFeet;
-  const toes=feet?body.children.find(o=>o.isMesh).geometry.attributes.position.array:null;
-  const ear=kind==='rabbit'?head.children.filter(o=>o.isGroup):[];
+  const pose=kind==='goose'?stageJump(body):null;
   const tail=['horse','zebra','dachshund','dairy'].includes(kind)?body.children.find(o=>o.isGroup&&o!==head&&o!==neck&&!o.userData.step):null;
   const shadow=group(marks,0,.009,0);
-  floorShade(shadow,0,[[0,0,s*.52,s*(kind==='rabbit'?.68:1.02),.84]]);
+  floorShade(shadow,0,[[0,0,s*.52,s*1.02,.84]]);
   const long=['horse','dairy','zebra','camel'].includes(kind);
-  const tempo=kind==='dachshund'?(index===16?.75:1.5):kind==='camel'?.5:index%5===0?.75:1;
-  const dance=(p,act)=>{
-    const rhythm=p*tempo+index*2.37+.19*sin(p/4+index),slow=cos(.5*rhythm);
-    const accent=max(0,sin(.25*p+index))**4;
-    const energy=.71+.18*act+.25*accent;
-    let bend=0,look=.29*sin(rhythm),roll=.13*slow;
+  const tempo=kind==='dachshund'?(cue===16?.75:1.5):kind==='camel'||cue===15||cue===12?.75:1;
+  const dip=long?.097:kind==='dachshund'?.028:kind==='doe'?.066:.051;
+  const nod=({dairy:.247,horse:.29,zebra:.263,sheep:.381,camel:.406,pig:.282,doe:.31,dachshund:.267})[kind];
+  const dance=(p,act=0,show)=>{
+    // The shared rush phase already includes the pause and double time.
+    // Group the steps in twos, accenting alternate shoulders on the way down.
+    const rhythm=p*tempo+cue*2.37,slow=cos(.5*rhythm);
+    const accent=max(0,sin(.25*p+cue))**3;
+    const hype=show?.hype??0,drive=show?.reduced?.64:1;
+    const energy=(.92+.093*act+.19*accent+.157*hype)*drive;
+    const turn=sin(rhythm-.36),swing=sin(rhythm-.25*sin(2*rhythm));
+    let bend=0,look=(.34*swing+.087*slow)*energy,roll=.157*turn*energy;
     if(legs.length){
-      const dip=long?.093:kind==='dachshund'?.026:.046;
-      const bob=-dip*energy*(.5+.5*cos(2*rhythm));
+      const beat=2*rhythm-.39;
+      const drop=.5-.5*cos(beat),bob=-dip*energy*drop*drop;
+      const lean=(long?.034:.038)*cos(rhythm+.45)*energy;
+      const c=cos(lean),r=sin(lean);
       body.position.y=s*bob;
-      for(const {leg,offset} of legs){
-        // A high front-wrist figure answered by the opposite hind foot.
-        // Keep the planted hoof in place, even on the change of level.
+      body.rotation.z=lean;
+      for(const {leg,u,h,offset} of legs){
+        // Shift the chest over the support side without dragging a planted
+        // foot. Undo lateral travel in leg space, absorb height in the knee.
+        const shift=u*(1-c)+h*r;
+        // Test toe spread on the resting track, before the counter-roll.
+        leg[0].position.x=u;
+        leg[0].position.y=h-r*shift;
+        leg[0].rotation.z=-lean;
         const flourish=long&&leg[0].position.z>0?.239+.199*accent:0;
-        herdFeet(leg,kind,rhythm,.84+.112*energy+flourish,long?.31:.12,bob-offset,0);
+        herdFeet(leg,kind,rhythm,.84+.159*energy+flourish+.072*hype,long?.31:.12,
+          bob+u*r+h*(c-1)-offset,0);
+        leg[0].position.x+=c*shift;
       }
-      bend=(kind==='sheep'?.35:.234)*energy*sin(rhythm*2+.47);
-      if(neck)neck.rotation.set(.59*bend,.55*look,roll*.44,'YXZ');
+      // The poll follows the withers. A fast tuck and a longer recovery
+      // keep the beat legible without adding a second high-frequency shake.
+      const lag=beat-(kind==='dairy'?.57:.39);
+      const nodBeat=kind==='dachshund'&&tempo>1?-cos(rhythm-.61):-cos(lag-.23*sin(lag));
+      bend=nod*energy*(.82+.18*turn)*nodBeat;
+      if(neck)neck.rotation.set(-.54*nod*energy*cos(beat-.12),.39*turn*energy,-.47*roll,'YXZ');
       if(kind==='camel'){
-        bend=.42*sin(2*rhythm-.82);look=.49*slow;roll=.17*cos(2*rhythm);
+        look=.48*turn*energy;roll=.17*slow*energy;
       }
-      if(tail)tail.rotation.y=.52*sin(rhythm*2);
+      if(tail)tail.rotation.y=.57*energy*sin(rhythm-.92);
     }else if(kind==='crane'){
-      neck.rotation.set(.12+.32*sin(rhythm),.24*slow,.36*cos(rhythm),'YXZ');
-      bend=-neck.rotation.x+.18*sin(2*rhythm);
-      look=.39*slow;
+      neck.rotation.set(.11+.41*energy*turn,.26*energy*slow,.37*energy*cos(rhythm),'YXZ');
+      bend=-neck.rotation.x+.214*energy*sin(2*rhythm-.61);
+      look=.43*slow*energy;
     }else{
-      const stamp=min(1,max(0,((rhythm/tau)%1-.16)/.57));
-      const jump=(kind==='goose'?.26:.362)*energy;
-      body.position.y=s*4*jump*stamp*(1-stamp);
-      if(feet){
-        webbedFeet(body,stamp,.95);
-        if(stamp>0&&stamp<1)for(const {ankle,end} of feet)
-          for(let i=ankle+1;i<end;i+=3)body.position.y=max(body.position.y,-s*toes[i]);
-      }
-      for(const o of ear){
-        const sign=Math.sign(o.position.x);
-        o.rotation.set(-.07+.32*cos(2*rhythm+.22*sign),0,-sign*(.21+.16*slow));
-      }
-      bend=.27*cos(2*rhythm);
+      const time=((rhythm/tau)%1-.16)/.57,stamp=min(1,max(0,time));
+      const jump=.279*energy;
+      body.position.y=s*(4*jump*stamp*(1-stamp)+pose(time,min(1,energy)));
+      bend=.33*energy*cos(2*rhythm-.55);
       shadow.scale.setScalar(1-.72*body.position.y);
     }
     head.rotation.set(bend,look,roll,'YXZ');
   };
-  if(feet)webbedFeet(body,.41);
   dance(.23,0);
   return dance;
 }
@@ -215,19 +233,31 @@ export function partner(stage,x,z,kind,size,index){
 export function stairParty(stage){
   const stars=group(stage);
   stars.name='On the stairs';
-  const people=spectators.map(([j,side,r,kind,size,a],i)=>{
+  const people=spectators.map(([j,side,r,kind,size,a,i])=>{
     const [x,,z]=stairPoint(j-.5,r,side);
     const h=j*level/stair.count;
     const g=group(stars,x,h,z,a);
     const {head,neck}=performer(g,kind,size,i+1);
     floorShade(g,.005,[[0,0,.164,.342,.84]]);
-    return p=>{
-      const slow=sin(p*.25+i),beat=p*(i%2?.75:1)+j;
-      if(neck)neck.rotation.x=.13+.16*sin(beat-.45);
-      head.rotation.set(.13+.214*cos(beat)+.11*slow,.39*slow,.11*sin(beat*.5),'YXZ');
+    return (p,energy)=>{
+      const slow=sin(p*.5+i),beat=p*(i%2?.75:1)+j;
+      if(kind==='crane'){
+        // A full bow would take the long bill down into the handrail.
+        // Sweep along the stair instead, with the neck countering the bill.
+        const bow=.06+.134*energy*sin(beat-.45);
+        neck.rotation.set(bow,.153*slow,.136*energy*cos(beat),'YXZ');
+        head.rotation.set(.13-bow+.19*energy*cos(2*beat-.47),.36*slow,.12*sin(beat),'YXZ');
+        return;
+      }
+      if(neck)neck.rotation.set(.13+.208*energy*sin(beat-.45),.16*energy*slow,.09*cos(beat),'YXZ');
+      head.rotation.set(.11+energy*(.24*cos(2*beat-.62)+.086*slow),
+        energy*(.32*slow+.18*sin(beat)),.16*energy*sin(beat-.22),'YXZ');
     };
   });
-  return p=>{for(const step of people)step(p);};
+  return (p,act,show)=>{
+    const energy=show?.reduced?.6:1+.24*(show?.hype??0);
+    for(const step of people)step(p,energy);
+  };
 }
 
 // The straws are cut to the bill at the end of a real, two-joint bow.
@@ -245,8 +275,8 @@ export function highTop(stage,index){
   const guests=[],shadows=[[0,0,1.12,1.16,.81]];
   for(const [j,[a,kind]] of patrons.entries()){
     const goose=kind==='goose',d=tableDistance(kind),u=sin(a),v=cos(a);
-    const stool=({rabbit:.82,hen:.482,dachshund:.725})[kind];
-    const s=stool?(kind==='rabbit'?1.08:.876):goose?1.18:.92;
+    const stool=({hen:.482,dachshund:.725})[kind];
+    const s=stool?.876:goose?1.18:.92;
     const mark=group(g,d*u,0,d*v,a+PI),body=makeCast([],new Set())(mark,kind,[0,0,0],s,0,'performer');
     const head=body.getObjectByName('Head'),neck=body.getObjectByName('Neck');
     shadows.push([u*d,v*d,.56,.58,.72]);
@@ -259,7 +289,7 @@ export function highTop(stage,index){
     const pitch=stool?.088:goose?.24:.652;
     head.rotation.x=pitch;
     if(neck)neck.rotation.x=.065;
-    const bill=({rabbit:[-.028,.299],hen:[.037,.266],dachshund:[.026,.376],goose:[.513,.416]})[kind]??[-.025,.675];
+    const bill=({hen:[.037,.266],dachshund:[.026,.376],goose:[.513,.416]})[kind]??[-.025,.675];
     const tip=new T.Vector3(0,...bill);
     g.worldToLocal(head.localToWorld(tip));
     const cup=stool?.561:goose?.489:.382,c=(j+index)%2?0xef4759:0x218684;
@@ -268,15 +298,20 @@ export function highTop(stage,index){
     f.rod(coral,[cup*u,1.188,cup*v],tip.toArray(),.013,.013,6);
     oval(f,0xffbd62,(cup+.089)*u,1.218,(cup+.089)*v,.046,.049,.046,7,4);
     const phase=(index*2.355+j*2.04);
-    guests.push(p=>{
+    guests.push((p,energy)=>{
       const t=p*.125+phase,sip=T.MathUtils.smoothstep(cos(t),.23,.82),chat=1-sip;
-      if(neck)neck.rotation.x=.065*sip-.078*chat*cos(t*4);
-      head.rotation.set(pitch*sip+chat*(.08*cos(t*6)-(stool?.19:0)),chat*.51*sin(t*2),chat*.089*sin(t*5),'YXZ');
+      const beat=p*(j%2?.75:1)+phase,answer=chat*chat*energy;
+      if(neck)neck.rotation.x=.065*sip-.135*answer*cos(beat);
+      head.rotation.set(pitch*sip+answer*(.148*cos(2*beat-.53)-(stool?.21:.042)),
+        answer*(.39*sin(t*4)+.13*sin(beat)),answer*.153*sin(beat-.37),'YXZ');
     });
   }
   floorShade(g,.019,shadows);
   skin.flush('Highball and tulip lamp');glow.flush();f.finish();
-  return p=>{for(const talk of guests)talk(p);};
+  return (p,act,show)=>{
+    const energy=show?.reduced?.64:1+.219*(show?.hype??0);
+    for(const talk of guests)talk(p,energy);
+  };
 }
 
 // Two small guests get the best ride. They dance on the actual rotating
@@ -291,21 +326,23 @@ export function doubleAct(stage){
     bird.scale.setScalar(size);bird.visible=true;
     const shade=group(marks);
     floorShade(shade,0,[[0,0,.394,.591,.76]]);
+    const feet=platterFeet(joints);
     let height=0;
-    return (p,x,z,solo,dt)=>{
+    return (p,x,z,solo,dt,show)=>{
       const b=turn.rotation.y+a,range=Math.hypot(d*sin(b)-x,d*cos(b)-z);
       const away=solo||range<2.51;
       height=T.MathUtils.damp(height,away?1:0,away?10:4.5,dt);
       const t=p*(i?1.5:1)+i*.83;
-      const u=min(1,(t/tau%1)*1.7),hop=4*u*(1-u);
-      const takeoff=max(height,hop*.61),flap=p*3.76+i;
-      bird.position.y=.317*size+.318*hop+height*(4.27+.11*sin(flap));
+      const q=t/tau%1,time=(q>.8?q-1:q)*1.7;
+      const u=min(1,max(0,time)),hop=4*u*(1-u);
+      const energy=show?.reduced?.68:1+.15*(show?.hype??0);
+      const takeoff=max(height,hop*.68),flap=p*3+i;
+      bird.position.y=feet(time,height)*size+.348*hop*energy+height*(4.27+.11*sin(flap));
       shade.scale.setScalar(max(.001,1-.38*hop-height));
-      swivel.rotation.set(.238*sin(2*t),.41*sin(t),.1*cos(t));
-      for(const {s,shoulder,wrist,hip} of joints){
+      swivel.rotation.set(.312*energy*sin((i?1:2)*t-.34),.46*energy*sin(t),.15*energy*cos(t));
+      for(const {s,shoulder,wrist} of joints){
         shoulder.rotation.set(0,s*1.26*(1-takeoff),s*(.66*takeoff*sin(flap)-.18*(1-takeoff)),'YXZ');
         wrist.rotation.set(0,s*.54*(1-takeoff),s*.293*sin(flap-.91)*takeoff,'YXZ');
-        hip.rotation.x=.98*takeoff;
       }
     };
   });

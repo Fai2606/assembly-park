@@ -9,15 +9,17 @@ import { chutes,inRoom,nearSteps,slideFloor,slidePick,slideRide,slideExit,slideB
 import {wardrobe} from './wardrobe.js?v=56';
 import {levelAt} from './silver-slide.js?v=56';
 import { catWalk } from './catwalk.js?v=47';
-import { solo } from './clubhouse.js?v=54';
+import { solo, roomPulse } from './clubhouse.js?v=54';
 import { dairyVisit } from './dairy.js?v=54';
 import { travelFraction,followLag,followDrag } from './motion.js?v=32.8';
 import { walkingCamera } from './walking-camera.js?v=77';
 import { joint, coats } from './kittens.js?v=57';
-import {cushion,seat,platter,hall,lightSwitch,interval,galleryFloor,stairEye} from './ballroom-plan.js?v=76';
-import { catFeet,catStride,restCat,shoulderDip } from './footfalls.js?v=61';
+import {cushion,seat,platter,hall,interval,galleryFloor,stairEye} from './ballroom-plan.js?v=76';
+import { catFeet,catStride,restCat,shoulderDip,catLeap } from './footfalls.js?v=61';
 import { catAttention,onCarriageway } from './cat-attention.js';
-import { catIdle } from './cat-sit.js?v=65';
+import {catHabits,catLedge,catDrop,balanceTail} from './cat-life.js';
+import {catGroom} from './cat-groom.js?v=87';
+import { catIdle } from './cat-sit.js?v=87';
 import { playableCat } from './bobtail.js?v=57';
 import { Figure, hose } from './scenics.js?v=54';
 import { swimRing } from './menagerie.js?v=54';
@@ -79,11 +81,23 @@ export function createCat(scene,terrain,car){
     ring.rotation.x=-PI/2;ring.renderOrder=3;root.add(ring);return ring;
   });
   const drawCoat=shuffled(cats.length),idle=catIdle(),attention=catAttention(scene,terrain);
-  let caution=0;
-  function resetPose(){idle.reset();attention.reset(cat);caution=0;}
+  const habits=catHabits(),drop=catDrop(),groom=catGroom();
+  const lip=catLedge((x,z)=>max(floor(x,z),flotation(x,z),
+    ledge==null?-Infinity:terrain.rooftop(x,p.y,z,null,true)??-Infinity),outsideDeck,terrain.cameraBlocked);
+  let caution=0,nose=null,roadCheck=0,roadHere=false;
+  const neckHome=new T.Vector3();
+  function releasePose(){
+    groom.restore();
+    if(nose){nose.position.copy(neckHome);nose=null;}
+  }
+  function resetPose(){
+    releasePose();groom.reset();idle.reset();attention.reset(cat);caution=0;
+    habits.reset();drop.reset();lip.reset();roadCheck=0;roadHere=false;
+  }
   let cat=cats[0],yaw=0,speed=0,turn=0,rise=0,clock=0,phase=0;
   let ledge=null,dash=null,back=0,lag=0;
   let swimming=false,air=false,buffer=0,squash=0,eyeY=0,arm=4.2,lean=0;
+  let launched=0,launchY=0,flight=0,gap=0,impactAge=1;
   const size=.76;
   let direction=1,trot=0,effort=0,advance=0,corner=0;
   for(const model of cats)model.root.scale.setScalar(size);
@@ -171,17 +185,44 @@ export function createCat(scene,terrain,car){
   }
   const kite=kiteRide(root,terrain);
   function launch(){
+    launched=flight=gap=0;impactAge=1;
     cancel();speed=buffer=rise=0;ledge=null;air=true;
     mark.visible=tube.visible=false;kite.begin();
   }
   let riding=null,liftOccupied=false,danceReady=true;
-  // A new movement command can always leave the solo. Re-arm only once
-  // the player has walked clear of the original switch.
   function leaveSolo(){
     if(!riding?.dance)return;
-    riding.dance.reset();restCat(cat);
-    riding=null;safe.copy(p);eyeY=p.y;tilt=0;arm=2.38;
-    chase.reset();
+    riding.dance.reset();
+    cat.ears.set();cat.lids(0);cat.head.rotation.set(0,0,0);restCat(cat);
+    riding=null;safe.copy(p);eyeY=p.y;habits.afterEvent();
+  }
+  // A held key or touch put the cat on the switch. Only a new command
+  // interrupts the shot. Do not realign the player to a camera cut.
+  function ballroomShot(dt,camera,keys){
+    const show=inClub()&&club.discoShow;
+    if(!riding&&show?.active&&camera&&!air){
+      if(!danceReady){show.cancel();return false;}
+      danceReady=false;
+      riding={dance:solo(show,camera),heldKeys:keys,heldPad:!!joystick?.force};
+      cancel();resetPose();restCat(cat);
+      speed=rise=buffer=bodyLag=lag=effort=lean=shopPause=squash=trot=0;
+      ledge=null;root.rotation.y=PI-yaw;
+      cat.body.position.y=cat.height;cat.body.rotation.set(0,0,0);
+      cat.tail.rotation.set(cat.bobtail?-.835:-1.196,0,.27);
+      mark.visible=true;mark.position.y=.027;
+    }
+    if(!riding?.dance)return false;
+    if(!keys)riding.heldKeys=false;
+    if(!show?.active||!camera||keys&&!riding.heldKeys){leaveSolo();return false;}
+    p.y=floor(p.x,p.z,true);
+    const dx=sin(yaw),dz=-cos(yaw);
+    catFeet(cat,0,0,0,(side,at)=>{
+      const x=p.x+size*(dx*at+dz*side),z=p.z+size*(dz*at-dx*side);
+      return (floor(x,z,true)-p.y)/size;
+    });
+    riding.dance.play(cat,clothes.slots[1]?.id);
+    clothes.follow(dt,0,0,yaw);
+    return true;
   }
   function enterLift(){
     if(riding)return;
@@ -190,13 +231,7 @@ export function createCat(scene,terrain,car){
       const d=t.depth(p),side=t.side(p),up=abs(p.y-t.lower)<.16;
       if(t.party&&abs(p.y-t.upper)<.32){
         const r=Math.hypot(side-t.danceSide,d-t.dance);
-        if(r>1.46*t.danceScale)danceReady=true;
-        if(danceReady&&r<1.3*t.danceScale&&t.performing&&shopPause<=0){
-          danceReady=false;
-          cancel();speed=rise=buffer=bodyLag=0;ledge=null;
-          riding={dance:solo(t,root,yaw,bearing),t:0};
-          return;
-        }
+        if(r>=1.3*t.danceScale)danceReady=true;
       }
       if((up||abs(p.y-t.upper)<.17)&&abs(side)<.85&&abs(d)<1.42&&d*(up?1:-1)>.8){
         cancel();speed=buffer=rise=bodyLag=0;ledge=null;
@@ -339,6 +374,7 @@ export function createCat(scene,terrain,car){
     if(route.active&&street.active(p)?.slot.current?.order)watchCounter=looking=true;
   }
   function change(coat){
+    leaveSolo();
     street.leaveMeal();
     clothes.clear();store.reset(p);
     shopPause=0;
@@ -391,6 +427,7 @@ export function createCat(scene,terrain,car){
     p.copy(safe);
   }
   function visit(which,arrival){
+    leaveSolo();
     street.leaveMeal();
     store.reset();
     chase.reset();
@@ -401,7 +438,6 @@ export function createCat(scene,terrain,car){
     dairy.reset();
     for(const tower of towers)tower.release();
     if(riding?.tower)riding.tower.ride=null;
-    riding?.dance?.reset();
     danceReady=true;
     riding=null;liftOccupied=false;kite.reset();
     for(const model of cats)model.root.scale.setScalar(size);
@@ -480,7 +516,8 @@ export function createCat(scene,terrain,car){
     }else if(stop){yaw=stop[2]??0;p.set(stop[0],beachHeight(stop[0],stop[1]),stop[1]);}
     else p.set(x,beachHeight(x,z),z);
     cancel();looking=dragBearing=false;bodyLag=0;bearing=yaw;tilt=0;lastDash=-Infinity;
-    ledge=null;swimming=air=false;
+    ledge=arrival?.ledge??null;swimming=air=false;
+    launched=flight=gap=0;impactAge=1;
     shopPause=speed=turn=rise=buffer=squash=lean=lag=0;eyeY=p.y;arm=4.2;
     safe.copy(p);
   }
@@ -571,6 +608,12 @@ export function createCat(scene,terrain,car){
       lag=followLag(lag,0,dt);
       return stride;
     }
+    // Hold only voluntary travel until the paws have taken the weight.
+    // Contact, platform carry, ground tests and the camera keep their clock.
+    const stride=idle.rising?0:walkStep(dt,pedal,steer,pivot);
+    return groundStep(dt,pedal,pivot,stride);
+  }
+  function walkStep(dt,pedal,steer,pivot){
     if(buffer>0&&!air&&!swimming){rise=11.45;buffer=0;air=true;}
     buffer=max(0,buffer-dt);
     const pace=street.flying?2.68:swimming?4.55:7.44;
@@ -625,6 +668,9 @@ export function createCat(scene,terrain,car){
     lag=followLag(lag,target||dashing?stride:0,dt);
     if(swimming)phase+=dt*(4.4+abs(speed)*1.57);
     else if(!air&&stride>.000001)direction=Math.sign(length)||1;
+    return stride;
+  }
+  function groundStep(dt,pedal,pivot,stride){
     // Platform motion is independent of walking, so resting paws stay still.
     if(!air){
       if(inClub()&&club.recordSpeed){
@@ -635,7 +681,7 @@ export function createCat(scene,terrain,car){
           const [x,z]=club.point(club.dance+v*cos(a)-u*sin(a),club.danceSide+u*cos(a)+v*sin(a));
           if(clear(x,z)){
             p.x=x;p.z=z;
-            if(!joystick&&!pedal&&!target&&!pivot&&!dash&&aim===null)yaw-=a;
+            if(!joystick&&!pedal&&!route.active&&!pivot&&!dash&&aim===null)yaw-=a;
           }
         }
       }
@@ -667,7 +713,13 @@ export function createCat(scene,terrain,car){
     }
     if(p.y>limit+.135)air=true;
     if(ledge!=null&&ledge<=ground)ledge=null;
+    const departure=p.y;
+    impactAge+=dt;
     if(air){
+      // Read the actual impulse, including cushions, a shop pop and a
+      // breach from water. Walking over a lip starts in the fall phase.
+      if(!flight){launchY=p.y;launched=max(0,rise);impactAge=1;squash=0;}
+      flight+=dt;
       // Updraught reaches the jump apex without lifting a walking cat.
       const draft=street.wind;
       rise-=(22.1-16.5*draft*T.MathUtils.smoothstep(p.y-ground,1.81,2.81)*
@@ -681,23 +733,30 @@ export function createCat(scene,terrain,car){
       if(!indoors&&rise>0&&terrain.blocked(p.x,p.y+1.19+rise*dt,p.z,.21,true,collision,false,true))rise=0;
       p.y+=rise*dt;
     }
+    drop.step(dt,p.y,limit,air,rise,departure);
     if(!air||p.y<=limit){
       if(air){
         squash=min(1,-rise*.1);
+        impactAge=0;
         dash=null;
       }
       p.y=limit;air=false;rise=0;
     }
+    if(!air)flight=0;
+    gap=air?max(0,p.y-limit):0;
     swimming=!air&&ground<floatLevel;
+    if(swimming)drop.reset();
     squash=damp(squash,0,10,dt);
     return stride;
   }
   let steeringKeys=false;
   function update(dt,camera,pedal,steer,pivot){
+    releasePose();
     steeringKeys=!!(pedal||joystick);
     if(terrain.bath)terrain.bath.eye=camera.position;
     clock+=dt;
     dairy.update(dt);
+    if((riding?.dance||club?.privateVisit)&&ballroomShot(dt,camera,!!(pedal||pivot)))return;
     if(!lift?.inHall&&!chambers.active&&!riding&&!sliding&&!air&&!kite.active&&!dairy.inside){
       const inside=chambers.check();
       if(inside){
@@ -709,6 +768,7 @@ export function createCat(scene,terrain,car){
     if(chambers.active){
       const out=chambers.update(dt,camera,cat,pedal,steer);
       if(out==null){clothes.follow(dt,Math.abs(pedal),0,yaw);return;}
+      habits.afterEvent();
       cancel();speed=rise=buffer=bodyLag=lag=0;bearing=yaw=out;arm=2.81;tilt=0;
       eyeY=p.y;safe.copy(p);
     }
@@ -717,6 +777,8 @@ export function createCat(scene,terrain,car){
       const landed=kite.update(dt,camera,cat,steer);
       clothes.follow(dt,1,0,kite.yaw);
       if(landed){
+        habits.afterEvent();
+        flight=0;impactAge=0;squash=.64;
         yaw=kite.yaw;bearing=yaw+kite.orbit;looking=abs(kite.orbit)>.001;
         tilt=lean=bodyLag=lag=0;arm=4.2;
         ledge=terrain.rooftop(p.x,p.y,p.z,null,true);
@@ -762,6 +824,7 @@ export function createCat(scene,terrain,car){
       clothes.follow(dt,1,0,PI-root.rotation.y);
       if(finished){
         sliding=null;
+        habits.afterEvent();
         yaw=PI-root.rotation.y;looking=returning;
         if(!returning){bearing=yaw;tilt=0;}
         lean=lag=bodyLag=coast=0;arm=4.2;
@@ -772,8 +835,9 @@ export function createCat(scene,terrain,car){
       return;
     }
     if(street.dining){pedal=steer=0;pivot=false;}
-    if(pedal||pivot)leaveSolo();
     if((pedal||pivot)&&(route.active||aim!==null||joystick))cancel();
+    if(!street.dining&&!street.flying&&!riding&&!air&&!swimming&&
+      (pedal||pivot||joystick?.force||route.active||aim!==null||dash||back||buffer))idle.wake();
     if(pedal||pivot||riding||(route.active&&!watchCounter)||aim!==null)faceView();
     if(coast){
       const rest=damp(coast,0,10.6,dt);
@@ -790,13 +854,8 @@ export function createCat(scene,terrain,car){
       const heading=riding.dairy(riding.t,cat);
       if(heading==null){clothes.follow(dt,0,0,yaw);return;}
       yaw=bearing=heading;
+      habits.afterEvent();
       safe.copy(p);riding=null;cancel();tilt=0;eyeY=p.y;arm=4.2;
-    }else if(riding?.dance){
-      restCat(cat);
-      riding.t+=dt;
-      if(!riding.dance.play(riding.t,cat,camera,mark)){clothes.follow(dt,.52,0,yaw);return;}
-      riding.dance.reset();
-      safe.copy(p);riding=null;cancel();tilt=0;arm=1.96;
     }else if(riding)moved=rideLift(dt)||0;
     else for(let i=0;i<count;i++){
       const interval=dt/count;
@@ -859,6 +918,7 @@ export function createCat(scene,terrain,car){
     pose(dt,camera,moved,yaw,1,false);
   }
   function pose(dt,camera,moved,startYaw,pedal,pivot){
+    releasePose();
     if(moved||pedal||pivot||joystick||riding||air)portrait=0;
     const pivotAngle=air?0:angle(yaw,startYaw),pivotStride=abs(pivotAngle)*.46;
     let dx=sin(yaw),dz=-cos(yaw);
@@ -867,7 +927,14 @@ export function createCat(scene,terrain,car){
     const streetShop=street.active(p);
     const natural=free&&!!camera&&!store.busy&&!street.dining&&!street.flying&&!streetShop?.slot.current?.typing&&!shopPause;
     const outside=natural&&!streetShop&&!inRoom(p)&&!lift?.inHall&&!dairy.inside&&ledge==null;
-    const crossing=outside&&velocity>.045&&onCarriageway(p);
+    // A stationary cat in a live lane is still on the road.
+    roadCheck-=dt;
+    if(!outside){roadHere=false;roadCheck=0;}
+    else if(velocity>.045||roadCheck<=0){roadHere=onCarriageway(p);roadCheck=.22;}
+    const crossing=roadHere;
+    const edge=lip.update(dt,p,yaw,natural&&!streetShop&&!inRoom(p)&&!dairy.inside&&!lift?.inHall&&
+      !inClub()&&!inArcade()&&!crossing&&velocity<3.1);
+    const impactPose=drop.settle(dt,air);
     caution=natural?damp(caution,crossing?1:0,crossing?14:9.2,dt):0;
     if(caution<.002)caution=0;
     if(!swimming&&!air){
@@ -889,46 +956,110 @@ export function createCat(scene,terrain,car){
     const floatLevel=flotation(p.x,p.z);
     const slope=clamp((max(floatLevel,floor(p.x+dx*.36,p.z+dz*.36))-
       max(floatLevel,floor(p.x-dx*.36,p.z-dz*.36)))/.72,-.94,.94);
-    lean=damp(lean,swimming?0:air?rise*.028:Math.atan(slope)*(onBelt?.88:1),15,dt);
-    bodyLag=damp(bodyLag,0,21,dt);
+    // The airborne pitch is a pose, never a ground normal for the paws.
+    const grade=Math.atan(slope)*(onBelt?.88:1);
+    lean=damp(lerp(lean,grade,impactPose.rear),swimming?0:air?rise*.028:grade,15,dt);
+    if(!idle.rising)bodyLag=damp(bodyLag,0,21,dt);
     root.rotation.y=PI-yaw+bodyLag;
     const {body,head,legs,tail}=cat;
     // Panning the camera is fine. Walking into a wall, following a path
     // or waiting in a moving lift is not a rest.
-    if(!free)resetPose();
-    const seated=free?idle.update(cat,dt,!street.dining&&!pedal&&!pivot&&!joystick?.force&&!dash&&!back&&
-      !route.active&&aim===null&&!buffer&&velocity<.01&&abs(turn)<.01&&abs(speed)<.01,street.dining?.sitting||!!street.flying):0;
+    if(!free){idle.reset();attention.reset(cat);caution=0;}
+    const quiet=!street.dining&&!pedal&&!pivot&&!joystick?.force&&!dash&&!back&&
+      !route.active&&aim===null&&!buffer&&velocity<.01&&abs(turn)<.01&&abs(speed)<.01;
+    const seated=free?idle.update(cat,dt,quiet&&!crossing&&edge.amount<.1,street.dining?.sitting||!!street.flying,
+      natural&&ledge==null&&abs(slope)<.08):0;
     // The button bottoms out under the paws. Fold the knees, then let
     // the heavier head and loose tail catch up, without moving the lens.
     const weight=settle(shopPause);
     const bounce=travel*(.006+.016*trot)*(1-cos(phase*2))*(1-.66*caution);
     const low=caution*(1-seated);
-    body.position.y=(swimming?.65:cat.height)+(swimming?.034*sin(clock*4.71):.012*sin(clock*3)*(1-travel)+bounce-clamp(.112*squash+.094*weight,-.024,.13))-cat.height*.181*low;
-    body.rotation.set(-lean+shoulderDip(low),0,.027*travel*sin(phase)+.062*turn,'YXZ');
+    const impact=air||swimming?0:clamp(squash*2.16*T.MathUtils.smoothstep(impactAge,0,.079),0,1);
+    const trail=squash*(1-T.MathUtils.smoothstep(impactAge,0,.085));
+    body.position.y=(swimming?.65:cat.height)+(swimming?.034*sin(clock*4.71):.012*sin(clock*3)*(1-travel)+bounce-clamp(.148*impact+.094*weight,-.024,.157))-cat.height*.181*low;
+    // Resume the ground lean from the landing pose. The camera's
+    // independent smoothing can still contain some descent velocity.
+    const settled=T.MathUtils.smoothstep(impactAge,0,.143);
+    // Road paint can sit above the root. Never stack a landing crouch
+    // and a road crouch past the travel available in the short legs.
+    if(low&&impactAge<.42){
+      const raised=clamp((floor(p.x,p.z,true)-p.y)/size,0,.175);
+      const room=.218*(cat.height-.031)/.619;
+      body.position.y=max(body.position.y,cat.height+raised-room);
+    }
+    // Share the new wrist / hock sequence with a downward jump. Extra
+    // separation between front and rear contact belongs only to a drop.
+    const stretch=impactPose.reach;
+    body.position.y+=.184*impactPose.rear-.045*impactPose.land;
+    const landingPitch=.274*impactPose.rear;
+    body.rotation.set(-lean*settled+shoulderDip(low)+landingPitch,0,.027*travel*sin(phase)+.062*turn,'YXZ');
     tail.rotation.set(swimming?-1.21+.097*sin(clock*6):-.205+.121*cos(clock*2.42),0,.36+.305*sin(clock*3.08)+turn*.36);
     if(cat===shortTail&&!swimming)tail.rotation.x-=.63-.3*travel;
     tail.rotation.x-=low*(cat===shortTail?.235:.69);
     if(shopPause>0)tail.rotation.x+=.17*settle(shopPause+contactTime*.125);
-    if(air||swimming){
+    let flightPitch=0;
+    if(air){
+      const up=rise>0,fromGround=launched>.01;
+      // Resolve the descent against remaining clearance, including a
+      // roof or platform above the original launch height.
+      const left=2*gap/(Math.sqrt(rise*rise+44.2*gap)+abs(rise)+.0001);
+      const brace=launched>=7?.043:0;
+      const t=up?.5*(1-clamp(rise/max(.01,launched-22.1*brace),0,1)):
+        .5+.5*(1-T.MathUtils.smoothstep(left,0,clamp(launched/22.1,.27,.52)));
+      const power=fromGround?clamp(.46+launched*.047,.55,1):T.MathUtils.smoothstep(flight,0,.13)*.8;
+      const load=up?1-T.MathUtils.smoothstep(t,.012,.125):0;
+      const reach=clamp(.57+velocity*.077,.57,1);
+      const preload=brace?T.MathUtils.smoothstep(flight,0,brace):1;
+      body.position.y=cat.height-.128*load*power*preload;
+      body.rotation.x=lerp(power*(up?-.28:.226)*sin(2*PI*(up?t:1-t)),.48,stretch);
+      body.position.y+=.119*cat.length*stretch;
+      const hide=up?T.MathUtils.smoothstep(flight,0,.052):1;
+      tail.rotation.x-=power*hide*(cat.bobtail?.33:.937)*sin(PI*t);
+      tail.rotation.z*=1-.8*power*sin(PI*t);
+      flightPitch=-.71*body.rotation.x+.071*power*sin(PI*t)-.56*lean;
+      if(brace&&flight<=brace&&up)catFeet(cat,phase,0,0,null,0,0,0,0,power*preload);
+      else catLeap(cat,t,power,reach,clamp(-rise*.1,0,1));
+      // Spend the first two or three visual frames bending at the ankle.
+      // The simulated root has already jumped and the player can steer.
+      if(brace&&flight<.173){
+        const release=T.MathUtils.smoothstep(flight,brace,.173);
+        body.position.y-=max(0,min(gap,p.y-launchY))*(1-release)/size;
+      }
+    }else if(swimming){
       restCat(cat);
       for(const {hip,sign,front} of legs){
-        hip.rotation.x=swimming?-.37*front+.74*sign*sin(phase):-.72*front;
-        hip.scale.y=swimming?.85:.74;
+        hip.rotation.x=-.37*front+.74*sign*sin(phase);
+        hip.scale.y=.85;
       }
     }else if(seated<1){
-      catFeet(cat,phase,effort,trot,ledge!=null?null:(side,at)=>{
+      catFeet(cat,phase,effort*(1-.89*trail)*(1-impactPose.rear),trot,ledge!=null?null:(side,at)=>{
         const x=p.x+size*(dx*at+dz*side),z=p.z+size*(dz*at-dx*side);
-        return (floor(x,z,true)-p.y)/size;
-      },advance,corner,low);
+        return (floor(x,z,true)-p.y)/size+(at<0?.249*impactPose.rear:0);
+      },advance,corner,low,landingPitch,impact,trail*(1-impactPose.rear));
     }
     if(seated)idle.apply(seated,clock);
-    const turnYaw=-.28*turn,walkPitch=.56*lean+.024*cos(phase*2)*travel+.119*weight+.049*low;
+    const turnYaw=-.28*turn,walkPitch=.56*lean*settled+.024*cos(phase*2)*travel+.119*weight+.049*low+flightPitch+.102*impact;
     const glance=attention.update(cat,dt,seated,travel,low,streetShop,natural,trot,turnYaw,walkPitch);
-    const yawHead=clamp(turnYaw+glance.yaw,-1.23,1.23);
-    const pitchHead=glance.focus?clamp(walkPitch+glance.pitch,-.39,.30):walkPitch;
-    const tiltHead=.019*sin(clock*2)-.113*glance.yaw-.026*glance.focus*sin(3*glance.yaw);
-    head.rotation.set(pitchHead,yawHead,tiltHead,glance.focus?'YXZ':'XYZ');
-    cat.blink(clock,glance.focus,glance.eyeX,glance.eyeY);
+    const peek=edge.amount;
+    const mood=habits.update(dt,{
+      canScratch:idle.seatedTime<17.5,allowed:natural&&!idle.resting&&!idle.rising&&!inClub()&&!inArcade(),onRoad:crossing,inShop:!!streetShop||inRoom(p),
+      calm:quiet&&abs(slope)<.13&&caution<.04&&!impactPose.land,edge:peek>.05,glance,seated,
+      boots:!!clothes.slots[2],trot
+    });
+    const yawHead=lerp(clamp(turnYaw+glance.yaw,-1.23,1.23),edge.side,peek);
+    const pitchHead=lerp(clamp(walkPitch+glance.pitch,-.69,.34),.54,peek)+(cat.restPitch||0);
+    const tiltHead=.019*sin(clock*2)-.113*yawHead-.026*glance.focus*sin(3*yawHead);
+    head.rotation.set(pitchHead+.065*mood.sniff-.13*stretch-.197*impactPose.rear,yawHead,tiltHead,glance.focus||peek?'YXZ':'XYZ');
+    if(mood.sniff||peek>.0001){
+      nose=head;neckHome.copy(head.position);
+      const extend=.073*mood.sniff+.047*peek;
+      head.position.x+=extend*sin(yawHead);
+      head.position.z+=extend*cos(yawHead);
+      head.position.y-=.037*mood.sniff+.048*peek;
+    }
+    cat.blink(clock,max(glance.focus,peek),glance.eyeX*(1-peek),lerp(glance.eyeY,-.155,peek));
+    balanceTail(cat,mood,impactPose,edge,seated,low,clock);
+    if(mood.kind)groom.apply(cat,mood.kind,mood.t,mood.weight);
     // A shop can drive the paws after locomotion. Fit the outfit once,
     // after the last pose of this frame, so boots and scarf move together.
     if(!street.dining?.meal.gait)clothes.follow(dt,travel,seated,yaw);
@@ -1188,6 +1319,7 @@ export function createCat(scene,terrain,car){
       elevation=min(elevation,Math.atan2(p.y-q.y-.08,max(.01,range-.56))+limit);
       const heading=Math.atan2(sx,-sz);
       camera.lookAt(q.x+sin(heading)*cos(elevation),q.y+sin(elevation),q.z-cos(heading)*cos(elevation));
+      if(inBallroom)roomPulse(camera,building.discoShow);
       return;
     }
     const heading=Math.atan2(dx*(distance+1.52)-lead*shiftX,-dz*(distance+1.52)+lead*shiftZ)-Math.atan2(offset,1.52);
@@ -1197,6 +1329,7 @@ export function createCat(scene,terrain,car){
   // Run out past the edge opposite the incoming actor. Only the joints
   // move the cat here; the new actor already owns the tracking camera.
   function runOff(route,camera,repeat=false){
+    leaveSolo();
     resetPose();
     // A second coat has a separate skeleton. Lend the old one to the
     // departing cat until it has left the frame, then return it to the pool.
@@ -1291,6 +1424,8 @@ export function createCat(scene,terrain,car){
   }
   root.traverse(n=>n.layers.enable(3));
   return {position:p,root,change,visit,arrive,update,runOff,
+    // Explicit local rehearsal only. Never alter saved outfits or shop rewards.
+    studyFit(){clothes.wear(cat,0,10);clothes.setTailBow(cat,true);},
     portrait(view){portrait=Object.hasOwn(portraits,view)?portraits[view]:0;},
     onHorse(at,heading,age,t){
       resetPose();
@@ -1303,10 +1438,8 @@ export function createCat(scene,terrain,car){
       cat.body.rotation.set(-.27*jump*cos(PI*t),0,0);
       cat.head.rotation.set(.05,-.19*jump,0);
       cat.tail.rotation.set(-.32-.69*jump,0,.16);
-      for(const {hip,front} of cat.legs){
-        hip.rotation.x=-front*.84*jump;
-        hip.scale.y=(cat.body.position.y-.031)/.619*(1-.31*jump);
-      }
+      if(t>0&&t<1)catLeap(cat,t,1);
+      else catFeet(cat,phase,0,0,null,0,0,0,0,(cat.height-cat.body.position.y)/.113);
       clothes.follow(0,1,0,heading);
     },
     get isTyping(){return street.typing(p);},
@@ -1336,12 +1469,9 @@ export function createCat(scene,terrain,car){
         const t=nearTower();
         if(t?.party&&t.inside(p)){
           const above=t.depth(p)<t.dance-5.34*t.danceScale&&p.y>t.upper+1,s=t.danceScale;
-          const path=above?[lightSwitch]:[];
-          if(!above){
-            // Follow the foyer runner through the arch to the record.
-            if(t.depth(p)>t.dance+interval.wall*s)path.push([0,14.19],[0,8.46]);
-            path.push([0,0]);
-          }
+          if(above)return;
+          // Follow the foyer runner through the arch to the record.
+          const path=t.depth(p)>t.dance+interval.wall*s?[[0,14.19],[0,8.46],[0,0]]:[[0,0]];
           route.follow(path.map(([x,z])=>t.point(t.dance+z*s,t.danceSide+x*s)));
         }
       }
@@ -1369,6 +1499,7 @@ export function createCat(scene,terrain,car){
       if(gait)gait.boots=!!clothes.slots[2];
       const pressed=street.update(dt,camera.position,walking?p:bird,cats.indexOf(cat),walking&&!!cat.specs?.visible,grounded,cat,steeringKeys);
       if(gait)clothes.follow(dt,gait.effort,0,yaw);
+      if(wasDining&&!street.dining)habits.afterEvent();
       if(!wasDining&&street.dining){
         if(street.dining.face!=null)looking=true;
         cancel();speed=turn=buffer=effort=bodyLag=0;
@@ -1376,6 +1507,7 @@ export function createCat(scene,terrain,car){
       const impact=pressed?contactTime:grounded?max(garden.impact??0,nearTower()?.impact??0):0;
       if(impact>shopPause){
         shopPause=impact;
+        habits.afterEvent();
         speed=turn=effort=0;
       }else if(!grounded)shopPause=0;
       // This update follows locomotion. Keep the paws on the moving face
@@ -1520,23 +1652,28 @@ export function createCat(scene,terrain,car){
       if(street.typing(p))return;
       if(street.dining)return;
       if(chambers.active)return chambers.pad(input);
+      if(riding?.heldPad)return;
       if(input.force)leaveSolo();
       if(riding||sliding||kite.active)return;
       route.stop();coast=0;aim=null;
       joystick=input;
       if(!input.force)return;
+      idle.wake();
       // Move along the ray immediately, easing only the visible body.
       bodyLag=angle(0,bodyLag+angle(yaw,input.heading));
       yaw=input.heading;
       looking=true;dragBearing=!input.freeLook;
     },
     releasePad(){
+      if(riding?.dance)riding.heldPad=false;
       if(chambers.active)return chambers.release();
       if(joystick?.touch)speed=turn=0;
       joystick=null;
     },
     halt(){if(chambers.active)return chambers.stop();cancel();speed=0;},
     active(on){
+      if(!on)leaveSolo();
+      if(!air){launched=flight=gap=0;impactAge=1;}
       chase.reset();
       resetPose();
       if(!on&&chambers.active){yaw=bearing=chambers.close();safe.copy(p);eyeY=p.y;}

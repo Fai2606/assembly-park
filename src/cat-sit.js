@@ -1,5 +1,7 @@
 import * as T from '../vendor/three.module.min.js';
 import {restCat} from './footfalls.js?v=61';
+import {pelvicRig} from './cat-pelvis.js?v=88';
+import {loafPose} from './cat-loaf.js?v=87';
 
 const {lerp,smoothstep,smootherstep,clamp}=T.MathUtils;
 
@@ -13,74 +15,47 @@ const seats=[
 export const seatedSize=cat=>seats[cat.build];
 export const seatBow=s=>smoothstep(s,0,.212)*(1-smoothstep(s,.212,.59));
 
-// Tuck the hock and folded knee inside the seated coat. The paw still
-// rests just outside the front one, with its own sock and contact pad.
-// The fourteen sections in both paw builds, from sole to hip. Each
-// gives height, back and front limits, half width, lateral offset and
-// the rise across the instep. Keep the ankles low as the legs fold back.
-const fold=[
-  [0,.005,.168,.051,.004],[.015,-.009,.187,.061,.006,.002],
-  [.037,-.018,.182,.064,.007,.006],[.058,-.032,.161,.061,.01,.012],
-  [.074,-.061,.125,.056,.012,.019],[.088,-.107,.095,.053,.014,.024],
-  [.102,-.158,.088,.058,.013,.03],[.121,-.208,.096,.065,.008,.033],
-  [.16,-.254,.117,.076,-.003,.028],[.209,-.269,.125,.085,-.012,.021],
-  [.28,-.29,.115,.084,-.02,.025],[.362,-.264,.105,.085,-.029,.019],
-  [.439,-.203,.087,.079,-.04,.011],[.517,-.133,.057,.064,-.055]
-];
-
-function foldedLeg({hip,front,rows},cat,riseScale,depth){
+function seatedForeleg({hip},cat,riseScale,depth){
   const geo=hip.children[0].geometry,p=geo.attributes.position;
   const target=p.clone(),anchor=new Float32Array(p.count);
   const {height,girth}=cat,side=Math.sign(hip.position.x);
   const sy=(height-.031)/.619,scale=Math.sqrt(girth);
   for(let i=0;i<p.count;i++){
     const x=p.getX(i),y=p.getY(i),z=p.getZ(i);
-    anchor[i]=1-smoothstep(y+.619,front>0?.09:.083,front>0?.552:.525);
-    if(front>0){
-      // Stack the shoulder above the wrist. Keep just a sliver of air
-      // between the pads, then widen into the sides of the white bib.
-      const h=(y+.619)/.619,upper=smoothstep(h,.7,1.05);
-      const track=(cat.bobtail?.065:.07)+.022*h;
-      const at=.235-.039*upper;
-      const width=1+.084*smoothstep(h,.12,.57)-.18*upper;
-      target.setXYZ(i,x*width+side*track-hip.position.x/scale,
-        (h*.722*riseScale-height+.031)/sy,
-        z+(at*depth-hip.position.z)/hip.scale.z);
-    }else{
-      // Match the actual section plane, including Gugu's slanted socks.
-      let j=0,error=Infinity;
-      for(let k=0;k<rows.length;k++){
-        const [h,at,,d,,,slope]=rows[k];
-        const delta=Math.abs(y-h-(slope||0)*(z-at)/d);
-        if(delta<error){j=k;error=delta;}
-      }
-      const [,at,w,d,,out=0]=rows[j];
-      const [h,back,toe,r,offset,rise=0]=fold[j];
-      const u=(x-out)/w,v=(z-at)/d;
-      const track=.163*scale+offset;
-      const sole=cat.bobtail&&j===0?y+.619:0;
-      target.setXYZ(i,r*u+(side*track-hip.position.x)/scale,((h+v*rise+sole)*riseScale-height+.031)/sy,
-        ((back+toe+v*(toe-back))*.5*depth-hip.position.z)/hip.scale.z);
-    }
+    anchor[i]=1-smoothstep(y+.619,.09,.552);
+    // Stack the shoulder above the wrist. Keep just a sliver of air
+    // between the pads, then widen into the sides of the white bib.
+    const h=(y+.619)/.619,upper=smoothstep(h,.7,1.05);
+    const track=(cat.bobtail?.065:.07)+.022*h;
+    const at=.235-.039*upper;
+    const width=1+.084*smoothstep(h,.12,.57)-.18*upper;
+    target.setXYZ(i,x*width+side*track-hip.position.x/scale,
+      (h*.722*riseScale-height+.031)/sy,
+      z+(at*depth-hip.position.z)/hip.scale.z);
   }
   // One diagonal pair yields to the other. Each paw starts moving only
   // after it has cleared the floor, and finishes travelling before touchdown.
-  const [start,end]=front<0?(side>0?[0,.253]:[.238,.519]):side>0?[.504,.737]:[.724,.97];
+  const [start,end]=side>0?[.504,.737]:[.724,.97];
   const key=shapeKey(geo,target);
-  const slide=front<0?.026:.016;
-  const stride=front<0?.101:.079;
+  const slide=.016;
+  const stride=.079;
   const step=s=>clamp((s-start)/(end-start),0,1);
-  return {restore:key.restore,blend(amount,press,from,release){
+  return {restore:key.restore,blend(amount,press,from,release,rest){
     // On takeoff let opposite diagonals leave in two beats. Even at
     // 15 Hz each pair gets a visible arc before receiving weight again.
     // A nudge midway through a sit releases the paw already in the air.
-    const first=(front!==side)===(from>=.724||from<.253);
-    const t=from?step(from)*(1-clamp(2*release-(first?0:1),0,1)):step(amount);
+    const first=(side<0)===(from>=.724||from<.253);
+    // Keep the rear pads planted until the wrists have braced the
+    // chest. A short step then clears the flank as the hips rise.
+    const brace=smoothstep(rest,.14,1.46);
+    const delay=.25;
+    const weight=lerp(release,clamp((release-delay)/(1-delay),0,1),brace);
+    const t=from?step(from)*(1-clamp(2*weight-(first?0:1),0,1)):step(amount);
     const lift=Math.sin(Math.PI*t)**2;
     const fold=smootherstep(t,.09,.91);
     const away=side*slide*lift;
-    const rise=stride*lift/sy;
-    key.blend(amount,anchor,fold,away,rise,press/sy,front>0?-.046:.04);
+    const rise=stride*lift*(1-.18*brace)/sy;
+    key.blend(amount,anchor,fold,away,rise,press/sy,-.046);
     return -side*lift;
   }};
 }
@@ -149,7 +124,9 @@ const outline=[
   [1,.976,.142,.284,.112]
 ];
 
-function seatedBody(torso,rise,depth,width,inset,{bobtail}){
+function seatedBody(torso,rise,depth,width,inset,{bobtail,tail}){
+  // Keep the haunch over its sacral attachment on the slender coats.
+  const rump=Math.min(0,tail.position.z-.048*tail.scale.x+.482*depth);
   const geo=torso.geometry,{position:p,uv}=geo.attributes;
   const back=p.clone(),coat=bobtail?uv.array.slice():null;
   for(let i=0;i<p.count;i++){
@@ -171,7 +148,9 @@ function seatedBody(torso,rise,depth,width,inset,{bobtail}){
     // Keep a little room below the chin for the saucer as the larger
     // chests settle. The flank carries the volume behind the forelegs.
     const bib=inset*smoothstep(h,.42,.72)*(1-smoothstep(h,.84,.99));
-    back.setXYZ(i,w*x,bib-depth*z,rise*(h-.48));
+    const flank=.68+.32*smoothstep(v,-.991,-.85);
+    const seat=1-smoothstep(h,.27,.61);
+    back.setXYZ(i,w*x*(1+.135*seat*rump),bib-depth*z-rump*seat*flank,rise*(h-.48));
     // Keep Gugu's white bib between the shoulders as the knees turn
     // forward. Pin both centre lines and ease back to the standing coat.
     if(coat){
@@ -188,27 +167,31 @@ export function idlePose(cat){
   const {body,head,tail,height,bobtail:short}=cat;
   const torso=body.children.find(o=>o.isMesh);
   const [rise,depth,width,inset]=seatedSize(cat);
-  const paws=cat.legs.map(leg=>foldedLeg(leg,cat,rise,depth));
+  const paws=cat.legs.filter(l=>l.front>0).map(leg=>seatedForeleg(leg,cat,rise,depth));
+  const pelvis=pelvicRig(cat);
   const spine=seatedBody(torso,rise,depth,width,inset,cat);
-  const neck=head.position.clone(),base=tail.position.clone();
-  const rootY=(short?.132:.154)*tail.scale.x,rootZ=-.4*depth;
-  let last=0;
+  const neck=head.position.clone();
+  let last=0,loaf;
   function restore(){
     if(!last)return;
+    loaf?.clear();
     spine.restore();
     for(const paw of paws)paw.restore();
     torso.position.set(0,0,0);torso.rotation.x=0;torso.scale.setScalar(1);
-    head.position.copy(neck);tail.position.copy(base);
+    head.position.copy(neck);pelvis.restore();
     last=0;
   }
-  function apply(amount,time,from=0,release=0){
+  function apply(amount,time,from=0,release=0,rest=0,wake=0){
     if(!amount){restore();return;}
+    const changed=loaf?.active;
+    if(changed&&!rest)loaf.clear();
     const breath=.005*Math.sin(time*3),press=.141*height*Math.sin(Math.PI*amount)**2;
     const bow=seatBow(amount);
     let transfer=0;
-    if(amount!==1||last!==1){
+    if(amount!==1||last!==1||changed&&!rest){
       spine.blend(amount);
-      for(const paw of paws)transfer+=paw.blend(amount,press,from,release);
+      transfer+=pelvis.settle(amount,from,release,rest);
+      for(const paw of paws)transfer+=paw.blend(amount,press,from,release,rest);
     }
     // Load the opposite hip, lower the chest as the hocks fold, then
     // push up through the planted wrists. Keep breathing out of the feet.
@@ -217,32 +200,72 @@ export function idlePose(cat){
     torso.rotation.x=-Math.PI*.5*amount+.122*bow;
     head.position.set(.024*transfer,lerp(neck.y,.993*rise-height+breath,amount)-1.39*press-.103*bow,
       lerp(neck.z,.247*depth,amount)+.38*press);
-    tail.position.set(.018*transfer,lerp(base.y,rootY-height,amount)-.5*press+.045*bow,lerp(base.z,rootZ,amount));
     tail.rotation.x=lerp(tail.rotation.x,short?-1.24:-.26,amount);
     tail.rotation.z=lerp(tail.rotation.z,short?.54:1.668+.012*Math.sin(time*1.65),amount);
+    if(rest){
+      loaf??=loafPose(cat,torso,width);
+      loaf.apply(rest,wake,time,amount);
+    }
     last=amount;
   }
   return {restore,apply};
 }
 
-// Only count time in player control. A short nudge interrupts even a
-// half-finished sit, without delaying the first step or restarting the gait.
+// Time spent descending into the seat doesn't count as seated time.
+// A dining chair can request a sit but never accumulates a long rest.
 export function catIdle(){
   const poses=new WeakMap();
-  let still=0,progress=0,from=0,pose=null;
+  let still=0,progress=0,from=0,pose=null,seated=0,rest=0,rising=null,scripted=false;
   function reset(){
     pose?.restore();
-    pose=null;still=progress=from=0;
+    pose=rising=null;still=progress=from=seated=rest=0;scripted=false;
   }
-  function update(cat,dt,quiet,sitNow=false){
-    still=sitNow?5+dt:quiet?still+dt:0;
-    if(sitNow)progress=Math.min(1,progress+dt/.57);
-    else if(still>5)progress=Math.min(1,progress+Math.min(dt,still-5)/.98);
-    else if(progress){
-      if(!from)from=progress;
-      progress=Math.max(0,progress-from*dt/.25);
+  function wake(){
+    if(!progress||rising)return;
+    from=progress;
+    const low=smoothstep(rest,0,1.46);
+    // Preserve the quarter-second hand-back at the end of a service.
+    rising={time:0,delay:.18*low,span:scripted?.15:.14+.32*progress};
+    scripted=false;
+  }
+  function update(cat,dt,quiet,sitNow=false,canLie=true){
+    if(rest>1.72&&cat.legs[2].booted)rest=1.72;
+    if(sitNow){
+      // The waiter can still be holding the tray when the last lick ends.
+      // Stay seated from that frame, counting a fresh 20 seconds at rest.
+      still=5;seated=rest=from=0;rising=null;scripted=true;
+      progress=Math.min(1,progress+dt/.57);
+    }else if(rising){
+      // Finish a rise even after a brief tap. Released directions never
+      // produce a step. A new direction can replace the old one at any time.
+      still=seated=0;
+      rising.time+=dt;
+      progress=from*(1-clamp((rising.time-rising.delay)/rising.span,0,1));
+      if(!progress){rising=null;from=rest=0;}
+    }else{
+      still=quiet?still+dt:0;
+      if(still>5){
+        const available=Math.min(dt,still-5),lower=Math.min(available,(1-progress)*.98);
+        progress=Math.min(1,progress+lower/.98);
+        if(progress===1){
+          seated+=available-lower;
+          if(seated>.32)scripted=false;
+          // A boot keeps its rigid toe. Let the cat stretch out normally
+          // and resume the wrist sequence after the boots come off.
+          if(canLie)rest=Math.min(cat.legs[2].booted?1.72:4.4,
+            rest+Math.min(dt,Math.max(0,seated-20)));
+          else if(!rest)seated=Math.min(20,seated);
+        }
+        from=0;
+      }else if(progress){
+        // Non-player displacement or release from a scripted seat.
+        scripted=false;
+        if(!from)from=progress;
+        progress=Math.max(0,progress-from*dt/.25);
+        seated=rest=0;
+        if(!progress)from=0;
+      }
     }
-    if(!progress||sitNow||still>5)from=0;
     if(progress<1)pose?.restore();
     if(!progress)return 0;
     if(!pose){
@@ -251,5 +274,10 @@ export function catIdle(){
     }
     return smoothstep(progress,0,1);
   }
-  return {reset,update,apply(amount,time){pose.apply(amount,time,smoothstep(from,0,1),from?1-progress/from:0);}};
+  return {reset,update,wake,get rising(){return !!rising;},get resting(){return rest>0;},
+    get seatedTime(){return seated;},
+    get restTime(){return rest;},
+    apply(amount,time){
+      pose.apply(amount,time,smoothstep(from,0,1),from?1-progress/from:0,rest,rising?.time||0);
+    }};
 }

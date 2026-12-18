@@ -43,7 +43,19 @@ export function animalPerches(scene){
     normal.copy(localUp).applyNormalMatrix(normalMatrix.getNormalMatrix(anchor.matrixWorld));
     return true;
   }
-  return {below,attach,follow,release(){anchor=null;},get resting(){return !!anchor;},
+  // A rounded back can straddle two different facets. Probe only the
+  // attached mesh, leaving the flight controller's anchor untouched.
+  function toePlane(dx,dz,normal){
+    const p=ray.ray.origin.copy(foot).applyMatrix4(anchor.matrixWorld);
+    p.x+=dx;p.z+=dz;p.y+=.13;
+    hits.length=0;ray.far=.26;
+    ray.intersectObject(anchor,false,hits);
+    const hit=hits[0];
+    if(!hit?.face)return null;
+    normal.copy(hit.face.normal).applyNormalMatrix(normalMatrix.getNormalMatrix(anchor.matrixWorld));
+    return Math.abs(normal.y)>.8?hit.point.y-p.y+.13:null;
+  }
+  return {below,attach,follow,toePlane,release(){anchor=null;},get resting(){return !!anchor;},
     find(name){return hosts.find(o=>o.host.name===name)?.host;}};
 }
 

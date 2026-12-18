@@ -1,3 +1,4 @@
+import {stageJump} from './stage-jump.js';
 import {prop} from './prop.js';
 import * as T from '../vendor/three.module.min.js';
 import {contactRing} from './treadles.js?v=54';
@@ -90,9 +91,11 @@ export function* springPark(parent){
   const pendants=ceilingToys(parent,chessBall,true);
   const jumpers=['kangaroo','goose','pig','sheep','koala','hornbill'];
   for(const [i,kind] of jumpers.entries()){
-    const [x,z,,h]=pads[i],{body}=performer(parent,kind,[1.31,1.72,1.51,1.58,1.73,1.64][i],i);
-    body.position.set(x,h+.05,z);body.rotation.y=z>0?-2.38:-.73;
+    const [x,z,,h]=pads[i],{body,head}=performer(parent,kind,[1.31,1.72,1.51,1.58,1.73,1.64][i],i);
+    body.position.set(x,h+.05,z);body.rotation.set(0,z>0?-2.38:-.73,0,'YXZ');
     floorShade(beds[i].bed,h+.078,[[x,z,1.1,1.17,.42]]);
+    beds[i].pose=stageJump(body);
+    beds[i].head=head;
     pets.push(body);
   }
   // Keep the through lanes to the slide open. Spectators sit in the
@@ -156,7 +159,7 @@ export function* springPark(parent){
     }
     pendants(Math.min(.08,Math.max(0,t-last)),0,x,z,y,rotation);last=t;
     for(const pet of audience)if(pet.head)pet.head.rotation.y=.17*sin(t*2.08+pet.x);
-    beds.forEach(({bed,hit},j)=>{
+    beds.forEach(({bed,hit,pose,head},j)=>{
       const body=pets[j],[u,v,,h]=pads[j],hz=.69+.052*j,a=(t*hz+j*.29)%1;
       const clear=1-T.MathUtils.smoothstep(Math.hypot(u-x,v-z),1.65,3.1);
       // Anchor the hem, depress on impact and let the tension overshoot once.
@@ -167,9 +170,17 @@ export function* springPark(parent){
       bed.scale.y=1-drop/h;
       bed.position.y=.05*(1-bed.scale.y);
       if(!body)return;
-      const bounce=(10+2*(j%3))*a*(1-a);
-      body.position.y=h+.05-drop+bounce+Math.max(0,y+2.34-bounce-h)*clear;
-      body.rotation.z=.096*sin(tau*a);
+      // Centre the support interval on maximum bed travel. Keep the
+      // original period, apex and reserved space above the visitor.
+      const footTime=(a-.16)/.68,flight=T.MathUtils.clamp(footTime,0,1);
+      const arc=4*flight*(1-flight),bounce=(2.5+.5*(j%3))*arc;
+      const offset=body.scale.y*pose(footTime);
+      const lift=bounce+offset;
+      body.position.y=h+.05-drop+lift+Math.max(0,y+2.34-lift-h)*clear;
+      const pitch=sin(tau*flight)*arc;
+      body.rotation.x=-(j===0?.046:j===4?.176:.118)*pitch;
+      body.rotation.z=.074*sin(tau*a)*arc;
+      head.rotation.x=.092*pitch+.047*cos(tau*a);
     });
     for(const {ring,x:u,z:v,r} of crowns){
       const near=Math.max(0,1-Math.hypot(x-u,z-v)/r);

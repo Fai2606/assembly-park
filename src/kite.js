@@ -1,4 +1,5 @@
 import * as T from '../vendor/three.module.min.js';
+import { catLeap } from './footfalls.js?v=61';
 import { Figure } from './menagerie.js?v=54';
 import { garland } from './nightlights.js?v=54';
 import { treeSpiral } from './track.js?v=13';
@@ -332,9 +333,11 @@ export function kiteRide(root,terrain){
       cat.body.rotation.set(-1.12*load*(1-wind)*(1-flare)+.12*wind,0,-bank);
       cat.head.rotation.set(-.135*wind,.17*sin(3*t),0);
       cat.tail.rotation.set(-.97+.17*cos(t*5),0,.27*sin(5*t));
-      for(const {hip,front} of cat.legs){
-        hip.rotation.x=(-.68*front-.34*wind)*(1-flare);hip.scale.y=(.77+.23*flare)*(cat.height-.031)/.619;
-      }
+      // Fold through the two launches, then open the wrists ahead of
+      // the hocks as the sail gives the weight back to the landing pad.
+      const phase=elapsed<fire?.56*load:elapsed<caught?.13+.55*rise:
+        elapsed<shoot?.68-.5*pivot:lerp(.18+.38*smoothstep(t,0,1.75)+.052*wind*sin(2.8*t),1,flare);
+      catLeap(cat,phase,elapsed<fire?smoothstep(load,0,.18):1);
       sail.visible=wind>.001;
       sail.scale.setScalar(.5*wind);sail.position.y=cat.height*.76-.275*wind;
       sail.rotation.set(.21+.045*cos(4*t),0,-bank);
