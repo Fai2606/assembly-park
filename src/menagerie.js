@@ -1,3 +1,4 @@
+import {brow,throatNormals,walkingNose} from './elephant-nose.js';
 import {bearFace} from './bear-shape.js';
 import {neighbours} from './neighbours.js?v=67.1';
 import {softenCoat,softness} from './coat.js?v=42.5';
@@ -1397,14 +1398,17 @@ export function elephantLeg(m,grey,x=0,z=0,lean=0){
 export function elephant(m,move,grey=0x878da0,shade=0x757683) {
   const balancing=m.parent.userData.balancing;
   m.barrel(grey,elephantBody,16);
+  throatNormals(m);
   const head=move.watch([0,1.412,.946]);
   const outer=new T.Color(shade).toArray(),inner=new T.Color(0xa38d99).toArray();
   const ear=([y],u,v)=>v>.77&&y>1&&y<1.85?inner:outer;
   const dome=[[.711,1.152,1.773,.584],[.892,1.019,1.925,.89],
     [1.05,.988,1.969,.976],[1.219,1.031,1.937,.892],[1.359,1.11,1.808,.715],
     [1.481,1.177,1.629,.486],[1.546,1.24,1.469,.334]];
-  if(balancing&&!move.goggles)head.face(grey,dome,14,{row:4,y:1.447,h:.031,d:.03,iris:0x191a20});
+  if(move.roaming)brow(head,grey,dome);
+  else if(balancing&&!move.goggles)head.face(grey,dome,14,{row:4,y:1.447,h:.031,d:.03,iris:0x191a20});
   else head.barrel(grey,dome,14);
+  throatNormals(head,true);
   for(const s of sides) {
     for(const z of [-.82,.683]){
       if(move.leg){move.leg(s,z);continue;}
@@ -1463,7 +1467,7 @@ export function elephant(m,move,grey=0x878da0,shade=0x757683) {
     head.rod(gold,[0,2.026,1.375],[0,2.026,1.412],.068,.061,8);
   }
   head.finish();
-  m.parent.userData.animateTrunk=trunkMotion(head.parent,grey);
+  m.parent.userData.animateTrunk=trunkMotion(head.parent,grey,move.roaming?walkingNose:null);
   const tail=move.tail??m;
   tail.sweep(shade,[[0,1.273,-1.143,.042],[0,1.012,-1.265,.031],[0,.385,-1.3,.017]],6);
   tail.sweep(ink,[[0,.411,-1.306,.024],[0,.314,-1.323,.047],[.012,.202,-1.33,.016]],6);
@@ -1693,10 +1697,10 @@ export function balancingBear(pivot,radius,fur,muzzle,ribbon){
 
 // A flexible tube stays attached to the animated face. Sweep a series of
 // cross sections around the centreline, with no extra allocations per frame.
-function trunkMotion(head,grey) {
+function trunkMotion(head,grey,custom) {
   const parent=group(head,0,1.28,1.386);
   parent.name='Trunk';
-  const rings=24, count=12;
+  const {rings=24,count=12}=custom??{};
   const geo=new T.BufferGeometry();
   const positions=new T.BufferAttribute(new Float32Array((rings+1)*count*3),3);
   positions.setUsage(T.DynamicDrawUsage);
@@ -1714,7 +1718,11 @@ function trunkMotion(head,grey) {
   end.rod(grey,[0,0,-.022],[0,0,.018],.068,.08,12);
   for(const side of sides)end.rod(0x493e4b,[side*.032,0,.013],[side*.032,0,.022],.019);
   end.finish();
+  if(custom)return custom.sweep(parent,nose,end.parent);
   const [a,b,c,d,h,p,t,u,v,aim]=Array.from({length:10},()=>new T.Vector3());
+  // Bury the open first ring inside the cheek. The outlet and gesture
+  // targets remain in the original coordinates for the performing rigs.
+  a.set(0,.075,-.103);
   const path=new T.CatmullRomCurve3([a,b,c,d,h]);
   const forward=new T.Vector3(0,0,1);
   const smooth=T.MathUtils.smoothstep;
@@ -2567,7 +2575,7 @@ export function makeCast(animations,dynamic,amount=softness) {
     const last=joints[joints.length-1].joint;
     last.getWorldPosition(pivot);
     g.worldToLocal(pivot);
-    let yaw=0,pitch=0;
+    let yaw=0,pitch=0,walking=0;
     const scale=g.getWorldScale(new T.Vector3()).x;
     const distance=mode==='meadow'?reach*.65:reach;
     animations.push((time,dt,visitor)=>{
@@ -2582,7 +2590,11 @@ export function makeCast(animations,dynamic,amount=softness) {
         *(1-T.MathUtils.smoothstep(Math.abs(angle),2.18,2.94));
       const idle=.63+.37*Math.sin(t*.67);
       const rest=.22+.78*(1-attention)*idle;
-      const nibble=browsing&&!g.userData.walking?T.MathUtils.smoothstep(Math.sin(t*.89),.32,.93):0;
+      // A grazer can take a step with its muzzle still down. Transfer
+      // weight through the neck and chest together, including brief stops.
+      if(browsing&&g.userData.striding)walking=T.MathUtils.clamp(walking+(g.userData.walking?dt/.36:-dt/.42),0,1);
+      const settled=1-T.MathUtils.smoothstep(walking,0,1);
+      const nibble=browsing?settled*T.MathUtils.smoothstep(Math.sin(t*.89),.32,.93):0;
       const aim=T.MathUtils.clamp(angle,-turn,turn)*attention;
       const tilt=T.MathUtils.clamp(elevation-.063,-up,down)*attention;
       yaw=T.MathUtils.damp(yaw,aim,.999/lag,dt);
@@ -2591,7 +2603,7 @@ export function makeCast(animations,dynamic,amount=softness) {
       pose(yaw+rest*turn*(.41*Math.sin(t*1.09)+.13*Math.sin(t*2.89)),
         pitch+rest*down*.38*Math.sin(t*1.42)+graze,.063*Math.sin(t*1.53));
       if(name==='sheep'&&!g.userData.displaced){
-        g.scale.y=g.userData.walking?size:size*(1+.026*Math.sin(t*2.81)-graze*.1);
+        g.scale.y=size*(1+settled*.026*Math.sin(t*2.81)-graze*.1);
         if(!g.userData.striding)g.rotation.z=.032*Math.sin(t*2.31);
       }
       if(name==='komodo'){

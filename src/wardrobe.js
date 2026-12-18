@@ -1,6 +1,6 @@
+import {cone,colours,firstHat} from './paper-hat.js';
 import {tie} from './tail-bow.js';
 import {scarfMotion} from './scarf-physics.js';
-import {seatedSize,seatBow} from './cat-sit.js?v=65';
 import * as T from '../vendor/three.module.min.js';
 import {Figure,group,oval,drum,hose} from './scenics.js?v=54';
 
@@ -89,6 +89,7 @@ function partyHat(f,c,b){
 }
 
 function hat(f,index){
+  if(index>=firstHat)return cone(f,colours[index-firstHat],.021,.127,true);
   const cut=Math.floor(index/3),[c,b]=swatches[1][index];
   if(cut===3)return baseballCap(f,c,b);
   if(cut===4)return partyHat(f,c,b);
@@ -273,6 +274,137 @@ export function article(parent,k,index,stock=false){
   f.finish();return root;
 }
 
+// Fixed tailoring in body space. Each pair is the radius of the short
+// neck cylinder across and along the cat. The fabric never scales.
+// Ginger, tuxedo, calico, silver and short-tailed tabby.
+const brimRadii=[.323,.245,.372,.241,.234,.266];
+const neckSizes=[[.236,.249],[.178,.209],[.172,.197],[.19,.222],[.208,.247]];
+function neckBand(cat,parent,id){
+  const model=group(parent),f=new Figure(model),[c,b]=swatches[0][id];
+  const [rx,rz]=neckSizes[cat.build],n=24;
+  const folds=[[-.032,-.009],[-.034,.006],[-.029,.015],[-.009,.017],[.002,.014],[.022,.016],[.032,.011],[.033,-.009]];
+  const tint=new T.Color(b);
+  let prev;
+  for(const [j,[y,d]] of folds.entries()){
+    const next=ring(0,y,0,rx+d,rz+d);
+    if(prev){
+      const start=f.rgb.length;
+      f.join(id>=3&&id<9&&(j===3||id<6&&j===6)?b:c,prev,next);
+      if(id>=9)for(let i=j<5?0:1;i<n;i+=2)
+        for(let k=0;k<6;k++)tint.toArray(f.rgb,start+18*i+3*k);
+    }
+    prev=next;
+  }
+  const len=f.xyz.length/3;
+  const back=rz+.014;
+  oval(f,c,0,.004,-back,.082,.044,.04,12,6);
+  oval(f,b,0,0,rz+.015,.025,.025,.01,10,5);
+  oval(f,gold,0,0,rz+.024,.012,.012,.006,8,4);
+  f.finish();
+  const mesh=model.children[0],pos=mesh.geometry.attributes.position,bind=pos.array.slice(0,len*3);
+  // Bend the ellipse below the jaw without stretching the checks.
+  // Rotate each chord in XY, leaving its Z span unchanged. Each station
+  // carries its entire cross-section, including the folded lining.
+  const quarter=n/4,dx=new Float32Array(quarter+1),dy=dx.slice();
+  const station=new Int8Array(len),reach=rx+.014;
+  for(let i=0;i<len;i++){
+    const j=(Math.floor(i/6)+(i%6===2||i%6>=4?1:0))%n;
+    station[i]=Math.abs(j-2*quarter)-quarter;
+  }
+  pos.setUsage(T.DynamicDrawUsage);
+  let previous=-1;
+  function drape(bend){
+    if(previous===bend)return;
+    previous=bend;
+    let last=0;
+    for(let j=1;j<=quarter;j++){
+      const next=sin(2*PI*j/n),span=reach*(next-last);
+      const pitch=bend*(last+next);
+      dx[j]=dx[j-1]+span*(cos(pitch)-1);
+      dy[j]=dy[j-1]-span*sin(pitch);
+      last=next;
+    }
+    for(let i=0;i<len;i++){
+      const j=station[i],k=Math.abs(j);
+      pos.setXY(i,bind[3*i]+Math.sign(j)*dx[k],bind[3*i+1]+dy[k]);
+    }
+    pos.needsUpdate=true;
+  }
+  const chest=cat.body.children.find(m=>m.isMesh),p=chest.geometry.attributes.position;
+  const count=cat.bobtail?24:22,pt=new T.Vector3();
+  const inv=new T.Matrix4();
+  function coatHeight(z){
+    const end=p.count-2-count;
+    let a=0,b=end;
+    while(b-a>count){
+      const m=a+Math.floor((b-a)/(count*2))*count;
+      if(p.getZ(m)<z)a=m;else b=m;
+    }
+    const u=T.MathUtils.clamp((z-p.getZ(a))/Math.max(.00001,p.getZ(b)-p.getZ(a)),0,1);
+    return lerp(p.getY(a),p.getY(b),u);
+  }
+  // A brim can meet the nape when the cat lowers its head. Fit a
+  // finite pressure plane to the existing hat, in the body's frame.
+  const origin=new T.Vector3(),normal=new T.Vector3(),toHat=new T.Matrix4();
+  let radius=0;
+  function brim(x,z,margin=0){
+    if(!radius)return Infinity;
+    const dx=x-origin.x,dz=z-origin.z;
+    const edge=smoothstep(Math.sqrt(dx*dx+dz*dz),radius+margin-.016,radius+margin+.113);
+    return origin.y-(normal.x*dx+normal.z*dz)/normal.y+.31*edge;
+  }
+  function fit(sit,hat){
+    radius=0;
+    if(hat){
+      const cap=hat.root.children[0];
+      cat.head.updateMatrix();cap.updateMatrix();
+      toHat.multiplyMatrices(cat.head.matrix,cap.matrix);
+      origin.setFromMatrixPosition(toHat);
+      normal.set(0,1,0).transformDirection(toHat);
+      if(normal.y>.52)radius=cat.head.scale.x*brimRadii[Math.floor(hat.id/3)];
+    }
+    const h=cat.head.position,down=cat.prone||0;
+    const wide=cat.build===0,short=cat.bobtail;
+    const chin=cat.head.scale.x;
+    const fold=cat.groomFold;
+    const frontY=h.y+(fold?.offset.y||0)-lerp(.305,.212,sit)*chin-.042*down;
+    chest.updateMatrix();
+    // The front seam follows the coat centre line from the final
+    // cap to the lower neck. No distance here changes the pattern.
+    const end=p.count-2-count;
+    let z=-Infinity,prevY,prevZ;
+    for(let i=-2;i<=8;i++){
+      const j=i===-2?end:i===-1?p.count-1:end+count/2-count*i;
+      pt.fromBufferAttribute(p,j).applyMatrix4(chest.matrix);
+      if(i>-2&&(pt.y-frontY)*(prevY-frontY)<0)
+        z=Math.max(z,lerp(prevZ,pt.z,(frontY-prevY)/(pt.y-prevY)));
+      z=Math.max(z,pt.z-.55*Math.abs(frontY-pt.y));
+      prevY=pt.y;prevZ=pt.z;
+    }
+    z=Math.max(z+(wide?.038:short?.028:.024)-(wide?0:.006)*down,h.z+(fold?.offset.z||0)+.075*chin);
+    // Pivot around the clasp until the knot rests against the nape.
+    inv.copy(chest.matrix).invert();
+    const x=(h.x+(fold?.offset.x||0))*.6;
+    let lo=lerp(wide?.334:short?.43:.45,-.04,sit),hi=.82;
+    for(let i=0;i<11;i++){
+      const a=(lo+hi)/2;
+      pt.set(0,frontY+2*back*sin(a),z-2*back*cos(a)).applyMatrix4(inv);
+      const limit=brim(x,z-2*back*cos(a));
+      if(pt.y>coatHeight(pt.z)+.024||frontY+2*back*sin(a)>limit-.064)hi=a;else lo=a;
+    }
+    const tilt=(lo+hi)*.5;
+    const ease=radius?Math.max(0,.69*down-tilt):0;
+    drape(Math.max(0,down*(wide?.316:short?.358:.323)-.75*ease));
+    const lean=fold?smoothstep(-fold.roll,.045,.213):0;
+    model.rotation.set(tilt,-(short||wide?.49:.32)*lean,(fold?.roll||0)-.29*lean);
+    // Let the band slip around the neck as it twists, keeping the knot over the spine.
+    if(lean)model.rotateY(.86*lean);
+    model.position.set(x*(1+(short||wide?.86:.62)*lean),frontY+back*sin(tilt),z-back*cos(tilt)+(wide?.072:short?.057:.025)*lean);
+    return back;
+  }
+  return {model,fit,brim};
+}
+
 // Two cloth strips in shoulder space. Sample the actual back profile as
 // the cat folds, so the hem sweeps over the shoulder instead of the chest.
 function hems(parent,index){
@@ -282,16 +414,28 @@ function hems(parent,index){
   for(let s=0;s<2;s++)for(let i=0;i<n;i++){
     const c=(index<3?i===14||i===17:index<6?i%4===2:i%3===1)?1:0;
     const base=vertices.length/3;
-    for(let j=0;j<2*width;j++){
-      const tint=palette[checked?(i+Math.floor(j%width/2))%2:index>=6&&j%5<2?1-c:c];vertices.push(0,0,0);tints.push(tint.r,tint.g,tint.b);
+    // Front and lining use identical thread colours. Close both selvedges
+    // and the free tip with their outermost stitches in the same draw.
+    const row=2*width;
+    for(let j=0;j<2*row;j++){
+      const tint=palette[checked?(i+Math.floor(j%width/2))%2:index>=6&&j%5<2?1-c:c];
+      vertices.push(0,0,0);tints.push(tint.r,tint.g,tint.b);
     }
+    const quad=(a,b,c,d)=>ix.push(a,b,c,c,b,d);
     for(let j=0;j<width-1;j+=checked?2:1){
-      const a=base+j;ix.push(a,a+width,a+1,a+1,a+width,a+width+1);
+      const a=base+j,b=a+width;
+      quad(a,a+1,a+row,a+row+1);
+      quad(b,b+row,b+1,b+row+1);
+      if(i===n-1)quad(a+row,a+row+1,b+row,b+row+1);
     }
+    const r=base+width-1;
+    quad(base,base+row,base+width,base+row+width);
+    quad(r,r+width,r+row,r+row+width);
   }
   const geo=new T.BufferGeometry(),p=new T.Float32BufferAttribute(vertices,3).setUsage(T.DynamicDrawUsage);
   geo.setIndex(ix);geo.setAttribute('position',p);geo.setAttribute('color',new T.Float32BufferAttribute(tints,3));
-  const material=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide});
+  geo.setAttribute('normal',new T.BufferAttribute(new Float32Array(vertices.length),3).setUsage(T.DynamicDrawUsage));
+  const material=new T.MeshLambertMaterial({vertexColors:true});
   const mesh=new T.Mesh(geo,material);mesh.frustumCulled=false;parent.add(mesh);
   return scarfMotion(index,n,width,geo);
 }
@@ -301,6 +445,7 @@ function hems(parent,index){
 function sole(leg,model,bobtail,short){
   const {hip,front}=leg,geo=hip.children[0].geometry,p=geo.attributes.position,idx=geo.index;
   const shape=model.children[0].geometry,positions=shape.attributes.position;
+  model.children[0].renderOrder=hip.children[0].renderOrder;
   model.children[0].frustumCulled=false;
   positions.setUsage(T.DynamicDrawUsage);shape.attributes.normal.setUsage(T.DynamicDrawUsage);
   const rings=Array.from({length:9},()=>new T.Vector3());
@@ -411,63 +556,13 @@ export function wardrobe(){
     remove(k);
     if(id==null)return;
     const root=group(k===1?cat.head:cat.body);
-    root.name=cuts[k][Math.floor(id/3)];
-    const model=article(root,k,id);
+    root.name=cuts[k][Math.floor(id/3)]??'Millinery Works';
+    const band=k===0?neckBand(cat,root,id):null;
+    const model=band?.model??article(root,k,id);
     let update,free;
     if(k===0){
       const moveScarf=hems(root,id);root.children.at(-1).name='Cloth';
-      const [,depth,width]=seatedSize(cat);
-      const standing=Math.min(1.363,.8*cat.girth+.2);
-      const seated=Math.max(.919,1.035*width/.349);
-      update=(dt,motion,sit,yaw)=>{
-        const h=cat.head.position,roll=4*sit*(1-sit);
-        const dip=seatBow(sit);
-        // The bib comes forward as the neck narrows. Lift the knot over
-        // the shoulder blades halfway through both sitting and rising.
-        model.position.set(h.x,h.y-lerp(.169,.196,sit)*cat.head.scale.x+.037*roll+.038*dip,
-          h.z-lerp(.075*cat.length,.106*depth,sit)-.031*roll+.011*dip);
-        model.rotation.x=lerp(.64,.143,sit)+.175*dip+.079*roll;
-        model.scale.set(lerp(standing,seated,sit)+.041*roll,1,lerp(Math.min(1.32,cat.girth+.056),Math.max(.986,1.32*depth),sit)+.154*roll);
-        if(cat.prone){
-            // As the ribs rotate down, carry the knot over the shoulder
-            // crest. Narrow chests put the ears and shoulders closer.
-            const shoulder=sin(PI*cat.prone);
-            const lift=[.104,.166,.141,.157,.069][cat.build];
-            const slim=cat.build>=1&&cat.build<=3;
-            model.position.y+=lift*shoulder+(slim?.038:cat.bobtail?.09:.057)*cat.prone;
-            model.position.z+=[.031,.015,-.002,.034,.024][cat.build]*cat.prone+(slim?.041:cat.bobtail?.035:.056)*shoulder;
-            model.rotation.x+=.457*cat.prone+(slim?.514:.35)*shoulder;
-            model.scale.x*=1+.092*cat.prone;
-            model.scale.z*=1-.061*cat.prone+(slim?.286:.103)*shoulder;
-            const close=smoothstep(cat.prone,.55,1);
-            model.position.y+=.019*close;
-            model.position.z+=(cat.bobtail?.044:.01)*close;
-            model.rotation.x+=.06*close;
-            if(cat.build===0){
-              const nape=smoothstep(cat.prone,.72,1);
-              model.position.y+=.022*nape;
-              model.rotation.x+=.08*nape;
-            }
-            if(slim){
-              const nape=smoothstep(cat.prone,.74,1);
-              model.position.y+=.021*nape;
-              model.rotation.x+=.111*nape;
-              model.scale.z*=1+.112*nape;
-            }
-        }
-          if(cat.build===1)model.position.z+=.032*roll;
-        // Let the folds give under the cheek. Both loose ends still
-        // take their anchors from the same dressed wrap.
-        const fold=cat.groomFold;
-        if(fold){
-          model.position.add(fold.offset);
-          model.scale.y*=1-fold.press;
-          model.scale.x*=1-fold.tuck;
-          model.rotation.z=fold.roll;
-          model.rotation.x+=fold.pitch;
-        }else model.rotation.z=0;
-        moveScarf(cat,dt,model);
-      };
+      update=(dt,motion,sit)=>moveScarf(cat,dt,model,band.fit(sit,slots[1]),slots[1]?band.brim:null);
     }else if(k===1){
       free=cat.ears.tuck();
       // Fit to the full crown of the head, with the same tilt in the mirror.
@@ -476,7 +571,8 @@ export function wardrobe(){
         [2.064,1.64,2.056,.104,-.139],
         [1.854,1.664,1.913,.099,.064],
         [1.96,1.84,1.896,.091,.024],
-        [1.88,1.76,1.875,.112,-.087]
+        [1.88,1.76,1.875,.112,-.087],
+        [1.88,1.76,1.875,.116,-.061]
       ][Math.floor(id/3)];
       model.scale.set(x,y,z);
       model.position.set(0,rise,-.024);

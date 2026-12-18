@@ -13,11 +13,13 @@ import { solo, roomPulse } from './clubhouse.js?v=54';
 import { dairyVisit } from './dairy.js?v=54';
 import { travelFraction,followLag,followDrag } from './motion.js?v=32.8';
 import { walkingCamera } from './walking-camera.js?v=77';
+import { freeCamera } from './free-camera.js';
 import { joint, coats } from './kittens.js?v=57';
 import {cushion,seat,platter,hall,interval,galleryFloor,stairEye} from './ballroom-plan.js?v=76';
 import { catFeet,catStride,restCat,shoulderDip,catLeap } from './footfalls.js?v=61';
 import { catAttention,onCarriageway } from './cat-attention.js';
 import {catHabits,catLedge,catDrop,balanceTail} from './cat-life.js';
+import {carryTail} from './cat-tail.js';
 import {catGroom} from './cat-groom.js?v=87';
 import { catIdle } from './cat-sit.js?v=87';
 import { playableCat } from './bobtail.js?v=57';
@@ -61,16 +63,29 @@ function spectacles(head,bobtail){
 }
 export function createCat(scene,terrain,car){
   const root=joint(scene),p=root.position;
-  const chase=walkingCamera(.5);
-  const clothes=wardrobe(),store=chutes[0].terminal;
+  const chase=walkingCamera(.5,4.2,4.9,7.8);
+  const lens=freeCamera();
+  let resumeClub=false,framed=false;
+  const store=chutes[0].terminal;
   root.name='Park cats';root.visible=false;
   const cats=coats.map((_,k)=>playableCat(root,k));
   const shortTail=playableCat(root,coats.length);
   cats.push(shortTail);
-  for(const cat of cats)cat.root.visible=false;
+  // Keep each rig's fittings (including its cached bow) with that rig.
+  const outfits=cats.map(()=>wardrobe());
+  let clothes=outfits[0];
+  // Blend the contact shadow onto the ground before drawing the cat.
+  // On a slope the disc can intersect a paw even with a tiny height bias.
+  for(const cat of cats){
+    cat.root.visible=false;
+    cat.root.traverse(m=>{if(m.isMesh)m.renderOrder=2;});
+  }
   const mark=new T.Mesh(new T.CircleGeometry(1,24),new T.MeshBasicMaterial({
-    color:0x45334b,transparent:true,depthWrite:false,side:T.DoubleSide
+    color:0x45334b,blending:T.CustomBlending,blendSrc:T.SrcAlphaFactor,
+    blendDst:T.OneMinusSrcAlphaFactor,blendSrcAlpha:T.OneFactor,
+    blendDstAlpha:T.OneMinusSrcAlphaFactor,depthWrite:false,side:T.DoubleSide
   }));
+  mark.renderOrder=1;
   root.add(mark);
   const tube=joint(root);tube.name='Swim ring';tube.visible=false;
   swimRing(tube,.377,.566,.103,0xe55937);
@@ -80,7 +95,7 @@ export function createCat(scene,terrain,car){
     }));
     ring.rotation.x=-PI/2;ring.renderOrder=3;root.add(ring);return ring;
   });
-  const drawCoat=shuffled(cats.length),idle=catIdle(),attention=catAttention(scene,terrain);
+  const drawCoat=shuffled(cats.length),idle=catIdle();
   const habits=catHabits(),drop=catDrop(),groom=catGroom();
   const lip=catLedge((x,z)=>max(floor(x,z),flotation(x,z),
     ledge==null?-Infinity:terrain.rooftop(x,p.y,z,null,true)??-Infinity),outsideDeck,terrain.cameraBlocked);
@@ -91,6 +106,7 @@ export function createCat(scene,terrain,car){
     if(nose){nose.position.copy(neckHome);nose=null;}
   }
   function resetPose(){
+    cat.tailMotion?.reset();
     releasePose();groom.reset();idle.reset();attention.reset(cat);caution=0;
     habits.reset();drop.reset();lip.reset();roadCheck=0;roadHere=false;
   }
@@ -101,8 +117,9 @@ export function createCat(scene,terrain,car){
   const size=.76;
   let direction=1,trot=0,effort=0,advance=0,corner=0;
   for(const model of cats)model.root.scale.setScalar(size);
-  const surface=(x,z)=>poolRadius(x,z)<1?pool.level:lake.level;
-  const tunnel=()=>inBore(p.x,p.z,p.y-lawn);
+  const bath=terrain.bath;
+  const surface=(x,z)=>bath?.inside?bath.surface(x,z):poolRadius(x,z)<1?pool.level:lake.level;
+  const tunnel=()=>!bath?.inside&&inBore(p.x,p.z,p.y-lawn);
   const flotation=(x,z)=>tunnel()?-Infinity:surface(x,z)-.641*size;
   const normal=new T.Vector3();
   const tents=terrain.shops.filter(s=>s.tent);
@@ -116,8 +133,11 @@ export function createCat(scene,terrain,car){
   }
   const lift=terrain.lift;
   const dairy=dairyVisit(scene,terrain.saucer,root,mark);
+  const attention=catAttention(scene,terrain,dairy);
   const towers=terrain.towers,garden=terrain.greenhouse;
   const club=towers.find(t=>t.party),arcade=towers.find(t=>t.pinball);
+  const mill=towers.find(t=>t.workshop);
+  const controlsLocked=()=>store.busy||mill?.milliner?.busy||bath?.concert?.active;
   const inArcade=()=>arcade?.privateVisit&&p.y>=arcade.upper-.24;
   const inClub=()=>club?.privateVisit&&p.y>=club.upper-.24;
   const belfry=terrain.shops.find(d=>d.name==='Clock tower')?.gallery;
@@ -128,6 +148,7 @@ export function createCat(scene,terrain,car){
   const chambers=catRooms(scene,terrain,root,mark,[tube,...ripples]);
   function nearTower(x=p.x,z=p.z){
     // The enlarged private set overlaps other addresses in plan.
+    if(bath?.inside)return;
     if(arcade?.privateVisit&&p.y>arcade.upper-4)return arcade;
     if(club?.privateVisit&&p.y>club.upper-4)return club;
     let nearest,d2=Infinity;
@@ -140,11 +161,15 @@ export function createCat(scene,terrain,car){
     return nearest;
   }
   function towerAction(){
-    if(air)return;
+    if(air||bath?.inside)return;
     const walk=belfry?.action(p)??garden.action(p);
     if(walk)return walk;
     const t=nearTower();
     if(!t)return;
+    if(t.workshop&&t.inside(p)){
+      const button=t.milliner?.approach(p);
+      if(button)return {title:'Try a hat',path:[button]};
+    }
     const d=t.depth(p),a=abs(t.side(p));
     if(abs(p.y-t.lower)<.24){
       const front=t.front??5.21;
@@ -193,6 +218,7 @@ export function createCat(scene,terrain,car){
   function leaveSolo(){
     if(!riding?.dance)return;
     riding.dance.reset();
+    lens.reset();resumeClub=true;
     cat.ears.set();cat.lids(0);cat.head.rotation.set(0,0,0);restCat(cat);
     riding=null;safe.copy(p);eyeY=p.y;habits.afterEvent();
   }
@@ -293,6 +319,8 @@ export function createCat(scene,terrain,car){
     return null;
   }
   function floor(x,z,exact=false) {
+    if(bath?.inside)return bath.floor(x,z);
+    if(bath&&p.y<lawn+3.4&&bath.corridor(x,z))return lawn+.069;
     if(lift?.inHall)return riding?p.y:lift.support(x,z,exact);
     if(dairy.inside)return dairy.floor(x,z,exact);
     if(inArcade())return arcade.floor(x,z,p.y)??arcade.upper;
@@ -322,7 +350,9 @@ export function createCat(scene,terrain,car){
     if(pit!=null)return store.floor(x,p.y,z);
     for(const t of tents)if(abs(p.y-t.y)<4&&(x-t.x)**2+(z-t.z)**2<t.tent.radius**2)return t.y+.137;
     const r=poolRadius(x,z);
-    if(r<1)return lawn-1.32*(1-T.MathUtils.smoothstep(r,.73,1));
+    if(r<1)return lawn-1.32+1.377*T.MathUtils.smoothstep(r,.73,1);
+    if(r<1.31&&abs(z-pool.z)<8.21&&p.y<lawn+3.6)
+      return lawn+.076-.03*T.MathUtils.smoothstep(r,1.16,1.31);
     const deck=accessFloor(x,z,p.y,exact);
     if(deck!=null)return deck;
     const h=beachHeight(x,z);
@@ -375,14 +405,22 @@ export function createCat(scene,terrain,car){
   }
   function change(coat){
     leaveSolo();
+    bath?.concert?.cancel();
+    mill?.milliner?.cancel();
     street.leaveMeal();
-    clothes.clear();store.reset(p);
+    // During an on-screen exchange runOff owns the detached rig until hide().
+    if(cat.root.parent===root){
+      cat.root.visible=false;
+      clothes.clear();
+    }
+    store.reset(p);
     shopPause=0;
     resetPose();
     cat.root.scale.setScalar(size);
-    cat.root.visible=false;
     const pick=coat==='bobtail'?coats.length:coats.findIndex(([name])=>name.split(' ')[0].toLowerCase()===coat);
-    cat=cats[drawCoat(pick)];
+    const next=drawCoat(pick);
+    cat=cats[next];clothes=outfits[next];
+    cat.root.position.y=0;
     restCat(cat);
     direction=1;trot=effort=advance=corner=0;
     if(cat.specs)cat.specs.visible=false;
@@ -428,9 +466,11 @@ export function createCat(scene,terrain,car){
   }
   function visit(which,arrival){
     leaveSolo();
+    bath?.concert?.cancel(true);
+    if(bath)bath.inside=which==='lagoon';
     street.leaveMeal();
     store.reset();
-    chase.reset();
+    chase.reset();lens.reset();resumeClub=false;
     resetPose();
     chambers.close();
     restCat(cat);
@@ -457,7 +497,7 @@ export function createCat(scene,terrain,car){
       camels:[-59,-55.31,.459],dog:[-62.88,-37.13,-1.18],crocodile:[-64.1,-60.27,.54],
       toycorner:[48.55,113.37,.84],toyglass:[48.15,104.78,1.57],flowerside:[189.12,-112.64,-1.74],
       shoplane:[-57.4,55.4,-.51],shopfronts:[-96.8,-22.6,2.42],
-      tree:[treeHouse.lowerX,treeHouse.lowerZ],bear:[72,31],shops:[83.14,116.1],toyfront:[59.02,116.1],sphinx:[pool.x,pool.z+34],lagoon:[pool.x,pool.z+2.18],pyramid:[-9,-76],base:[-9,-97.9]}[which];
+      tree:[treeHouse.lowerX,treeHouse.lowerZ],bear:[72,31],shops:[83.14,116.1],toyfront:[59.02,116.1],sphinx:[pool.x,pool.z+34],lagoon:[pool.x,(bath?.pool.z??pool.z)+12.86],pyramid:[-9,-76],base:[-9,-97.9]}[which];
     const parlour=terrain.shops.find(d=>d.parlour&&d.parlour===which);
     const tent=terrain.shops.find(d=>d.tent&&d.tent.stop===which);
     const clock=['clock','chimes','clockstairs','gearwalk','rooster'].includes(which)&&terrain.shops.find(d=>d.name==='Clock tower');
@@ -528,6 +568,7 @@ export function createCat(scene,terrain,car){
     return terrain.wildlife?.catContact(x,y,z,.49,normal);
   }
   function clear(x,z,skipAnimal=false){
+    if(bath?.inside)return bath.clear(x,p.y,z);
     if(lift?.inHall)return lift.upperClear(x,z);
     if(dairy.inside)return dairy.clear(x,z);
     if(inRoom(p))return store.clear(x,p.y,z);
@@ -540,6 +581,7 @@ export function createCat(scene,terrain,car){
         !terrain.roadTraffic?.(x,p.y+.47,z,.44);
     }
     if(cottageWall(x,p.y+.43,z,.31))return false;
+    if(bath?.atWall(x,p.y,z))return false;
     if(!courtClear(x,z,p.y,.46,terrain.rearGate)||lift?.gate?.blocks(x,z,.46))return false;
     if(terrain.carousel&&!terrain.carousel.clear(x,z))return false;
     const shop=street.clear(x,z,p.y);if(shop!=null)return shop;
@@ -575,7 +617,7 @@ export function createCat(scene,terrain,car){
   // Landing on a moving animal must not lock out walking. Find a short
   // unobstructed step out, stopping each search at the first wall.
   function separate(){
-    if(lift?.inHall||dairy.inside||swimming||!animalAt(p.x,p.z))return;
+    if(bath?.inside||lift?.inHall||dairy.inside||swimming||!animalAt(p.x,p.z))return;
     const axis=Math.atan2(normal.x,normal.z);
     let mask=0;
     for(let d=.09;d<4.5;d+=.18){
@@ -662,6 +704,7 @@ export function createCat(scene,terrain,car){
       else if(abs(dx)>.00001&&clear(x+dx,z))p.x+=dx;
       else if(abs(dz)>.00001&&clear(x,z+dz))p.z+=dz;
     }
+    bath?.cross(p,z);
     const stride=Math.hypot(p.x-x,p.z-z);
     if(target)route.progress(dt,length>.0001&&stride<length*.2);
     if(abs(run)>.0001&&stride<abs(run)*.1){dash=null;back=0;}
@@ -706,7 +749,7 @@ export function createCat(scene,terrain,car){
     // Follow a shelf or counter under the centre paw on descent. A roof
     // above the cat must never pull it through a shop ceiling.
     const road=tunnel();
-    const indoors=lift?.inHall||road||inRoom(p)||(air||ledge!=null?dairy.inside||street.active(p)||terrain.doors?.floor?.(p.x,p.z,p.y)!=null||garden.inside(p)||belfry?.sample(p.x,p.z,p.y)||nearTower()?.inside(p):false);
+    const indoors=bath?.inside||lift?.inHall||road||inRoom(p)||(air||ledge!=null?dairy.inside||street.active(p)||terrain.doors?.floor?.(p.x,p.z,p.y)!=null||garden.inside(p)||belfry?.sample(p.x,p.z,p.y)||nearTower()?.inside(p):false);
     if(!indoors&&((air&&rise<=0)||ledge!=null)){
       ledge=terrain.rooftop(p.x,p.y,p.z,null,true);
       if(ledge!=null&&ledge<=p.y+.09)limit=max(limit,ledge);
@@ -724,12 +767,13 @@ export function createCat(scene,terrain,car){
       const draft=street.wind;
       rise-=(22.1-16.5*draft*T.MathUtils.smoothstep(p.y-ground,1.81,2.81)*
         (1-T.MathUtils.smoothstep(rise,0,5.2)))*dt;
-      const overhead=accessFloor(p.x,p.z,Infinity,true);
+      const overhead=bath?.inside?null:accessFloor(p.x,p.z,Infinity,true);
       if(rise>0&&overhead!=null&&overhead>p.y+1.08&&overhead<p.y+1.87+rise*dt)rise=0;
       if(road&&rise>0&&p.y+1.29+rise*dt>lawn+boreRoof(road))rise=0;
       if(inRoom(p)&&rise>0&&p.y+1.33+rise*dt>store.ceiling(p.y))rise=0;
       if(inArcade()&&rise>0&&arcade.roomWall(p.x,p.y+1.17+rise*dt,p.z))rise=0;
-      if(!road&&indoors&&rise>0&&garden.ceiling(p,rise*dt))rise=0;
+      if(!bath?.inside&&!road&&indoors&&rise>0&&garden.ceiling(p,rise*dt))rise=0;
+      if(rise>0&&p.y<lawn+3.4&&bath?.corridor(p.x,p.z)&&p.y+1.28+rise*dt>lawn+3.52)rise=0;
       if(!indoors&&rise>0&&terrain.blocked(p.x,p.y+1.19+rise*dt,p.z,.21,true,collision,false,true))rise=0;
       p.y+=rise*dt;
     }
@@ -753,11 +797,11 @@ export function createCat(scene,terrain,car){
   function update(dt,camera,pedal,steer,pivot){
     releasePose();
     steeringKeys=!!(pedal||joystick);
-    if(terrain.bath)terrain.bath.eye=camera.position;
+    if(bath)bath.eye=camera.position;
     clock+=dt;
     dairy.update(dt);
     if((riding?.dance||club?.privateVisit)&&ballroomShot(dt,camera,!!(pedal||pivot)))return;
-    if(!lift?.inHall&&!chambers.active&&!riding&&!sliding&&!air&&!kite.active&&!dairy.inside){
+    if(!bath?.inside&&!lift?.inHall&&!chambers.active&&!riding&&!sliding&&!air&&!kite.active&&!dairy.inside){
       const inside=chambers.check();
       if(inside){
         cancel();speed=buffer=rise=lag=lean=0;ledge=null;swimming=air=looking=dragBearing=false;
@@ -790,18 +834,36 @@ export function createCat(scene,terrain,car){
       }
       return;
     }
-    if(store.busy||(!sliding&&!riding&&!air&&inRoom(p)&&store.touch(p,yaw,clothes))){
+    if(bath?.inside&&bath.concert){
+      const x=p.x,z=p.z,previous=yaw;
+      if(bath.concert.advance(dt,p,swimming,yaw,camera,bath.clock)){
+        cancel();chase.reset();direction=1;safe.copy(p);
+        looking=dragBearing=false;
+        buffer=rise=speed=lag=lean=bodyLag=tilt=0;arm=4.2;eyeY=p.y;
+        yaw=bearing=bath.concert.yaw;
+        const travel=Math.hypot(p.x-x,p.z-z);
+        phase+=dt*4.4+travel*1.57;
+        // Preserve the real floating rig, accessories and water contact.
+        // The bath composes its shot after the three swimmers are posed.
+        pose(dt,camera,travel,previous,0,false);
+        return;
+      }
+    }
+    const service=mill?.milliner;
+    if(service?.busy)shopPause=max(0,shopPause-dt);
+    if(service?.busy||store.busy||(!sliding&&!riding&&!air&&inRoom(p)&&store.touch(p,yaw,clothes))){
+      const tailor=service?.busy?service:store;
       const x=p.x,z=p.z,old=yaw;
       cancel();resetPose();chase.reset();
       speed=buffer=rise=bodyLag=lag=lean=tilt=0;direction=1;
       looking=dragBearing=false;
-      yaw=store.step(dt,p,camera,cat);
+      yaw=tailor.step(dt,p,camera,cat);
       safe.copy(p);eyeY=p.y;
-      const resume=store.handingBack;
+      const resume=tailor.handingBack;
       if(resume){bearing=yaw;arm=4.2;}
-      pose(dt,resume?camera:null,Math.hypot(x-p.x,z-p.z),old,1,false);
-      if(resume)store.handBack(camera);
-      else if(!store.busy){bearing=yaw;arm=2.66;}
+      pose(dt,resume?camera:null,tailor.repositioned?0:Math.hypot(x-p.x,z-p.z),old,1,false);
+      if(resume)tailor.handBack(camera);
+      else if(!tailor.busy){bearing=yaw;arm=2.66;}
       return;
     }
     if(!sliding&&!riding){
@@ -860,11 +922,21 @@ export function createCat(scene,terrain,car){
     else for(let i=0;i<count;i++){
       const interval=dt/count;
       moved+=step(interval,pedal,steer,pivot);
+      if(bath?.inside)continue;
       // Same physics clock as the paws. The plate continues its stroke
       // during a contact stop, without freezing the camera or the show.
       const inWorks=lift?.pads&&(lift.inHall||
         abs(p.x-lift.x)<14&&abs(p.z-lift.centerZ+1)<13&&p.y<lift.lower+4);
-      if(dairy.inside||inWorks){
+      if(service&&mill.inside(p)){
+        const down=!air&&!swimming&&!ledge;
+        if(service.weigh(interval,p,down,yaw,cat,clothes,camera)){
+          shopPause=contactTime;
+          cancel();speed=turn=effort=buffer=rise=bodyLag=0;
+          p.y=floor(p.x,p.z);
+          break;
+        }
+        if(down)p.y=floor(p.x,p.z);
+      }else if(dairy.inside||inWorks){
         const grounded=!air&&!swimming&&ledge==null;
         const hit=dairy.inside?dairy.weigh(interval,grounded):lift.weigh(interval,p,grounded);
         if(grounded)p.y=floor(p.x,p.z);
@@ -910,6 +982,8 @@ export function createCat(scene,terrain,car){
     pose(dt,camera,moved,startYaw,pedal,pivot);
   }
   function arrive(dt,camera,q){
+    if(bath?.concert?.active)bath.concert.cancel();
+    if(bath)bath.inside=false;
     // The approach samples base terrain. Snapping to a raised pavement
     // must not count as a stride while the new cat waits for its cue.
     const moved=Math.hypot(q.x-p.x,q.z-p.z);
@@ -925,14 +999,26 @@ export function createCat(scene,terrain,car){
     const velocity=moved/max(dt,.0001);
     const onBelt=slideSteps.carry(p),free=!air&&!swimming&&!riding&&!onBelt;
     const streetShop=street.active(p);
-    const natural=free&&!!camera&&!store.busy&&!street.dining&&!street.flying&&!streetShop?.slot.current?.typing&&!shopPause;
-    const outside=natural&&!streetShop&&!inRoom(p)&&!lift?.inHall&&!dairy.inside&&ledge==null;
+    const natural=free&&!!camera&&!controlsLocked()&&!street.dining&&!street.flying&&!streetShop?.slot.current?.typing&&!shopPause;
+    const outside=natural&&!bath?.inside&&!streetShop&&!inRoom(p)&&!lift?.inHall&&!dairy.inside&&ledge==null;
+    // Keep visual contact with raised asphalt after the ears and gait
+    // relax. Leave the controller, collision height and camera at p.
+    const surfaceAt=outside&&streetPlan.pavementY;
+    const roadY=surfaceAt?surfaceAt(p.x,p.z,p.y):-Infinity;
+    let roadLift=0;
+    if(roadY>p.y){
+      // A centre dash beneath the belly should not lift all four feet.
+      const bed=min(roadY,surfaceAt(p.x+.22,p.z,p.y),surfaceAt(p.x-.22,p.z,p.y),
+        surfaceAt(p.x,p.z+.22,p.y),surfaceAt(p.x,p.z-.22,p.y));
+      roadLift=max(0,bed-p.y);
+    }
+    cat.root.position.y=roadLift;
     // A stationary cat in a live lane is still on the road.
     roadCheck-=dt;
     if(!outside){roadHere=false;roadCheck=0;}
     else if(velocity>.045||roadCheck<=0){roadHere=onCarriageway(p);roadCheck=.22;}
     const crossing=roadHere;
-    const edge=lip.update(dt,p,yaw,natural&&!streetShop&&!inRoom(p)&&!dairy.inside&&!lift?.inHall&&
+    const edge=lip.update(dt,p,yaw,natural&&!bath?.inside&&!streetShop&&!inRoom(p)&&!dairy.inside&&!lift?.inHall&&
       !inClub()&&!inArcade()&&!crossing&&velocity<3.1);
     const impactPose=drop.settle(dt,air);
     caution=natural?damp(caution,crossing?1:0,crossing?14:9.2,dt):0;
@@ -964,7 +1050,7 @@ export function createCat(scene,terrain,car){
     const {body,head,legs,tail}=cat;
     // Panning the camera is fine. Walking into a wall, following a path
     // or waiting in a moving lift is not a rest.
-    if(!free){idle.reset();attention.reset(cat);caution=0;}
+    if(!free){idle.reset();caution=0;}
     const quiet=!street.dining&&!pedal&&!pivot&&!joystick?.force&&!dash&&!back&&
       !route.active&&aim===null&&!buffer&&velocity<.01&&abs(turn)<.01&&abs(speed)<.01;
     const seated=free?idle.update(cat,dt,quiet&&!crossing&&edge.amount<.1,street.dining?.sitting||!!street.flying,
@@ -983,7 +1069,7 @@ export function createCat(scene,terrain,car){
     // Road paint can sit above the root. Never stack a landing crouch
     // and a road crouch past the travel available in the short legs.
     if(low&&impactAge<.42){
-      const raised=clamp((floor(p.x,p.z,true)-p.y)/size,0,.175);
+      const raised=clamp((floor(p.x,p.z,true)-p.y-roadLift)/size,0,.175);
       const room=.218*(cat.height-.031)/.619;
       body.position.y=max(body.position.y,cat.height+raised-room);
     }
@@ -993,8 +1079,10 @@ export function createCat(scene,terrain,car){
     body.position.y+=.184*impactPose.rear-.045*impactPose.land;
     const landingPitch=.274*impactPose.rear;
     body.rotation.set(-lean*settled+shoulderDip(low)+landingPitch,0,.027*travel*sin(phase)+.062*turn,'YXZ');
-    tail.rotation.set(swimming?-1.21+.097*sin(clock*6):-.205+.121*cos(clock*2.42),0,.36+.305*sin(clock*3.08)+turn*.36);
-    if(cat===shortTail&&!swimming)tail.rotation.x-=.63-.3*travel;
+    if(cat.bobtail||swimming){
+      tail.rotation.set(swimming?-1.21+.097*sin(clock*6):-.205+.121*cos(clock*2.42),0,.36+.305*sin(clock*3.08)+turn*.36);
+      if(cat===shortTail&&!swimming)tail.rotation.x-=.63-.3*travel;
+    }else tail.rotation.set(-.24-.50*trot+.042*travel*cos(phase*.5),0,.185+.11*turn);
     tail.rotation.x-=low*(cat===shortTail?.235:.69);
     if(shopPause>0)tail.rotation.x+=.17*settle(shopPause+contactTime*.125);
     let flightPitch=0;
@@ -1034,15 +1122,35 @@ export function createCat(scene,terrain,car){
     }else if(seated<1){
       catFeet(cat,phase,effort*(1-.89*trail)*(1-impactPose.rear),trot,ledge!=null?null:(side,at)=>{
         const x=p.x+size*(dx*at+dz*side),z=p.z+size*(dz*at-dx*side);
-        return (floor(x,z,true)-p.y)/size+(at<0?.249*impactPose.rear:0);
+        let ground=floor(x,z,true);
+        if(surfaceAt){
+          const pad=surfaceAt(x,z,p.y);
+          if(pad!==-Infinity)ground=max(pad,surfaceAt(x+.077,z,p.y),surfaceAt(x-.077,z,p.y),
+            surfaceAt(x,z+.077,p.y),surfaceAt(x,z-.077,p.y));
+        }
+        return (ground-p.y-roadLift)/size+(at<0?.249*impactPose.rear:0);
       },advance,corner,low,landingPitch,impact,trail*(1-impactPose.rear));
     }
-    if(seated)idle.apply(seated,clock);
+    if(seated){
+      idle.apply(seated,clock);
+      // Once seated the legs blend away from the gait solver. Carry
+      // the resting pose onto any painted edge beneath the paws.
+      if(roadY!==-Infinity){
+        let top=roadY;
+        for(const {hip} of legs){
+          const side=hip.position.x*size,at=(hip.position.z+.045*hip.scale.z)*size;
+          const x=p.x+dx*at+dz*side,z=p.z+dz*at-dx*side;
+          top=max(top,surfaceAt(x,z,p.y),surfaceAt(x+.072,z,p.y),surfaceAt(x-.072,z,p.y),
+            surfaceAt(x,z+.072,p.y),surfaceAt(x,z-.072,p.y));
+        }
+        cat.root.position.y+=seated*clamp(top-p.y-roadLift,0,.08);
+      }
+    }
     const turnYaw=-.28*turn,walkPitch=.56*lean*settled+.024*cos(phase*2)*travel+.119*weight+.049*low+flightPitch+.102*impact;
     const glance=attention.update(cat,dt,seated,travel,low,streetShop,natural,trot,turnYaw,walkPitch);
     const peek=edge.amount;
     const mood=habits.update(dt,{
-      canScratch:idle.seatedTime<17.5,allowed:natural&&!idle.resting&&!idle.rising&&!inClub()&&!inArcade(),onRoad:crossing,inShop:!!streetShop||inRoom(p),
+      canScratch:false,allowed:natural&&!idle.resting&&!idle.rising&&!inClub()&&!inArcade(),onRoad:crossing,inShop:!!streetShop||inRoom(p),
       calm:quiet&&abs(slope)<.13&&caution<.04&&!impactPose.land,edge:peek>.05,glance,seated,
       boots:!!clothes.slots[2],trot
     });
@@ -1058,7 +1166,9 @@ export function createCat(scene,terrain,car){
       head.position.y-=.037*mood.sniff+.048*peek;
     }
     cat.blink(clock,max(glance.focus,peek),glance.eyeX*(1-peek),lerp(glance.eyeY,-.155,peek));
-    balanceTail(cat,mood,impactPose,edge,seated,low,clock);
+    balanceTail(cat,glance.alien?{tail:0,flick:0}:mood,impactPose,edge,seated,low,clock);
+    const tailTurn=abs(turn)>.01?turn:clamp(pivotAngle/max(.0001,dt*3),-1,1);
+    carryTail(cat,dt,seated,tailTurn,trot,travel,low,phase,glance.alien?0:mood.flick,glance.alien);
     if(mood.kind)groom.apply(cat,mood.kind,mood.t,mood.weight);
     // A shop can drive the paws after locomotion. Fit the outfit once,
     // after the last pose of this frame, so boots and scarf move together.
@@ -1076,11 +1186,12 @@ export function createCat(scene,terrain,car){
       ring.scale.setScalar(.32+q*.81);ring.material.opacity=.74*(1-q);
     }
     mark.visible=ledge==null&&!swimming&&abs(slope)<.22&&accessFloor(p.x,p.z,p.y)==null;
-    mark.rotation.x=-PI/2;mark.position.y=floor(p.x,p.z)-p.y+.027;
+    mark.rotation.x=-PI/2;mark.position.y=max(floor(p.x,p.z),roadY)-p.y+.027;
     mark.scale.set((.29+.033*seated)*cat.girth,(.50-.08*seated)*cat.length,1);mark.material.opacity=.21/(1+max(0,-mark.position.y));
     if(!camera)return;
+    framed=false;
     if(portrait){
-      chase.reset();
+      chase.reset();lens.reset();resumeClub=false;
       const {angle:a,full,high}=portrait;
       const y=full?.553:size*(cat.height+head.position.y)+.039;
       const z=full?.056:size*(head.position.z+.095);
@@ -1109,9 +1220,15 @@ export function createCat(scene,terrain,car){
     // Include the extra follow distance in the wall probe.
     const trip=riding?.tower?riding:null;
     const cabin=trip?T.MathUtils.smoothstep(trip.t,0,.51)*(1-T.MathUtils.smoothstep(trip.t,5.24,6.26)):0;
-    const full=lerp(4.2+lag,.90,cabin);
+    const building=nearTower(),landing=building&&abs(p.y-building.upper)<(building.party||building.pinball?8.7:3.47);
+    const inSuite=landing&&building.inside(p);
+    const inBallroom=inSuite&&building.party&&!trip;
+    const freeOrbit=inBallroom&&ease&&lens.enabled;
+    const selected=riding?4.2:chase.distance(dt);
+    const range=freeOrbit?4.2:selected;
+    const full=lerp(range+lag,.90,cabin);
     const onPyramidLift=lift&&liftOccupied&&lift.contains(p.x,p.z);
-    let reach=full;
+    let reach=bath?bath.boom(p,full):full;
     // Orbit overhead on the way down. Looking up, stop the boom above
     // the lawn and let just the gaze continue into the sky.
     // Inside the clock tower, bring the eye over the cat as it looks up.
@@ -1121,9 +1238,10 @@ export function createCat(scene,terrain,car){
       T.MathUtils.smoothstep(-pitchOffset,.26,1.36):0;
     const boom=clamp(pitchOffset,-.225,1.355)*(1-overhead),span=cos(boom)*(1-overhead);
     const inGarden=garden.inside(p),inClock=belfry?.sample(p.x,p.z,p.y);
-    const followHeight=eyeY+(dairy.inside?2.92:2.09)+sin(boom)*3.7-cameraLean*.89;
-    const building=nearTower(),landing=building&&abs(p.y-building.upper)<(building.party||building.pinball?8.7:3.47);
-    const inSuite=landing&&building.inside(p);
+    // Lengthen the original sight line. Keep the pitch of a manual
+    // orbit and the height at nearby obstacles independent of zoom.
+    const swing=sin(boom)*3.7*range/4.2;
+    const followHeight=eyeY+(dairy.inside?2.92:2.09)+swing+.295*(range-4.2)-cameraLean*.89;
     // On the playable felt the silver balls roll just above eye level.
     // Look down over them without chasing any one ball with the camera.
     const inArcadeRoom=inSuite&&building.pinball&&!trip;
@@ -1134,6 +1252,7 @@ export function createCat(scene,terrain,car){
     if(inSuite&&building.cinema&&!trip&&!walking&&!looking&&building.inPlace(p)&&
       cos(bearing+building.angle)>.94&&abs(tilt)<.14){
       chase.reset();
+      framed=true;
       building.frame(camera);
       return;
     }
@@ -1154,9 +1273,13 @@ export function createCat(scene,terrain,car){
       (1-T.MathUtils.smoothstep(building.depth(p),16.48,17.98))*
       (1-T.MathUtils.smoothstep(abs(building.side(p)),1,6)):0;
     const stalls=facing&&inSuite?facing*T.MathUtils.smoothstep(-building.depth(p),2.36,4.49):0;
-    if((lift?.inHall||dairy.inside)&&camera.aspect<.88){
-      // Keep the two workstations in the portrait composition.
-      camera.fov=lerp(camera.fov,103,1-T.MathUtils.smoothstep(camera.aspect,.5,.88));
+    // On the pyramid ride, ease into the upper room's portrait framing
+    // by height. Changing the render layer must not change the lens.
+    const hallView=onPyramidLift&&riding?
+      T.MathUtils.smootherstep(p.y,lift.lower+2,lift.upper-1.3):lift?.inHall?1:0;
+    if((hallView||dairy.inside)&&camera.aspect<.88){
+      const widen=(dairy.inside?1:hallView)*(1-T.MathUtils.smoothstep(camera.aspect,.5,.88));
+      camera.fov=lerp(camera.fov,103,widen);
       camera.updateProjectionMatrix();
     }
     if(palace||reception||canopy||stalls){
@@ -1166,9 +1289,11 @@ export function createCat(scene,terrain,car){
       camera.fov=lerp(camera.fov,portrait?100:84,stalls);
       camera.updateProjectionMatrix();
     }
-    if(lobby)reach=min(reach,lerp(4.2,building.cinema?2.68:2.04,lobby));
+    if(lobby)reach=min(reach,lerp(range,building.cinema?2.68:2.04,lobby));
     const road=tunnel();
     const wall=(x,y,z)=>{
+      if(bath?.inside)return bath.wall(x,y,z);
+      if(p.y<lawn+3.4&&bath?.corridor(p.x,p.z)&&bath.atWall(x,y,z))return true;
       if(lift?.inHall)return lift.upperWall(x,y,z);
       if(lift&&abs(p.x-lift.x)<14&&abs(p.z-lift.centerZ)<14&&p.y<lift.upper&&lift.lowerWall(x,z,y))return true;
       if(dairy.inside)return dairy.wall(x,z,y);
@@ -1185,7 +1310,32 @@ export function createCat(scene,terrain,car){
     const eyeFloor=(x,z)=>inSuite&&building.cinema?building.cameraFloor(x,z):floor(x,z);
     // The dance hall has its own wall profile, including the foyer and
     // gallery. Test it along the boom before applying the outer limits.
-    const inBallroom=inSuite&&building.party&&!trip;
+    if(freeOrbit){
+      const s=building.danceScale,side=(building.side(p)-building.danceSide)/s;
+      const depth=(building.depth(p)-building.dance)/s;
+      if(camera.aspect<.56&&abs(side)>11.45){
+        const edge=T.MathUtils.smoothstep(abs(side),11.45,13.32);
+        const across=T.MathUtils.smoothstep(-Math.sign(side)*sin(viewYaw+building.angle),-.04,.884);
+        const limit=clamp(360/PI*Math.atan(.531/camera.aspect),camera.fov,98);
+        camera.fov=lerp(camera.fov,limit,edge*across);
+        camera.updateProjectionMatrix();
+      }
+      const hallPitch=(camera.aspect>=1?.112:.184)*max(0,cos(bearing+building.angle));
+      const aim=Math.atan2(eyeY+1.21+cameraLean*.89-eye+swing,full+1.58)-pitchOffset+hallPitch;
+      const x=-dx*span*full+chase.x,z=-dz*span*full+chase.z;
+      arm=lens.update(dt,camera,{p,x,z,extra:(selected-range)*span,
+        y:eye,aim,tilt:pitchOffset,resume:resumeClub,head:q=>head.getWorldPosition(q),
+        blocked:(x,y,z)=>building.roomWall(x,y,z),
+        floor(x,z){
+          const a=(building.side({x,z})-building.danceSide)/s,b=(building.depth({x,z})-building.dance)/s;
+          return building.upper+max(galleryFloor(a,b)*s+.79,stairEye(a,b,side,depth)*s);
+        }
+      });
+      chase.compensate(camera,dt,lens.space);
+      resumeClub=false;roomPulse(camera,building.discoShow);
+      return;
+    }
+    lens.reset();resumeClub=!!trip?.tower.party;
     const blockDoor=building&&!riding&&(landing||abs(p.y-building.lower)<3.14);
     // Sample from the actual player to the trailing eye, so the lag
     // cannot carry the lens through a corner. Probe just beyond the boom.
@@ -1216,12 +1366,12 @@ export function createCat(scene,terrain,car){
     }
     if(wallDistance!==Infinity)reach=ease?min(reach,wallDistance):wallDistance;
     const margin=ease&&wallDistance!==Infinity?.21*(1-T.MathUtils.smoothstep(wallDistance-full,0,.37)):0;
-    arm=min(reach,damp(arm,ease?min(4.2,max(.35,reach-margin)):4.2,ease?3.7:6,dt));
+    arm=min(reach,damp(arm,ease?min(range,max(.35,reach-margin)):range,ease?3.7:6,dt));
     const length=min(arm+lag,reach),distance=length*span;
     const cameraX=p.x+rayX*length,cameraZ=p.z+rayZ*length;
     const behindFloor=eyeFloor(cameraX,cameraZ);
     const clearance=inGarden&&behindFloor>p.y+.28?.86:.54;
-    camera.position.set(cameraX,max(lerp(p.y+1.04,eye,arm/4.2),p.y+1.03,
+    camera.position.set(cameraX,max(lerp(p.y+1.04,eye,arm/range),p.y+1.03,
       inBallroom?building.upper+.54:behindFloor+clearance),cameraZ);
     // When backed against a wall lift the camera above the ears, under
     // any ceiling. Keep its bearing, so steering still points forward.
@@ -1255,14 +1405,14 @@ export function createCat(scene,terrain,car){
       q.set(x,min(max(q.y,under,headroom),building.upper+hall.spring*s+.49*Math.sqrt(w*w-a*a)),z);
     }
     camera.up.set(0,1,0);
-    const focus=arm/4.2;
+    const focus=min(1,arm/4.2);
     // Leave space between the entrance marquees and the top controls.
     const horizon=eyeY+1.21+cameraLean*.89;
     const targetY=lerp(p.y+.7,horizon,focus);
-    const pitch=Math.atan2(targetY-camera.position.y+sin(boom)*3.7*focus,arm+lag+1.58*focus+.77*close);
+    const pitch=Math.atan2(targetY-camera.position.y+swing*arm/range,arm+lag+1.58*focus+.77*close);
     const interior=landing&&!trip&&(building.workshop||building.party||building.pinball)?Math.max(0,cos(bearing+building.angle)):0;
     const hallPitch=((building?.party||building?.pinball)&&camera.aspect>=1?.112:.184)*(1-tableView);
-    const stair=Math.abs(p.x-pool.x)<2.36&&p.y<lawn+12?
+    const stair=!bath?.inside&&Math.abs(p.x-pool.x)<2.36&&p.y<lawn+12?
       T.MathUtils.smoothstep(p.z-pool.z,-22.62,-18.4)*(1-T.MathUtils.smoothstep(p.z-pool.z,-12.93,-9.91)):0;
     const incline=Math.atan2(p.y+.99-camera.position.y,Math.max(.7,distance))-.68*pitchOffset;
     const foundry=lift&&!lift.inHall&&abs(p.x-lift.x)<14&&p.y<lift.upper-2&&p.z>lift.centerZ-14 ? 1-T.MathUtils.smoothstep(p.z-lift.centerZ,9.43,14):0;
@@ -1271,7 +1421,7 @@ export function createCat(scene,terrain,car){
     // A short camera arm near the tail used to aim almost straight at
     // the sand. Retain a view of the arch when walking up to the gate.
     const approachZ=p.z-pool.z;
-    const gateView=(1-T.MathUtils.smoothstep(abs(p.x-pool.x),1.42,3.6))*
+    const gateView=bath?.inside?0:(1-T.MathUtils.smoothstep(abs(p.x-pool.x),1.42,3.6))*
       (1-T.MathUtils.smoothstep(abs(approachZ+27),3.18,5.37))*T.MathUtils.smoothstep(-cos(bearing),.8,1);
     const gatePitch=Math.atan2(p.y+1.32-camera.position.y,Math.max(1,distance-22.42-approachZ));
     const wantedPitch=clamp(lerp(lerp(pitch,gatePitch,gateView*(1-.5*close))-pitchOffset,incline,stair)+.216*foundry+.189*court+(dairy.inside?.28:lift?.inHall?.21:0)+(inClock&&p.y<0?.177:0)+(inGarden?min(cameraLean*.72,.16):0)+.23*cabin+.105*lobby+.19*palace+.363*canopy+.204*stalls+.055*reception+hallPitch*interior+.175*street.fascia(p,bearing)+.174*street.counterView(p,bearing,camera.aspect),-1.51,1.51);
@@ -1309,6 +1459,7 @@ export function createCat(scene,terrain,car){
         elevation=lerp(elevation,Math.atan2(p.y-q.y-2.1,distance+4.9)-pitchOffset*.7,blend);
       }
     }
+    if(!riding)chase.compensate(camera,dt,reach/range);
     if(inBallroom||inArcadeRoom){
       // Frame the live pivot even during a turn, when floor height or the
       // walls displace the eye from its ideal orbit. Leave room for the
@@ -1322,9 +1473,13 @@ export function createCat(scene,terrain,car){
       if(inBallroom)roomPulse(camera,building.discoShow);
       return;
     }
+    if(bath)elevation=bath.frame(p,camera.position,elevation);
     const heading=Math.atan2(dx*(distance+1.52)-lead*shiftX,-dz*(distance+1.52)+lead*shiftZ)-Math.atan2(offset,1.52);
     camera.lookAt(camera.position.x+sin(heading)*cos(elevation),camera.position.y+sin(elevation),camera.position.z-cos(heading)*cos(elevation));
+    const fov=camera.fov;
     street.frameDetail(p,camera,bearing,tilt);
+    if(foundry)lift.pads?.frame?.(camera,p,bearing,tilt,dt);
+    framed=camera.fov!==fov;
   }
   // Run out past the edge opposite the incoming actor. Only the joints
   // move the cat here; the new actor already owns the tracking camera.
@@ -1334,6 +1489,9 @@ export function createCat(scene,terrain,car){
     // A second coat has a separate skeleton. Lend the old one to the
     // departing cat until it has left the frame, then return it to the pool.
     const actor=cat,model=repeat?joint(scene):root;
+    // Both cats can be in the shot. The outgoing rig still owns its fitted
+    // pieces and their motion until its last visible frame.
+    const outgoing=repeat?clothes:null;
     const pos=model.position.copy(p);
     const shade=repeat?mark.clone():null;
     if(repeat){
@@ -1373,6 +1531,7 @@ export function createCat(scene,terrain,car){
       }
       for(const [mesh,material] of fading){mesh.material.dispose();mesh.material=material;}
       fading.clear();
+      outgoing?.clear();
     }
     return (dt,done)=>{
       if(!model.visible)return;
@@ -1400,6 +1559,7 @@ export function createCat(scene,terrain,car){
           actor.lids(0);
           actor.tail.rotation.set(actor===shortTail?-.83+.3*pace:-.31,0,.35*sin(gait*.57));
           catFeet(actor,gait,pace,1);
+          outgoing.follow(dt,pace,0,heading);
         }else{
           yaw=heading;direction=1;clock+=dt;
           pose(dt,null,moved,prev,1,false);
@@ -1424,6 +1584,7 @@ export function createCat(scene,terrain,car){
   }
   root.traverse(n=>n.layers.enable(3));
   return {position:p,root,change,visit,arrive,update,runOff,
+    notice(mark,camera,reduced){attention.notice(mark,camera,cat.head,reduced);},
     // Explicit local rehearsal only. Never alter saved outfits or shop rewards.
     studyFit(){clothes.wear(cat,0,10);clothes.setTailBow(cat,true);},
     portrait(view){portrait=Object.hasOwn(portraits,view)?portraits[view]:0;},
@@ -1477,7 +1638,9 @@ export function createCat(scene,terrain,car){
       }
     },
     updateShops(dt,camera,walking,bird=null){
+      if(walking&&bath?.inside){bath.afterMove(p,dt,camera);return;}
       store.refresh(p,cat,clothes,walking);
+      mill?.milliner?.reflect(walking?root:null);
       if(walking&&inClub())club.dusk?.cat(root);
       // Read the posed bones this frame, including a leap or a turn.
       // A small head response never takes steering away from the player.
@@ -1520,6 +1683,7 @@ export function createCat(scene,terrain,car){
       }else if(grounded)p.y=street.floor(p.x,p.z,p.y)??p.y;
     },
     birdStep(x,z,y){
+      if(bath?.atWall(x,y,z))return false;
       if(cottageWall(x,y+.29,z,.207))return false;
       if(!courtClear(x,z,y,.36,terrain.rearGate))return false;
       const secret=courtFloor(x,z,y);if(secret!=null)return secret;
@@ -1539,6 +1703,7 @@ export function createCat(scene,terrain,car){
       }
     },
     shopWall(x,y,z){return cottageWall(x,y,z,.12,true)||street.wall(x,y,z);},
+    get inBath(){return !!bath?.inside;},
     get chamber(){return chambers.private;},
     get clockLight(){return chambers.active?1:0;},
     renderChamber:chambers.render,
@@ -1550,13 +1715,13 @@ export function createCat(scene,terrain,car){
     get ballroom(){return inClub()&&!riding?.tower?club:null;},
     get inTunnel(){return !!tunnel();},
     get indoors(){
-      if(dairy.inside||lift?.inHall)return true;
+      if(bath?.inside||dairy.inside||lift?.inHall)return true;
       const t=nearTower();
       return t&&!t.revolving&&p.y>t.upper-4&&p.y<t.upper+(t.party||t.pinball?8.7:3.82)&&t.floor(p.x,p.z,t.upper)!=null;
     },
     get gliding(){return kite.active;},
     pick(camera,x,y){
-      if(store.busy)return;
+      if(controlsLocked())return;
       if(street.dining)return;
       if(street.typing(p)){
         const key=street.pickPlate(p,camera,x,y);
@@ -1564,6 +1729,7 @@ export function createCat(scene,terrain,car){
         return;
       }
       if(chambers.active)return chambers.pick(camera,x,y);
+      if(bath?.inside){cancel();speed=0;route.pick(camera,x,y);return;}
       leaveSolo();
       if(sliding||riding||kite.active)return;
       const building=nearTower();
@@ -1579,7 +1745,7 @@ export function createCat(scene,terrain,car){
       else route.pick(camera,x,y);
     },
     get door(){
-      if(store.busy)return null;
+      if(controlsLocked()||bath?.inside)return null;
       if(chambers.active)return chambers.title;
       if(street.active(p))return street.title(p);
       if(sliding||riding||kite.active)return null;
@@ -1594,7 +1760,7 @@ export function createCat(scene,terrain,car){
       return d?(d.depth(p)<3.7?'Exit':'Enter'):null;
     },
     cross(){
-      if(store.busy)return;
+      if(controlsLocked()||bath?.inside)return;
       if(street.dining)return;
       if(chambers.active)return chambers.action();
       if(street.active(p)){
@@ -1621,7 +1787,7 @@ export function createCat(scene,terrain,car){
       if(d){cancel();speed=0;route.through(d);}
     },
     pan(dx,dy){
-      if(store.busy)return;
+      if(controlsLocked())return;
       if(street.typing(p))return;
       if(chambers.active)return chambers.pan(dx,dy);
       if(riding)return;
@@ -1631,10 +1797,11 @@ export function createCat(scene,terrain,car){
       const nextTilt=clamp(tilt-dy,-1.72,1.45);
       bearing+=dx;
       chase.pan(dx,nextTilt-tilt);
+      lens.pan();
       tilt=nextTilt;
     },
     flick(velocity){
-      if(store.busy)return;
+      if(controlsLocked())return;
       if(street.typing(p))return;
       if(chambers.active)return;
       if(kite.active||riding)return;
@@ -1644,11 +1811,11 @@ export function createCat(scene,terrain,car){
     get lookSensitivity(){return chase.enabled&&!swimming&&!chambers.active&&!kite.active?.8:1;},
     get kiteSteering(){return kite.flying;},
     reverseView(){
-      if(store.busy||street.dining||street.typing(p))return;
+      if(controlsLocked()||street.dining||street.typing(p))return;
       if(chambers.active)return chambers.reverse();if(riding)return;faceView();cancel();speed=0;aim=yaw+PI;tilt=0;},
     get bearing(){return chambers.active?chambers.angle:bearing;},
     pad(input){
-      if(store.busy)return;
+      if(controlsLocked())return;
       if(street.typing(p))return;
       if(street.dining)return;
       if(chambers.active)return chambers.pad(input);
@@ -1672,9 +1839,10 @@ export function createCat(scene,terrain,car){
     },
     halt(){if(chambers.active)return chambers.stop();cancel();speed=0;},
     active(on){
+      if(!on&&bath?.concert?.active)bath.concert.cancel();
       if(!on)leaveSolo();
       if(!air){launched=flight=gap=0;impactAge=1;}
-      chase.reset();
+      chase.reset();lens.reset();resumeClub=false;
       resetPose();
       if(!on&&chambers.active){yaw=bearing=chambers.close();safe.copy(p);eyeY=p.y;}
       cancel();root.visible=on;shopPause=speed=turn=buffer=lag=0;
@@ -1687,8 +1855,13 @@ export function createCat(scene,terrain,car){
       }
       dairy.active(on);
     },
+    zoom(delta){
+      if(framed||portrait||riding||sliding||kite.active||chambers.active||controlsLocked()||
+        street.dining||street.flying||street.typing(p)||club?.performing)return;
+      chase.zoom(delta);
+    },
     scroll(delta){
-      if(store.busy)return;
+      if(controlsLocked())return;
       if(street.typing(p))return;
       if(street.dining)return;
       if(street.flying){if(delta<0)street.flying.lift();return;}
@@ -1711,7 +1884,7 @@ export function createCat(scene,terrain,car){
       }
     },
     jump(){
-      if(store.busy)return;
+      if(controlsLocked())return;
       if(street.typing(p))return;
       if(street.dining)return;
       if(street.flying){street.flying.lift();return;}
@@ -1723,6 +1896,7 @@ export function createCat(scene,terrain,car){
       else buffer=.152;
     },
     get swimming(){return swimming;},
+    get inConcert(){return !!bath?.concert?.active;},
     get name(){return cat.root.name;},
     get ride(){return !chambers.active&&boarding(p.x,p.y,p.z);},
     get grounded(){return !air;}

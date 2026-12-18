@@ -1,3 +1,6 @@
+import {cone,colours as palette} from './paper-hat.js';
+import {counter} from './millinery.js';
+import {paperLine} from './paper-line.js';
 import * as T from '../vendor/three.module.min.js';
 import { checks,coin,ribbon,hose,floorShade } from './midway.js?v=32.10';
 import { Figure,oval,sign } from './scenics.js?v=54';
@@ -10,7 +13,6 @@ const {sin,cos,PI,abs}=Math,tau=2*PI,{lerp,smoothstep}=T.MathUtils;
 const navy=0x152d4e,teal=0x168e89,blue=0x174fb1,cream=0xfff5d9,red=0xda233f,
   gold=0xffbe35,steel=0x789ba6,coral=0xff7b79;
 const enamel=0xbcd2e7,frame=0x42648f,rail=0x82aacb,porcelain=0xe0eef8;
-const palette=[red,blue,0x209953];
 const sides=[-1,1];
 function node(parent,x=0,y=0,z=0){
   const g=new T.Group();g.position.set(x,y,z);parent.add(g);return g;
@@ -19,25 +21,10 @@ function rubber(parent,color,r,x,y,z){
   const ball=new T.Mesh(new T.SphereGeometry(r,10,7),localMaterial(new T.MeshLambertMaterial({color})));
   ball.position.set(x,y,z);parent.add(ball);return ball;
 }
-function cone(f,color,y,r,finished=false,x=0,z=0){
-  const tip=[x,y+2.66*r,z-.32*r];
-  const edge=(i,t)=>[x+(1-t)*r*sin(i*PI/15),y+t*2.66*r,z+(1-t)*r*cos(i*PI/15)-.32*r*t];
-  for(let i=0;i<30;i++){
-    f.tri(i%6<3?cream:color,edge(i,0),edge(i+1,0),tip);
-    if(i%3===1){
-      const a=edge(i+.5,.158);
-      oval(f,gold,...a,.042*r,.042*r,.042*r,6,4);
-    }
-  }
-  const rim=(c,a,b,w,d)=>f.rod(c,[x,y+a*r,z],[x,y+b*r,z],w*r,d*r,24);
-  rim(navy,-.17,-.116,1.01,1.072);rim(color,-.116,.039,1.075,1.038);
-  rim(gold,.039,.077,1.039,.98);rim(color,.077,.112,.98,.974);
-  if(finished)oval(f,gold,...tip,.32*r,.32*r,.32*r,12,7);
-}
 export const hatRoom={radius:14.86,back:16.8,front:10.34,height:10.62,line:-5.92};
-const boothX=10.42,booths=[-2.54,4.73];
+const boothZ=7.74,booths=[-4.96,-9.8];
 export function nearCarousel(side,z,margin){
-  return booths.some(b=>(side-boothX)**2+(b-z)**2<(1.88+margin)**2);
+  return booths.some(x=>(side-x)**2+(z-boothZ)**2<(1.88+margin)**2);
 }
 
 // A striped marquee over the carousel of finished hats.
@@ -98,15 +85,15 @@ function millinery(parent){
 // The carriers pass over the display, then take the outer return rail.
 // Keeping one closed curve avoids a discontinuity as a trolley starts its next lap.
 function* aerialHats(room,s){
-  const x=boothX*s,z=booths[s>0?0:1],end=hatRoom.line-2.86;
+  const x=6.67*s,z=s>0?-1.12:1,end=hatRoom.line-2.86;
   const path=new T.CatmullRomCurve3([
     [6.96*s,6.46,end],[6.12*s,7.27,end+.7],
     [3.3*s,7.11,end+2.51],[-.8*s,s>0?6.41:8.53,-3.9],
     [-2.23*s,s>0?6.43:8.29,-1.41],[.76*s,s>0?6.59:8.41,.05],
-    [4.53*s,7.25,.21],[7.14*s,6.89,z-.37],[x,7.52,z-2.56],
-    [x+2.4*s,7.12,z],[x,6.18,z+2.48],[x-1.73*s,5.65,z+.51],
-    [x-.72*s,5.62,z-.51],[x+1.34*s,5.59,z-1.32],
-    [12.63*s,6.11,z-3.41],[12.4*s,6.45,-8.18],[10.3*s,6.31,-9.77],[8.34*s,6.22,-9.6]
+    [4.53*s,7.25,.21],[x-.69*s,7.16,z+.91],[x,6.95,z+2.3],
+    [x+1.42*s,6.67,z+2.13],[x+2.08*s,6.25,z+.7],[x+1.34*s,5.84,z-.46],
+    [x+.26*s,5.62,z-.67],[x+.09*s,5.68,z-1.93],
+    [8.36*s,6.11,z-3.41],[9.35*s,6.45,-6.43],[9.1*s,6.31,-9.57],[8.04*s,6.22,-9.71]
   ].map(p=>new T.Vector3(...p)),true);
   const f=new Figure(room),points=path.getSpacedPoints(184);
   const c=s>0?red:teal;
@@ -179,8 +166,8 @@ function* hatHall(room){
       for(const y of [.16,4.95,h-.68])f.rod(porcelain,[x,y,z],[x,y+.33,z],.45,.49,10);
       hose(f,[rail],.172,[[x,4.96,z],[x-s*.33,h-2.82,z],[x-s*2,h-1.4,z],[x-s*5,h-.49,z],[0,h-.43,z]],16);
     }
-    for(const z of booths){
-      const x=boothX*s;
+    if(s<0)for(const x of booths){
+      const z=boothZ;
       coin(f,blue,x,.012,z,2.36,40);
       ribbon(f,[teal,cream],x,.017,z,1.9,.38,32);
       coin(f,porcelain,x,.021,z,1.86,32);
@@ -200,7 +187,7 @@ function* hatHall(room){
       const x=5.72*(k+.5);
       a.block(frame,x,2.66,0,4.82,4.13,.25,.14);
       a.block(navy,x,2.66,.139,4.54,3.86,.09,.2);
-      for(let j=0;j<3;j++){
+      if(Math.abs(x)>8&&x*s<0)for(let j=0;j<3;j++){
         const y=1.41+j*1.16;
         a.box(rail,x,y-.49,.34,4.6,.128,.77);
         a.box(cream,x,y-.49,.735,4.59,.043,.028);
@@ -251,13 +238,13 @@ function* hatHall(room){
   f.finish();
   yield;
   const shade=[];
-  for(const side of sides)for(const v of booths)shade.push([side*boothX,v,2.25,2.25,.48]);
+  for(const x of booths)shade.push([x,boothZ,2.25,2.25,.48]);
   for(let i=-3;i<=3;i++)shade.push([i*2.22,line-1.91,1.97,.78,.37]);
   floorShade(room,.024,shade);
   const display=millinery(room),racks=[];
-  for(const s of sides)for(const z of booths){
+  for(const x of booths){
     const booth=racks.length?display.clone():display;
-    booth.position.set(s*boothX,.026,z);room.add(booth);
+    booth.position.set(x,.026,boothZ);room.add(booth);
     racks.push(booth.getObjectByName('Hat carousel'));
   }
   yield;
@@ -293,7 +280,7 @@ export function* hatShop(hall){
   const f=new Figure(room);
   const beltZ=-2.86,top=1.005,r=.388,stations=[2.45,4.47,6.51],pitch=1.6;
   const at=q=>(q-4.5)*pitch,needles=[];
-  const feedPhase=(phase,k)=>(phase+5.08+k-stations[k])%3;
+  const feedPhase=(phase,k)=>(phase+5.08-k+stations[k])%3;
   // Tread plates, a sign writer's panel and a brass inspection rail.
   f.block(frame,0,7.07,-8.35,12.78,2.25,.43);
   f.block(teal,0,7.07,-8.1,12.39,2,.17);
@@ -488,7 +475,7 @@ export function* hatShop(hall){
     const ball=pom.clone();
     station.add(ball);
     workers.push(time=>{
-      const t=(time+k-q+12)%3-3;
+      const t=(time-k+q+12)%3-3;
       const feed=feedPhase(time,k)/3;
       track.getPointAt(Math.min(1,feed/.83),delivery.position);
       if(feed>.83)delivery.position.y-=1.56*((feed-.83)/.17)**2;
@@ -504,7 +491,12 @@ export function* hatShop(hall){
     yield;
   }
   room.remove(pom);
-  return time=>{
+  yield;
+  const draw=yield* paperLine(hall);
+  yield;
+  const service=counter(hall);
+  const animate=time=>{
+    draw(time);
     const phase=time*.686;
     for(const carry of lines)carry(phase);
     // A short pressure drop as a ball leaves the tank, then a slow refill.
@@ -520,13 +512,15 @@ export function* hatShop(hall){
       bubbles.setMatrixAt(i,matrix.makeTranslation(6.96*s+r*cos(a)*sin(b),3.91+r*cos(b),beltZ+r*sin(a)*sin(b)));
     }
     bubbles.instanceMatrix.needsUpdate=true;
-    slats.position.x=pitch*(phase%.2);
+    // Stock enters through the red cabinet on the right after striping.
+    slats.position.x=-pitch*(phase%.2);
     for(const {hat,ball,k,i} of hats){
-      const q=(phase+i)%9;
+      const q=(9+i-phase%9)%9;
       hat.position.set(at(q),top+.072,beltZ);
-      ball.visible=q>=stations[k];
+      ball.visible=q<=stations[k];
       ball.position.set(at(q),top+.072+2.66*r,beltZ-.32*r);
     }
     workers.forEach(move=>move(phase));
   };
+  return Object.assign(animate,{service});
 }

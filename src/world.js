@@ -760,9 +760,25 @@ export async function buildWorld(boardRide) {
   const bounce=new T.Color(0xc4cdda),insideFog=new T.Color(0x354047);
   const gallery=terrain.shops.find(g=>g.name==='Clock tower')?.gallery;
   const palace=terrain.towers.find(b=>b.cinema);
+  const sunPosition=lights.key.position.clone();
+  const gateSpot=spot.position.clone().normalize().multiplyScalar(
+    lights.key.position.distanceTo(lights.key.target.position)).add(lights.key.target.position);
+  let vestibule=false;
   function indoorLight(mode,p){
     if(mode!=='cat'&&mode!=='drive')return;
     const cat=explore.cat;
+    // The same walls, floor and cat must match on both camera layers.
+    const gate=mode==='cat'?terrain.bath?.light(p):0;
+    if(gate){
+      const {fill,key,rim}=lights;
+      fill.color.lerp(ceiling.color,gate);fill.groundColor.lerp(ceiling.groundColor,gate);
+      fill.intensity=T.MathUtils.lerp(fill.intensity,ceiling.intensity,gate);
+      key.color.lerp(spot.color,gate);key.intensity=T.MathUtils.lerp(key.intensity,spot.intensity,gate);
+      key.position.lerpVectors(sunPosition,gateSpot,gate);vestibule=true;
+      rim.intensity*=1-gate;lights.sky.twilight.value*=1-gate;
+      daylight.lerp(insideFog,gate);
+      return;
+    }
     let a=mode==='cat'?(cat.chamber||cat.indoors?1:cat.clockLight):0;
     if(!a&&mode==='cat'&&gallery){
       const sample=gallery.sample(p.x,p.z,p.y);
@@ -846,7 +862,7 @@ export async function buildWorld(boardRide) {
   if (mobile) prepareMobile(scene, park);
   let nightStart=null;
   return {
-    scene,carousel:terrain.carousel,
+    scene,bath:terrain.bath,carousel:terrain.carousel,
     overviewBounds, explore, wheelSeat, addresses:terrain.addresses,mapTrees:terrain.mapTrees,visitor,
     pickRide(ride,camera,x,y) {
       // Include the open space inside the empty cabin and between car seats.
@@ -870,6 +886,7 @@ export async function buildWorld(boardRide) {
       lagoon.dive(blend,seawater,cover);
     },
     update(frame, time, dt, distance = 0, mode = 'toy',step=dt) {
+      if(vestibule){lights.key.position.copy(sunPosition);vestibule=false;}
       terrain.observatory.update(tickClock());
       // The instrument displays only need these signals. No surface
       // traffic, schools of fish or fireworks to simulate inside the base.

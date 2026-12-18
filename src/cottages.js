@@ -1,3 +1,4 @@
+import {displayFood} from './food-attention.js';
 import {cottageIndex} from './cottage-sites.js';
 import {newJoinery,breakfast,astronomer} from './cottage-workshop.js';
 import {plans,appointments,intersects} from './cottage-plans.js';
@@ -197,6 +198,7 @@ function regulator(bay,f,l,c,h){
   return t=>{pendulum.rotation.z=.187*sin(t*4);};
 }
 function tea(f,x,y,z,c){
+  displayFood(f.parent,x,y+.17,z,.9);
   drum(f,milk,x,y,z,.157,.021,.166,14);
   drum(f,c,x,y+.021,z,.087,.142,.108,12);
   drum(f,walnut,x,y+.162,z,.094,.008,.094,12);
@@ -354,6 +356,7 @@ function cupboard(f,c,b,id){
   f.block(oak,.29,2.967,.72,1.126,.079,.686,.092);handle(f,.29,2.809,1.034);
 }
 function dining(f,c,b){
+  displayFood(f.parent,0,1.13,1.896,.87);
   const z=1.603;
   turned(f,0,.041,z,.838,.157);
   for(let i=0;i<4;i++){
@@ -643,6 +646,16 @@ function* furnish(root,plan,id,height,front){
     bay.scale.setScalar(scale);bay.name=type;
     const m=new Figure(bay),lights=new Figure(bay);
     switch(type){
+      case 'bread':displayFood(bay,1.187,1.23,0,1);break;
+      case 'oats':displayFood(bay,0,1.88,0,1);break;
+      case 'galley':displayFood(bay,0,3.23,.813,1);break;
+      case 'trolley':
+        displayFood(bay,-.294,1.4,0,1);
+        displayFood(bay,.419,1.33,.192,1);
+        break;
+      case 'bushel':displayFood(bay,0,1.06,0,1);break;
+    }
+    switch(type){
       case 'canopy':
         bed(m,lights,c,b,id);
         for(const s of sides){
@@ -821,6 +834,7 @@ export function cottage(g,id,r,h,front,w,animations,n){
   let space,room,build,open=0,age=0,swing=0;
   const home=g.userData.tent.home={
     name:plan[0]+' Cottage',
+    get refreshments(){return room?space:null;},
     get ready(){return !!room;},
     get opening(){return open;},
     hit(px,y,pz,tolerance,camera=false){

@@ -52,32 +52,60 @@ function arrow(f,path,index,w,h,reverse=1){
   }
 }
 function island(f,l,bulbs){
-  const {x,z}=circus,y=pavement;
-  const axis=(color,lo,hi,r,s=r)=>f.rod(color,[x,y+lo,z],[x,y+hi,z],r,s,32);
-  axis(ink,-.1,.23,5.24);axis(ivory,.23,.37,5.16);
-  axis(0x548345,.37,.56,4.94,4.58);
-  axis(teal,.56,1.24,2.33,2.01);axis(brass,1.24,1.37,2.09);
-  axis(ink,1.37,6.66,.32);axis(brass,6.66,7.4,.126);
-  // A tiny striped bandstand, with lamps following the scalloped hem.
+  const {x,z,deck,raise}=circus,y=pavement;
+  const at=(j,r,h)=>[x+sin(j*PI/12)*r,y+h,z+cos(j*PI/12)*r];
+  // A flared column supports the balcony. Share each edge once, including
+  // the two exposed undersides, instead of stacking capped cylinders.
+  const base=[
+    [5.24,-.1],[5.24,.23,ink],[5.16,.23,ink],[5.16,.37,ivory],[4.94,.37,ivory],
+    [4.58,.56,0x548345],[2.35,.56,0x548345],[2.18,.99,teal],[1.91,1.18,teal],
+    [1.72,1.3,brass],[1.57,2.29,teal],[1.75,2.48,teal],[2.88,2.8,teal],
+    [3.04,2.92,brass],[3.04,deck,brass],
+  ];
   for(let i=0;i<24;i++){
-    const at=(j,r,h)=>[x+sin(j*PI/12)*r,y+h,z+cos(j*PI/12)*r];
+    for(let k=1;k<base.length;k++){
+      const [r,h]=base[k-1],[u,v,color]=base[k];
+      quad(f,color,at(i,r,h),at(i+1,r,h),at(i,u,v),at(i+1,u,v));
+    }
+    f.tri(brass,at(i,3.04,deck),at(i+1,3.04,deck),[x,y+deck,z]);
+  }
+  // Retain the striped canvas, scallops, pennant and lights at their new
+  // elevation. Four posts between approaches leave the centre free to turn.
+  const canopy=(j,r,h)=>at(j,r,h+raise);
+  const profile=[[3.23,4.42],[3.26,4.65],[1.48,5.47],[.29,6.69]];
+  for(const i of [4,10,15,21]){
+    // Cope the top of each post to the two sloping panels meeting here.
+    // A level cap either floats below the canvas or pokes through it.
+    const [r,h]=profile[1],[u,v]=profile[2],slope=(v-h)/(r-u);
+    const foot=[],top=[];
+    for(let j=0;j<8;j++){
+      const a=2.85+.06*cos(j*PI/4),b=.06*sin(j*PI/4);
+      const p=at(i,a,deck);
+      p[0]+=b*cos(i*PI/12);p[2]-=b*sin(i*PI/12);
+      foot.push(p);
+      const surface=h+slope*(r-a-Math.abs(b)*Math.tan(PI/24));
+      top.push([p[0],y+raise+surface,p[2]]);
+    }
+    f.join(brass,foot,top);
+  }
+  f.rod(brass,canopy(0,0,6.58),canopy(0,0,7.4),.126,.126,12);
+  for(let i=0;i<24;i++){
     const c=i%2?ivory:red;
-    const profile=[[3.23,4.42],[3.26,4.65],[1.48,5.47],[.29,6.69]];
     for(let k=1;k<profile.length;k++){
       const p=profile[k-1],q=profile[k];
-      quad(f,c,at(i,...p),at(i+1,...p),at(i,...q),at(i+1,...q));
+      quad(f,c,canopy(i,...p),canopy(i+1,...p),canopy(i,...q),canopy(i+1,...q));
     }
-    f.tri(c,at(i,3.23,4.42),at(i+1,3.23,4.42),at(i+.5,3.23,4.12));
+    f.tri(c,canopy(i,3.23,4.42),canopy(i+1,3.23,4.42),canopy(i+.5,3.23,4.12));
+    f.tri(c,canopy(i,.29,6.69),canopy(i+1,.29,6.69),canopy(0,0,6.69));
     if(i%3===0){
-      f.rod(brass,at(i,1.81,1.36),at(i,1.81,5.32),.067);
       f.rod(ink,at(i,3.94,.46),at(i,3.94,1.27),.08);
       l.rod(0xfff0b4,at(i,3.94,1.27),at(i,3.94,1.65),.188);
       bulbs.push(at(i,3.94,1.52));
     }
-    bulbs.push(at(i,3.24,4.44));
-    f.rod(i%2?ivory:red,at(i,5.17,.26),at(i+1,5.17,.26),.11,.11,5);
+    bulbs.push(canopy(i,3.24,4.44));
+    f.rod(c,at(i,5.17,.26),at(i+1,5.17,.26),.11,.11,5);
   }
-  f.tri(red,[x,y+7.38,z],[x,y+6.81,z],[x+1.42,y+7.22,z]);
+  f.tri(red,canopy(0,0,7.38),canopy(0,0,6.81),canopy(6,1.42,7.22));
   for(let i=3;i<80;i+=10)arrow(f,roundabout.p,i,0,.066);
 }
 function flyway(f,l,bulbs){
@@ -87,7 +115,8 @@ function flyway(f,l,bulbs){
     strip(f,ink,a,b,-w,-.63,w,-.63);
     for(const sign of sides){
       const x=sign*w;
-      strip(f,steel,a,b,x,0,x,-.63);
+      // The steel and dark lower band meet on one edge instead of overlapping.
+      strip(f,steel,a,b,x,0,x,-.42);
       strip(f,ink,a,b,x,-.42,x,-.65);
       if(b.end<6.8)continue;
       strip(f,ivory,a,b,x,.3,x,0);

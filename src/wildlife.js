@@ -88,7 +88,7 @@ export function wildlife(park,dynamic,shadow,liftedCows=[],plants=[],ground=null
     const i=small.length+walkers.length;
     return {g,size,home:g.position.clone(),heading:g.rotation.y,start:g.position.clone(),
       goal:g.position.clone(),phase:i*1.311,delay:.16+(i*1.917)%3.82,
-      mode:'idle',arc:null,sway:0,run:0,rest:0,trips:0,legs:g.children.filter(n=>n.userData.step)};
+      mode:'idle',arc:null,sway:0,load:0,reach:0,side:0,turn:0,run:0,rest:0,trips:0,legs:g.children.filter(n=>n.userData.step)};
   }
   let terrain;
   function launch(a,x,z,power){
@@ -97,6 +97,7 @@ export function wildlife(park,dynamic,shadow,liftedCows=[],plants=[],ground=null
     if(a.g.userData.webbedFeet)webbedFeet(a.g,0);
     if(a.stroll){
       a.stroll.mode='idle';a.stroll.arc=null;a.stroll.delay=2;a.stroll.sway=0;
+      a.stroll.load=a.stroll.reach=a.stroll.turn=a.stroll.side=0;
       a.g.userData.walking=false;
     }
     a.progress=0;
@@ -283,12 +284,36 @@ export function wildlife(park,dynamic,shadow,liftedCows=[],plants=[],ground=null
     a.mode=run?'dash':'stroll';
     a.delay=0;a.rest=run?2.9:0;
   }
+  // Blend the effective stride, not the phase or the travel path. At the
+  // last forward step the first pivot can cover almost zero radians, but
+  // a raw pivot / cycles switches instantly from 0 to a full turning arc.
+  function transfer(a,dt,cycles=0,forward=0,angle=0,pivot=0){
+    if(!a.load&&!cycles)return;
+    const blend=1-Math.exp(-9*dt);
+    const inv=1/Math.max(cycles,dt*.4,.0001);
+    a.load+=(cycles*inv-a.load)*blend;
+    a.reach+=(forward*cos(angle)*inv-a.reach)*blend;
+    a.side+=(forward*sin(angle)*inv-a.side)*blend;
+    a.turn+=(pivot*inv-a.turn)*blend;
+    const {g,home,size,phase,load}=a;
+    const p=g.position;
+    const ground=terrain.groundAt(p.x,p.z)??home.y;
+    if(!cycles&&load<.001){
+      a.load=a.reach=a.turn=a.side=0;
+      for(const leg of a.legs)restLeg(leg);
+      p.y=ground;
+      return;
+    }
+    const bob=(.007+.017*a.run)*load*(1-cos(phase*2));
+    herdFeet(a.legs,g.name,phase,load,a.run,bob,a.reach/load,a.turn/load,a.side/load);
+    p.y=ground+size*bob;
+  }
   function walk(a,dt,car,cat){
     const {g,home,goal,size}=a,p=g.position;
     a.rest-=dt;
     if(a.mode==='idle'){
       a.delay-=dt;
-      if(a.delay>0)return;
+      if(a.delay>0){if(a.load)transfer(a,dt);return;}
       excursion(a,false);
     }
     const fast=a.mode==='dash',back=a.mode==='back';
@@ -302,11 +327,8 @@ export function wildlife(park,dynamic,shadow,liftedCows=[],plants=[],ground=null
     const stride=Math.min(d,dt*size*(fast?3.37:pace)*Math.max(0,cos(error))**3);
     if(terrain.arrivalLane?.near(p.x,p.z,g.userData.clearance+stride+.12)){
       a.arc=null;
-      if(g.userData.walking){
-        g.userData.walking=false;a.sway=0;
-        for(const leg of a.legs)restLeg(leg);
-        p.y=terrain.groundAt(p.x,p.z)??home.y;
-      }
+      g.userData.walking=false;a.sway=0;
+      transfer(a,dt);
       return;
     }
     const catNear=cat&&Math.abs(cat.y-p.y)<1.8&&Math.hypot(cat.x-p.x,cat.z-p.z)<size*1.9+1;
@@ -318,8 +340,7 @@ export function wildlife(park,dynamic,shadow,liftedCows=[],plants=[],ground=null
       if(nextDistance<(a.width*size+(catNear?.68:1.52))**2&&nextDistance<=distanceSq(a,u,v,g.rotation.y)){
         g.userData.walking=false;
         a.arc=null;a.sway=0;
-        for(const leg of a.legs)restLeg(leg);
-        p.y=terrain.groundAt(p.x,p.z)??home.y;
+        transfer(a,dt);
         return;
       }
     }
@@ -349,19 +370,11 @@ export function wildlife(park,dynamic,shadow,liftedCows=[],plants=[],ground=null
     const cycles=Math.max(forward/strideLength(a.legs,a.run),Math.abs(pivot)/pivotSpan);
     a.phase+=tau*cycles;
     a.sway=T.MathUtils.damp(a.sway,Math.min(1,cycles/Math.max(.0001,dt*.4)),19,dt);
-    if(cycles>.00001){
-      a.reach=forward*cos(error-pivot)/cycles;
-      a.side=forward*sin(error-pivot)/cycles;
-      a.turn=pivot/cycles;
-    }
-    const bob=(.007+.017*a.run)*a.sway*(1-cos(a.phase*2));
-    herdFeet(a.legs,g.name,a.phase,a.sway,a.run,bob,a.reach,a.turn,a.side);
-    p.y=(terrain.groundAt(p.x,p.z)??home.y)+size*bob;
     if(a.mode==='idle'){
       p.copy(home);a.sway=0;
       g.userData.walking=false;
-      for(const leg of a.legs)restLeg(leg);
     }
+    transfer(a,dt,cycles,forward,error-pivot,pivot);
   }
   // Most flights end on open grass. Only search for a path when something
   // actually cuts the line home. Use the same terrain triangles as the car.

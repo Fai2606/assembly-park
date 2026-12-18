@@ -5,7 +5,7 @@ import {CatmullRomCurve3,Vector3} from '../vendor/three.module.min.js';
 const {abs,hypot,min,max,sin,cos,PI}=Math;
 const ease=t=>t*t*(3-2*t);
 export const roadPaint={asphalt:0x666e76,white:0xfff9e3};
-export const circus={x:-49,z:42.5,r:9.4};
+export const circus={x:-49,z:42.5,r:9.4,deck:3.06,raise:2.46};
 const ring=Array.from({length:81},(_,i)=>[circus.x+circus.r*cos(i*PI/40),circus.z+circus.r*sin(i*PI/40)]);
 function bend(points){
   const c=new CatmullRomCurve3(points.map(([x,z])=>new Vector3(x,0,z)));
@@ -170,7 +170,11 @@ export function portalCut(v,lo,hi){
 // the bridge open. A snorkeller can swim around the gallery but not through it.
 export function streetObstacle(x,h,z,r,out){
   const ax=x-circus.x,az=z-circus.z;
-  if(h<6.9+r&&h>-r&&ax*ax+az*az<(5.23+r)**2){
+  // Keep the street footprint. Above the original island clear only
+  // the new canopy and flag so the bird can still pass close by.
+  const roof=h-r-circus.raise;
+  const radius=h<6.9+r?5.23:roof<5.6?3.28:1.5;
+  if(roof<7.5&&h>-r&&ax*ax+az*az<(radius+r)**2){
     out?.set(ax,0,az).normalize();return true;
   }
   if(h>9+r||!decks.has(key(cell(x),cell(z))))return false;

@@ -1,3 +1,4 @@
+import {trafficMarshal} from './traffic-tower.js';
 import {buildCityRoads} from './city-roads.js?v=69';
 import { address,buildings,hangSigns,streetWindows } from './directory.js?v=54';
 import {doorways} from './doorways.js?v=51';
@@ -78,16 +79,27 @@ function pattern(background, foreground, style) {
   c.fillStyle = background;
   c.fillRect(0, 0, 512, 512);
   c.fillStyle = foreground;
-  if (style === 'dots' || style === 'spots') {
-    const irregular = style === 'spots';
-    const rows = irregular ? 10 : 8;
+  if(style==='dots'){
+    // The outer row leaves a plain painted rim all around the lip.
+    const unit=512/2.84;
+    for(const [count,radius,r,offset] of [[1,0,.108,0],[6,.367,.107,.25],
+      [11,.735,.112,0],[15,1.103,.109,.21]]){
+      for(let j=0;j<count;j++){
+        const a=TAU*j/count+offset;
+        c.beginPath();
+        c.arc(256+sin(a)*radius*unit,256+cos(a)*radius*unit,r*unit,0,TAU);
+        c.fill();
+      }
+    }
+  }else if(style==='spots'){
+    const rows = 10;
     const unit = 512 / rows;
     for (let y = -1; y <= rows; y++) for (let x = -1; x <= rows; x++) {
       const cx = (x + (y % 2) * .5) * unit;
       const cy = y * unit;
-      const jitter = irregular ? sin(x * 12.5 + y * 21.1) * 9 : 0;
+      const jitter = sin(x * 12.5 + y * 21.1) * 9;
       c.beginPath();
-      c.ellipse(cx + jitter, cy + jitter * .68, unit * (.203 + jitter * .005), unit * (irregular ? .14 : .203), jitter * .21, 0, TAU);
+      c.ellipse(cx + jitter, cy + jitter * .68, unit * (.203 + jitter * .005), unit * .14, jitter * .21, 0, TAU);
       c.fill();
     }
   } else if (style === 'diamond') {
@@ -223,10 +235,40 @@ function blossom(parent, position, size, tilt, swatch, kind = 0) {
   return flower;
 }
 
-const mushroomCap = new T.LatheGeometry([
-  [.01, -.22], [.38, -.20], [.78, -.12], [1.03, .015], [1.04, .14],
-  [.94, .29], [.72, .48], [.48, .61], [.23, .68], [.012, .7],
-].map(([x,y]) => new T.Vector2(x,y)), 42);
+// The painted cap and cream underside use the same lip and local tilt.
+// Keep the ochre stalk upright. Its top ends inside the closed cap.
+function mushroomShell(profile,paintedTop){
+  const steps=mobile?32:44;
+  const geo=new T.LatheGeometry(profile.map(([r,y])=>new T.Vector2(r,y)),steps);
+  const {normal,uv}=geo.attributes;
+  const count=profile.length,index=geo.index.array,faces=[];
+  // A pole uses only one triangle per sector. Remove the collapsed mate.
+  for(let k=0;k<index.length;k+=3){
+    const tri=[index[k],index[k+1],index[k+2]];
+    if(tri.filter(j=>profile[j%count][0]===0).length<2)faces.push(...tri);
+  }
+  geo.setIndex(faces);
+  for(let k=0;k<=steps;k++)normal.setXYZ(k*count+(paintedTop?count-1:0),0,paintedTop?1:-1,0);
+  if(paintedTop){
+    // Unroll the dome by distance from the crown. No UV pinch at the
+    // pole and no fragments of dots wrapped under the cream edge.
+    let arc=0;
+    for(let j=count-1;j>=0;j--){
+      const [r,y]=profile[j];
+      if(j<count-1)arc+=Math.hypot(r-profile[j+1][0],y-profile[j+1][1]);
+      for(let k=0;k<=steps;k++){
+        const a=TAU*k/steps;
+        uv.setXY(k*count+j,.5+sin(a)*arc/2.84,.5+cos(a)*arc/2.84);
+      }
+    }
+  }
+  return geo;
+}
+const lip=[1.011,-.093];
+const mushroomCap=mushroomShell([lip,[1.035,-.071],[1.044,-.031],[1.032,.04],
+  [.993,.116],[.926,.196],[.805,.292],[.634,.387],[.431,.459],[.218,.499],[0,.511]],true);
+const mushroomSkirt=mushroomShell([[0,-.184],[.353,-.174],[.732,-.148],
+  [.945,-.128],[.984,-.113],lip]);
 const stalk = new T.LatheGeometry([
   [.25, 0], [.29,.08], [.19,.33], [.135,.78], [.16,1.13], [.22,1.36], [.27,1.64],
 ].map(([x,y]) => new T.Vector2(x,y)), 25);
@@ -234,8 +276,11 @@ const stalk = new T.LatheGeometry([
 function mushroom(parent, position, size, capPaint, twist) {
   const g = groupAt(parent, position, size, twist);
   put(g, stalk, ochre, [0, 0, 0], [1, 1.27, 1]);
-  put(g, mushroomCap, ivory, [.02, 2.06, .03], [.96, .37, .93]);
-  put(g, mushroomCap, capPaint, [.02, 2.18, .03], [1, .73, .97]).rotation.z = .12 * sin(twist);
+  const dome=groupAt(g,[.02,2.18,.03]);
+  dome.rotation.z=.12*sin(twist);
+  dome.scale.z=.97;
+  put(dome,mushroomSkirt,ivory,[0,0,0]);
+  put(dome,mushroomCap,capPaint,[0,0,0]);
   return g;
 }
 
@@ -529,6 +574,126 @@ function promenadeDeck(g,width,depth,y,h,finish){
   deck.rotation.x=-Math.PI/2;deck.position.y=y-h*.5;g.add(deck);
 }
 
+// Low parade stands. The rail, cove, dado and foot meet on shared
+// profiles. The raised promenade above and the little pavilion stay separate.
+function flowerStand(g,w,d,h,primary,trim){
+  const gilt=trim.color.getHex(),cream=ivory.color.getHex(),paint=primary.color.getHex();
+  const green=leaf.color.getHex(),dark=0x20665a,deep=0x184854;
+  const shelf=-h*.5-.39;
+  const steps=mobile?3:4;
+  const contour=(y,pad)=>{
+    const a=w/2-.56,b=d/2-.56,r=.56+pad,points=[];
+    for(let j=0;j<4;j++)for(let i=0;i<=steps;i++){
+      const t=(j+i/steps)*PI/2;
+      points.push([(j<2?a:-a)+r*sin(t),y,(j===0||j===3?b:-b)+r*cos(t)]);
+    }
+    return points;
+  };
+  const lower=new Figure(g),upper=new Figure(g);
+  let last=contour(-h-.025,-.113);
+  function band(f,y,pad,c){
+    const next=contour(y,pad);
+    f.join(c,next,last);
+    last=next;
+  }
+  for(const [y,pad,c] of [[-h+.118,-.113,deep],[-h+.15,-.091,dark],[-h+.223,-.091,green],
+      [-h+.279,-.112,dark],[-h+.316,-.112,gilt],[shelf-.274,-.112,green],
+      [shelf-.208,-.102,dark],[shelf-.126,-.075,cream],[shelf-.075,-.03,green],
+      [shelf,-.03,dark],[shelf+.044,-.078,gilt],[shelf+.044,-.33,dark]]){
+    band(lower,y,pad,c);
+  }
+  for(const [y,pad,c] of [[-.71,-.33,paint],[-.68,-.285,deep],[-.617,-.23,cream],
+      [-.553,-.099,cream],[-.52,.027,deep],[-.487,.087,paint],[-.235,.087,paint],
+      [-.196,.14,gilt],[-.104,.14,gilt],[-.073,.084,cream],[-.047,.016,cream],[0,0,green]]){
+    band(upper,y,pad,c);
+  }
+  // Preserve the original grass surface and level under all four hooves.
+  lower.finish(null,{weld:true});upper.finish(null,{weld:true});
+  const path=new T.Shape(last.map(([x,,z])=>new T.Vector2(x,-z)));
+  const grass=new T.ShapeGeometry(path);
+  const uv=grass.attributes.uv;
+  for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)/w+.5,uv.getY(i)/d+.5);
+  put(g,grass,pasture,[0,0,0]).rotation.x=-PI/2;
+  function daisy(f,x,y,z,r,twist,petals){
+    const u=.28*sin(twist),v=.42+.17*cos(twist);
+    const p=(a,dist,rise)=>{
+      const dx=sin(a)*dist,dy=cos(a)*dist;
+      return [x+dx*r,y+dy*r,z+(rise+dx*u-dy*v)*r];
+    };
+    const centre=p(0,0,.31),calyx=p(0,0,-.139),heart=petals===cream?gilt:0xd28a31;
+    const count=mobile?5:6;
+    const rim=Array.from({length:count},(_,j)=>p(twist+TAU*(j-.5)/count,.349,.078));
+    for(let j=0;j<count;j++){
+      const a=twist+TAU*j/count,root=rim[j],next=rim[(j+1)%count];
+      const left=p(a-.41,.712,.151),right=p(a+.41,.712,.151),tip=p(a,1,.351);
+      f.tri(heart,centre,root,next);f.tri(green,calyx,next,root);
+      f.tri(petals,root,left,right);f.tri(petals,root,right,next);
+      if(mobile)f.tri(petals,left,tip,right);
+      else{
+        const l=p(a-.206,.954,.31),q=p(a+.206,.954,.31);
+        f.tri(petals,left,l,q);f.tri(petals,left,q,right);f.tri(petals,l,tip,q);
+      }
+    }
+  }
+  for(let edge=0;edge<4;edge++){
+    const side=groupAt(g,[0,0,0],1,edge*PI/2);
+    side.translateZ((edge%2?w:d)/2);
+    const len=(edge%2?d:w)-1.16,count=Math.max(2,Math.round(len/4.5)),span=len/count;
+    for(let i=0;i<=count;i++){
+      const X=(i-count*.5)*span;
+      const f=new Figure(groupAt(side,[X,0,0]));
+      // Narrow fluted enamel uprights framed by stepped capitals.
+      const top=-.67,bottom=shelf+.026;
+      f.box(cream,0,(top+bottom)*.5,-.266,.207,top-bottom,.155);
+      f.box(gilt,0,(top+bottom)*.5,-.178,.043,top-bottom-.18,.026);
+      f.box(cream,0,top-.097,-.247,.316,.182,.243);
+      f.box(cream,0,(shelf-.23-h+.246)/2,-.109,.166,h+shelf-.476,.117);
+      f.finish(null,{weld:true});
+      if(i===count)continue;
+      const bay=new Figure(groupAt(side,[X+span*.5,0,0]));
+      const half=span*.5-.135;
+      // A flared trough with an inward return and a recessed bed.
+      let ring;
+      for(const [y,inset,depth,c] of [[.036,.14,.126],[.095,.085,.196,deep],
+          [.233,.028,.287,dark],[.254,0,.311,green],[.324,0,.311,cream],
+          [.352,.03,.282,gilt],[.352,.089,.224,dark],[.306,.089,.224,deep]]){
+        const a=half-inset,b=shelf+y;
+        const row=[[-a,b,-.337],[-a,b,depth-.065],[.063-a,b,depth],[a-.063,b,depth],
+          [a,b,depth-.065],[a,b,-.337]];
+        if(ring)for(let k=0;k<5;k++){
+          bay.tri(c,ring[k],row[k],row[k+1]);
+          bay.tri(c,ring[k],row[k+1],ring[k+1]);
+        }else for(let k=1;k<5;k++)bay.tri(deep,row[0],row[k+1],row[k]);
+        ring=row;
+      }
+      for(let k=1;k<5;k++)bay.tri(0x60493b,ring[0],ring[k],ring[k+1]);
+      // Each bouquet is a small fan of folded leaves. The centre daisy
+      // has a little more height, with two smaller flower heads beside it.
+      for(let j=-1;j<=1;j++){
+        const x=j*half*.58,angle=(edge+i)*2.4+1.85*j,y=shelf+.303;
+        const size=j===0?.293:.211+.018*cos(angle),lift=j===0?.432:.308+.034*sin(angle);
+        const root=[x,y,-.056];
+        bay.rod(green,root,[x,y+lift,.315],.024,.027,3);
+        const leaves=mobile?4:8;
+        for(let n=0;n<leaves;n++){
+          const a=TAU*n/leaves+(mobile?.46:.177)*sin(angle),run=(.55+.08*cos(n*2.431+angle))*Math.min(1,half/1.72);
+          const dx=sin(a)*run,dy=.259+.17*cos(a),dz=.112+.077*cos(angle+n);
+          const centre=[x+.64*dx,y+.8*dy+.039,dz*.72];
+          const tip=[x+dx,y+dy,dz+.043],u=.154*cos(a),v=.118*sin(a);
+          const left=[centre[0]-u,centre[1]+v,centre[2]-.094];
+          const right=[centre[0]+u,centre[1]-v,centre[2]-.094];
+          const one=n%2?green:0x478c4a,two=mobile?one:n%2?0x25855d:0x68a84c;
+          bay.tri(one,root,left,centre);bay.tri(one,centre,left,tip);
+          bay.tri(two,root,centre,right);bay.tri(two,centre,tip,right);
+        }
+        daisy(bay,x,y+lift,.327,size,angle,j===0?gilt:cream);
+      }
+      bay.finish(null,{weld:true});
+    }
+  }
+  return g;
+}
+
 function pedestal(park,pos,[w,d],rotation,primary,trim) {
   const g=groupAt(park,pos,1,rotation);
   const h=pos[1]-lawn;
@@ -570,40 +735,11 @@ function pedestal(park,pos,[w,d],rotation,primary,trim) {
     }
     return g;
   }
+  if(h>=1.3)return flowerStand(g,w,d,h,primary,trim);
   const apron=Math.min(h,.94);
   put(g,box,primary,[0,-apron*.56,0],[w+.15,apron,d+.15]);
   put(g,box,trim,[0,-.22,0],[w+.28,.27,d+.28]);
   put(g,box,ivory,[0,-.069,0],[w,.138,d]);
-  if(h<1.3)return g;
-  {
-    const rise=(h-.8)/2;
-    for(let i=0;i<2;i++) {
-      const y=-h+(i+.5)*rise;
-      put(g,box,i?primary:leaf,[0,y,0],[w-.19-i*.47,rise+.05,d-.19-i*.47]);
-      put(g,box,i?ivory:pasture,[0,y+rise/2-.16,0],[w-.29*i,.32,d-.29*i]);
-    }
-  }
-  const inset=.38;
-  for(let edge=0;edge<4;edge++){
-    const lateral=edge%2===1;
-    const len=(lateral?d:w)-2*inset;
-    const side=groupAt(g,[0,0,0],1,edge*PI/2);
-    const z=(lateral?w:d)/2-inset;
-    const count=Math.max(1,Math.round(len/4.6));
-    const span=len/count;
-    for(let i=0;i<count;i++){
-      const x=-len/2+i*span;
-      const mid=x+span/2;
-      {
-        put(side,box,ivory,[x,-h*.5,z+.12],[.42,h-.24,.41]);
-        for(let j=0;j<3;j++){
-          const cx=mid+span*(j-1)*.247;
-          put(side,detailBall,j%2?fern:leaf,[cx,-h*.5-.09,z+.19],[span*.19,.54,.48]);
-          put(side,detailBall,j===1?maize:ivory,[cx,-h*.5+.21,z+.49],[.19,.17,.17]);
-        }
-      }
-    }
-  }
   return g;
 }
 
@@ -1524,7 +1660,7 @@ export function buildParade(scene, supports, shells, night) {
     }
   }
   buildFairground(park,animations);
-  buildEntrances(park);
+  buildEntrances(park,animations,dynamic);
   const exhibits=[
     [319,-24,'saurian',10.9],[353,-22,'camel',4.6],[359,-17,'camel',3.3],
     [365,-19,'camel',2.46],[187,-15,'komodo',3],[193,-19,'komodo',2.4],[130,-26,'crocodile',3.7],
@@ -1652,6 +1788,7 @@ export function buildParade(scene, supports, shells, night) {
   }
   const terrain=mapPark(park,groundAt,supports,shells,traffic,dynamic,tractor);
   buildCityRoads(park,scene);
+  animations.push(trafficMarshal(park,dynamic,shadow));
   terrain.addresses=buildings(park);
   terrain.doors=doorways(terrain.addresses);
   terrain.mapTrees=park.children.filter(g=>['Orchard','Coast pine','Canopy tree'].includes(g.name))

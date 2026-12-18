@@ -6,8 +6,9 @@ const bell=(t,a,b,c,d)=>ease(t,a,b)*(1-ease(t,c,d));
 // One set of targets for the four continuous limbs. Positive front/back
 // lowers that end of the spine. The head and ears need not arrive together.
 function targets(){
-  return {front:0,back:0,head:0,nose:0,turn:0,tilt:0,ears:0,splay:0,reach:0,
-    fore:0,hind:0,lift:0,kick:0,curl:0,toe:0,wide:0,hip:0,shift:0,split:0,unweight:0,belly:0,mix:0,offset:0,soles:null};
+  return {front:0,back:0,head:0,nape:0,nose:0,turn:0,tilt:0,ears:0,splay:0,reach:0,
+    fore:0,hind:0,lift:0,kick:0,curl:0,toe:0,wide:0,flare:0,hip:0,flank:0,stagger:0,heel:0,
+    shift:0,split:0,unweight:0,belly:0,mix:0,offset:0,soles:null};
 }
 export function bearMotion(){
   const empty=targets(),a=targets(),from=targets();
@@ -20,28 +21,43 @@ export function bearMotion(){
   function arrive(){
     reset();distance=awake=0;canShake=true;shaken=false;
   }
-  // First put the rump down and wait a beat with straight arms. Slide the
-  // wrists out as the elbows bend, then rest the muzzle between the paws.
+  // Preserve the existing mean and signed difference used by the stride
+  // solver. Sideways placement and travel run on the same paw lift.
+  function wrists(l,r,upL,upR){
+    a.fore=(.18*l+.155*r)/2;
+    a.split=(.18*l-.155*r)/2;
+    a.lift=(upL+upR)/2;
+    a.unweight=(upL-upR)/2;
+    a.wide=.016*(l+r);
+    a.flare=.016*(l-r);
+  }
+  function heels(l,r,upL,upR){
+    a.hip=.049*(l+r);
+    a.flank=.049*(l-r);
+    a.hind=.0575*(l+r);
+    a.stagger=.0575*(l-r);
+    a.kick=(upL+upR)/2;
+    a.heel=(upL-upR)/2;
+  }
+  // Put the rump down, wait a beat with straight arms, plant the second
+  // wrist as the elbows bend, then rest the muzzle between the paws.
   function settle(t){
     const sit=ease(t,.15,.68),lie=ease(t,.91,1.49),lower=ease(t,1.26,1.93);
     a.back=.301*sit+.014*lie;
     a.front=.059*bell(t,0,.21,.24,.6)+.319*lie;
-    a.shift=-.098*sit+.151*lie;
-    a.hip=.098*sit;
-    a.hind=.061*sit+.054*lie;
+    a.shift=-.072*sit+.069*lie;
+    // With one forepaw braced, bring each hind paw beneath the hip.
+    heels(ease(t,.535,.767),ease(t,.34,.535),
+      .017*bell(t,.535,.633,.66,.767),.020*bell(t,.34,.422,.45,.535));
+    wrists(ease(t,0,.34),ease(t,.78,1.24),
+      .058*bell(t,0,.13,.15,.34),.048*bell(t,.78,.924,.99,1.24));
     a.belly=lie;
-    // Plant the first forepaw before lowering the pelvis, then draw the
-    // other alongside it as the shoulders settle. Don't skate both feet.
-    const left=.102*ease(t,0,.34),right=.077*ease(t,.78,1.24);
-    const early=.029*bell(t,0,.13,.15,.34),late=.024*bell(t,.78,.924,.99,1.24);
-    a.fore=(left+right)/2;
-    a.split=(left-right)/2;
-    a.lift=early+late;
-    a.unweight=early-late;
-    a.wide=.032*lie;
-    a.head=.19*bell(t,0,.34,.5,1.11)+.559*lower;
-    a.nose=-.068*lie-.26*lower;
-    a.reach=.059*lie;
+    // Let the shoulder take the load first. Lower the whole neck so the
+    // muzzle needs only a small nod to settle between the wrists.
+    a.nape=.285*lie+.715*lower;
+    a.head=.19*bell(t,0,.34,.5,1.11)+.233*lower;
+    a.nose=-.479*a.nape;
+    a.reach=.019*a.nape;
     a.ears=-.47*lower;
   }
   // Interrupt from the pose actually on screen, including halfway down.
@@ -61,21 +77,21 @@ export function bearMotion(){
     const chest=1-ease(t,.083,.633),rump=1-ease(t,.062+.276*prone,.73+.223*prone);
     const push=bell(t,.18,.51,.58,1)*from.back;
     a.head=from.head*(1-ease(t,0,.37))-.24*push;
+    a.nape=from.nape*(1-ease(t,0,.42));
     a.nose=from.nose*(1-ease(t,0,.42));
     a.reach=from.reach*(1-ease(t,.16,.69));
     a.ears=from.ears*(1-ease(t,0,.23))+push;
-    const left=(from.fore+from.split)*(1-ease(t,.184,.39));
-    const right=(from.fore-from.split)*(1-ease(t,.338,.554));
-    a.fore=(left+right)/2;
-    a.split=(left-right)/2;
-    const early=.039*from.front*bell(t,.184,.27,.29,.39),late=.046*from.front*bell(t,.338,.418,.43,.554);
-    a.lift=from.lift*(1-ease(t,0,.23))+early+late;
-    a.unweight=from.unweight*(1-ease(t,0,.23))+early-late;
-    a.wide=from.wide*chest;
+    const load=1-ease(t,0,.23);
+    const frontL=(from.fore+from.split)/.18,frontR=(from.fore-from.split)/.155;
+    const hindL=(from.hind+from.stagger)/.115,hindR=(from.hind-from.stagger)/.115;
+    wrists(frontL*(1-ease(t,.184,.39)),frontR*(1-ease(t,.39,.58)),
+      (from.lift+from.unweight)*load+.025*frontL*bell(t,.184,.27,.29,.39),
+      (from.lift-from.unweight)*load+.029*frontR*bell(t,.39,.47,.49,.58));
+    heels(hindL*(1-ease(t,.436,.664)),hindR*(1-ease(t,.664,.917)),
+      (from.kick+from.heel)*load+.028*hindL*bell(t,.436,.534,.566,.664),
+      (from.kick-from.heel)*load+.028*hindR*bell(t,.664,.769,.808,.917));
     a.front=from.front*chest+.073*push;
     a.shift=from.shift*chest+.309*push;
-    a.hind=from.hind*(1-ease(t,.24,.58));
-    a.hip=from.hip*rump;
     a.belly=from.belly*chest;
     a.back=from.back*rump;
     return true;

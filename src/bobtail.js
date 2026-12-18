@@ -26,8 +26,18 @@ function coat(parent,upright,sections,paint,n){
     const base=vertices.length/3;
     for(let i=0;i<n;i++){
       const a=i*2*PI/n,x=width*sin(a),v=offset+radius*cos(a);
-      if(upright)vertices.push(x,along,v+bridge*Math.max(0,(cos(a)-.93)/.07));
-      else vertices.push(x,v,along);
+      if(upright){
+        // Keep the eyelids clear of the bridge on the four longer
+        // faces. The short-tail has its own original eye spacing.
+        const mask=n===32?Math.max(0,(cos(a)-.93)/.07):+(i===0);
+        vertices.push(x,along,v+bridge*mask);
+      }
+      else if(paint===saddle){
+        // Tilt the last three sections up into the skull. Keep the
+        // sternum fixed and bury the end fan behind the lower jaw.
+        const tuck=T.MathUtils.smoothstep(pixel,466,512)*(1+cos(a))*.5;
+        vertices.push(x,v+(.119-.066*cos(a))*tuck,along-.079*tuck);
+      }else vertices.push(x,v,along);
       const arc=Math.min(i,n-i)*2/n;
       if(upright)uv.push(arc,1-pixel/256);
       else uv.push(pixel/512,1-arc);
@@ -43,6 +53,7 @@ function coat(parent,upright,sections,paint,n){
     const row=end?sections.length-1:0,base=row*n,centre=vertices.length/3;
     const [along,offset,,,pixel]=sections[row];
     if(upright){vertices.push(0,along,offset);uv.push(.5,1-pixel/256);}
+    else if(end&&paint===saddle){vertices.push(0,offset+.06,along-.0395);uv.push(1,.5);}
     else {vertices.push(0,offset,along);uv.push(pixel/512,.5);}
     for(let i=0;i<n;i++){
       const p=base+i,q=base+(i+1)%n;
@@ -80,7 +91,39 @@ function saddle(ctx,patch){
   // Two stronger arcs at the shoulder with a fork at the withers.
   patch(ink,'M400 11 Q364 57 353 99 Q350 150 296 183 Q335 132 329 92 L352 39Z');
   patch(bar,'M434 26 Q382 53 379 95 Q375 129 352 150 Q394 134 404 80 L422 63 L399 70Z');
-  patch('#fff9ee','M0 210 Q75 195 113 199 C150 196 160 176 182 165 Q189 181 234 184 Q300 184 349 198 C412 211 430 183 444 127 Q450 97 453 75 Q477 74 512 31 V256 H0Z');
+  // Continue the brown saddle under the back of the skull. The bib
+  // stays on the throat and front of the chest on both sides.
+  patch('#fff9ee','M0 210 Q75 195 113 199 C150 196 160 176 182 165 Q189 181 234 184 C288 184 315 195 348 194 C386 193 426 182 450 172 C472 163 496 156 512 150 V256 H0Z');
+}
+
+// Keep the throat under the jaw as the top of the rib cage turns.
+// Heights on each mirrored section measure the upright and lowered
+// borders of the white bib in the 512 x 256 coat.
+function tabbyThroat(uv){
+  const line=[[445,174,123],[466,166,78],[483,160,65],[501,154,45],[512,150,31]];
+  const spots=[];
+  for(let i=0;i<uv.count;i++){
+    const edge=line.find(([u])=>u===uv.getX(i)*512);
+    if(!edge)continue;
+    const [,seated,lowered]=edge;
+    const base=uv.getY(i),arc=(1-base)*256;
+    // The closing fan peeks out for a frame at the end of a rise.
+    // Keep its centre within the bib without changing either cheek.
+    const fan=i===uv.count-1?14:0;
+    const shift=seated-lowered+.6*(lowered-arc)+fan;
+    const reach=Math.min(arc*1.65,Math.max(0,shift),.68*(256-arc));
+    if(reach)spots.push({i,base,delta:reach/256});
+  }
+  let previous=-1,version=-1;
+  function follow(angle){
+    const wrap=1-T.MathUtils.smoothstep(-angle,.08,1.49);
+    if(wrap===previous&&version===uv.version)return;
+    for(const {i,base,delta} of spots)uv.setY(i,base-wrap*delta);
+    uv.needsUpdate=true;
+    previous=wrap;version=uv.version;
+  }
+  follow(0);
+  return follow;
 }
 
 function mask(ctx,patch){
@@ -97,7 +140,7 @@ function mask(ctx,patch){
   patch('#4e3e32','M41 0 H54 L52 47 Q53 64 65 92 Q41 75 41 0 M77 0 H97 L117 74 Q88 53 77 0 M133 0 H172 Q148 28 163 97 Q131 60 133 0 M189 0 H210 L211 113 Q184 56 189 0 M234 0 H256 V150 Q230 87 234 0');
   patch(ink,'M57 121 Q81 124 110 107 L145 96 Q114 114 94 124 Q77 132 57 121Z');
   patch('#503a2a','M58 135 Q82 161 111 146 L152 126 Q122 160 91 161 Q69 155 58 135 M55 169 Q116 195 151 158 Q130 206 55 169');
-  patch('#fff9ee','M0 172 L16 165 L41 184 Q72 198 96 200 L155 186 L200 256 H0Z');
+  patch('#fff9ee','M0 172 L16 165 L41 184 Q72 198 96 200 Q135 199 155 186 C180 204 215 212 256 212 V256 H0Z');
 }
 
 // Shoulder height, torso length, girth, depth and head scale. The local
@@ -275,38 +318,83 @@ function tabbyFace(face,ears){
   face.rod(0x4f352d,[0,-.085,.252],[0,-.112,.245],.0026,.0022);
 }
 
-// Use the actual ear facets recorded by both face builders. The index
-// retains triangle order after welding. The ears stay in the face draw,
-// with the root of each shell pinned inside the skull.
-function earRig(trim,ranges){
+// The ear opening turns out as the upper cartilage settles to the
+// sides. Use the same field on the lining, rim and back. The round
+// tips stay a little higher than the leading edge. All coordinates
+// are local to the head, with the two sides mirrored in X.
+function bankEar(at,side,tabby){
+  const h=Math.max(0,at.y-.116);
+  const twist=Math.min(1,h/.125);
+  const x=(side*at.x-.148)*twist,z=(at.z+.02)*twist;
+  const end=at.clone();
+  // The shorter six-point ear needs a shallower fold. On the tabby
+  // the rear fan supports the recessed bowl as its opening narrows.
+  end.x+=side*((tabby?.325:.56)*h-.18*x+.46*z);
+  end.y+=h*((tabby?-.805:-.60)+(tabby?.83:.75)*h)+.115*x-.102*z;
+  end.z-=.60*x+(tabby?.075:.175)*h+.18*z;
+  if(tabby)end.x-=side*.014*T.MathUtils.smoothstep(h,.18,.227);
+  if(tabby&&h&&at.z<-.1){
+    end.x+=side*.008;end.y+=.028;end.z-=.024;
+  }
+  return end;
+}
+
+// Both face builders keep the ears in the face draw. Compute the
+// second set of normals once on the same topology before mobile packing.
+function earRig(trim,ranges,tabby){
   const geometry=trim.geometry,{position:p,normal:n}=geometry.attributes;
-  const ix=geometry.index.array;
+  const ix=geometry.index.array,target=p.clone();
   const parts=ranges.map(([start,end],k)=>{
-    const points=[...new Set(ix.subarray(start,end))];
-    return {side:k?1:-1,points:points.map(i=>({
-      i,at:new T.Vector3().fromBufferAttribute(p,i),dir:new T.Vector3().fromBufferAttribute(n,i),
-      weight:T.MathUtils.smoothstep(p.getY(i),.074,.187)
-    }))};
+    const side=k?1:-1,ids=[...new Set(ix.subarray(start,end))];
+    return {side,points:ids.map(i=>{
+      const at=new T.Vector3().fromBufferAttribute(p,i),bank=bankEar(at,side,tabby);
+      target.setXYZ(i,bank.x,bank.y,bank.z);
+      return {i,at,bank,curl:T.MathUtils.smoothstep(at.y,.155,.305),
+        dir:new T.Vector3().fromBufferAttribute(n,i)};
+    })};
   });
+  const folded=new T.BufferGeometry().setIndex(geometry.index).setAttribute('position',target);
+  folded.computeVertexNormals();
+  for(const {points} of parts)for(const point of points)
+    point.out=new T.Vector3().fromBufferAttribute(folded.attributes.normal,point.i);
   p.setUsage(T.DynamicDrawUsage);n.setUsage(T.DynamicDrawUsage);
   geometry.computeBoundingSphere();geometry.boundingSphere.radius+=.2;
-  let left=0,right=0,low=0,covered=false;
+  let left=0,right=0,low=0,covered=false,lastRoad=0;
   const rot=new T.Euler(),q=new T.Quaternion(),v=new T.Vector3(),pivot=new T.Vector3();
-  function set(l=0,r=0,crouch=0){
-    if(covered||left===l&&right===r&&low===crouch)return;
+  function set(l=0,r=0,roadWeight=0,dt){
+    if(covered)return;
+    // The body crouch responds first. Integrate the ear response over
+    // the same time step, also when the player reverses halfway across.
+    // Calling set() without a time step is an immediate pose or reset.
+    let crouch=roadWeight;
+    if(dt!==undefined&&(low||roadWeight)){
+      crouch=T.MathUtils.damp(low,(lastRoad+roadWeight)*.5,roadWeight>low?8.8:6.9,dt);
+      if(crouch<.001&&!roadWeight)crouch=0;
+      if(crouch>.999&&roadWeight>.999)crouch=1;
+    }
+    lastRoad=roadWeight;
+    if(left===l&&right===r&&low===crouch)return;
     left=l;right=r;low=crouch;
     for(const {side,points} of parts){
-      const listen=(side<0?l:r)*(1-crouch);
-      pivot.set(side*.142,.122,-.034);
-      q.setFromEuler(rot.set(-.1*listen-.11*crouch,side*(1.62*listen+.57*crouch),
-        -side*(.18*listen+1.182*crouch),'YXZ'));
-      for(const {i,at,dir,weight} of points){
-        if(!listen&&!crouch){
-          p.setXYZ(i,at.x,at.y,at.z);n.setXYZ(i,dir.x,dir.y,dir.z);continue;
+      // Keep the single-ear listen. Ease the paired bank a little
+      // earlier on one side, with both at rest outside the road gait.
+      const raw=side<0?l:r,listen=raw*(.66+.34*raw*(3-2*raw))*(1-crouch);
+      const road=T.MathUtils.smoothstep(crouch-(.23+side*.17)*crouch*(1-crouch),0,1);
+      pivot.set(side*.159,.155,-.031);
+      let turn=-1;
+      for(const {i,at,dir,curl,bank,out} of points){
+        const a=listen*curl;
+        if(a&&a!==turn){
+          turn=a;
+          q.setFromEuler(rot.set(-.126*a,side*.56*a,-side*.064*a,'YXZ'));
         }
-        v.copy(at).sub(pivot).applyQuaternion(q).add(pivot).lerp(at,1-weight);
+        v.copy(at);
+        if(a)v.sub(pivot).applyQuaternion(q).add(pivot);
+        if(road)v.lerp(bank,road);
         p.setXYZ(i,v.x,v.y,v.z);
-        v.copy(dir).applyQuaternion(q).lerp(dir,1-weight).normalize();
+        v.copy(dir);
+        if(a)v.applyQuaternion(q);
+        if(road)v.lerp(out,road).normalize();
         n.setXYZ(i,v.x,v.y,v.z);
       }
     }
@@ -342,12 +430,16 @@ function playerHead(body,index,length,depth,scale){
     coat(head,true,profile,mask,32);
     const lids=roundEyes(eyes,profile,own);
     tabbyFace(face,ears);face.finish();
-    return {head,eyes,lids,ears:earRig(head.children.at(-1),ears)};
+    return {head,eyes,lids,ears:earRig(head.children.at(-1),ears,own)};
   }
-  const muzzle=white,nose=index===1||index===2?white:fur;
+  const muzzle=white;
+  // Carry the same coat, UVs and vertex normals down the bridge.
+  // The two extra stations meet the small nose below the eye line.
   const profile=[
     [-.188,.061,.034,.056,256],[-.179,.053,.087,.112,246],[-.155,.034,.14,.154,226],
-    [-.12,.019,.182,.18,204],[-.08,.009,.211,.197,179],[-.041,.003,.225,.207,154],
+    [-.12,.019,.182,.18,204,.007],[-.08,.009,.211,.197,179,.028],
+    [-.056,.0054,.22,.203,164,.039],[-.041,.003,.225,.207,154,.032],
+    [-.018,.0015,.228,.21,139,.008],
     [.005,0,.229,.211,124],[.05,-.007,.224,.211,96],[.093,-.016,.21,.201,70],
     [.128,-.025,.189,.185,47],[.157,-.033,.157,.155,28],[.179,-.038,.105,.109,11],
     [.19,-.04,.047,.051,0]
@@ -361,18 +453,16 @@ function playerHead(body,index,length,depth,scale){
     ears.push([begin,face.xyz.length/3]);
     face.plumage(muzzle,[[.144,-.096,.06,.052,s*.049],[.212,-.1,.059,.046,s*.044],
       [.244,-.1,.036,.034,s*.035],[.249,-.1,.012,.017,s*.03]],false,14);
-    face.tri(nose,[s*.039,-.051,.251],[s*.051,-.01,.187],[0,-.051,.251]);
-    face.tri(nose,[s*.039,-.051,.251],[s*.051,-.01,.187],[s*.034,-.068,.201]);
     for(let i=-1;i<=1;i++){
       face.rod(white,[s*.06,-.103+i*.012,.236],[s*(.311-.021*i*i),-.111+.058*i,.156],.0036,.0008,5);
     }
   }
-  face.tri(nose,[-.051,-.01,.187],[.051,-.01,.187],[0,-.051,.251]);
-  face.tri(dark,[-.039,-.051,.251],[.039,-.051,.251],[0,-.093,.253]);
+  face.form(dark,0,0,.237,[[-.092,.006,.021,.005],[-.061,.067,.031],
+    [-.053,.073,.031],[-.05,.059,.024]],.28);
   face.tri(0xd48d7d,[-.029,-.054,.254],[.029,-.054,.254],[0,-.081,.255]);
   face.rod(dark,[0,-.088,.253],[0,-.116,.248],.003,.002);
   face.finish();
-  return {head,eyes,lids,ears:earRig(head.children.at(-1),ears)};
+  return {head,eyes,lids,ears:earRig(head.children.at(-1),ears,own)};
 }
 
 // All five use the same contours and joints. The one-off coat keeps the
@@ -409,17 +499,17 @@ export function playableCat(parent,index){
     [.555,.168,.066,.121,512]
   ].map(([z,y,w,h,u])=>{
     if(index===0){
-      // Carry the weight through the belly and ribs. Taper at the
-      // shoulders and bring the hind contour in over the paws.
+      // Keep the neck socket and paw stance. Lift the belly and spread the ribs laterally.
       const waist=1-T.MathUtils.smoothstep(Math.abs(z-.034),.04,.34);
       const neck=T.MathUtils.smoothstep(z,.18,.525);
       const rump=1-T.MathUtils.smoothstep(z,-.47,-.12);
-      return [(z-.023*rump)*length,y*depth-.044*waist,
-        w*girth*(1+.105*waist+.025*rump-.255*neck),
-        h*depth*(1+.114*waist+.035*rump-.291*neck),u];
+      return [(z-.023*rump)*length,y*depth-.012*waist,
+        w*girth*(1+.105*waist+.025*rump-.255*neck)*(1+.024*(1-neck)),
+        h*depth*(1+.035*waist+.015*rump-.291*neck)*(1-.055*(1-neck)),u];
     }
     return [z*torsoLength,y*torsoDepth,w*girth,h*torsoDepth,u];
   }),markings(index,false),22);
+  const throat=own?tabbyThroat(body.children[0].geometry.attributes.uv):null;
   const {head,eyes,lids,ears}=playerHead(body,index,torsoLength,torsoDepth,scale),legs=[];
   for(const front of [-1,1])for(const side of [-1,1]){
     const stance=index===0?(front<0?.129:.115):own&&front<0?.138:.121;
@@ -430,6 +520,7 @@ export function playableCat(parent,index){
     else{
       const tint=index===2&&side===front?mark:fur;
       rows=legContour(paw,front,side,tint,index===2?white:sock,index===0||index===3?mark:tint,14,girth);
+      roundToes(paw,rows);
     }
     finishBands(paw);
     legs.push({hip,sign:front*side,front,rows});
@@ -443,7 +534,28 @@ export function playableCat(parent,index){
     const open=T.MathUtils.smoothstep(Math.abs(time%5.39-2.38),.012,.14);
     lids((1+listen)*open-1,x,y,listen);
   }
-  return {root,body,tail,head,eyes,lids,blink,ears,legs,height,length:torsoLength,girth,bobtail:own,build:index};
+  return {root,body,tail,head,eyes,lids,blink,ears,legs,throat,height,length:torsoLength,girth,bobtail:own,build:index};
+}
+
+// Leave the NPC contours, ankle, wrist pivots and ground plane alone.
+// Roll the underside into a narrow contact patch and sweep the toe
+// back into the sock. Keep the two central stations for the shoe rig.
+function roundToes(paw,rows){
+  const sizes=[[.035,.05],[.052,.071],[.0603,.0828],[.055,.075],[.047,.055]];
+  for(const [j,[width,depth]] of sizes.entries()){
+    const row=rows[j], [y,z,w,d]=row;
+    for(let i=0;i<paw.xyz.length;i+=3){
+      if(paw.xyz[i+1]!==y)continue;
+      const v=(paw.xyz[i+2]-z)/d;
+      paw.xyz[i]*=width/w;
+      // Roll round the toe tip before rising into the instep. Leave
+      // the middle of each section at its existing height.
+      if(j===1)paw.xyz[i+1]+=.008*(v*v-.5);
+      if(j===2)paw.xyz[i+1]+=.003*v;
+      paw.xyz[i+2]=z+v*depth;
+    }
+    row[2]=width;row[3]=depth;
+  }
 }
 
 // The sloping edges of the socks and bars belong to the leg mesh. Keep
@@ -452,20 +564,27 @@ function tabbyPaw(paw,front,side){
   const fur=0x685444,bar=0x40332a,n=14;
   let last;
   const rows=[];
-  function section(y,z,w,d,tint=white,slope=0,out=0){
+  function section(y,z,w,d,tint=white,slope=0,out=0,round=0){
     rows.push([y,z,w,d,tint,side*out,slope]);
     const ring=Array.from({length:n},(_,i)=>{
       const a=2*PI*i/n,u=cos(a),v=sin(a);
-      return [w*u+side*out,y+slope*v,z+d*v];
+      return [w*u+side*out,y+slope*v+round*(v*v-.5),z+d*v];
     });
     if(last)paw.join(tint,last,ring);
-    else for(let i=1;i<n-1;i++)paw.tri(white,ring[0],ring[i],ring[i+1]);
+    else{
+      // Spread the underside across the rim. A fan rooted at a
+      // single side left a dark, flat wedge at the outer toe.
+      for(let a=0,b=n-1;a+1<b;a++,b--){
+        paw.tri(white,ring[a],ring[a+1],ring[b]);
+        if(a+2<b)paw.tri(white,ring[b],ring[a+1],ring[b-1]);
+      }
+    }
     last=ring;
   }
-  section(-.615,.04,.053,.083);
-  section(-.591,.04,.061,.094);
-  section(-.564,.033,.059,.085);
-  section(-.546,.013,.052,.065,white,.01);
+  section(-.615,.04,.037,.06);
+  section(-.591,.04,.0549,.0846,white,0,0,.009);
+  section(-.568,.033,.053,.081,white,.003);
+  section(-.546,.013,.049,.059,white,.01);
   if(front<0){
     section(-.496,-.029,.042,.054);
     section(-.407,-.072,.044,.055);
@@ -494,11 +613,11 @@ function tabbyPaw(paw,front,side){
   }
   for(let i=1;i<n-1;i++)paw.tri(fur,last[0],last[i+1],last[i]);
   function pad(color,x,z,w,d){
-    const edge=Array.from({length:8},(_,i)=>[x+w*cos(PI*i/4),-.616,z+d*sin(PI*i/4)]);
+    const edge=Array.from({length:8},(_,i)=>[x+w*cos(PI*i/4),-.614,z+d*sin(PI*i/4)]);
     for(let i=0;i<8;i++)paw.tri(color,[x,-.619,z],edge[i],edge[(i+1)%8]);
   }
-  pad(0x3b3033,0,.022,.03,.033);
-  for(const i of [-3,-1,1,3])pad(0xe39893,.011*i,Math.abs(i)===1?.096:.078,.009,.014);
+  pad(0x3b3033,0,.024,.024,.023);
+  for(const i of [-3,-1,1,3])pad(0xe39893,.0074*i,Math.abs(i)===1?.074:.059,.0068,.011);
   return rows;
 }
 

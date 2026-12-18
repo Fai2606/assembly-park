@@ -22,22 +22,44 @@ function milkBowl(room){
   const plate=group(room);
   plate.name='Tasting saucer';
   const dish=new Figure(plate);
-  const ring=(r,y)=>Array.from({length:32},(_,i)=>[r*sin(i*tau/32),y,r*cos(i*tau/32)]);
-  let prev=ring(.304,.006);
+  const sides=34;
+  const ring=(r,y)=>Array.from({length:sides},(_,i)=>[r*cos(i*tau/sides),y,r*sin(i*tau/sides)]);
+  const foot=ring(.304,.006);
+  let prev=foot;
   for(const [r,y,c] of [[.391,.085,blue],[.416,.149,red],[.425,rim,cream],[.393,rim,cream],
     [.345,.102,porcelain],[.262,.05,0xc6d9e4]]){
     const next=ring(r,y);
     dish.join(c,prev,next);prev=next;
   }
-  dish.rod(0xb7cfdf,[0,.006,0],[0,.05,0],.304,.265,32);
+  // Close the underside and the inside floor directly. The old solid
+  // foot added a buried skirt and its top disk overlapped the liner.
+  for(let i=1;i<sides-1;i++){
+    dish.tri(0xb7cfdf,foot[0],foot[i],foot[i+1]);
+    dish.tri(0xc6d9e4,prev[0],prev[i+1],prev[i]);
+  }
+  // The glaze is continuous through colour seams. Revolve the same
+  // profile normals on both sides of each stripe, easing over the lip.
+  dish.smooth=true;
+  dish.shapeNormals=({position:p,normal:n})=>{
+    for(let i=0;i<p.count;i++){
+      const x=p.getX(i),z=p.getZ(i),r=hypot(x,z),y=p.getY(i);
+      if(y<.007&&n.getY(i)<-.99)continue;
+      const slope=r<.27?-1.73:r<.32?.84:r<.36?-2.13:
+        y>.18?(r>.41?-.91:-2.2):y>.14?.24:.53;
+      const a=cos(slope)/r;
+      n.setXYZ(i,x*a,-sin(slope),z*a);
+    }
+  };
   dish.finish();
   const surface=new T.Mesh(new T.CircleGeometry(1,32),basic(milk));
+  surface.name='Fresh milk';
   plate.add(surface);surface.rotation.x=-PI/2;
   return (used,empty)=>{
     surface.visible=used<1;
     surface.position.y=milkY(used);
     surface.scale.setScalar((.384-.029*used)*(1-smoothstep(used,.86,1)));
     plate.position.y=-.224*empty;
+    return surface.visible?surface:null;
   };
 }
 
@@ -61,11 +83,13 @@ function* creamery(room,actor){
   const gateway=fieldGate(room,actor);
   const line=yield* gravityDairy(room,gateway.prepare);
   const drink=milkBowl(room);
-  return {pass:gateway.pass,lap:lapping(room),receive:line.receive,pipes:line.pipes,pads:line.pads,resume:line.resume,get ready(){return line.ready;},animate(time,open,sip,dt,cat){
+  let milk;
+  return {get food(){return milk;},pass:gateway.pass,lap:lapping(room),receive:line.receive,pipes:line.pipes,pads:line.pads,resume:line.resume,get ready(){return line.ready;},animate(time,open,sip,dt,cat){
     line.receive(time,10);
     gateway.show(time,open);
     const fill=line.run(time,dt,cat.x-room.position.x,cat.z-room.position.z,cat,sip,open);
-    drink(1-fill*(1-sip),smoothstep(open,0,.38));
+    const pool=drink(1-fill*(1-sip),smoothstep(open,0,.38));
+    milk=line.falling??pool;
   }};
 }
 
@@ -137,7 +161,7 @@ export function dairyVisit(scene,beam,root,mark){
     const origin=p.clone(),initialFov=lerp(camera.fov,103,1-smoothstep(camera.aspect,.5,.88));
     // The main loop resets FOV before asking the room to start a ride.
     if(type==='return'){camera.fov=initialFov;camera.updateProjectionMatrix();}
-    let pass=factory.current?.pass;
+    let pass=factory.current?.pass,entry;
     const face=next=>Math.atan2(sin(next-yaw),cos(next-yaw));
     return (time,model)=>{
       const {body,head,legs,tail}=model;
@@ -211,10 +235,12 @@ export function dairyVisit(scene,beam,root,mark){
         const align=yaw+face(-angle)*blend;
         const heading=align+Math.atan2(sin(PI-align),cos(PI-align))*smoothstep(t,3.23,4.13);
         p.set(x+sin(angle)*reach,h,lineZ+cos(angle)*reach);
+        // Keep the last look at the milk until the first bow takes over.
+        entry??=head.rotation.clone();
         pose(heading,tilt*lean);
         const slope=body.rotation.x;
         body.position.y=lerp(model.height,height,lean);
-        head.rotation.x=lean*chin-slope;
+        head.rotation.set(lean*chin-slope+entry.x*(1-blend),entry.y*(1-blend),entry.z*(1-blend));
         tail.rotation.x-=slope*.53;
         for(const {hip} of legs){
           hip.rotation.x=-slope;
@@ -283,6 +309,8 @@ export function dairyVisit(scene,beam,root,mark){
         ready=factory.current.ready;
       }
     },
+    get food(){return inRoom&&!upper&&!sip?factory.current?.food:null;},
+    get crewDeck(){return inRoom?factory.root:null;},
     get inside(){return inRoom;},
     weigh(dt,grounded){
       return !upper&&factory.current?.pads.step(dt,p.x-x,p.z-lineZ,grounded&&Math.abs(p.y-h)<.4);
@@ -292,8 +320,8 @@ export function dairyVisit(scene,beam,root,mark){
       return h+(factory.current?.pads.support(px-x,pz-lineZ,0,exact)??0);
     },
     clear(px,pz){return (sip>0||hypot(px-x,pz-lineZ)>1.105)&&dairyClear(px-x,pz-lineZ,upper);},
-    wall(px,pz,py){
-      return dairyWall(px-x,pz-lineZ,py-h,upper);
+    wall(px,pz,py,sight=false){
+      return dairyWall(px-x,pz-lineZ,py-h,upper,sight);
     }
   };
 }

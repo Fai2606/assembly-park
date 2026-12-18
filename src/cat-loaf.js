@@ -72,7 +72,9 @@ function chest(cat,torso,H,W,L){
       -.046*belly*(1+v)*(1-ease(station,.42,.8));
     blend[i]=ease(station,.54,.824);
     throat[i]=ease(station,.825,1);
-    target.setXYZ(i,u*at(4)*W,(y-.27)*H,at(1)*L);
+    // Flatten only the ginger's back above the contact surface. Keep the wrist and neck anchors.
+    const rib=cat.build===0?1-ease(station,.48,.75):0;
+    target.setXYZ(i,u*at(4)*W*(1+.024*rib),(y-.27-.046*rib*ease(y,.065,.54))*H,at(1)*L);
   }
   let clearance=0;
   return function lower(down,amount,shift,hug,breath,changed){
@@ -130,9 +132,9 @@ function chest(cat,torso,H,W,L){
 // The pad turns in behind the wrist. Positions and angles control
 // the curl. The last station is the original shoulder attachment.
 const tucked=[
-  [.072,.119,.3,-4.48],
-  [.084,.111,.328,-4.08],
-  [.098,.099,.352,-3.19],
+  [.072,.119,.3,-3.858],
+  [.084,.111,.328,-3.34],
+  [.098,.099,.352,-2.879],
   [.112,.08,.361,-2.51],
   [.131,.064,.35,-1.94],
   [.144,.063,.299,-1.53],
@@ -180,6 +182,7 @@ function pawJoint(mesh,base,sole,first,range){
   const palm=new T.Mesh(geo,mesh.material),unit=new T.Group();
   unit.scale.setScalar(1).divide(hip.scale);
   palm.name='Front paw';
+  palm.renderOrder=mesh.renderOrder;
   palm.layers.mask=mesh.layers.mask;
   palm.castShadow=mesh.castShadow;palm.receiveShadow=mesh.receiveShadow;
   unit.add(palm);
@@ -320,11 +323,24 @@ function foreleg(cat,leg,H,W,L){
     // Roll the pad behind the carpus. The palm goes round the
     // underside, with its own pivot and firm silhouette throughout.
     const arc=sin(PI*turn);
+    // The four long socks meet a lower instep than the tabby's.
+    // Roll their wrist cap flush with the rigid palm while it rests
+    // flat. Release the taper before the paw folds underneath.
+    const instep=split&&!cat.bobtail?gate*ease(fold,0,.96)*(1-ease(turn,0,.43)):0;
     if(split){
       const palm=paw.palm;
-      palm.quaternion.setFromEuler(euler.set(2.84*turn,-side*(.35*turn+.54*arc),-side*.26*arc,'YZX'));
+      // Ease the heel forward into the lower edge of the bib as the
+      // toes roll back. The rounded pad still overlaps the carpus.
+      const show=ease(turn,.52,1);
+      palm.quaternion.setFromEuler(euler.set(2.84*turn-(cat.bobtail?.33:.28)*show,
+        -side*(.35*turn+.54*arc+.05*show),-side*.26*arc,'YZX'));
       palm.position.set(lerp(toe.x,side*.063*W,turn)-side*.043*arc,
         toe.y+.128*turn+.03*arc,lerp(toe.z,.251*L,ease(curl,.03,.776)));
+      // Roll the wrist under the bib, leaving a short arc of the heel
+      // exposed. Only the palm turns out. Its size stays constant.
+      palm.position.x+=side*show*(cat.build===0?.021:.044)*W;
+      palm.position.z+=show*(cat.bobtail?.103:.083)*L;
+      palm.position.y-=show*(cat.bobtail?.022:cat.build===0?.025:.03);
       if(turn){
         const pad=palm.geometry.attributes.position;
         let floor=Infinity;
@@ -349,7 +365,7 @@ function foreleg(cat,leg,H,W,L){
       let a=0;
       if(j<=elbow){
         r.at.lerpVectors(joint,end,f);
-        a=(pitch-foreAngle)*(j===3?.48:j===4?.81:1);
+        a=(pitch-foreAngle)*(j===3?.48-.3*instep:j===4?.81:1);
         if(j===elbow){
           // Round the turn across the elbow so the two inner surfaces meet.
           a=.5*(pitch-foreAngle+incline-upperAngle);
@@ -414,7 +430,7 @@ function foreleg(cat,leg,H,W,L){
         // The cap remains on the forearm when the toes turn in.
         const tip=rings[wrist],k=j===2?.921:j===1?.62:.255;
         v.x*=rows[wrist][2]/rows[j][2]*k;
-        v.z*=rows[wrist][3]/rows[j][3]*k;
+        v.z*=rows[wrist][3]/rows[j][3]*k*(1-.19*instep);
         v.y=-(j===2?.018:j===1?.037:.048)*sy;
         v.applyQuaternion(tip.q).add(tip.at).sub(origin);
         v.y-=cat.body.position.y;v.divide(hip.scale);
@@ -423,6 +439,7 @@ function foreleg(cat,leg,H,W,L){
         continue;
       }
       if(j>=3){
+        if(j===wrist)v.z*=1-.19*instep;
         if(leg.booted&&j<=5)v.multiplyScalar(1-(j===5?.22:.46)*rig.weight);
         v.y*=1-fold;
         v.x*=1-.2*ease(j,10,13)*down;
@@ -466,12 +483,17 @@ function neckSocket(cat,torso){
   function pivot(){
     return point(a,i).lerp(point(b,i+n),s).applyQuaternion(torso.quaternion).add(torso.position);
   }
-  const limit=cat.head.position.distanceTo(pivot());
+  // The sitting head is a little higher. Keep the original prone
+  // radius and turn the head with the chest from the first nod.
+  const socket=pivot(),limit=cat.head.position.distanceTo(socket);
+  const prone=limit*(1-(cat.bobtail?.326:cat.build===0?.207:.182));
+  const upright=u.copy(cat.head.position);upright.y+=cat.seatLift||0;
+  const seated=upright.distanceTo(socket);
   return function follow(head,down,amount){
     const root=pivot();
     // Keep the head on a short arc around the shoulders, including
     // the instant the forearms fold back and the chest comes down.
-    const reach=limit*(1-(cat.bobtail?.326:cat.build===0?.207:.182)*down);
+    const reach=lerp(seated,prone,down);
     u.subVectors(head.position,root).setLength(reach);
     head.position.lerp(u.add(root),amount);
   };
@@ -490,18 +512,22 @@ export function loafPose(cat,torso,width){
       cat.restPitch=cat.prone=0;
       for(const arm of arms)arm.clear();
     },
-    apply(t,wake,time,amount){
+    apply(t,wake,time,amount,open=0){
       active=true;
       const cuff=cat.legs[2].cuff||0;
-      const refresh=previous!==t||wake>0||cuff!==lastCuff;
+      const refresh=previous!==t||wake>0||open>0||cuff!==lastCuff;
       const lowered=ease(t,.09,1.46);
       const support=lowered*(1-ease(wake,.07,.555));
-      // The chest follows the last supporting elbow down and lifts
-      // before the first paw steps back. Keep both shoulder tracks.
+      // The chest follows the last supporting elbow down. Keep
+      // both shoulder tracks while sharing the load on the way up.
       const slim=cat.build>0&&cat.build<4;
       const pause=(slim?.18:.044)*ease(t,.35,1.07)*(1-ease(t,1.15,1.46));
-      const down=(lowered-pause)*(1-ease(wake,0,slim?.315:.365));
-      const hug=ease(t,2.27,4.4)*(1-ease(wake,0,.26));
+      // With both paws out, let each elbow take part of the load.
+      // Starting the main lift on the second elbow keeps the ribs in
+      // contact with its upper arm. A half-sit can still rise directly.
+      const push=.45*ease(wake,.048,.35)+.55*ease(wake,.185,.35);
+      const down=(lowered-pause)*(1-lerp(ease(wake,0,slim?.315:.365),push,ease(t,.93,1.46)));
+      const hug=ease(t,2.27,4.4)*(1-ease(open,0,1));
       const breath=.005*sin(time*3);
       const brace=ease(t,.4,1.46)*ease(amount,.24,.6)*(1-ease(amount,.6,.92));
       let shift=0;
@@ -513,7 +539,12 @@ export function loafPose(cat,torso,width){
         const tuck=ease(t,1.89+j*1.12,2.98+j*1.12);
         const retract=ease(wake,j?.188:.039,j?.352:.218);
         const reach=out*(1-retract);
-        const curl=tuck*(1-ease(wake,j*.163,.184+j*.146));
+        // The last paw tucked turns out first. If only one paw was
+        // folded, it can already use the whole opening interval.
+        // The wrist and pad already ease their own arcs. Feed them
+        // an even clock so the pad does not flick out in two frames.
+        const start=j?0:.39*Math.sqrt(ease(t,3.01,4.1));
+        const curl=tuck*(1-T.MathUtils.clamp((open-start)/((j?.61:1)-start),0,1));
         const step=sin(PI*first)**2+.68*sin(PI*second)**2;
         const lift=step*(1-retract)+sin(PI*retract)**2+sin(PI*curl)**2*.55;
         shift+=(j?-1:1)*.027*lift;

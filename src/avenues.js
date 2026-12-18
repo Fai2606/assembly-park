@@ -110,33 +110,38 @@ function streetLights(park,night){
 // stays continuous, including on bends and at four-way crossings.
 // Junction shoulders are higher than the approach lanes. Keep a small
 // plan of the actual triangles for paw contact after scenery is batched.
-// Six metre cells limit a foot lookup to just the local kerb returns.
-function junctionSupport(geometry){
+// Six metre cells limit a foot lookup to nearby asphalt and paint.
+function junctionSupport(geometries){
   const cells=new Map(),cell=x=>Math.floor(x/6),key=(x,z)=>x*1024+z;
-  const p=geometry.attributes.position,ix=geometry.index;
-  const count=ix?.count??p.count;
-  for(let i=0;i<count;i+=3){
-    const a=ix?ix.getX(i):i,b=ix?ix.getX(i+1):i+1,c=ix?ix.getX(i+2):i+2;
-    const x=p.getX(a),z=p.getZ(a),bx=p.getX(b),bz=p.getZ(b),cx=p.getX(c),cz=p.getZ(c);
-    for(let j=cell(Math.min(x,bx,cx));j<=cell(Math.max(x,bx,cx));j++){
-      for(let k=cell(Math.min(z,bz,cz));k<=cell(Math.max(z,bz,cz));k++){
-        const slot=key(j,k);
-        if(!cells.has(slot))cells.set(slot,[]);
-        cells.get(slot).push(a,b,c);
+  for(const geometry of geometries){
+    const p=geometry.attributes.position,ix=geometry.index;
+    const count=ix?.count??p.count;
+    for(let i=0;i<count;i+=3){
+      const a=ix?ix.getX(i):i,b=ix?ix.getX(i+1):i+1,c=ix?ix.getX(i+2):i+2;
+      const x=p.getX(a),z=p.getZ(a),bx=p.getX(b),bz=p.getZ(b),cx=p.getX(c),cz=p.getZ(c);
+      for(let j=cell(Math.min(x,bx,cx));j<=cell(Math.max(x,bx,cx));j++){
+        for(let k=cell(Math.min(z,bz,cz));k<=cell(Math.max(z,bz,cz));k++){
+          const slot=key(j,k);
+          if(!cells.has(slot))cells.set(slot,[]);
+          cells.get(slot).push(p,a,b,c);
+        }
       }
     }
   }
-  return (x,z)=>{
+  return (x,z,level)=>{
     const tris=cells.get(key(cell(x),cell(z)));
     let top=-Infinity;
     if(!tris)return top;
-    for(let i=0;i<tris.length;i+=3){
-      const a=tris[i],b=tris[i+1],c=tris[i+2],px=p.getX(a),pz=p.getZ(a);
+    for(let i=0;i<tris.length;i+=4){
+      const p=tris[i],a=tris[i+1],b=tris[i+2],c=tris[i+3],px=p.getX(a),pz=p.getZ(a);
       const u=p.getX(b)-px,v=p.getZ(b)-pz,s=p.getX(c)-px,t=p.getZ(c)-pz;
       const area=u*t-s*v;
       if(Math.abs(area)<1e-8)continue;
       const l=((x-px)*t-(z-pz)*s)/area,r=((z-pz)*u-(x-px)*v)/area;
-      if(l>=0&&r>=0&&l+r<=1)top=Math.max(top,(1-l-r)*p.getY(a)+l*p.getY(b)+r*p.getY(c));
+      if(l>=-1e-7&&r>=-1e-7&&l+r<=1.0000001){
+        const y=(1-l-r)*p.getY(a)+l*p.getY(b)+r*p.getY(c);
+        if(level===undefined||Math.abs(y-level)<.18)top=Math.max(top,y);
+      }
     }
     return top;
   };
@@ -256,7 +261,8 @@ function streetSurfaces(group){
   }
   const apronMesh=joints.finish().children.at(-1);
   apronMesh.userData.pavement=true;
-  streetPlan.junctionY=junctionSupport(apronMesh.geometry);
+  streetPlan.junctionY=junctionSupport([apronMesh.geometry]);
+  const surfaces=[apronMesh.geometry];
   const stops=[...junctions,...crossings,...entries];
   for(const [k,{points,edges,length,skip,width,road}] of roads.entries()){
     const f=new Figure(group),h=road===roundabout?.103:road===inner?.086:road?.096:.055+k*.0014;
@@ -275,8 +281,11 @@ function streetSurfaces(group){
         for(let j=-4;j<=4;j++)band(white,j*.65-.19,j*.65+.19,kerb);
       }else if(d>(k<6?13.3:8)&&length[i]%5.1<2.64)band(white,-.088,.088,kerb);
     }
-    f.finish().children.at(-1).userData.pavement=true;
+    const mesh=f.finish().children.at(-1);
+    mesh.userData.pavement=true;
+    surfaces.push(mesh.geometry);
   }
+  streetPlan.pavementY=junctionSupport(surfaces);
 }
 
 export function avenues(park,night){

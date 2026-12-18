@@ -220,7 +220,9 @@ function movingBelts(g,animations,z,y){
         const d=(j-4)*belt.run+dir*belt.phase;
         const near=z(T.MathUtils.clamp(d-half,-.86,14.86));
         const far=z(T.MathUtils.clamp(d+half,-.86,14.86));
-        const h=y(d),lo=y(d-belt.run),k=j*8;
+        // The lower landing sits on the lawn. Give the rendered belt a small
+        // clearance there, without changing the shared walking profile.
+        const h=Math.max(.012,y(d)),lo=Math.max(.012,y(d-belt.run)),k=j*8;
         pos.setXYZ(k,-1.115,h,far);pos.setXYZ(k+1,1.115,h,far);
         pos.setXYZ(k+2,1.115,h,near);pos.setXYZ(k+3,-1.115,h,near);
         pos.setXYZ(k+4,-1.115,h,near);pos.setXYZ(k+5,1.115,h,near);

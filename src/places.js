@@ -149,7 +149,7 @@ function hollowCourt(f){
   const flatten=data=>indices.flatMap(i=>data.slice(i*3,i*3+3));
   f.xyz=flatten(f.xyz);f.rgb=flatten(f.rgb);f.indices=null;
   carve(f,[[0,1,11.04],[0,-1,11.04],[1,1,18.56],[1,-1,-8.75],[2,1,8.62],[2,-1,10.64]]);
-  carve(f,[[0,1,8.75],[0,-1,8.75],[1,1,8.28],[2,1,7.67],[2,-1,8.46]]);
+  carve(f,[[0,1,11.18],[0,-1,11.18],[1,1,8.28],[2,1,7.67],[2,-1,8.46]]);
 }
 function carve(f,planes){
   const xyz=f.xyz,rgb=f.rgb;

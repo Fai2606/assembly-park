@@ -87,7 +87,7 @@ export function catHabits(random=Math.random){
     pose.sniff=damp(pose.sniff,sniff,breath>0?26:17,dt);
     if(pose.sniff<.001||!allowed)pose.sniff=0;
     // A newly noticed face gets the first beat, an old gaze can relax.
-    const fresh=animal&&glance.age<2.1;
+    const fresh=glance.food||animal&&glance.age<2.1;
     const free=calm&&clear&&!inShop&&pose.sniff===0&&!fresh;
     still=calm?still+dt:0;
     if(free&&seated===1){

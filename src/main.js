@@ -166,7 +166,7 @@ async function run() {
   }
   function privateAddress(){
     if(mode!=='cat')return;
-    const id=world.explore.cat.screening?8:world.explore.cat.chamber?36:null;
+    const id=world.explore.cat.inBath?55:world.explore.cat.screening?8:world.explore.cat.chamber?36:null;
     if(id)return world.addresses.find(a=>a.id===id);
   }
   function departureRoof(){
@@ -349,7 +349,7 @@ async function run() {
     if(mode!=='cat'||cat.door!=='Ride again')return;
     unlock();cat.reverseView();focusView();updateHud();
   });
-  const cat=world.explore.cat;
+  const cat=world.explore.cat,notice=element('cat-notice');
   if(entry==='cat')cat.change(params.get('coat'));
   const actions=element('touch-actions');
   const touchModes={
@@ -455,7 +455,7 @@ async function run() {
     const tap=touch.matches?'Tap':'Click';
     let hint;
     root.classList.toggle('at-base-gate',mode==='drive'&&world.explore.atBaseGate);
-    root.classList.toggle('in-finale',mode==='drive'&&world.explore.inFinale);
+    root.classList.toggle('in-finale',(mode==='drive'&&world.explore.inFinale)||(mode==='cat'&&cat.inConcert));
     root.classList.toggle('in-disco-show',mode==='cat'&&!!cat.ballroom?.performing);
     root.classList.toggle('in-transit',mode==='drive'&&world.explore.inTransit);
     showSwitches(diving?world.explore.tideProgress:mode==='drive'?world.explore.prismMeter:null,diving);
@@ -585,6 +585,8 @@ async function run() {
   let frameStep=0;
   function present(darkRoom=false) {
     transition.capture(renderer.domElement);
+    const following=mode==='cat'&&!opening.isConnected&&!transition.busy&&!returnToToy&&!toyView?.approaching;
+    cat.notice(notice,following?camera:null,reduce.matches);
     if(mobile&&darkRoom&&!logo.dataset.ink)logo.dataset.ink='white';
     if(mobile&&!darkRoom&&logo.dataset.ink)delete logo.dataset.ink;
     if(!opening.isConnected)updateLogo?.(elapsed);
@@ -706,6 +708,12 @@ async function run() {
         if(rehearsal){
           if(params.get('study')==='scarf')cat.studyFit();
           const viewpoint={
+            papyrus:[64.30,-4.54,-38.76,1.94],
+            meadowdeer:[-19.46,-4.54,-48.1,1.66],
+            meadowwalk:[82.1,-4.54,46.23,0],
+            nose:[78.8,-4.54,42.3,1.74],
+            bigzebra:[45,-4.54,-50,.18],
+            mushroom:[54,-4.54,-34,-.23],
             lifecliff:[284.074025,-4.54,34.089906,1.71806],
             lifetall:[164,-4.54,-13,0],
             liferoof:[101,7.786,-70,0,7.786],
@@ -765,6 +773,7 @@ async function run() {
       }
       cat.updateShops(dt,camera,mode==='cat',
         mode==='fly'&&world.explore.landed?world.explore.birdPosition:null);
+      if(mode==='cat')world.bath?.prepareView(renderer,world.scene,camera,cat.position,!rendered);
       const layers=camera.layers.mask;
       const suite=mode==='cat'&&cat.indoors;
       if(suite)camera.layers.set(3);

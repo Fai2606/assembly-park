@@ -1,6 +1,7 @@
 import { address } from './directory.js?v=54';
 import * as T from '../vendor/three.module.min.js';
 import { Figure } from './menagerie.js?v=54';
+import { performer,panel } from './scenics.js?v=54';
 import { garland } from './nightlights.js?v=54';
 import { treeSpiral } from './track.js?v=13';
 import { lawn } from './land.js?v=43.6';
@@ -128,7 +129,77 @@ function marquee(parent,label,y,z,width,h,base){
   panel.position.set(0,y,z);parent.add(panel);
 }
 
-function entrance(park,a,isWheel){
+// Keep the booth's footprint and projecting counter. The front of the
+// shell returns at both jambs, leaving the window open all the way through.
+function ticketOffice(kiosk,animations,dynamic){
+  const booth=new Figure(kiosk);
+  const shell=[[-1.22,1.15],[-1.31,1.15],[-1.525,.95],[-1.525,-.97],
+    [-1.345,-1.15],[1.345,-1.15],[1.525,-.97],[1.525,.95],[1.31,1.15],
+    [1.22,1.15],[1.22,1.01],[1.396,.86],[1.396,-.89],[1.28,-1.02],
+    [-1.28,-1.02],[-1.396,-.89],[-1.396,.86],[-1.22,1.01]];
+  const ring=y=>shell.map(([x,z])=>[x,y,z]);
+  const lo=ring(.02),hi=ring(3.015);
+  for(let i=0;i<lo.length;i++){
+    const j=(i+1)%lo.length,c=i>=10&&i<17?0x83aeb8:cream;
+    booth.tri(c,lo[i],hi[i],hi[j]);booth.tri(c,lo[i],hi[j],lo[j]);
+  }
+  booth.box(navy,0,-.015,0,2.86,.07,2.11);
+  booth.box(cream,0,.58,1.088,2.476,1.12,.14);
+  // Wrap the plinth round the stable, leaving the floor clear.
+  const base=(w,d,y)=>[[-w+.26,y,d],[-w,y,d-.2],[-w,y,.2-d],[-w+.26,y,-d],
+    [w-.26,y,-d],[w,y,.2-d],[w,y,d-.2],[w-.26,y,d]];
+  const edge=base(1.575,1.2,1.023);
+  booth.join(teal,base(1.575,1.2,-.012),edge);
+  booth.join(teal,edge,base(1.484,1.125,1.055));
+  booth.box(gold,0,1.177,1.33,2.91,.16,.67);
+  booth.box(navy,0,2.742,1.165,2.55,.546,.32);
+  booth.box(red,0,3.12,0,3.54,.21,2.79);
+  for(let i=-4;i<=4;i++){
+    const x=i*.39,c=i%2?cream:red;
+    booth.box(c,x,3.21,1.24,.389,.19,1.24);
+    booth.rod(c,[x,3.12,1.7],[x,3.12,1.9],.191,.191,10);
+  }
+  marquee(kiosk,'TICKETS',2.74,1.337,2.51,.512,navy);
+
+  // A small enamel tariff board on the counter, to the left of the clerk.
+  const x=-.431,y=1.563,z=1.47;
+  booth.box(navy,x,1.281,z,.94,.048,.23);
+  for(const d of [-.345,.345])booth.box(gold,x+d,1.326,z,.044,.074,.044);
+  booth.box(navy,x,y,z,1.302,.424,.082);
+  booth.finish();
+  panel(kiosk,x,y,z+.049,1.266,.388,0,(ctx,w,h)=>{
+    ctx.fillStyle='#ffedbf';ctx.fillRect(0,0,w,h);
+    ctx.strokeStyle=ctx.fillStyle='#b62c28';ctx.lineWidth=4;
+    ctx.strokeRect(10,10,w-20,h-20);
+    ctx.font='bold 96px Arial, sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
+    ctx.fillText('FREE TODAY',w/2,h*.54,w-61);
+  },512);
+
+  // The bay stands diagonally to leave room for the tail. Only the neck
+  // and poll turn towards the queue, with all four hooves on the floor.
+  const {body,neck,head}=performer(kiosk,'horse',1.07);
+  body.position.set(-.179,.02,.178);body.rotation.y=.74;
+  dynamic.add(neck);
+  const cap=new Figure(head);
+  cap.rod(navy,[0,.082,.221],[0,.112,.221],.149,.149,10);
+  cap.rod(red,[0,.111,.201],[0,.215,.201],.121,.142,10);
+  cap.rod(gold,[0,.129,.201],[0,.146,.201],.129,.132,10);
+  cap.finish();
+  const p=new T.Vector3();
+  let gaze=0,dip=0;
+  animations.push((time,dt,visitor)=>{
+    kiosk.worldToLocal(p.copy(visitor));
+    const near=(1-T.MathUtils.smoothstep(p.lengthSq(),16,81))*T.MathUtils.smoothstep(p.z,1,2.1);
+    const aim=T.MathUtils.clamp(Math.atan2(p.x-.455,Math.max(1,p.z-1)),-.52,.62);
+    gaze=dt?T.MathUtils.damp(gaze,near*aim,4.1,dt):0;
+    dip=dt?T.MathUtils.damp(dip,near*T.MathUtils.clamp(2.03-p.y,0,1.26),3.6,dt):0;
+    const turn=-.29+.61*gaze+.061*sin(time*1.12);
+    neck.rotation.set(.027+.046*dip,.55*turn,0,'YXZ');
+    head.rotation.set(.012+.086*dip+.027*sin(time*1.58),.45*turn,0,'YXZ');
+  });
+}
+
+function entrance(park,a,isWheel,animations,dynamic){
   const g=new T.Group();
   g.name=isWheel?'Sunwheel entrance':'Station staircase';
   g.position.set(a.x,0,a.z);g.rotation.y=a.angle;park.add(g);
@@ -208,19 +279,13 @@ function entrance(park,a,isWheel){
   if(isWheel){
     const kiosk=new T.Group();kiosk.position.set(-5.05,lawn,-.8);g.add(kiosk);
     address(kiosk,76,'Ticket office',false,3.05,2.3,{side:-1.36,reach:1.7,high:2.22});
-    const booth=new Figure(kiosk);
-    booth.block(cream,0,1.56,0,3.05,3.16,2.3,.16);
-    booth.block(teal,0,.52,0,3.15,1.07,2.4,.18);
-    booth.box(navy,0,1.945,1.16,2.46,1.47,.09);
-    booth.box(gold,0,1.177,1.33,2.91,.16,.67);
-    booth.box(cream,0,2,1.26,.057,1.49,.07);
-    booth.box(red,0,3.12,0,3.54,.21,2.79);
-    for(let i=-4;i<=4;i++){
-      const x=i*.39,c=i%2?cream:red;
-      booth.box(c,x,3.21,1.24,.389,.19,1.24);
-      booth.rod(c,[x,3.12,1.7],[x,3.12,1.9],.191,.191,10);
-    }
-    booth.finish();marquee(kiosk,'TICKETS',2.67,1.337,2.51,.55,navy);
+    ticketOffice(kiosk,animations,dynamic);
+    // Keep birds and the chase camera outside the serving window. mapPark
+    // reads glazing in the entrance's coordinates before scenery is merged.
+    const pane=[];
+    for(const s of sides)for(const y of [1.257,2.469])
+      pane.push([kiosk.position.x+s*1.22,lawn+y,kiosk.position.z+1.6]);
+    g.userData.glazing={panes:[pane]};
     for(let i=-2;i<=2;i++)lamps.push([-5.05+i*.69,lawn+3.23,1.132]);
   }
   frame.finish();trim.finish();
@@ -228,7 +293,7 @@ function entrance(park,a,isWheel){
   return g;
 }
 
-export function buildEntrances(park){
+export function buildEntrances(park,animations=[],dynamic=new Set()){
   entrance(park,stairs,false);
-  entrance(park,wheelGate,true);
+  entrance(park,wheelGate,true,animations,dynamic);
 }

@@ -2,11 +2,12 @@ import {lockDegrees,hubOffset} from './steering.js?v=49';
 const steerHint='Slide or turn the wheel';
 const reverseHint='Pull down past centre for R · Angle in';
 const driveHint='Push up past centre for D · Angle in';
-const rides=[['drag','Look around'],['up','Zoom in'],['down','Zoom out']];
+const zoom=[['up','Zoom in'],['down','Zoom out']];
+const rides=[['drag','Look around'],...zoom];
 const look=['rightDrag','Look around'],dash=['up','Dash'],back=['down','Back'];
 const walk=['leftDrag','Walk'],pick=['left','Walk there'];
 const guides={
-  cat:[walk,look,dash,back,pick,['right','Jump']],
+  cat:[walk,look,...zoom,pick,['right','Jump']],
   drive:[['left','Hold to drive'],['leftSlide',steerHint],['leftPull',reverseHint],look,['up','Speed up']],
   reverse:[['left','Hold for R · Release for D'],['leftSlide',steerHint],['leftPush',driveHint],look],
   sub:[['leftDrag','Dive & Steer'],look,dash,back],

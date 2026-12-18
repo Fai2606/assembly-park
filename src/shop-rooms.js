@@ -1,3 +1,4 @@
+import {displayFood} from './food-attention.js';
 import {tableService,saucer,wedge,cloche} from './shop-meal.js';
 import {panels,byWindow} from './service-walls.js?v=57';
 import {register,feature,lettering} from './shop-counter.js?v=56';
@@ -91,6 +92,7 @@ function envelope(parent,bake){
   finish(f,l);
 }
 function confection(f,x,y,z,type,scale=1,base=f){
+  displayFood(f.parent,x,y+.16*scale,z,.9);
   const h=scale;
   drum(base,cream,x,y,z,.256*h,.028*h,.273*h,14);
   if(type===0){
@@ -153,6 +155,7 @@ function oven(p,x,z){
 }
 function breadRack(parent,x,z,yaw){
   const p=group(parent,x,0,z,yaw),f=new Figure(p);
+  displayFood(p,0,2.12,.65,1.07);
   f.box(cocoa,0,2.18,0,4.64,4.36,.2);
   for(const s of sides)f.box(cherry,s*2.21,2.11,.44,.159,4.22,.82);
   for(let j=0;j<3;j++){
@@ -252,6 +255,7 @@ function* bakery(parent){
     finish(cake);return g;
   });
   const meal=tableService(parent,{dish,china,ready:1.68,home:[-1.97,-1.59],color:wine,
+    focus:()=>dome.rotation.x<-.8&&slice.visible?slice:null,topY:.213,
     portion(n,bite){
       pieces.forEach((part,i)=>part.visible=n<i+.52);
       slice.visible=n<2.52;

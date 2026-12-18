@@ -2,7 +2,9 @@ import {slideTrip} from './corkscrew.js?v=54';
 import * as T from '../vendor/three.module.min.js';
 import {followDrag,followLag} from './motion.js?v=32.8';
 import {walkingCamera} from './walking-camera.js?v=77';
+import {freeCamera} from './free-camera.js';
 import {hall,bayZ} from './passage.js?v=45';
+import {overhang,gardenEye} from './base-camera.js';
 import {turn as slideStart,playTop,playMouth,inner,slide,prismTunnel,switches,bridgeEnd} from './routes.js?v=45';
 import {terrace,atTube,sofas,edge,ceiling,storey,bridges,local,place,landingAt,solid,flight,flightAngle,inSpace,cushion,midwayKey,midwayKeys,midwayZ,menu,surface} from './decks.js?v=45';
 import {encore,seat} from './encore.js?v=45';
@@ -29,7 +31,9 @@ export function motorist(car,pilot){
     shadow.position.set(0,(hall.y+.043-p.y)/root.scale.y,0).applyQuaternion(shadow.quaternion);
     shadow.rotateY(root.rotation.y);shadow.rotateX(-PI/2);
   }
-  const chase=walkingCamera(.78);
+  const chase=walkingCamera(.78,6.66,7.5,11.3);
+  const lens=freeCamera(true);
+  let resume=false;
   const target=new T.Vector3(),ray=new T.Raycaster(),end=new T.Vector3(),eye=new T.Vector3();
   let level=0,clock=0,ride=null,cooldown=0,heading=0,yaw=0,bearing=0,tilt=0;
   let drift=0,speed=0,height=0,vy=0,pad=null,dest=null,coast=0,burst=0,move=0,arm=5,turn=0,spin=0;
@@ -188,9 +192,9 @@ export function motorist(car,pilot){
     journey=chute=sofa=null;alight=leap=respite=root.userData.compression=0;root.userData.splash=0;root.userData.sliding=false;
     pilot.visible=false;root.visible=true;
     fur.color.copy(pilot.userData.coat);
-    heading=bearing=yaw=angle;tilt=start?.[5]??0; height=vy=spin=move=cooldown=0;arm=5;drift=0;ride=root.userData.ride=null;
-    eyeY=p.y;clearance=wide=0;viewYaw=angle;lag=0;follow=tubeWeight();root.rotation.set(0,PI-yaw,0,'YXZ');
-    chase.reset();
+    heading=yaw=angle;bearing=start?.[7]??angle;tilt=start?.[5]??0; height=vy=spin=move=cooldown=0;arm=5;drift=0;ride=root.userData.ride=null;
+    eyeY=p.y;clearance=wide=0;viewYaw=bearing;lag=0;follow=tubeWeight();root.rotation.set(0,PI-yaw,0,'YXZ');
+    chase.reset();lens.reset();resume=false;
     halt();return true;
   }
   function near(){return !level&&p.distanceTo(car.position)<4.25;}
@@ -388,7 +392,8 @@ export function motorist(car,pilot){
   function cameraArm(camera,dt){
     const high=ride?0:height;
     const base=hall.y+level*storey,foot=feet();
-    const ease=chase.enabled&&!ride&&!chute&&!sofa&&!looking&&!prize.busy;
+    const free=!ride&&!chute&&!sofa&&!looking&&!prize.busy;
+    const ease=chase.enabled&&free;
     if(ease)chase.update(p,bearing,tilt,dt);
     else chase.reset();
     const angle=ease?chase.yaw:viewYaw,pitchOffset=ease?chase.tilt:tilt;
@@ -406,14 +411,17 @@ export function motorist(car,pilot){
       (1-smoothstep(abs(p.x-hall.x),5.6,7.84))*(1-smoothstep(backZ,-.98,-.46)):0;
     const pitch=clamp(.288+pitchOffset-.076*apron+.315*pool,-1.02+.95*wide,1.19);
     eye.set(backX*cos(pitch),sin(pitch),backZ*cos(pitch));
-    let distance=ride?4.08:lerp(6.66+.21*high+.93*apron,9.36,wide);
+    const selected=free?chase.distance(dt):6.66;
+    const range=ease&&lens.enabled?6.66:selected;
+    let distance=ride?4.08:lerp(range+.21*high+.93*apron,9.36,wide);
     let ahead=0,horizon=target.y;
     if(follow){
       // Like the cat, trail the paws vertically and look past the head.
       // The lean reverses when looking back up a slope.
       const lean=clamp(-root.rotation.x,-.32,.32)*cos(angle-yaw);
-      const full=(level===3?4.2:3.65)+lag,boom=clamp(pitchOffset,-.24,1.1);
-      const eyeHeight=eyeY+2.36+sin(boom)*3.26-2.57*lean;
+      const scale=range/6.66;
+      const full=(level===3?4.2:3.65)*scale+lag,boom=clamp(pitchOffset,-.24,1.1);
+      const eyeHeight=eyeY+1.31+(1.05+sin(boom)*3.26)*scale-2.57*lean;
       end.set(backX*cos(boom), (eyeHeight-target.y)/full, backZ*cos(boom));
       eye.lerp(end,follow);
       distance=lerp(distance,full,follow);
@@ -428,6 +436,7 @@ export function motorist(car,pilot){
       eye.lerp(end.sub(target).normalize(),smoothstep(ride.age,0,.78)*(1-smoothstep(ride.age,4.83,5.55))).normalize();
     }
     if(chute)distance=3.82;
+    const extra=(selected-range)*hypot(eye.x,eye.z)*lerp(1,(level===3?4.2:3.65)/6.66,follow);
     if(ease){eye.x+=chase.x/distance;eye.z+=chase.z/distance;}
     const inDrum=level===3&&!ride&&abs(hall.z-p.z)<edge+1.2&&abs(p.x-hall.x-bridges[3])<2.1;
     // Walk the ray along the same deck. On a steep descent the floor at
@@ -441,6 +450,32 @@ export function motorist(car,pilot){
       if(follow&&(level===2||level===3))deck=floor-base;
       return false;
     }
+    if(ease&&lens.enabled){
+      const x=eye.x*distance,z=eye.z*distance;
+      let y=target.y+eye.y*distance;
+      if(level===2&&p.z>hall.z+edge-2){
+        const lift=gardenEye(p.z-hall.z-edge,p.x-hall.x,p.y-base+1.06,z,x);
+        y=lerp(y,Math.max(y,p.y+1.06+lift),1-smoothstep(abs(pitchOffset),.13,.54));
+      }
+      const look=lerp(.38,ahead,follow),lead=.7*distance/(distance+look);
+      const vx=-backX*look+chase.x*lead-x,vz=-backZ*look+chase.z*lead-z;
+      const aim=Math.atan2(horizon-y,hypot(vx,vz));
+      const turn=Math.atan2(vx,-vz)-Math.atan2(-x,z);
+      arm=lens.update(dt,camera,{p,x,y,z,extra,aim,look:delta(0,turn),tilt:pitchOffset,resume,
+        head:q=>root.localToWorld(q.set(0,1.078,.788)),
+        blocked(x,y,z){
+          if(!level&&y<car.position.y+1.87&&parkedBody(x,z,.145))return true;
+          if(overhang(hall.z-z,x-hall.x,y-base,level))return true;
+          deck=foot;
+          return blocked(end.set(x,y,z));
+        }
+      });
+      if(!alight)chase.compensate(camera,dt,lens.space);
+      root.visible=true;resume=false;
+      alighting(camera,dt);
+      return;
+    }
+    lens.reset();resume=true;
     function clearLength(limit=distance){
       deck=foot;
       for(let sample=.42;sample<limit+.21;sample+=.21){
@@ -450,6 +485,7 @@ export function motorist(car,pilot){
       }
       return limit;
     }
+    const wanted=distance;
     let margin=0;
     if(!chute&&!ride){
       // First try to see over the low side of the obstruction. A narrow
@@ -523,6 +559,10 @@ export function motorist(car,pilot){
     }
     root.visible=arm>1.1||camera.position.y>p.y+1.9;
     camera.up.set(0,1,0);camera.lookAt(target);
+    if(free&&!alight)chase.compensate(camera,dt,distance/wanted);
+    alighting(camera,dt);
+  }
+  function alighting(camera,dt){
     if(alight>0){
       alight=Math.max(0,alight-dt);
       const weight=smoothstep(alight,0,alightTime);
@@ -597,6 +637,7 @@ export function motorist(car,pilot){
       looking=null;
       bearing+=dx;
       chase.pan(dx,nextTilt-tilt);
+      lens.pan();
       viewYaw=bearing;
       tilt=nextTilt;
       dest=null;
@@ -609,6 +650,10 @@ export function motorist(car,pilot){
       if(!journey&&!prize.busy&&!chute&&!ride&&(!height||drift>.6)){
         vy=5.22;bound.launch('hop',vy);
       }
+    },
+    zoom(delta){
+      if(journey||prize.busy||chute||ride||sofa||looking||alight)return;
+      chase.zoom(delta);
     },
     scroll(n){
       if(journey||prize.busy||chute||ride)return;
@@ -656,7 +701,7 @@ export function motorist(car,pilot){
       for(let i=0;i<n&&!prize.busy&&!journey;i++)walked+=step(travelTime/n,pace,steer);
       if(journey){
         scent.reset();motion.reset();bound.reset();
-        chase.reset();
+        chase.reset();lens.reset();resume=false;
         travel(dt,camera);
         weigh(dt,!journey||!!journey.order);
         return;
@@ -665,7 +710,7 @@ export function motorist(car,pilot){
       if(level===3)prize.contact(...local(p),level,feet()+height,keys.prism);
       if(prize.busy){
         scent.reset();motion.reset();bound.reset();
-        chase.reset();
+        chase.reset();lens.reset();resume=false;
         halt();spin=move=0;root.visible=true;
         const boarding=prize.stage==='up'&&prize.age<.68;
         if(prize.stage==='lit')cameraArm(camera,dt);

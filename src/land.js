@@ -5,7 +5,7 @@ import { lake } from './track.js?v=13';
 const {sin,cos,PI,hypot}=Math;
 const tau=2*PI;
 export const lawn=-4.54;
-export const pool={x:-47,z:-100.5,rx:6.72,rz:7.36,level:lawn+.055};
+export const pool={x:-47,z:-100.5,rx:8.48,rz:7.36,level:lawn+.055};
 export function poolRadius(x,z){
   return Math.hypot((x-pool.x)/pool.rx,(z-pool.z)/pool.rz);
 }

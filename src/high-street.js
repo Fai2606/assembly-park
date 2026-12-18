@@ -215,8 +215,35 @@ function finial(f,id,x,frame,trim){
     oval(f,red,x,9.12,z,.173);f.rod(frame,[x,9.2,z],[x+.12,9.49,z],.027);
   }else if(id==='records'){
     drum(f,brass,x,7,z,.52,.32,.31);
-    for(const [r,c,d] of [[.915,0x151323,0],[.34,trim,.09],[.107,cream,.12]]){
-      f.rod(c,[x,8.102,z-.08],[x,8.102,z+.08+d],r,r,28);
+    // A single stepped record: the rear colour rings share their edges,
+    // while the front label and spindle retain their raised relief.
+    const grooves=[[.915,0x151323,.08],[.34,trim,.17],[.107,cream,.20]];
+    const ring=(r,d)=>Array.from({length:28},(_,i)=>{
+      const a=2*PI*i/28;
+      return [x-r*cos(a),8.102+r*sin(a),z+d];
+    });
+    const face=(c,outer,inner,back)=>{
+      for(let i=0;i<outer.length;i++){
+        const j=(i+1)%outer.length;
+        if(back){f.tri(c,outer[i],outer[j],inner[j]);f.tri(c,outer[i],inner[j],inner[i]);}
+        else{f.tri(c,outer[i],inner[j],outer[j]);f.tri(c,outer[i],inner[i],inner[j]);}
+      }
+    };
+    let previousDepth=-.08;
+    for(const [i,[r,c,d]] of grooves.entries()){
+      f.join(c,ring(r,previousDepth),ring(r,d));
+      const next=grooves[i+1];
+      if(next){
+        face(c,ring(r,-.08),ring(next[0],-.08),true);
+        face(c,ring(r,d),ring(next[0],d),false);
+      }else{
+        const rear=ring(r,-.08),front=ring(r,d);
+        for(let j=1;j<rear.length-1;j++){
+          f.tri(c,rear[0],rear[j],rear[j+1]);
+          f.tri(c,front[0],front[j+1],front[j]);
+        }
+      }
+      previousDepth=d;
     }
     for(const s of sides)f.rod(brass,[x+s*.28,7.61,z+.092],[x+s*.5,7.414,z+.094],.04);
   }else if(id==='wool'){

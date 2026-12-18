@@ -6,7 +6,14 @@ import {localMaterial} from './rooms.js?v=38';
 import {footSwitch,contactRing} from './treadles.js?v=54';
 const reduced=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
 
-export const pigments=[0x41c4c6,0xee664b,0x9879cd];
+export const pigments=[0x269bdb,0xec8d28,0x8651d6];
+export const moonTints=[0xffe8b6,0xbca2ff,0x8be6eb];
+// The outdoor grade steers violet to blue, even on KEEP_GOLD surfaces.
+// Use the same ungraded, visit-owned finish as the planet for these parts.
+// Cloning also keeps the rest of the park's shared foundry material intact.
+export function enamel(mesh){
+  mesh.material=localMaterial(mesh.material.clone());
+}
 export function turning(f,x,y,z,r,steps,n=40){
   // Outer profile only, without hidden (or coincident) caps.
   const rim=(a,b)=>Array.from({length:n},(_,i)=>[x+b*sin(tau*i/n),y+a,z+b*cos(tau*i/n)]);
@@ -17,7 +24,7 @@ export function turning(f,x,y,z,r,steps,n=40){
   }
 }
 
-export function pedal(root,x,y,z,r,colour,kind,fire,enabled=()=>true){
+export function pedal(root,x,y,z,r,colour,kind,fire,enabled=()=>true,engrave){
   const frame=group(root,x,y,z),rim=new Figure(frame),key=group(frame);
   frame.name=kind+' pedal';
   frame.scale.set(r,1,r);
@@ -46,14 +53,16 @@ export function pedal(root,x,y,z,r,colour,kind,fire,enabled=()=>true){
     drum(press,ink,0,0,0,.858,.085,.858,48);
     turning(press,0,.072,0,.86,[[.035,.848,colour],[.06,.79,colour],[.06,0,colour]],48);
     ribbon(icon,[bulb],0,.136,0,.734,.018);
-    drum(icon,cream,0,.135,0,.306,.006);
+    if(engrave)engrave(icon);
+    else drum(icon,cream,0,.135,0,.306,.006);
     if(kind==='Totality'){
       ribbon(icon,[cream,cream,colour,colour],0,.14,0,.384,.17,48);
       drum(icon,ink,.082,.142,0,.272,.006);
-    }else{
+    }else if(!engrave){
       for(const s of [-1,1])icon.rod(cream,[s*.182,.149,s*.083],[s*.55,.149,s*.25],.035);
     }
-    cast(press);
+    const shell=cast(press);
+    if(kind==='Orbit'&&colour===pigments[2])enamel(shell);
     const inlay=cast(icon,true);
     inlay.scale.y=.085;inlay.position.y=.126;
   }
@@ -94,6 +103,9 @@ export function pedal(root,x,y,z,r,colour,kind,fire,enabled=()=>true){
       return T.MathUtils.lerp(plate.height,rim,T.MathUtils.smoothstep(d,cap,.86*r));
     },
     step(dt,px,pz,grounded){
+      // Only the planet starter latches mechanically. Keep the contact
+      // down through dispatch while its initial impact settles normally.
+      if(kind==='Orbit'&&plate.lit&&!enabled())return plate.step(dt,0);
       const d=Math.hypot(px-x,pz-z);
       // Only a completed press gets the trailing-paw margin. A glancing
       // pass must immediately reverse rather than coast to the detent.
@@ -129,39 +141,57 @@ export function pedals(...keys){
   };
 }
 
+// One indexed skin. Two rows at a change of paint, shared vertices
+// along a parallel, no overlapping polar caps or zero-area pole faces.
+const dyes=[...pigments,0xd5bc96,0x749ab9],enamels=[0xb8ecff,0xffde85,0xd6c1ff,0xffeed1,0xdfebdd];
 export function planet(root,r,choice){
-  const g=group(root),body=group(g),f=new Figure(body);
-  const c=pigments[choice],stripe=[0xbbfbec,0xffcc81,0xfec5de][choice];
-  // Latitude bands on one surface eliminate interpenetrating polar caps.
-  const bands=[-1,-.93,-.62,-.56,-.42,-.39,-.25,.22,.28,.4,.49,.55,.86,.94,1];
-  const colors=[cream,stripe,c,cream,c,stripe,c,stripe,c,stripe,cream,c,stripe,cream];
-  const n=r>1?56:20;
-  let last;
-  for(const [j,b] of bands.entries()){
-    const d=Math.sqrt(1-b*b),next=Array.from({length:n},(_,i)=>[d*sin(tau*i/n),b,d*cos(tau*i/n)]);
-    if(last)f.join(colors[j-1],last,next);last=next;
+  const g=group(root),body=group(g),disc=group(g);
+  const n=r>1?56:20, bands=[-1,-.94,-.65,-.56,-.42,-.35,.21,.29,.44,.56,.87,.95,1];
+  const pattern=[2,0,1,0,2,0,1,0,2,0,1,2];
+  const geo=new T.BufferGeometry(),xyz=[],indices=[],rows=[];
+  for(let j=0;j<pattern.length;j++){
+    const start=xyz.length/3;
+    for(const v of [bands[j],bands[j+1]]){
+      const d=Math.sqrt(1-v*v);
+      for(let i=0;i<(d?n:1);i++)xyz.push(d*sin(tau*i/n),v,d*cos(tau*i/n));
+    }
+    for(let i=0;i<n;i++){
+      const next=(i+1)%n,lo=start+i,hi=start+(j?n:1);
+      if(j)indices.push(lo,start+next,hi+(j===pattern.length-1?0:i));
+      if(j<pattern.length-1)indices.push(start+(j?next:0),hi+next,hi+i);
+    }
+    rows.push([start,xyz.length/3,pattern[j]]);
   }
-  const globe=cast(f);
-  globe.material=localMaterial(globe.material.clone());
-  const disc=group(g),ring=new Figure(disc);
-  ribbon(ring,[gold],0,0,0,1.15,.072,64);
-  ribbon(ring,[cream],0,0,0,1.25,.23,64);
-  ribbon(ring,[stripe],0,0,0,1.516,.065,64);
+  geo.setIndex(indices);
+  geo.setAttribute('position',new T.Float32BufferAttribute(xyz,3));
+  geo.setAttribute('normal',new T.Float32BufferAttribute(xyz,3));
+  const attr=new T.Float32BufferAttribute(new Float32Array(xyz.length),3).setUsage(T.DynamicDrawUsage);
+  geo.setAttribute('color',attr);
+  const globe=new T.Mesh(geo,localMaterial(new T.MeshPhongMaterial({vertexColors:true,
+    specular:0x5e4940,shininess:24,emissive:0x14101c})));
+  globe.material.defines={KEEP_GOLD:1};globe.userData.airborne=true;
+  body.add(globe);
+  const ring=new Figure(disc),segments=r>1?80:32;
+  ribbon(ring,[gold],0,0,0,1.11,.082,segments);
+  ribbon(ring,[cream],0,0,0,1.23,.196,segments);
+  ribbon(ring,[gold],0,0,0,1.49,.066,segments);
   cast(ring);
-  disc.rotation.x=.2;g.rotation.z=[-.31,.23,-.45][choice];
+  disc.rotation.x=.2;g.rotation.z=[-.31,.23,-.39,0,-.264][choice];
   g.scale.setScalar(r);
-  let lastChoice=choice;
-  const tone=new T.Color();
-  function paint(index){
-    if(lastChoice===index)return;
-    lastChoice=index;
-    const attr=globe.geometry.attributes.color;
-    for(let band=0;band<colors.length;band++){
-      if(colors[band]!==c&&colors[band]!==stripe)continue;
-      tone.setHex(colors[band]===c?pigments[index]:[0xbbfbec,0xffcc81,0xfec5de][index]);
-      for(let j=band*n*6;j<(band+1)*n*6;j++)attr.setXYZ(j,tone.r,tone.g,tone.b);
+  const tints=dyes.map((c,i)=>[c,enamels[i],cream].map(c=>new T.Color(c)));
+  const ink=new T.Color();
+  let target,source,amount;
+  function paint(index,from=index,progress=1){
+    if(index===target&&from===source&&amount===progress)return;
+    target=index;source=from;amount=progress;
+    for(const [start,end,k] of rows){
+      // The glaze reaches the top first.
+      const u=T.MathUtils.smoothstep(progress,(1-xyz[start*3+1])*.28,.44+(1-xyz[start*3+1])*.28);
+      ink.copy(tints[from][k]).lerp(tints[index][k],u);
+      for(let j=start;j<end;j++)attr.setXYZ(j,ink.r,ink.g,ink.b);
     }
     attr.needsUpdate=true;
   }
+  paint(choice);
   return {g,body,disc,globe,paint};
 }

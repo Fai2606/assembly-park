@@ -378,6 +378,7 @@ function dispenser(root){
   oval(load,milk,0,0,0,.397,.397,.397,16,11);
   oval(dot,milk,0,0,0,.155,.205,.155);
   cast(load,true);cast(dot,true);
+  drop.name='Milk drop';
   return t=>{
     arm.rotation.y=1.43*(1-smoothstep(t,5.24,6.93)+smoothstep(t,9.04,10.31));
     bead.visible=t>5.18&&t<7.37;
@@ -388,6 +389,7 @@ function dispenser(root){
     drop.visible=t>7.65&&t<8.64;
     drop.position.y=2.63-.117*smoothstep(t,7.65,8.02)-2.449*smoothstep(t,8.02,8.64)**2;
     drop.scale.setScalar(smoothstep(t,7.65,8.09));
+    return drop.visible?drop:null;
   };
 }
 
@@ -417,7 +419,7 @@ export function* gravityDairy(root,prepareExit){
   const lab=yield* laboratory(root,animals,crewMember);
   const beat=aerator(root);yield;
   const dispense=dispenser(root);
-  let t=-1,served=false;
+  let t=-1,served=false,falling;
   const control=pedal(root,0,.028,5.41,.924,signal,'Gravity',
     ()=>{t=0;},()=>!served&&(t<0||t>10.5));
   for(const [x,z,a,role] of workers){
@@ -434,6 +436,7 @@ export function* gravityDairy(root,prepareExit){
   cast(cap,true);
   return {
     receive,pipes,pads:pedals(control),
+    get falling(){return falling;},
     get ready(){return t>=8.62;},
     resume(){t=11;},
     run(time,dt,x,z,cat,sip,open){
@@ -445,7 +448,7 @@ export function* gravityDairy(root,prepareExit){
       control.signal(t<0?.57+.42*sin(time*3):t<8.61?1:.15);
       for(const rise of stools)rise(time,smoothstep(t,.92,1.89),lift);
       beat(time,t,rev);
-      dispense(t);
+      falling=dispense(t);
       const above=cat.y>root.position.y+deckHeight-recess-.61;
       for(const pipe of pipes.values())pipe.run(time,above);
       flight(time);
@@ -476,12 +479,14 @@ export function dairyClear(a,b,upper){
     hypot(a,b-axis)>4.38&&hypot(abs(a)-stool,b-port)>3.19&&
     workers.every(([x,z])=>hypot(a-x,b-z)>1.16);
 }
-export function dairyWall(a,b,h,upper){
+export function dairyWall(a,b,h,upper,sight=false){
+  // The lens keeps clear of whole workstations. A cat can see faces
+  // above the low desks and chair backs, but not through the consoles.
   if(upper)return h>14.13||Math.abs(a)>13.53||b>34.41-.0204*a*a||
-    h<deckHeight+2.65&&bridgeLimit(a,b,.22)&&b>26;
+    h<deckHeight+(sight&&abs(a)>=7.69?1.6:2.65)&&bridgeLimit(a,b,.22)&&b>26;
   return hypot(a,b-hub)>24.5||h>13.72||b>gateZ+.05||
     galleryWall(a,b,h-deckHeight)||hypot(abs(a)-8.89,b-gateZ-.62)<4.56||
-    b< -6.07||h<3.46&&behindDesk(a,b,.24)||
+    b< -6.07||h<(sight?1.74:3.46)&&behindDesk(a,b,.24)||
     sideTanks.some(([x,z],i)=>h<[8.62,7,5.69][i]&&hypot(abs(a)-x,b-z)<1.61)||
     hypot(a,b-axis)<3.78||hypot(abs(a)-stool,b-port)<2.94||
     workers.some(([x,z])=>hypot(a-x,b-z)<.91&&h<3.59);

@@ -80,6 +80,7 @@ export function cushion(u,v,l){
 }
 // The beds are ankle-deep. Only solid furniture and the animals block travel.
 export const stairStart=10, tread=.58, riser=.2, terrace=4*riser;
+export const lampRows=[[4.61,5.44],[11.7,7.12]],lampColumns=Array.from({length:5},(_,j)=>7.44+j*5.75);
 export const parterres=[], urns=[];
 for(const s of [-1,1]){
   parterres.push({x:7.19,z:7.09*s,w:5.28,d:9.43,species:s<0?0:1});
@@ -216,9 +217,10 @@ export function solid(x,z,l,r=.55,eye=0,foot=0,spring=null,lens=false){
 }
 // Quick inspection views, reached through the same on-foot controller.
 export const stops={
-  brush:[-32.24,2.3,0,-PI/2],washback:[-32.24,11.32,0,PI/2],dryer:[-27.93,-10.4,0,0,0,.275],
-  tanks:[-27.9,-.8,0,0],desk:[0,-4.9,0,PI/2],guidepost:[14.05,12.9,0,-PI/2],
-  plant:[-48.88,.5,2,-PI/2],pot:[-23.97,8.08,2,-PI/2],modelrim:[28.82,-10.4,1,-PI/2,0,.34],
+  // Optional final bearing for a side view. The brush is right behind the bear.
+  brush:[-32.24,2.3,0,-PI/2,0,0,undefined,-.14],washback:[-32.24,11.32,0,PI/2],dryer:[-29.23,-13.1,0,0,0,.275],
+  tanks:[-29.2,.5,0,0],desk:[0,-4.9,0,PI/2],guidepost:[14.05,12.9,0,-PI/2],
+  plant:[-48.88,.5,2,-PI/2],pot:[-23.97,8.08,2,-PI/2],modelrim:[28.82,-11.2,1,-PI/2,0,.34],
   burger:[-25.82,-1.01,1,-PI/2-.968],sundae:[-36,3.97,1,-PI/2],citrus:[-46.18,-1.01,1,-PI/2+.968],
   sofa:[-35.1,8.69,1,0],loveseat:[-41.4,11,1,PI],
   mobile:[-56.6,-9.78,3,PI+.24,8.08],
