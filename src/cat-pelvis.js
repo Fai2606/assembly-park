@@ -52,11 +52,15 @@ function hindLeg(cat,leg,origin){
   ];
   const [P,K,H,T]=rest.map(q=>q.clone());
   const femur=rest[0].distanceTo(rest[1]),tibia=rest[1].distanceTo(rest[2]),met=rest[2].distanceTo(rest[3]);
-  // Each cat has a different metatarsus. Place its pad so the folded
-  // hock ends up directly under the hip, just forward of the tail.
+  // Land farther forward while the leg is free. Keep that footprint
+  // through the sit and the whole rest. Measure pad length at the
+  // widest 14-sided section, allowing for the narrower coat stances.
   const hipZ=origin.z+sin(seatTilt)*seatOrigin.y+cos(seatTilt)*seatOrigin.z;
   const splay=.033*side*sx;
-  const mtpZ=hipZ+.009*cat.length-sqrt(met*met-splay*splay)*sin(hockPitch);
+  const paw=2*rows[1][3]*sz*cos(PI/14);
+  // Reserve room for the longest soles even if equipped mid-rest.
+  const stepIn=paw*[1,.14,.16,.49,1][cat.build];
+  const mtpZ=hipZ+.009*cat.length-sqrt(met*met-splay*splay)*sin(hockPitch)+stepIn;
   const pitch=(a,b)=>atan2(a.z-b.z,a.y-b.y);
   const thigh0=pitch(rest[0],rest[1]),shin0=pitch(rest[1],rest[2]),foot0=pitch(rest[2],rest[3]);
   const first=cat.bobtail?36:42,indices=mesh.geometry.index.array;
@@ -70,13 +74,15 @@ function hindLeg(cat,leg,origin){
   const pts=rows.map(([h,at,,,color,out=0])=>v().set(x+out*sx,y+h*sy,z+at*sz));
   const sections=pts.map(q=>({at:q.clone(),c:1,s:0}));
   const a=v(),b=v();
-  const step=s=>clamp((s-(side>0?0:.238))/(side>0?.253:.281),0,1);
+  const step=s=>clamp((s-(side>0?.055:.26))/(side>0?.205:.26),0,1);
   const pose={hip:P,stifle:K,hock:H,mtp:T,femur,tibia,met};
   function place(sacrum,tilt,amount,from,release,restTime){
-    const delay=.384*ease(from,.23,.8);
-    const firstBack=(side>0)===(from>=.724||from<.253);
-    const weight=clamp((release-delay)/(1-delay),0,1);
-    const t=from?step(from)*(1-clamp(2*weight-(firstBack?0:1),0,1)):step(amount);
+    // Reverse the same steps with the pelvis. On a mid-sit interruption
+    // this releases the reaching paw before the hip can overtake its heel.
+    // From a full seat give both hind feet their own lift window even
+    // on a slow frame, with very little clearance under the folded knee.
+    const back=clamp((release-(side>0?.33:.59))/(side>0?.26:.31),0,1);
+    const t=from>=.9?1-back:step(amount);
     const stride=smootherstep(t,.09,.91),lift=sin(PI*t)**2;
     const c=cos(tilt),s=sin(tilt);
     P.set(x,sacrum.y+c*seatOrigin.y-s*seatOrigin.z,sacrum.z+s*seatOrigin.y+c*seatOrigin.z);
@@ -84,8 +90,8 @@ function hindLeg(cat,leg,origin){
     T.x=lerp(x,side*.178*sx,stride)+side*.02*lift;
     T.z=lerp(T.z,mtpZ,stride);
     const low=Math.max(ease(restTime,.14,1.46),from?ease(amount,.1,.44):0);
-    T.y+=.079*lift*(1-.56*low)+(cat.height-cat.body.position.y)*(1-amount);
-    const swing=lerp(foot0,hockPitch,amount);
+    T.y+=.079*lift*(1-.74*low)+(cat.height-cat.body.position.y)*(1-amount);
+    const swing=lerp(foot0,hockPitch,amount+.14*stride*(1-amount));
     const spread=splay*amount,projected=sqrt(met*met-spread*spread);
     H.set(T.x-spread,T.y+projected*cos(swing),T.z+projected*sin(swing));
     // Intersect the two segment circles in the plane of flexion.

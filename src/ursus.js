@@ -51,9 +51,85 @@ function scarf(hide){
   }
   cloth.sweep(red,[[-.265,.813,.759,.039],[-.263,.747,.785,.089],
     [-.255,.667,.802,.072],[-.209,.505,.836,.049],[-.217,.445,.833,.011]],8);
-  cloth.finish(null,{weld:true});
+  return cloth.finish(null,{weld:true}).children.at(-1);
 }
 
+// A shared bend from shoulder to occiput. The upper back settles as the
+// elbows fold, then the neck follows the head. The throat and shoulder
+// sockets move less than the crest. Use the same field on the woven band
+// and its cape, including both copies of each colour seam.
+function bindNape(mesh,base,normal){
+  const {position:p,normal:n}=mesh.geometry.attributes;
+  p.setUsage(T.DynamicDrawUsage);n.setUsage(T.DynamicDrawUsage);
+  const {smoothstep:s}=T.MathUtils;
+  // Keep the pointed hem on the coat when the back rounds. Let the
+  // broader cloth lie closer to the shoulder as the weight transfers.
+  const hem=(x,y,z)=>base?0:-.022*(1-s(z,-.173,-.036))+
+    (.010+.008*s(Math.abs(x),.16,.36))*s(y,.92,1.119)*s(z,-.079,.128)*(1-s(z,.435,.589));
+  const chest=(x,y,z)=>hem(x,y,z)+.14*s(z,-.17,.53)*s(y,.415,1.116)
+    +.131*(1-s(z,.22,.71))*s(y,.475,.81)
+    +.088*s(Math.abs(x),.149,.328)*s(z,-.815,-.244)*(1-s(z,-.032,.32))*s(y,.42,.575)*(1-s(y,.63,.976));
+  const neck=(y,z)=>.352*s(z,.143,.968)*s(y,.31,1.24);
+  const taper=z=>(base ? .35 : .118)*s(z,.619,.838);
+  // Cache the local slope once, including the lateral fall of the ribs.
+  const points=[],h=.0001;
+  for(let i=0;i<p.count;i++){
+    const j=3*i,x=p.array[j],y=p.array[j+1],z=p.array[j+2];
+    if(y<=.366)continue;
+    points.push({i,j,x,y,xn:n.array[j],yn:n.array[j+1],zn:n.array[j+2],
+      a:chest(x,y,z),b:neck(y,z),w:taper(z),
+      ax:(chest(x+h,y,z)-chest(x-h,y,z))/(2*h),
+      ay:(chest(x,y+h,z)-chest(x,y-h,z))/(2*h),by:(neck(y+h,z)-neck(y-h,z))/(2*h),
+      az:(chest(x,y,z+h)-chest(x,y,z-h))/(2*h),bz:(neck(y,z+h)-neck(y,z-h))/(2*h),
+      xz:x*(taper(z+h)-taper(z-h))/(2*h)});
+  }
+  const v=new T.Vector3();
+  let lastChest=0,lastNeck=0;
+  return (low,bend)=>{
+    if(low===lastChest&&bend===lastNeck)return;
+    lastChest=low;lastNeck=bend;
+    for(const {i,j,x,y,xn,yn,zn,a,b,w,ax,ay,by,az,bz,xz} of points){
+      const sy=1-ay*low-by*bend,sx=1-w*bend;
+      const py=y-a*low-b*bend;
+      p.setX(i,x*sx);p.setY(i,py);
+      // Inverse transpose of the bend. Share the folded rest surface
+      // with the stride solver before it plants the paws in ground space.
+      const nx=(xn*sy+yn*ax*low)/sx;
+      v.set(nx,yn,zn*sy+yn*(az*low+bz*bend)+nx*xz*bend);
+      if(low||bend)v.normalize();
+      n.setXYZ(i,v.x,v.y,v.z);
+      if(base){
+        base[j]=x*sx;base[j+1]=py;
+        v.toArray(normal,j);
+      }
+    }
+    p.needsUpdate=n.needsUpdate=true;
+  };
+}
+
+// Resting limb contours, from the pad through the wrist or ankle.
+// Place the trailing edge on the deck. The leading edge rolls over the
+// planted paw. The last ring before the socket returns to the shoulder.
+// Lateral centre, half width, depth centre, half depth, height, roll, fullness, heel drop.
+const arm=[
+  null,null,
+  [.246,.121,.744,.17,.094,.012,.002,.064],
+  [.252,.132,.654,.176,.108,.056,.005,.045],
+  [.245,.144,.562,.187,.092,.076,.005,.009],
+  [.235,.155,.453,.196,.091,.082,.004,0],
+  [.228,.18,.429,.207,.109,.081,.026,0],
+  [.225,.197,.418,.226,.123,.076,.046,0]
+];
+
+const hock=[
+  null,null,
+  [.309,.119,-.445,.171,.065,.012,.005,.039],
+  [.297,.133,-.501,.182,.072,.031,.015,.03],
+  [.279,.154,-.538,.194,.073,.047,.03,.016],
+  [.265,.172,-.548,.218,.081,.045,.039,.026],
+  [.256,.185,-.547,.23,.110,.037,.069,.015],
+  [.25,.191,-.542,.251,.124,.041,.069,0]
+];
 // Animate the four continuous ankle-to-shoulder surfaces. Feet and claws
 // move rigidly in ground space, independently of the body's pitch and roll.
 // The upper rings absorb that travel before reaching the fixed socket.
@@ -64,10 +140,22 @@ function bindStride(mesh,feet){
   const influence=[1,1,1,.93,.72,.5,.345,.18,.07];
   const roll=[1,1,1,.58,.17,0,0,0,0];
   // Soften the inside of the joint where the oblique rings come closer.
-  const vertical=new Float32Array(p.count);
-  for(const {first,end,claws,last} of feet)for(let i=first;i<last;i++){
+  const vertical=new Float32Array(p.count),fold=new Float32Array(p.array.length);
+  for(const {first,end,claws,last,fore,s} of feet)for(let i=first;i<last;i++){
     if(i>=end&&i<claws)continue;
-    const w=influence[i<end?(i-first)>>3:0];
+    const row=i<end?(i-first)>>3:0,w=influence[row];
+    if(row>0){
+      const u=Math.cos((i-first)*Math.PI/4),l=Math.sin((i-first)*Math.PI/4);
+      const section=(fore?arm:hock)[row];
+      if(section){
+        const [x,width,z,depth,y,rollY,bulge,drop]=section;
+        // As the carpus folds, the back of the paw rolls down first.
+        const heel=Math.max(0,-l);
+        v.set(s*x+u*width,y+l*rollY+bulge*u*s-heel*drop,z+l*depth).toArray(fold,3*i);
+      }else if(row===1)fold[3*i+1]=.009-.029*Math.max(0,-l);
+      else if(row===8)fold[3*i+1]=fore ? .046*Math.max(0,l):
+        .009*(1-T.MathUtils.smoothstep(Math.abs(base[i*3]),.103,.27));
+    }
     vertical[i]=.65*w+.35*T.MathUtils.clamp((.47-base[3*i+1])/.378,0,1);
   }
   p.setUsage(T.DynamicDrawUsage);n.setUsage(T.DynamicDrawUsage);
@@ -78,6 +166,31 @@ function bindStride(mesh,feet){
   for(let i=0;i<feet[0].first;i++){
     const j=3*i;
     if(base[j+1]<.427&&Math.abs(base[j+2])<.36)belly.push(j+1);
+  }
+  // Re-fit normals only on the rings that actually roll onto the floor.
+  const tri=g.index.array,patch=[],sum=new Float32Array(n.array.length);
+  const ab=new T.Vector3(),ac=new T.Vector3();
+  for(let i=0;i<tri.length;i+=3){
+    const x=tri[i],y=tri[i+1],z=tri[i+2];
+    if(feet.some(leg=>Math.min(x,y,z)>=leg.first&&Math.max(x,y,z)<leg.claws))patch.push(x,y,z);
+  }
+  function rollNormals(k){
+    sum.fill(0);
+    for(let i=0;i<patch.length;i+=3){
+      const x=patch[i],y=patch[i+1],z=patch[i+2];
+      a.fromBufferAttribute(p,x);
+      ab.fromBufferAttribute(p,y).sub(a);ac.fromBufferAttribute(p,z).sub(a);
+      ab.cross(ac).normalize();
+      for(let j=i;j<i+3;j++){
+        const q=3*patch[j];
+        sum[q]+=ab.x;sum[q+1]+=ab.y;sum[q+2]+=ab.z;
+      }
+    }
+    for(const leg of feet)for(let i=leg.first+8;i<leg.end;i++){
+      a.fromArray(sum,i*3).normalize();
+      v.fromBufferAttribute(n,i).lerp(a,k).normalize();
+      n.setXYZ(i,v.x,v.y,v.z);
+    }
   }
   function stride(phase,weight,jump,float,t,run,span,act,walking){
     mesh.parent.updateMatrix();
@@ -91,9 +204,9 @@ function bindStride(mesh,feet){
       const beat=walking?phase+(leg.fore?1:-1)*.222*Math.PI*run:phase;
       const {sweep,lift,curl,fore,z,first,end,claws,last}=footfall(beat,leg.s,leg.fore,run,false,leg);
       const paddle=1.6*t+(leg.s>0?0:Math.PI)+(fore?2.4:0);
-      let travel=act?(fore?act.fore+leg.s*act.split:act.hind):
+      let travel=act?(fore?act.fore+leg.s*act.split:act.hind+leg.s*(act.stagger||0)):
         weight*(span*sweep-(fore?.055:-.055))-.17*float*Math.sin(paddle);
-      let rise=act?(fore?act.lift+leg.s*act.unweight:act.kick):.116*weight*lift*(1-.65*jump)+.087*jump;
+      let rise=act?(fore?act.lift+leg.s*act.unweight:act.kick+leg.s*(act.heel||0)):.116*weight*lift*(1-.65*jump)+.087*jump;
       let pitch=act?(fore?act.curl:act.toe):Math.min(.29*curl*weight+.18*jump,3.1*rise);
       if(act?.mix){
         travel=T.MathUtils.lerp(travel,weight*(span*sweep-(fore?.055:-.055)),act.mix);
@@ -101,7 +214,7 @@ function bindStride(mesh,feet){
         pitch=T.MathUtils.lerp(pitch,Math.min(.29*curl*weight,3.1*rise),act.mix);
       }
       const foot=act?.soles?.[(leg.s>0?2:0)+(fore?1:0)];
-      const spread=foot?foot.x:act?leg.s*(fore?act.wide:act.hip):0;
+      const spread=foot?foot.x:act?(fore?leg.s*act.wide+(act.flare||0):leg.s*act.hip+(act.flank||0)):0;
       if(foot){
         pitch=foot.pitch;
         travel=foot.z+.059*(1-Math.cos(pitch))+.098*Math.sin(pitch);
@@ -120,11 +233,28 @@ function bindStride(mesh,feet){
           const q=1-T.MathUtils.clamp((base[j+1]-.031)/f,0,1);
           v.set(base[j]+spread,.098+rise+c*h-s*d,z+travel+s*h+c*d).applyMatrix4(ground);
           const dx=v.x-base[j],dy=v.y-base[j+1],dz=v.z-base[j+2];
-          // Fold the elbow into the chest, keeping the paw round. The
-          // extra volume tapers off before the socket and at the sole.
-          const pad=fore&&act.belly?act.belly*.026*Math.sin(Math.min(base[j+1]*13,Math.PI/2))*
-            (1-T.MathUtils.smoothstep(base[j+1],.095,.50)):0;
-          p.setXYZ(i,base[j]+dx*q,base[j+1]+dy*q+pad,base[j+2]+dz*q);
+          let px=base[j]+dx*q,py=base[j+1]+dy*q,pz=base[j+2]+dz*q;
+          if(act.belly&&row){
+            const k=act.belly;
+            if(row===1||row===8)py+=k*fold[j+1];
+            else{
+              v.fromArray(fold,j);
+              // Keep the wrist attached to its paw as one side steps back.
+              const grip=(8-row)/6;
+              if(fore){
+                v.x+=grip*(spread-leg.s*.032);
+                v.y+=grip*rise;
+                v.z+=grip*(travel-.1675);
+              }else{
+                v.x+=grip*(spread-leg.s*.098);
+                v.y+=grip*rise;
+                v.z+=grip*(travel-.115)+act.shift*(row-2)*.13;
+              }
+              v.applyMatrix4(ground);
+              px+=k*(v.x-px);py+=k*(v.y-py);pz+=k*(v.z-pz);
+            }
+          }
+          p.setXYZ(i,px,py,pz);
           const ny=normal[j+1],nz=normal[j+2];
           a.set(normal[j],c*ny-s*nz,s*ny+c*nz).transformDirection(ground);
           v.fromArray(normal,j).lerp(a,q);
@@ -149,9 +279,10 @@ function bindStride(mesh,feet){
         n.setXYZ(i,v.x,v.y,v.z);
       }
     }
+    if(act?.belly)rollNormals(act.belly);
     p.needsUpdate=n.needsUpdate=true;
   }
-  return {stride,rinse:bindRinse(mesh,feet,base,normal)};
+  return {stride,rinse:bindRinse(mesh,feet,base,normal),neck:bindNape(mesh,base,normal)};
 }
 
 // Tilt the two existing ear cups about their buried roots. No extra draws.
@@ -184,7 +315,7 @@ export function pedestrianBear(){
   const root=new T.Group(),hide=new T.Group(),chin=new T.Group();
   root.name='The motorist';root.visible=false;root.scale.setScalar(size);
   root.add(hide);hide.add(chin);chin.position.set(0,1.078,.788);
-  const {mesh,feet}=bearBack(hide,'driver'),{stride,rinse}=bindStride(mesh,feet);
+  const {mesh,feet}=bearBack(hide,'driver'),{stride,rinse,neck}=bindStride(mesh,feet);
   const face=new Figure(chin),detail=new Figure(chin);
   const ears=[];
   bearHead(face,detail,0xffffff,0,0,1,false,ears);
@@ -192,7 +323,7 @@ export function pedestrianBear(){
   const listen=bindEars(skull,ears);
   mesh.material=skull.material=fur;
   detail.finish().children.at(-1).material=naturalCoat;
-  scarf(hide);
+  const collar=bindNape(scarf(hide));
   const shadow=new T.Mesh(new T.CircleGeometry(1,28),new T.MeshBasicMaterial({color:0x142439,depthWrite:false,transparent:true}));
   shadow.rotation.x=-Math.PI/2;root.add(shadow);
   let phase=0;
@@ -219,6 +350,8 @@ export function pedestrianBear(){
       hide.position.z+=act.shift-.81*Math.sin(pitch);
     }
     const wash=root.userData.bathing;
+    const low=act?.belly||0,bend=act?.nape||0;
+    neck(low,bend);collar(low,bend);
     if(!wash)stride(phase,effort,high,float,t,run,span,act,scent);
     if(act)hide.position.y+=act.offset/size;
     listen((scent?.ears||0)+(act?.ears||0),act?.splay);

@@ -1,3 +1,4 @@
+import {mealLook} from './food-attention.js';
 import * as T from '../vendor/three.module.min.js';
 import {Figure,group,finish,oval,drum,cream,navy,floorShade,PI,sides,tau} from './scenics.js?v=54';
 import {penguin} from './penguin.js?v=73';
@@ -276,7 +277,8 @@ function lap(room){
 
 // One clock covers the handoff and the diner's pose. The shop's own
 // preparation animation waits at the pickup point until the tray is back.
-export function tableService(room,{dish,china,ready,home,color,portion,rotate=true}){
+export function tableService(room,{dish,china,ready,home,color,portion,focus,topY=0,rotate=true}){
+  const watch=mealLook();
   const waiter=attendant(room,color,home),bird=waiter.base,{tongue,reach}=lap(room);
   const target=new T.Vector3(),forward=new T.Vector3(-sin(faceAngle),0,-cos(faceAngle));
   const delta=new T.Vector3(),headFrame=new T.Matrix4();
@@ -325,7 +327,7 @@ export function tableService(room,{dish,china,ready,home,color,portion,rotate=tr
     blocks(x,z){return hypot(x-bird.position.x,z-bird.position.z)<.611;},
     start(){
       age=-ready;guest=null;stopped=false;nibbles=turn=0;
-      pickup=withdraw=0;
+      pickup=withdraw=0;watch.reset();
     },
     clock(elapsed){
       if(!Number.isFinite(age))return elapsed;
@@ -384,6 +386,7 @@ export function tableService(room,{dish,china,ready,home,color,portion,rotate=tr
       }
       // If the tray is already on its way back, let it finish its return.
       serve(stopped&&withdraw<clear?(guest?pickup-(t-withdraw)*1.64:Infinity):t,time);
+      if(eating&&t<1.61)watch.follow(cat,focus?.(),topY,t,time);
     }
   };
 }

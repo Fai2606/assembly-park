@@ -1,5 +1,6 @@
 // The entrance, fitting room and carriage use the same three planes
 // as the exterior doors. Keep the landing and the cross aisle unobstructed.
+import * as T from '../vendor/three.module.min.js';
 import {Figure,group,finish,drum,oval,hose,panel,arch,mobile,PI,cos,sin,
   pearl,gold,brass,lamp,ink,namesFr,names,palettes,sides,textColor,font,mirrorX,glassZ,
   label,rail,lampBar,ellipse,border,trim,drape,stand,padAt,stockCount,specials,cabinetX} from './maison.js?v=56';
@@ -77,6 +78,33 @@ function inlay(root,k){
     for(const [a,col] of [[0,'#2011218a'],[.38,'#20112100'],[.812,'#faf3d009'],[1,'#1e0e193a']])shade.addColorStop(a,col);
     c.fillStyle=shade;c.fillRect(-16,-5,32,11);
   },mobile?1280:2048);
+  // Use the original texture coordinates on the three floor slabs. The
+  // rear opening has no inlay triangles above the travelling lift car.
+  const halfW=15.607,halfH=4.4645;
+  const edge=-3.43,openingLeft=6.665,openingRight=11.43;
+  const split=map.position.z-edge;
+  const positions=[],uvs=[],indices=[];
+  for(const [left,right,bottom,top] of [
+    [-halfW,halfW,-halfH,split],
+    [-halfW,openingLeft,split,halfH],
+    [openingRight,halfW,split,halfH]
+  ]){
+    const i=positions.length/3;
+    for(const [x,y] of [[left,bottom],[right,bottom],[right,top],[left,top]]){
+      positions.push(x,y,0);
+      uvs.push((x+halfW)/(2*halfW),(y+halfH)/(2*halfH));
+    }
+    indices.push(i,i+1,i+2,i,i+2,i+3);
+  }
+  const geometry=new T.BufferGeometry();
+  geometry.setAttribute('position',new T.Float32BufferAttribute(positions,3));
+  geometry.setAttribute('uv',new T.Float32BufferAttribute(uvs,2));
+  geometry.setIndex(indices);
+  geometry.computeVertexNormals();
+  geometry.computeBoundingBox();
+  geometry.computeBoundingSphere();
+  map.geometry.dispose();
+  map.geometry=geometry;
   map.rotation.x=-PI/2;
 }
 function pendant(f,l,k,x,y,z,r){

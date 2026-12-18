@@ -1,7 +1,7 @@
 import {prop} from './prop.js';
 import * as T from '../vendor/three.module.min.js';
 import {Figure,group,drum,oval,floorShade,arch,finish,flush,panel,rail,PI,tau,sin,cos,sides} from './works.js?v=54';
-import {parterres,stairStart,tread,riser,terrace,urns,ceiling} from './decks.js?v=45';
+import {parterres,stairStart,tread,riser,terrace,urns,ceiling,lampRows,lampColumns} from './decks.js?v=45';
 import {plantBeds,species} from './flora.js?v=45';
 import {arboretum} from './arboretum.js?v=54';
 import {mobile} from './mobile.js?v=43.6';
@@ -90,7 +90,7 @@ function* salon(parent,f,l){
     const wall=group(parent,17.5,0,s*15.92,s<0?0:PI),m=new Figure(wall),lit=new Figure(wall);
     m.box(rose,0,6.86,0,35,13.72,.12);
     for(const [y,h,d,c] of [[1.4,2.8,.38,green],[.26,.52,.5,pine],[2.77,.13,.55,brass],
-      [2.9,.16,.62,chalk],[10.78,.47,.5,plaster],[11.14,.13,.59,chalk],[12.47,2.4,.38,sage],[13.55,.28,.83,chalk]])
+      [2.9,.16,.635,chalk],[10.78,.47,.5,plaster],[11.14,.13,.59,chalk],[12.47,2.4,.38,sage],[13.55,.28,.83,chalk]])
       m.box(c,0,y,d/2,35,h,d);
     for(let j=0;j<6;j++){
       const x=(j-2.5)*5.7;
@@ -112,9 +112,9 @@ function* salon(parent,f,l){
       m.box(chalk,x,10.44,.37,.77,.28,.76);
     }
     finish(m,lit);yield;
-    for(const [a,y] of [[4.61,5.44],[11.7,7.12]]){
-      for(let j=0;j<5;j++){
-        const x=7.44+j*5.75,z=a*s;
+    for(const [a,y] of lampRows){
+      for(const x of lampColumns){
+        const z=a*s;
         drum(f,brass,x,y+.5,z,.037,ceiling-y-.48,.037,8);
         drum(f,pine,x,y+.46,z,.411,.21,.213);
         drum(f,ochre,x,y+.425,z,.44,.064);

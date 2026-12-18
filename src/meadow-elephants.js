@@ -67,7 +67,7 @@ function gap(at,size,x,z,out){
 export function meadowElephants(park,dynamic,shadow,ground,plants,footprints){
   const herd=walks.map(spec=>{
     const {size,pace,aside}=spec;
-    const {g,pose}=walkingElephant(park,spec,ground);
+    const {g,pose}=walkingElephant(park,spec,ground,true);
     const {sample,length}=circuit(spec);
     const reach=g.userData.clearance;
     dynamic.add(g);

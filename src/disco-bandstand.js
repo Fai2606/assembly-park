@@ -97,14 +97,15 @@ function rostrum(stage){
   // projects only far enough to catch the light from the monitors.
   f.box(blue,0,level-.095,(z+hall.rear)/2,30.56,.19,z-hall.rear);
   f.box(shade,0,(level-.18)/2,(z+hall.rear)/2,30.56,level-.18,z-hall.rear);
+  // Keep the decorative steel lip above the solid platform top.
   e.rows(58,t=>{
     const x=15.24*(2*t-1);
     const q=max(0,1-(x/6.45)**2),u=.48*q*q;
     return [[0,0,midnight],[.17,.09,blue],[.23,.15,silver],[.29,.15,steel],
       [.36,.04,blue],[.74,.055,pine],[1.7,.055,petrol],[2.21,.055,pine],[2.32,.09,blue],
       [2.42,.13,steel],[2.46,.153,silver],[2.49,.14,pine],[2.68,.117,midnight],[2.72,.13,mint],
-      [2.764,.14,ice],[2.84,.13,opal],[2.9,.081,pine],[level,.074,steel],[level,-.09,blue]]
-      .map(([y,w,c])=>[x,y,z+w+u-(abs(x)>6.96&&y===level?.079:0),c,.57+.43*q]);
+      [2.764,.14,ice],[2.84,.13,opal],[2.9,.081,pine],[level+.012,.074,steel],[level+.012,-.09,blue]]
+      .map(([y,w,c])=>[x,y,z+w+u-(abs(x)>6.96&&y===level+.012?.079:0),c,.57+.43*q]);
   });
   for(let i=-24;i<=24;i++){
     const u=i/24,x=u*3.42,b=z+.51-.44*u*u;

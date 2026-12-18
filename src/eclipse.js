@@ -7,7 +7,8 @@ import {makeCast,dairyCollar} from './menagerie.js?v=54';
 import {crewMember} from './crew.js?v=54';
 import {localMaterial} from './rooms.js?v=38';
 import {mobile} from './mobile.js?v=43.6';
-import {pedal,pedals,planet,turning} from './orbital.js';
+import {pedal,pedals,planet,turning,moonTints,enamel} from './orbital.js';
+import {printPlates} from './pyramid-art.js';
 const {abs,hypot}=Math,{smoothstep,lerp}=T.MathUtils;
 const blue=0x234a78,lapis=0x172e52,brass=0xe8b459,ice=0x81fff5;
 const stations=[[-6.7,8.68,'Engineer'],[6.7,8.68,'Navigator']];
@@ -15,26 +16,28 @@ function sparkle(f,x,y,z,size,col){
   const p=i=>[x+sin(i*PI/4)*size*(i%2?.215:.84),y+cos(i*PI/4)*size*(i%2?.215:1.34),z];
   for(let i=0;i<8;i++)f.tri(col,[x,y,z+.013],p(i),p(i+1));
 }
-function stalls(root){
+function stalls(root,cartouche){
   const f=new Figure(root),l=new Figure(root);
-  // Matching well, from the concealed hand-off up to the cornice.
+  // The car, side lining and shutter run continuously through both levels.
   f.box(ink,0,8,-9.26,46,28,.16);
+  // Only the shaft lining owns the visible faces at x = ±2. Bury the
+  // wall ends inside the .20-thick lining, keeping both outer edges fixed.
+  const outer=22.86,wallEnd=2.10,dadoEnd=2.06;
   for(const s of sides){
-    f.box(0x244657,s*2.1,.4,-6.94,.2,12,4.76);
-    for(const z of [-8.91,-4.66]){
-      f.box(cream,s*1.91,.4,z,.15,12,.19);
-      l.box(ice,s*1.91,.4,z+.106,.076,12,.036);
-    }
-    for(let i=0;i<14;i++)l.box(i%5?ice:brass,s*1.985,.4+(i+6)*.87-11.32,-6.61,.05,.069,2.92);
-    f.box(lapis,s*12.43,10.6,-4.93,20.86,22,.73);
-    f.box(teal,s*12.43,1.76,-4.42,20.86,3.52,.32);
+    f.box(lapis,s*(outer+wallEnd)/2,10.6,-4.93,outer-wallEnd,22,.73);
+    f.box(teal,s*(outer+dadoEnd)/2,1.76,-4.42,outer-dadoEnd,3.52,.32);
     for(let i=0;i<6;i++){
       const x=s*(3.35+3.16*i);
       f.box(blue,x,8.23,-4.52,2.84,9.28,.19);
-      for(const h of [1,3.46,12.91])f.box(gold,x,h,-4.19,3.16,.086,.16);
-      for(const a of [-1,1])f.box(bronze,x+1.4*a,7.96,-4.37,.063,9.86,.14);
-      ring(f,brass,x,8,-4.42,1.02,.053,.12);
-      sparkle(l,x,8,-4.26,.71,bulb);
+      for(const h of [1,3.46,12.91]){
+        const cut=i===0&&h<4?1.293:0;
+        f.box(gold,x+s*cut*.5,h,-4.19,3.16-cut,.086,.16);
+      }
+      if(i>0){
+        for(const a of [-1,1])f.box(bronze,x+1.4*a,7.96,-4.37,.063,9.86,.14);
+        ring(f,brass,x,8,-4.42,1.02,.053,.12);
+        sparkle(l,x,8,-4.26,.71,bulb);
+      }
       sconce(f,l,x,3.37,-4.02,1.36);
     }
     for(const [x,h] of [[2.25,6.4],[2.62,5.8],[2.94,5.2]]){
@@ -43,19 +46,25 @@ function stalls(root){
     }
     for(let i=0;i<2;i++)l.rod(ice,[s*.66,.019,-3.53+i*.49],[0,.019,-3.94+i*.49],.043);
   }
-  f.box(lapis,0,13.42,-4.84,4,16.74,.67);
+  f.box(gold,0,8.56,-4.389,8.82,2.024,.107);
+  cartouche(0,8.56,-4.324,8.68,1.902);
+  for(const s of sides)cartouche(s*9.63,2.12,-4.224,10.69,1.949);
+  // Overlap the wall ends above the arch without exposing a seam.
+  f.box(lapis,0,13.42,-4.84,2*(wallEnd+.05),16.74,.67);
   arch(f,[wine],0,4.79,-4.81,1.983,.701,.832);
   arch(f,[gold],0,4.79,-4.32,2.11,.08,.481);
   f.box(ink,0,5.361,-4.19,4.2,.81,.32);
   sign(root,'01    /    PLANET WORKS',0,5.36,-4.022,3.95,.657);
   f.box(midnight,0,21.82,14,46,.33,48);
   f.box(lapis,0,10.79,36,46,22,.38);
-  f.box(0x326879,0,-.14,15.65,46,.275,40.45);
-  for(let i=-8;i<=8;i++)f.box(teal,i*1.6,0,3.24,.031,.012,15.4);
+  // The car is still levelling as the shutter rises. The same slab
+  // forms the sill down past the lowest visible edge of the opening.
+  f.box(0x315274,0,-.7525,15.65,46,1.5,40.45);
+  for(let i=-8;i<=8;i++)f.box(teal,i*1.6,0,3.24,.031,.007,15.4);
   for(let i=0;i<10;i++)f.box(teal,0,0,-4+i*1.6,29,.012,.031);
   for(const s of sides){
     for(const x of [2.14,2.29,4.76,4.9,10.15])f.box(gold,s*x,.008,3.11,.049,.008,15.16);
-    f.box(ink,s*8.65,.003,3.2,6.2,.01,15.36);
+    f.box(ink,s*8.65,.003,3.2,6.2,.011,15.36);
   }
   // Meridian brasswork leads to the one open sightline that lines up both discs.
   drum(f,lapis,0,.014,4.2,4.21,.01,4.21,96);
@@ -91,12 +100,12 @@ function stalls(root){
   }
   cast(f);cast(l,true);
 }
-function colonnade(root,s){
+function colonnade(root,s,cartouche){
   const wall=group(root,s*19.54,0,15.4,-s*PI/2),f=new Figure(wall),l=new Figure(wall);
   f.box(lapis,0,10.86,-1.59,42,22,.6);
   for(let i=-3;i<=3;i++){
     const x=i*5.67;
-    f.box(i%2?blue:teal,x,6.35,-.94,5.72,12.69,.44);
+    f.box(i%2?blue:teal,x,6.35,-.94,5.66,12.69,.44);
     for(const a of [-1,1]){
       for(const h of [2,8.4]){
         const u=x+a*1.69;
@@ -111,6 +120,13 @@ function colonnade(root,s){
     arch(f,[brass],x,11.96,0,2.5,.23,.67);
     arch(l,[bulb],x,11.96,.125,2.32,.048,.21);
     sconce(f,l,x,6.8,.69,2);
+    cartouche(s*19.54,4.39,15.4+s*x,4.39,.925,-s*PI/2);
+    // The flared papyrus capital opens into the arch above it.
+    for(let j=0;j<12;j++){
+      const a=j*PI/6;
+      const pt=(r,y,b=a)=>[u+r*sin(b),y,r*cos(b)];
+      f.tri(j%2?brass:cream,pt(.678,11.114),pt(1.249,11.753,a-.184),pt(1.249,11.753,a+.184));
+    }
     for(let j=0;j<3;j++)sparkle(l,x+sin(i+j*3)*1.78,15.4+j*1.97,-1.1,.228+j*.046,j%2?ice:bulb);
   }
   for(const y of [.11,5.39,5.78,14.87,15.14,20.48])f.box(y===5.78?red:gold,0,y,.43,41,.21,1.89);
@@ -118,7 +134,9 @@ function colonnade(root,s){
   cast(f);cast(l,true);
 }
 function solarClock(root){
-  const wheel=group(root,0,9.45,30,PI),sun=new Figure(wheel),f=new Figure(wheel),dial=new Figure(wheel);
+  // Keep the back of the moving ring clear of the clock face at its shallowest pitch.
+  const wheel=group(root,0,9.62,30.68,PI),sun=new Figure(wheel),f=new Figure(wheel),dial=new Figure(wheel);
+  wheel.scale.set(1.022,1.022,1);
   const rays=group(wheel),r=new Figure(rays);
   for(let i=0;i<72;i++){
     const a=tau*i/72,p=(radius,z,b=a)=>[radius*sin(b),radius*cos(b),z];
@@ -161,25 +179,50 @@ function skyBarge(root,s){
   // Miniatures mimic the capped pyramid outside. At totality their tops
   // float off to uncover a second, star-filled pyramid.
   const base=group(root,s*10.44,0,16.88),f=new Figure(base),lid=group(base,0,2.8,0),c=new Figure(lid),l=new Figure(base);
+  lid.name='Pyramid cap';
   const edge=(r,h)=>[[-r,h,r],[r,h,r],[r,h,-r],[-r,h,-r]];
   turning(f,0,.05,0,4.33,[[.28,4.16,ink],[.41,4.15,gold],[1.34,3.8,teal],[1.48,4,brass],[1.8,4,wine],[1.8,0,midnight]]);
   for(let j=0;j<22;j++){
     const a=tau*j/22;
-    drum(f,cream,3.98*sin(a),.51,3.98*cos(a),.106,.72);
-    oval(l,bulb,4*sin(a),1.644,4*cos(a),.075);
+    drum(f,cream,3.98*sin(a),.51,3.98*cos(a),.106,.72,.106,8);
+    oval(l,bulb,4*sin(a),1.644,4*cos(a),.075,.075,.075,7,4);
   }
   for(let j=0;j<9;j++){
     const r=2.67-.29*j;
     (j<2?f:c).join(j===7?teal:j%2?brass:0xfcd893,edge(r,j<2?1.8+j*.5:(j-2)*.5),edge(r-.29,j<2?2.3+j*.5:(j-1)*.5));
   }
+  // Four inlaid collars on the sloping faces, raised just over the stone.
+  for(let k=0;k<4;k++){
+    const a=k*PI/2;
+    const point=(x,h)=>{const z=2.112-.58*h;return [x*cos(a)+z*sin(a),h,z*cos(a)-x*sin(a)];};
+    for(let j=-5;j<=5;j++){
+      const x=j*.239,base=.127+.009*j*j;
+      c.tri(j%2?lapis:teal,point(x-.109,base),point(x+.109,base),point(x,.532+.013*j*j));
+      c.tri(cream,point(x-.106,.81+.009*j*j),point(x+.106,.81+.009*j*j),point(x,.58+.009*j*j));
+    }
+    for(const side of sides)for(let j=0;j<5;j++){
+      const x=side*(.256+j*.135),h=2.239-.107*j;
+      c.tri(lapis,point(x,h),point(x+side*.123,h-.1),point(x*.93,h-.462));
+      c.tri(lapis,point(x+side*.123,h-.1),point(x*.93+side*.105,h-.561),point(x*.93,h-.462));
+    }
+    for(let j=0;j<18;j++){
+      const edge=i=>point(.206*sin(i*PI/9),2.064+.206*cos(i*PI/9));
+      c.tri(0xb44d28,point(0,2.064),edge(j),edge(j+1));
+    }
+  }
   c.join(gold,edge(.06,3.5),edge(.002,3.64));
   f.join(ink,edge(2.09,2.8),edge(.001,2.724));
   c.join(bronze,edge(2.09,0),edge(.001,0));
-  for(let j=0;j<12;j++)l.join(ice,edge(1.64-j*.136,2.8+j*.225),edge(1.6-j*.136,2.86+j*.225));
+  const core=group(base,0,2.813,0),light=new Figure(core);
+  core.name='Star pyramid';
+  for(let j=0;j<12;j++)light.join(ice,edge(1.64-j*.136,j*.225),edge(1.6-j*.136,.056+j*.225));
+  cast(light,true);
   cast(f);cast(c);cast(l,true);
   return (t,dark)=>{
     lid.position.y=2.8+dark*(4.12+.16*cos(t*1.81));
     lid.rotation.y=s*dark*.785;
+    core.visible=dark>.014;
+    core.scale.y=Math.max(.001,smoothstep(dark,0,.97));
   };
 }
 
@@ -231,12 +274,44 @@ function midnightMatinee(carriage){
   };
 }
 
+// A fine crescent grows around the dark limb. Its last fleck of
+// daylight moves along the rim and returns on the opposite side.
+function limb(parent){
+  const g=group(parent,0,7.6,0),r=new Figure(g);
+  g.name='Solar corona';
+  ribbon(r,[cream],0,0,0,4.694,.082,96);
+  for(let j=0;j<96;j++){
+    const a=tau*j/96,p=(d,u=a)=>[d*sin(u),0,d*cos(u)];
+    const len=.049+.18*Math.pow(.5+.5*cos(9*a+.74*sin(5*a)),3);
+    r.tri(j%3?0xffc97a:0xffeda9,p(4.775,a-.032),p(4.775,a+.032),p(4.776+len));
+  }
+  g.rotation.x=PI/2;
+  const corona=cast(r,true);
+  corona.material=localMaterial(corona.material.clone());corona.material.transparent=true;
+  corona.material.depthWrite=false;
+  const bead=group(parent),flare=new Figure(bead);
+  sparkle(flare,0,0,0,.58,0xfff6c7);
+  oval(flare,0xffea94,0,0,.021,.177,.177,.095,12,6);cast(flare,true);
+  return (phase,dark)=>{
+    const glow=smoothstep(dark,.51,.975);
+    g.visible=glow>0;corona.material.opacity=glow;
+    const enter=phase<7,k=enter?phase:14.8-phase;
+    const open=smoothstep(k,2.89,3.61)-smoothstep(k,3.61,4.39);
+    const a=.17+1.08*smoothstep(k,2.85,4.45);
+    bead.visible=open>0;
+    bead.position.set(-4.73*cos(a),7.6+(enter?1:-1)*4.73*sin(a),-.08);
+    bead.rotation.z=enter?-a:a;
+    bead.scale.setScalar(open);
+  };
+}
+
 export function* eclipseHall(root,deck,order){
   root.position.y=deck;
-  stalls(root);yield;
+  const cartouche=printPlates(root,true);
+  stalls(root,cartouche);yield;
   const machines=[];
   for(const s of sides){
-    colonnade(root,s);yield;
+    colonnade(root,s,cartouche);yield;
     machines.push(skyBarge(root,s));
   }
   const sky=solarClock(root);yield;
@@ -266,11 +341,19 @@ export function* eclipseHall(root,deck,order){
   cast(dolly);cast(f);cast(l,true);
   const orb=planet(g,4.65,order.choice);
   orb.g.position.y=7.6;
-  const lantern=group(g,0,7.6,0),glint=new Figure(lantern);
-  ring(glint,0xfff1a6,0,0,0,4.823,.103,.08,96);
-  cast(glint,true);
-  const moon=group(g,0,7.6,0),satellite=new Figure(moon);
-  oval(satellite,cream,6.04,0,0,.461);cast(satellite);
+  orb.disc.name='Great rings';
+  const corona=limb(g);
+  // A high tilted orbit keeps the moons above the eclipse trolley.
+  const moon=group(orb.g,0,.917,0),satellite=new Figure(moon);
+  moon.name='Theatre moons';
+  oval(satellite,cream,.967,0,0,.1,.1,.1,14,8);
+  const total=order.count??1;
+  for(let j=1;j<total;j++){
+    const a=j*2*Math.PI/total;
+    oval(satellite,moonTints[j],.967*Math.cos(a),0,.967*Math.sin(a),.087,.087,.087,12,7);
+  }
+  const cluster=cast(satellite);
+  if(total>1)enamel(cluster);
   yield;
   const matinee=midnightMatinee(g);
   const actors=[];
@@ -283,7 +366,7 @@ export function* eclipseHall(root,deck,order){
   // Tint only these local castings. No scene lights or shared park materials change.
   const shaded=new Map();
   root.traverse(node=>{
-    if(node.material?.isMeshPhongMaterial&&node!==orb.globe){
+    if((node.material?.isMeshPhongMaterial||node.name==='Winged rosette')&&node!==orb.globe){
       const m=node.material;
       if(!shaded.has(m))shaded.set(m,localMaterial(m.clone()));
       node.material=shaded.get(m);
@@ -307,8 +390,8 @@ export function* eclipseHall(root,deck,order){
       const night=smoothstep(engage,.47,.986);
       g.position.x=11.88*(1-engage);
       orb.disc.rotation.x=.229+.085*sin(t*.67)+night*.115;
-      moon.rotation.z=t*.429;
-      lantern.visible=night>.83;
+      moon.rotation.y=t*.429;
+      corona(phase,night);
       shade.color.copy(day).lerp(shadow,night);
       shade.emissive.copy(glow).multiplyScalar(1-night);
       for(const m of shaded.values())m.color.copy(day).lerp(dusk,night);

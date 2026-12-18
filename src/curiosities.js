@@ -1,3 +1,4 @@
+import {displayFood} from './food-attention.js';
 import {catFeet,catStride,restCat} from './footfalls.js?v=61';
 import {tableService,saucer} from './shop-meal.js';
 import {MathUtils,Box3,Vector3,Quaternion} from '../vendor/three.module.min.js';
@@ -693,6 +694,7 @@ function teacup(f,x,y,z,r,c,open=false){
   }else{
     drum(f,c,x,y+.21*r,z,.341*r,.58*r,.569*r,16);
     for(const h of [.255,.681,.788])drum(f,h===.681?cream:brass,x,y+h*r,z,(.292+.369*h)*r,.041*r,(.301+.369*h)*r,16);
+    displayFood(f.parent,x,y+.83*r,z,1.12);
     drum(f,wood,x,y+.83*r,z,.512*r,.013*r,.512*r,14);
   }
   for(let i=0;i<8;i++){
@@ -763,6 +765,7 @@ export function* tea(p){
   consoleDesk(f,0,-2.547,3.602,1.189,wine,wood,4);
   for(let j=0;j<5;j++){
     const h=1.37+.346*j;
+    displayFood(p,-5.891,h+.094,-2.84+.383-j*.048,1.24);
     drum(f,brass,-5.891,h,-2.847,.51-.048*j,.041);
     for(let i=0;i<6;i++)oval(f,i%2?salmon:vanilla,-5.891+(.383-j*.048)*sin(i*PI/3),h+.094,-2.84+(.383-j*.048)*cos(i*PI/3),.103,.082,.107,8,4);
   }
@@ -790,6 +793,7 @@ export function* tea(p){
   const tea=part(china,'Tea level',0,.253,0,m=>drum(m,0xac5022,0,-.009,0,1,.009,1,20));
   let filled=0;
   const meal=tableService(p,{dish:tray,china,ready:5.94,home:[-1.84,-1.01],color:pine,rotate:false,
+    focus:()=>stream.visible?stream:tea.visible?tea:null,
     portion(n,bite){
       const level=filled*(1-n/3);
       tea.visible=level>.004;
@@ -804,6 +808,7 @@ export function* tea(p){
   for(let j=0;j<3;j++)steam.push(part(p,'Fragrant steam',0,0,0,m=>
     hose(m,[cream],.018,[[0,0,0],[.049,.093,0],[-.033,.224,0],[.048,.379,0]],10)));
   const sugar=part(p,'One lump',0,0,z,m=>m.block(cream,0,0,0,.191,.192,.19,.237));
+  displayFood(sugar,0,0,0,1.4,true);
   const spoon=part(p,'Sugar spoon',1.76,2.27,z,m=>{
     m.rod(brass,[0,0,0],[-1.597,0,0],.042);oval(m,brass,-1.76,0,0,.276,.04,.173);
   });
@@ -892,7 +897,11 @@ export function* balloons(p){
       drum(f,navy,x,.054,-7.69,.592,.301);
       drum(f,c,x,.356,-7.69,.511,h);
       for(const y of [.561,1.819,h+.305])drum(f,brass,x,y,-7.69,.537,.097,.537,16);
-      hose(f,[c],.112,[[x,h+.368,-7.69],[x,h+.791,-7.688],[x-.32*s,h+.969,-7.58],[s*.991,h+.963,-7.494],[s*.62,h+.629,-7.111],[s*.62,.904,-6.22],[s*.24,.626,z]],22);
+      // Four separate returns per bank. Finish inside the plinth, below the bellows.
+      const lane=s*(1.14-.306*i);
+      hose(f,[c],.112,[[x,h+.368,-7.69],[x,h+.791,-7.688],[x-.32*s,h+.969,-7.58],
+        [lane+.39*s,h+.963,-7.494],[lane,h+.492,-7.24],[lane,h-.36,-7.06],
+        [lane,1.33,-6.75],[lane,.482,-6.18],[lane,.438,z-.82]],22);
     }
   }
   arch(f,[cream,red],0,1.431,-6.514,4.735,.301,.411,30);
@@ -900,15 +909,18 @@ export function* balloons(p){
   header(p,f,l,'Light Air','L I F T   T E S T S     •     B A L L O O N S',navy,6.233,-1.981);
   for(const [y,r,h,c] of [[0,1.922,.218,navy],[.218,1.864,.069,brass],[.289,1.599,.273,blue],[.562,1.622,.156,red]])
     drum(f,c,0,y,z,r,h,r,36);
+  // The last downstroke fills the space over both sides of the pump.
+  // Seat the dials on the front arc, clear of the body and the swinging tail.
+  const dialX=1.25,dialY=1.36,dialZ=z+.79;
   for(const s of sides){
-    const x=1.36*s;
-    drum(f,ink,x,.719,z,.16,1.283);
-    drum(f,brass,x,1.811,z,.218,.227);
-    for(let i=0;i<3;i++)disk(f,[navy,cream,red][i],x,1.917,z+.24+.045*i,[.437,.349,.062][i],.218-i*.089);
-    for(let j=-4;j<=4;j++)disk(f,blue,x+.263*sin(j*.576),1.917+.263*cos(j*.576),z+.296,.022,.018,7);
+    const x=s*dialX;
+    drum(f,ink,x,.766,dialZ-.06,.137,dialY-.766-.23);
+    drum(f,brass,x,.71,dialZ-.06,.154,.104);
+    for(let i=0;i<3;i++)disk(f,[navy,cream,red][i],x,dialY,dialZ+.24+.045*i,[.437,.349,.062][i],[.218,.129,.05][i]);
+    for(let j=-4;j<=4;j++)disk(f,blue,x+.263*sin(j*.576),dialY+.263*cos(j*.576),dialZ+.296,.022,.018,7);
   }
   finish(f,l);
-  const gauges=sides.map(s=>part(p,'Pressure',1.36*s,1.917,z+.345,m=>m.rod(red,[0,0,0],[0,.317,0],.031,.011)));
+  const gauges=sides.map(s=>part(p,'Pressure',dialX*s,dialY,dialZ+.345,m=>m.rod(red,[0,0,0],[0,.317,0],.031,.011)));
   const pump=part(p,'Foot pump',0,.718,z,m=>{
     for(let j=0;j<9;j++)drum(m,j%2?wine:red,0,j*.114,0,j%2?.621:.713,.115,j%2?.711:.621,20);
     drum(m,brass,0,1.021,0,.731,.116);

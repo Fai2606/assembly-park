@@ -77,6 +77,7 @@ function moving(f){f.finish().children.at(-1).userData.airborne=true;}
 
 function portrait(parent,skin,i){
   const head=pivot(parent,0,2.46,.038),h=new Figure(head);
+  head.userData.alienFace=true;
   // The forehead sweeps back into a long, low crest. The jaw stays narrow.
   h.plumage(skin,[
     [-.012,.093,.043,.059],[.035,.067,.087,.121],[.112,.038,.14,.158],

@@ -1,31 +1,24 @@
 import * as T from '../vendor/three.module.min.js';
-import {seatedSize} from './cat-sit.js?v=65';
 
 const {sin,cos,PI}=Math;
 const {smoothstep:step,clamp,lerp}=T.MathUtils;
 const windowed=(t,a,b,c,d)=>step(t,a,b)*(1-step(t,c,d));
 const V=()=>new T.Vector3();
-// Section tilts from the hock, across the knee, into the seated hip.
-// A fixed bend plane across the fold keeps the thigh stable when its
-// centres draw level, including on reversal in the middle of a scratch.
-const bend=[-.51,-1.43,-2.12,-2.06,-1.39,-.91,-.69,-.59];
-const sweep=[0,0,.09,.21,.38,.64,.89,1.1];
 // Match the tongue tip to the live coat and paw on each build.
 const shoulderReach=[.428,.257,.233,.296,.377];
 const chinInset=[.038,.01,.003,.016,.048];
 const wristHeight=[.064,.045,.057,.048,.042];
 
 // The same fourteen sections carry the fur, stockings and Gugu's little
-// pads. Bend their centres through the hock and elbow, then transport the
-// cross sections around each bend. A direct crossfade would collapse the
-// ankle halfway through a 150 degree turn.
+// pads. Bend their centres through the wrist and elbow, then transport
+// the cross sections around each bend to keep the palm full when raised.
 function limb(cat,leg){
-  const {hip,rows,front}=leg,mesh=hip.children[0],g=mesh.geometry;
+  const {hip,rows}=leg,mesh=hip.children[0],g=mesh.geometry;
   const {position:p,normal:n}=g.attributes;
   const before=p.clone(),saved=n.array.slice();
-  const scratch=front<0,first=cat.bobtail?36:42,index=g.index.array;
+  const first=cat.bobtail?36:42,index=g.index.array;
   const sections=rows.map(()=>({base:V(),at:V(),dir:V(),q:new T.Quaternion()}));
-  const band=new Uint8Array(p.count),order=new Uint8Array(p.count),seams=[];
+  const band=new Uint8Array(p.count),seams=[];
   const seen=new Map();
   for(let j=0;j<13;j++){
     for(let i=0;i<14;i++){
@@ -35,7 +28,6 @@ function limb(cat,leg){
         const a=index[at+k],row=next?j+1:j;
         band[a]=row;
         const key=row*14+(i+(k===2||k>=4?1:0))%14;
-        order[a]=key%14;
         if(seen.has(key)&&seen.get(key)!==a){
           if(!seams.some(pair=>pair[1]===a))seams.push([seen.get(key),a]);
         }else seen.set(key,a);
@@ -61,12 +53,12 @@ function limb(cat,leg){
     // Blend in the unfolded boot in paw space, then rotate. Keep the
     // tread rigid. Taper the leather back into the shin above the heel.
     a.fromBufferAttribute(attr,i).applyMatrix4(hip.matrix).sub(origin);
-    b.set(x*hip.scale.x,h*(scratch?1:hip.scale.y), (z-.047)*hip.scale.z);
+    b.set(x*hip.scale.x,h*hip.scale.y, (z-.047)*hip.scale.z);
     a.lerp(b,step(lift,0,.56)).applyQuaternion(turn).add(toe);
     const fit=step(h,.097,.21)*step(lift,.04,.46);
     if(fit){
       b.set(x*hip.scale.x,0,z*hip.scale.z).applyQuaternion(sections[5].q);
-      b.add(heel).addScaledVector(sections[5].dir,h-(scratch?.193:.164));
+      b.add(heel).addScaledVector(sections[5].dir,h-.164);
       a.lerp(b,fit);
     }
     a.applyMatrix4(inv);
@@ -89,52 +81,25 @@ function limb(cat,leg){
     origin.copy(sections[0].base);
     toe.lerpVectors(origin,goal,lift);
     const arc=sin(PI*lift);
-    toe.x+=(scratch?.151:.068)*arc;
-    toe.y+=(scratch?.095:.087)*arc;
-    toe.z+=(scratch?.207:.116)*arc;
+    toe.x+=.068*arc;
+    toe.y+=.087*arc;
+    toe.z+=.116*arc;
     const open=step(lift,0,.56);
-    turn.setFromEuler(orient.set(pitch*lift-(scratch?1.19:0)*arc,0,roll*(scratch?step(lift,0,.84):lift),'ZXY'));
+    turn.setFromEuler(orient.set(pitch*lift,0,roll*lift,'ZXY'));
     const h=cat.height;
-    const [rise,depth,width]=seatedSize(cat);
     const set=(j,x,y,z)=>{
       const s=sections[j];
       s.at.copy(s.base).lerp(v.set(x,y,z),lift);
-      s.at.x+=(scratch?.151:.056)*arc*(1-step(j,5,12));
+      s.at.x+=.056*arc*(1-step(j,5,12));
       s.at.y+=.07*arc*(1-step(j,5,10));
-      s.at.z+=(scratch?.069:.094)*arc*(1-step(j,5,10));
+      s.at.z+=.094*arc*(1-step(j,5,10));
     };
-    // Seat the shaft under the paw. Let the knee take only a fraction
-    // of each stroke. The root of the thigh stays buried in the haunch.
-    const shaft=scratch?.193:.164*hip.scale.y;
+    const shaft=.164*hip.scale.y;
     heel.set(0,shaft,-.047*hip.scale.z).applyQuaternion(turn).add(goal);
     const cuff=sections[5];
     cuff.at.subVectors(cuff.base,origin).lerp(v.set(0,shaft,-.047*hip.scale.z),open).applyQuaternion(turn).add(toe);
     cuff.q.copy(turn);cuff.dir.copy(up).applyQuaternion(turn);
-    if(scratch){
-      const outside=.196+.61*width;
-      const knee=.495*rise-h+.19*(goal.y+h-.677*rise);
-      const ankle=goal.y-.309;
-      set(6,heel.x+.029,ankle,heel.z-.018);
-      set(7,heel.x+.029,ankle-.035,heel.z-.075);
-      set(8,outside,lerp(ankle,knee,.36),heel.z-.146);
-      set(9,outside-.012,knee,heel.z-.209);
-      set(10,outside-.032,knee+.012,heel.z-.296);
-      set(11,outside-.087,knee-.072,-.106*depth);
-      set(12,width*.69,.317*rise-h,-.164*depth);
-      set(13,width*.34,.235*rise-h,-.21*depth);
-      // Guide the hock behind the boot while the stifle swings out.
-      // The cuff must never point out of the leg on a partial lift.
-      const guide=windowed(lift,.045,.29,.63,.988);
-      const hock=sections[6].at;
-      hock.lerp(v.copy(cuff.at).addScaledVector(cuff.dir,.078),guide);
-      sections[7].at.lerp(v.copy(hock).addScaledVector(cuff.dir,.033).add(a.set(-.012,.018,-.052)),guide);
-      sections[8].at.lerp(v.copy(sections[7].at).add(a.set(-.026,.033,-.055)),guide);
-      const kneeTurn=sections[8].at;
-      sections[9].at.lerp(v.copy(kneeTurn).add(a.set(-.047,.018,-.056)),guide);
-      sections[10].at.lerp(v.copy(kneeTurn).add(a.set(-.103,.006,-.092)),guide);
-      sections[11].at.lerp(v.copy(kneeTurn).add(a.set(-.181,-.025,-.106)),guide);
-      sections[12].at.lerp(v.copy(kneeTurn).add(a.set(-.261,-.054,-.128)),guide);
-    }else{
+    {
       const root=hip.position,elbowZ=root.z-.004;
       const elbowY=-h*.345;
       for(let j=6;j<=10;j++){
@@ -149,19 +114,12 @@ function limb(cat,leg){
     heel.copy(sections[5].at);
     for(let j=0;j<5;j++){
       const [y,z]=rows[j],s=sections[j];
-      s.at.subVectors(s.base,origin).lerp(v.set(0,(y-rows[0][0])*(scratch?1:hip.scale.y),
+      s.at.subVectors(s.base,origin).lerp(v.set(0,(y-rows[0][0])*hip.scale.y,
         (z-rows[0][1])*hip.scale.z),open).applyQuaternion(turn).add(toe);
       s.q.copy(turn);s.dir.copy(up).applyQuaternion(turn);
     }
     for(let j=6;j<14;j++){
       const s=sections[j],last=sections[j-1];
-      if(scratch){
-        const extend=step(lift,.56,1);
-        const angle=lerp(-1.19-.38*step(j,6,9),bend[j-6],extend)*step(lift,0,.385);
-        const yaw=lerp(1.31*step(j,6,11),sweep[j-6],extend)*step(lift,0,.33);
-        s.q.setFromEuler(orient.set(angle,yaw,-2.94*step(lift,0,.945),'YZX'));
-        continue;
-      }
       s.dir.subVectors(sections[Math.min(13,j+1)].at,last.at).normalize();
       s.dir.lerp(up,1-step(lift,0,.32)).normalize();
       s.q.setFromUnitVectors(last.dir,s.dir).multiply(last.q);
@@ -169,13 +127,6 @@ function limb(cat,leg){
     for(let i=0;i<p.count;i++){
       const j=band[i],s=sections[j];
       v.fromBufferAttribute(before,i).applyMatrix4(hip.matrix).sub(s.base);
-      // The seated haunch is broad. Recover the much slimmer shin once
-      // the hock swings clear of the flank.
-      if(scratch&&j){
-        const theta=2*PI*order[i]/14;
-        const [,,w,d]=rows[j];
-        v.lerp(a.set(cos(theta)*w*hip.scale.x,0,sin(theta)*Math.min(d,.118)*hip.scale.z),open);
-      }
       v.applyQuaternion(s.q).add(s.at).applyMatrix4(inv);
       p.setXYZ(i,v.x,v.y,v.z);
     }
@@ -221,9 +172,8 @@ function tongueFor(head){
 
 function groomPose(cat){
   const {head,body,legs,lids}=cat,torso=body.children.find(o=>o.isMesh);
-  const rear=legs.find(l=>l.front<0&&l.hip.position.x>0);
   const fore=legs.find(l=>l.front>0&&l.hip.position.x>0);
-  const scratchLeg=limb(cat,rear),pawLeg=limb(cat,fore);
+  const pawLeg=limb(cat,fore);
   const neck=V(),back=V(),size=V(),look=new T.Euler(),spine=new T.Euler();
   const fold={press:0,tuck:0,pitch:0,roll:0,offset:V()};
   const target=V(),angle=new T.Euler(),q=new T.Quaternion();
@@ -262,7 +212,7 @@ function groomPose(cat){
       p.array.set(xyz);n.array.set(normals);g.boundingSphere.copy(bound);
       p.needsUpdate=n.needsUpdate=true;curved=false;
     }
-    scratchLeg.restore();pawLeg.restore();cat.groomFold=null;
+    pawLeg.restore();cat.groomFold=null;
   }
   function glance(amount,pitch,yaw,roll){
     q.setFromEuler(angle.set(pitch,yaw,roll,'YXZ'));
@@ -282,38 +232,7 @@ function groomPose(cat){
     back.copy(torso.position);size.copy(torso.scale);spine.copy(torso.rotation);
     cat.groomFold=fold;
     const s=head.scale.x;
-    if(kind==='scratch'){
-      // Lean on the far haunch before opening the knee. The pressure is
-      // strongest under the ear, falls away on the return, then pauses
-      // for one reluctant last stroke.
-      const brace=w*windowed(t,0,.195,.802,1);
-      const lean=w*windowed(t,.035,.235,.764,.974);
-      // The planted pad now starts under the folded hock. Allow it
-      // to clear the haunch before the first beat and settle after it.
-      const lift=w*windowed(t,.069,.274,.746,.947);
-      const blink=w*windowed(t,.124,.226,.765,.86);
-      const beat=4*stepLinear(t,.26,.586)+stepLinear(t,.631,.746);
-      const strike=.5-.5*cos(beat*2*PI);
-      const flick=sin(beat*2*PI);
-      const [rise]=seatedSize(cat);
-      const drop=rise*.109*brace;
-      torso.scale.z-=drop/rise;
-      torso.position.y+=.014*brace-drop*.48;
-      torso.position.x-=.067*brace;
-      torso.rotateY((cat.build===0?.011:.059)*brace);
-      const space=cat.build===0?.076:cat.bobtail?.033:.015;
-      head.position.x+=(.078+space)*lean;
-      head.position.y-=drop+.01*strike*lean;
-      head.position.z+=.024*lean;
-      glance(lean,-.325-.054*strike,-.274+.034*flick,-.59-.07*strike);
-      fold.press=(.36+.06*strike)*lean;fold.tuck=(.007+.015*strike)*lean;fold.roll=-.23*lean;fold.pitch=.104*lean;
-      fold.offset.set(-((cat.build===0?.119:.111)+space)*lean,.005*lean,-.021*lean);
-      const reach=rear.booted?.015:0;
-      target.set(.146*s+reach+.056*(1-strike)+.009*flick,-.142*s-.081*(1-strike)-reach*.46,.004+.026*flick);
-      target.add(head.position);
-      scratchLeg.pose(lift,target,-2.555+.143*flick,.196-.14*strike);
-      if(blink){lids.closeBy(blink);closed=true;}
-    }else if(kind==='flank'){
+    if(kind==='flank'){
       // Turn above the near shoulder with all four paws still planted.
       // Pass through neutral even when attention was on the far side.
       const brace=w*windowed(t,0,.238,.799,1);
@@ -380,7 +299,7 @@ export function catGroom(){
   function apply(cat,kind,t,weight=1){
     restore();
     if(!(t>0&&t<1&&weight>0))return;
-    if(kind!=='scratch'&&kind!=='paw'&&kind!=='flank')return;
+    if(kind!=='paw'&&kind!=='flank')return;
     if(!poses.has(cat))poses.set(cat,groomPose(cat));
     current=poses.get(cat);
     current.apply(kind,t,Math.min(weight,1));

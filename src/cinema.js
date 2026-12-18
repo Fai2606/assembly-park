@@ -164,7 +164,8 @@ export function palaceCinema(park,dynamic,animations){
   g.name='Palace Cinema';g.rotation.y=PI;
   address(g,8,g.name,true,31.6,depth,{front,centre:middle,side:-6.53,high:2.43,reach:1.94});
   facade(g);mat(g);
-  const entrance=slidingDoors(g,dynamic,lo,front-.2,true);
+  // The moving leaves and projecting handles run behind the solid door cheeks.
+  const entrance=slidingDoors(g,dynamic,lo,front-.35,true);
   const core=group(g,0,0,0);
   const car=shaft(core,dynamic,shaftZ,lo,upper,3.66,{trim:teal,seat:red});
   enamel(core);
@@ -199,6 +200,7 @@ export function palaceCinema(park,dynamic,animations){
       const a=x-px,d=z-pz,h=py-this.upper;
       return abs(a)>11.52||d<screen||d> -1.93||h>ceiling-.47||stallWall(a,h,d);
     },
+    get refreshments(){return stalls.root;},
     foyerWall(px,py,pz){return foyerSight(x-px,py-lawn,z-pz+shaftZ);},
     cameraFloor(px,pz){
       return this.upper+stallFloor(abs(x-px),z-pz);

@@ -1,3 +1,4 @@
+import {displayFood} from './food-attention.js';
 import {localMaterial} from './rooms.js?v=38';
 import {mobile} from './mobile.js?v=43.6';
 import * as T from '../vendor/three.module.min.js';
@@ -293,6 +294,7 @@ export function highTop(stage,index){
     const tip=new T.Vector3(0,...bill);
     g.worldToLocal(head.localToWorld(tip));
     const cup=stool?.561:goose?.489:.382,c=(j+index)%2?0xef4759:0x218684;
+    displayFood(g,cup*u,1.21,cup*v,.91);
     skin.rings(cup*u,.985,cup*v,[[.073,.002,steel],[.093,.036,c],[.115,.193,c],
       [.115,.217,ice],[.087,.217,ivory],[.001,.217,c]],10,false);
     f.rod(coral,[cup*u,1.188,cup*v],tip.toArray(),.013,.013,6);

@@ -105,7 +105,7 @@ function legs(geo,ground){
   };
 }
 
-export function walkingElephant(park,{size,coat,shade,phase},ground){
+export function walkingElephant(park,{size,coat,shade,phase},ground,roaming=false){
   const g=joint(park,'elephant'),body=joint(g,'Body');
   g.scale.setScalar(size);
   Object.assign(g.userData,{animal:'meadow',striding:true,clearance:2.63*size});
@@ -114,6 +114,7 @@ export function walkingElephant(park,{size,coat,shade,phase},ground){
   const hide=new Figure(body),boots=new Figure(body),feet=[];
   const flaps=around(ears,0,1.412,.946),brush=around(tail,0,1.273,-1.143);
   elephant(hide,{
+    roaming,
     watch:()=>around(head,0,1.412,.946),ears:flaps,tail:brush,
     leg(side,z){
       const fore=z>0,x=side*.368,first=boots.xyz.length/3;
@@ -126,13 +127,14 @@ export function walkingElephant(park,{size,coat,shade,phase},ground){
   for(let i=0;i<4;i++)feet[i].opposite=feet[(i+2)%4];
   hide.finish();flaps.finish();brush.finish();
   const feetMesh=boots.finish().children.at(-1);feetMesh.name='Feet';
-  // Use the normal relaxed curl once. Do not aim these noses at the coaster
-  // or regenerate the curved surface and its normals on every frame.
-  body.userData.animateTrunk(phase,0,new T.Vector3(),0);
+  const swing=body.userData.animateTrunk;
   delete body.userData.animateTrunk;
-  const trunk=head.getObjectByName('Trunk'),nose=trunk.children[0];
-  nose.frustumCulled=true;
-  nose.geometry.attributes.position.setUsage(T.StaticDrawUsage);
+  const trunk=head.getObjectByName('Trunk');
+  if(!roaming){
+    swing(phase,0,new T.Vector3(),0);
+    trunk.children[0].frustumCulled=true;
+    trunk.children[0].geometry.attributes.position.setUsage(T.StaticDrawUsage);
+  }
   softenCoat(g);
   const walk=legs(feetMesh.geometry,ground),m={size};
   g.traverse(o=>o.userData.airborne=true);
@@ -172,10 +174,14 @@ export function walkingElephant(park,{size,coat,shade,phase},ground){
     interest=damp(interest,near,4,dt);
     look=damp(look,clamp(lead*.41+watch,-.34,.34),6.6,dt);
     lag=damp(lag,look,4.2,dt);
-    const nod=.022*move*sin(2*beat)+.021*sin(1.64*t)+.076*interest;
+    // Anticipate rising terrain beneath the tip before the head dips.
+    const rise=roaming?((ground(x+1.65*s*size,z+1.65*c*size)??m.y)-m.y)/size:0;
+    const climb=clamp((rise-.016)/.16,0,1);
+    const nod=-.203*climb+.022*move*sin(2*beat)+.021*sin(1.64*t)+.076*interest;
     head.rotation.set(nod,look+.04*sin(1.31*t),.021*move*sin(beat-.84),'YXZ');
     ears.rotation.set(.05*move*sin(2*beat-1.29),lag-look,-.035*move*sin(beat-1.39),'YXZ');
-    trunk.rotation.set(-.07-.082*sin(1.36*t)+.035*move*sin(2*beat-1.44)-.19*interest,
+    if(roaming)swing(t,dt,beat,move,lag-look,interest,climb);
+    else trunk.rotation.set(-.07-.082*sin(1.36*t)+.035*move*sin(2*beat-1.44)-.19*interest,
       lag-look,.084*sin(1.81*t)+.107*move*sin(beat-1.72),'YXZ');
     tail.rotation.z=.15*sin(1.86*t)-.125*move*sin(beat-.94);
   }

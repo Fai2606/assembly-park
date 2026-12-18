@@ -726,6 +726,12 @@ export function createExplorers(scene,terrain,canvas,boardRide,zeppelin,surface)
     if(!['cat','drive','fly'].includes(mode)||event.ctrlKey||!event.deltaY)return;
     event.preventDefault();
     const delta=event.deltaY*(event.deltaMode===1?32:event.deltaMode===2?100:1);
+    // Keep every trackpad increment on foot. The touch action buttons
+    // call scroll() directly and still send movement commands.
+    if(onFoot()){
+      if(!shot&&(!walking||!parking))walker.zoom(delta);
+      return;
+    }
     if(delta<0||event.timeStamp-lastScroll>155||scrollCommand!==mode)scrollCommand='';
     lastScroll=event.timeStamp;
     if(delta>0){

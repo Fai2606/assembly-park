@@ -788,8 +788,8 @@ export function towerLift(g,dynamic,animations,stop){
         const x=(a-room.offset)/room.scale,z=(d-this.dance)/room.scale;
         return balustrade(x,z)||onDancer(x,z);
       }
-      if(workshop)return d+center<hatRoom.line-1.21||d+center>room.front-.77||abs(a)>12.71||
-        nearCarousel(abs(a),d+center,.71);
+      if(workshop)return this.milliner?.blocked(a,d+center)||d+center<hatRoom.line-1.21||d+center>room.front-.77||abs(a)>12.71||
+        nearCarousel(a,d+center,.71);
       return contents.current?.blocked(a,d);
     },
     inside(p){
@@ -803,14 +803,17 @@ export function towerLift(g,dynamic,animations,stop){
         const a=((px-x)*v-(pz-z)*u-room.offset)/room.scale;
         return z0>room.front-.42||boothWall(a,(py-this.upper)/room.scale,(z0-room.center)/room.scale);
       }
+      if(workshop&&this.milliner?.wall((px-x)*v-(pz-z)*u,py-this.upper,z0))return true;
       return side>room.radius-.39||z0<.42-room.back||z0>room.front-.42||
         py>this.upper+hatRoom.height-.38||
-        (workshop&&(z0<hatRoom.line-1.72||py<this.upper+4.98&&nearCarousel(side,z0,.25)));
+        (workshop&&(z0<hatRoom.line-1.72||py<this.upper+4.98&&nearCarousel((px-x)*v-(pz-z)*u,z0,.25)));
     },
+    get milliner(){return contents.current?.service;},
     get impact(){return extended?contents.current?.impact()??0:0;},
     get dusk(){return contents.current?.dusk;},
     get cushions(){return contents.current?.bounce;},
     get recordSpeed(){return contents.current?.turn??0;},
+    get refreshments(){return party?contents.root:null;},
     get discoShow(){return party?contents.current?.show:null;},
     get performing(){return !!this.discoShow?.active;},
     playfield(cat,dt){return contents.current?.playfield?.(cat,dt)??0;},
@@ -824,6 +827,8 @@ export function towerLift(g,dynamic,animations,stop){
             this.upper+table.scale*fieldFloor(u,v,(py-this.upper)/table.scale)+
               (py<this.upper+1?contents.current?.support(u,v)??0:0):null;
         }
+        if(workshop&&this.milliner&&abs(a)<room.radius&&b+center>-room.back&&b+center<room.front)
+          return this.upper+this.milliner.support(a,b+center,exact);
         if(enclosed?abs(a-this.danceSide)<room.radius&&b+center>-room.back&&b+center<room.front:a*a+b*b<r*r)
           return this.upper+(party?room.scale*balcony((a-room.offset)/room.scale,(b-this.dance)/room.scale,exact)+
             (contents.current?.support(a-room.offset,b-this.dance)??0):0);

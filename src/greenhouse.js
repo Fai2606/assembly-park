@@ -1,3 +1,4 @@
+import {instanceFood} from './food-attention.js';
 import { address } from './directory.js?v=54';
 import * as T from '../vendor/three.module.min.js';
 import { Figure } from './scenics.js?v=54';
@@ -38,6 +39,7 @@ function* nursery(root){
       pose.scale.setScalar(size);
       pose.updateMatrix();
       batch.setMatrixAt(i,pose.matrix);
+      instanceFood(f.parent,batch,pose.matrix);
     });
     root.add(batch);
     yield;
@@ -200,7 +202,7 @@ export function orchidHouse(g,dynamic,facade){
     if(y>=H-.15&&!slot(a,d))return H;
     return stairHeight(a,d,exact)??plants.current?.support(a,d,low)??low;
   }
-  return {roof,point,side,depth,angle,inside,get impact(){return plants.current?.impact??0;},upper:lawn+H,approach:{x,z,size:3.06},
+  return {roof,point,side,depth,angle,inside,get refreshments(){return plants.root;},get impact(){return plants.current?.impact??0;},upper:lawn+H,approach:{x,z,size:3.06},
     floor(x,z,y,exact){
       if(!near(x,z))return;
       const a=side(x,z),d=depth(x,z);

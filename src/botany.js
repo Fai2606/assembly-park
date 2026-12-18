@@ -1,3 +1,4 @@
+import {displayFood} from './food-attention.js';
 import * as T from '../vendor/three.module.min.js';
 import { mobile } from './mobile.js?v=43.6';
 import { mergeGeometries } from '../vendor/BufferGeometryUtils.js';
@@ -134,16 +135,74 @@ function pricklyPear(f){
       const a=x+h*side*.31;
       f.rod(0xffef9e,[a,y+h*r,z+sign*.121],[a,y+h*r,z+sign*.18],.034,.014,5);
     }
+    if(y>1.2)displayFood(f.parent,x+side*.41,y+r*1.42+.14,z,.28);
     if(y>1.2)f.rod(0xe23a54,[x+side*.387,y+r*1.42,z],[x+side*.43,y+r*1.42+.22,z],.077,.122,8);
   }
 }
 function papyrus(f){
+  // A sedge has three-sided stems. Keep the stems bare below the umbels.
+  // All rays share a double-sided material with the stems, in one draw.
+  const seed=f.parent.rotation.y;
+  const greens=[0x355d43,0x428044,0x749b36,0x8fb740,0xb3d34f,0xc8df66,0x8a5a32].map(c=>new T.Color(c));
+  const point=(x,y,z,tone)=>{
+    greens[tone].toArray(f.rgb,f.rgb.length);
+    return f.xyz.push(x,y,z)/3-1;
+  };
+  const ix=f.indices=[];
   for(let i=0;i<8;i++){
-    const a=2.4*i,x=sin(a),z=cos(a),h=1.83+.58*(i%4);
-    f.rod(0x49873e,[x*.47,0,z*.47],[x,h,z],.058,.028,5);
-    for(let j=0;j<11;j++){
-      const b=j*2*PI/11;
-      f.rod(j%2?0xbad744:0x83ad36,[x,h,z],[x+.69*sin(b),h+.31*sin(3*j),z+.69*cos(b)],.095,.026,4);
+    const a=2.4*i,x=sin(a),z=cos(a),phase=seed+3.7*i;
+    const h=1.415+.543*(i%4)+.196*sin(phase),reach=.81+.16*cos(2*a+seed);
+    const X=x*reach,Z=z*reach;
+    let prev;
+    // Root the outside stalks below the soil even at full contact sway.
+    for(const [y,r,d,tone] of [[-.19,.066,.35,6],[.09*h,.057,.422,0],[.35*h,.046,.574,1],[h,.026,1,2]]){
+      const start=f.xyz.length/3;
+      for(let j=0;j<3;j++){
+        const b=a+j*2*PI/3;
+        point(X*d+r*sin(b),y,Z*d+r*cos(b),tone);
+      }
+      if(prev!==undefined)for(let j=0;j<3;j++){
+        const k=(j+1)%3;
+        ix.push(prev+j,prev+k,start+k,prev+j,start+k,start+j);
+      }
+      prev=start;
+    }
+    ix.push(prev,prev+1,prev+2);
+    // Older umbels spread into airy fans. The central rays stand more upright.
+    const fan=.86+.143*sin(phase+1);
+    const ray=(j,count,outer)=>{
+      const b=phase+2*PI*j/count+.1*sin(j*2.7)+(outer?0:.21),u=sin(b),v=cos(b);
+      const flick=sin(phase+j*3.6),wave=cos(2.8*j+phase);
+      const r=(outer ? .665 : .334)*fan*(1+.165*flick);
+      const lift=(outer ? .281 : .575)+.106*wave+.164*(1-fan);
+      const arch=.162+.038*flick,width=outer ? .022 : .017;
+      const strip=(t,w,tone)=>{
+        const y=t*lift+4*t*(1-t)*(outer?arch:.052);
+        const d=r*t,twist=.78*flick*t,side=cos(twist)*w;
+        const k=point(X+u*d-side*v,h+y+sin(twist)*w,Z+v*d+side*u,tone);
+        point(X+u*d+side*v,h+y-sin(twist)*w,Z+v*d-side*u,tone);
+        if(t>0)ix.push(k-2,k,k-1,k-1,k,k+1);
+      };
+      strip(0,.009,1);
+      if(outer){
+        strip(.307,width,3);
+        strip(.575,width*.93,3);
+        strip(.783,width*.57,j%3?4:3);
+      }else strip(.515,width,3);
+      const end=point(X+u*r,h+lift,Z+v*r,j%3?4:5);
+      ix.push(end-2,end,end-1);
+    };
+    const rays=mobile?11:15,heart=mobile?7:10;
+    for(let j=0;j<rays;j++)ray(j,rays,true);
+    for(let j=0;j<heart;j++)ray(j,heart,false);
+    // Three low, folded bracts cup the base of each head.
+    for(let j=0;j<3;j++){
+      const b=phase+j*2*PI/3,u=sin(b),v=cos(b),r=.232+.068*cos(j+phase);
+      const k=point(X,h-.038,Z,1);
+      point(X+.113*u+.031*v,h+.038,Z+.113*v-.031*u,2);
+      point(X+.113*u-.031*v,h+.038,Z+.113*v+.031*u,2);
+      point(X+r*u,h-.005,Z+r*v,3);
+      ix.push(k,k+1,k+2,k+2,k+1,k+3);
     }
   }
 }

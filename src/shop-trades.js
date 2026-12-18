@@ -1,3 +1,4 @@
+import {displayFood} from './food-attention.js';
 import {tableService,saucer} from './shop-meal.js';
 import {panels} from './service-walls.js?v=57';
 import {dairyCollar} from './menagerie.js?v=54';
@@ -241,6 +242,7 @@ const melon=0x87c7ac,raspberry=0xc73b55,pink=0xf49d9d,milk=0xffefd7;
 const flavours=[0x9ed17e,0xffdf99,0xff8593,0x97594b,0x9dcfe2,0xf9b753];
 
 function sundae(f,x,y,z,i){
+  displayFood(f.parent,x,y+.63,z,1.5);
   drum(f,sea,x,y,z,.201,.128,.063,12);drum(f,milk,x,y+.116,z,.058,.111,.119,12);
   drum(f,sea,x,y+.201,z,.126,.247,.317,14);
   drum(f,brass,x,y+.431,z,.331,.037,.324,14);
@@ -298,6 +300,7 @@ function caseOfGelato(parent){
   f.block(melon,0,1.121,0,5.015,.184,1.822,.156);
   for(let j=0;j<6;j++){
     const x=(j-2.5)*.777;
+    displayFood(p,x,1.47,.47,1.2);
     f.box(cream,x,.62,.842,.638,.687,.042);
     disk(f,flavours[j],x,.614,.896,.254);
     f.block(cream,x,1.252,0,.756,.187,1.411,.13);
@@ -380,6 +383,7 @@ function fountain(parent){
     finish(s);return q;
   });
   const meal=tableService(parent,{dish,china,ready:4.15,home:[-1.82,-1.05],color:raspberry,
+    focus:()=>sundae.visible&&(scoops[2].visible?scoops[2]:scoops[1].visible?scoops[1]:scoops[0]),
     portion(n,bite){
       sundae.visible=n<2.52;
       scoops.forEach((q,i)=>q.visible=q.visible&&n<i+.52);

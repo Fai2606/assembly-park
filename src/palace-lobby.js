@@ -1,6 +1,7 @@
 // The downstairs salon, lift landings and ticket offices. Keep the floor
 // open between the two curved service islands. Side rooms share one glazed
 // frontage with the street and become visible before crossing the threshold.
+import {displayFood} from './food-attention.js';
 import * as T from '../vendor/three.module.min.js';
 import {Figure,group,finish,drum,oval,floorShade,lampGlow} from './scenics.js?v=54';
 import {Joinery,rounded,print,gradient,type,sconce} from './palace-mouldings.js';
@@ -261,6 +262,7 @@ function lounge(root,s,playbill){
   }
   for(const s of sides)oval(f,berry,x+2.061*s,.868,z+.29,.244,.253,.579,10,6);
   // An abandoned programme and a lemonade at reading height.
+  displayFood(root,table+.231,1.22,z,1.08);
   drum(f,navy,table,y,z,.399,.151,.141,14);drum(f,brass,table,.237,z,.064,.583,.063,10);
   drum(f,walnut,table,.788,z,.623,.106,.628,20);
   drum(f,cream,table,.889,z,.63,.048,.63,20);
@@ -322,6 +324,7 @@ function machine(booth,s){
     f.rod(brass,[b,1.61,z-.066],[b+.102*dx,1.61,z-.066],.067);
   }
   const cup=x-.493;
+  displayFood(booth,cup,1.71,z+.1,1.25);
   for(let i=0;i<16;i++){
     m.grid(1,1,(u,v)=>{
       const a=PI*(i+u)/8,r=.201+.052*v;

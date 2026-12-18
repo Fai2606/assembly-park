@@ -1,3 +1,4 @@
+import {displayFood} from './food-attention.js';
 import {localMaterial} from './rooms.js?v=38';
 import * as T from '../vendor/three.module.min.js';
 import {Figure,group,finish,drum,oval,hose,performer,panel,lampGlow,sign,cos,sin,PI,sides,navy,ink,petrol,sea,foam,red,wine,cream,light,lemon,bronze} from './scenics.js?v=54';
@@ -868,6 +869,7 @@ function* china(p){
 // 34. The shop weighs, wraps and stamps its customer. The four walls of
 // the gift rise outside the scale. Both leaves hinge clear before the hop.
 function produce(f,x,y,z,i,r=.197){
+  displayFood(f.parent,x,y+r,z);
   const c=[0xbb3330,0xf49d31,0x97bc59,0xdb6252,0x588f54][i%5];
   const h=i%5===2?r*1.31:r;
   oval(f,c,x,y+h,z,r,h,r,10,6);

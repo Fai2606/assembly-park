@@ -1,3 +1,4 @@
+import {displayFood} from './food-attention.js';
 import {tableService,saucer,wedge,cloche} from './shop-meal.js';
 import {MathUtils} from '../vendor/three.module.min.js';
 import {herdFeet,strideLength} from './footfalls.js?v=61';
@@ -479,6 +480,7 @@ function toast(f){
   f.box(0xffed85,.037,.216,.169,.342,.026,.009);
 }
 function crockery(f,x,y,z,c){
+  displayFood(f.parent,x,y+.42,z,1.2);
   drum(f,cream,x,y,z,.242,.063,.315,12);
   drum(f,c,x,y+.063,z,.133,.324,.197,12);
   drum(f,bone,x,y+.382,z,.21,.034,.21,12);
@@ -547,6 +549,7 @@ export function* eggs(p){
       drum(m,cream,x,1.414,1.353,.687,.041,.687,24);
       crockery(m,x-.301,1.456,1.37,tomato);
       for(let j=0;j<3;j++)drum(m,bone,x+.24,1.46+.068*j,1.37,.233,.061,.273,12);
+      displayFood(m.parent,x+.24,1.795,1.375,1.2);
       oval(m,cream,x+.24,1.795,1.375,.136,.18,.136,10,6);
       pendant(m,lit,x,1.39,3.999,tomato,.413);
     }
@@ -586,6 +589,7 @@ export function* eggs(p){
   floorShade(p,.022,[[0,-3.094,4.532,1.126]]);
   finish(f,l);yield;
   const bread=sides.map(s=>part(p,'Toast',s*.732,2.108,z,toast));
+  for(const slice of bread)displayFood(slice,0,.761,.11,1.55,true);
   const pass=new Figure(p);
   pass.block(jade,0,1.242,-2.334,.708,.122,.59,.23);
   pass.block(milk,0,1.327,-2.334,.718,.047,.598,.21);
@@ -607,6 +611,7 @@ export function* eggs(p){
     finish(m);return g;
   });
   const meal=tableService(p,{dish,china,ready:5.27,home:[-1.39,-1.49],color:tomato,
+    focus:()=>lid.rotation.x<-.81&&breakfast.visible?breakfast:bread[0].position.y>2.21?bread[0]:null,topY:.08,
     portion(n,bite){
       parts.forEach((part,i)=>part.visible=n<i+.52);
       breakfast.visible=n<2.52;

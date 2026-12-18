@@ -12,8 +12,10 @@ const profiles=[
 ];
 
 // Cache the actual fruit positions once, including the different Lite crowns.
-// At rest only search the local nine cells, and only for the toucan.
-function orchard(scene){
+// The toucan and cats share these bins and query only the local nine cells.
+const orchards=new WeakMap();
+export function orchard(scene){
+  if(orchards.has(scene))return orchards.get(scene);
   const mesh=scene.getObjectByName('Orchard spheres'),bins=new Map();
   const cell=x=>Math.floor(x/8),key=(i,j)=>i+j*128;
   if(mesh){
@@ -27,7 +29,7 @@ function orchard(scene){
       bins.get(id).push(v);
     }
   }
-  return (p,bearing)=>{
+  const find=(p,bearing)=>{
     let best=8,target=null;
     const x=cell(p.x),z=cell(p.z);
     for(let i=x-1;i<=x+1;i++)for(let j=z-1;j<=z+1;j++){
@@ -44,6 +46,8 @@ function orchard(scene){
     }
     return target;
   };
+  if(mesh)orchards.set(scene,find);
+  return find;
 }
 
 // One observer owned by createExplorers. No scene hooks, timers, or writes

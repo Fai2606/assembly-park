@@ -95,6 +95,7 @@ export function tie(cat){
  function step(dt,t,motion,sit,turn){
    if(!short){
      group.quaternion.copy(rest);group.rotateY(-sit*1.39);
+     cat.tailMotion?.fit(group,origin);
      knot.rotation.z=.06-.21*sit;
    }
    if(short){
