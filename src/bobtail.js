@@ -212,6 +212,13 @@ function roundEyes(eyes,profile,own){
     if(reshape)position.needsUpdate=true;
     tex.needsUpdate=true;
   }
+  // A temporary expression must also yield to a blink already underway.
+  let base,dx,dy,f;
+  lids.closeBy=amount=>{
+    base=last;dx=lastX;dy=lastY;f=lastFocus;
+    lids(base-(1+base)*amount,dx*(1-amount),dy*(1-amount),f*(1-amount));
+  };
+  lids.release=()=>lids(base,dx,dy,f);
   lids(0);geo.computeVertexNormals();
   const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace;
   eyes.add(new T.Mesh(geo,new T.MeshLambertMaterial({map})));
@@ -425,7 +432,7 @@ export function playableCat(parent,index){
       rows=legContour(paw,front,side,tint,index===2?white:sock,index===0||index===3?mark:tint,14,girth);
     }
     finishBands(paw);
-    legs.push({hip,sign:front*side,front,rows:front<0?rows:null});
+    legs.push({hip,sign:front*side,front,rows});
   }
   const tail=own?joint(body,0,.091,-.471):catTail(body,index);
   tail.position.z=(index===0?-.537:-.471)*torsoLength;
