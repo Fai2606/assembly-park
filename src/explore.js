@@ -4,6 +4,7 @@ import {HybridWheel,hubOffset} from './steering.js?v=49';
 import {DriveDash,holdThrottle,speedLines} from './dash.js?v=44';
 import {settle as switchSettle} from './foot-switch.js';
 import {motorist} from './motorist.js?v=54';
+import {paradeWatch} from './bear-attention.js';
 import {stops} from './decks.js?v=45';
 import * as T from '../vendor/three.module.min.js';
 import {coast,margin,lawn,beachHeight,landHeight,tunnelHeight,outsideDeck,roadPoint,roadSide,da} from './land.js?v=43.6';
@@ -15,8 +16,11 @@ import { hatch, sample, hall, obstructs, waterline, dock, dry, coil, radius as t
 import { underground, tidalShaft } from './abyss.js?v=57';
 import { parkingTable,reception,reboarding,departure } from './motor-pool.js?v=45';
 import { makeRover } from './traffic.js?v=54';
-import { birdScale,makeBird } from './aviary.js?v=54';
-import { animalPerches,wingTrails } from './flight.js?v=25';
+import { birdScale,makeBird } from './aviary.js?v=88';
+import { birdJump } from './bird-jump.js';
+import { birdPaving } from './bird-paving.js';
+import { birdLife } from './bird-life.js';
+import { animalPerches,wingTrails } from './flight.js?v=88';
 import { treeHouse } from './access.js?v=54';
 import { jump, lake, pointAt, trackLength } from './track.js?v=13';
 
@@ -39,13 +43,13 @@ export function mapPark(park,groundAt,supports,shells=[],traffic,dynamic=new Set
   let stamp=0;
   const bounds=new T.Box3();
   const buildings=new Set(['Miniature street','Shop','Colour Works','Palace Cinema','Sphinx','Pyramid','Assembly tower','Skyline','Lido lookout','Pavilion','Clock arcade','Pipe organ promenade','Orchid house','High aviary','Slide Park','Big Top']);
-  function insert(bounds,geometry,matrix,solid=true,roof=false,stair=false,moving=null,barrier=false) {
+  function insert(bounds,geometry,matrix,solid=true,roof=false,stair=false,moving=null,barrier=false,animal=null) {
     const {min,max}=bounds;
     if(max.y<lake.floor)return;
     // Collision only needs these two buffers. The render meshes may be batched
     // and discarded, together with their normals, colours and texture coordinates.
     const item={box:bounds.clone(),position:geometry?.attributes.position,index:geometry?.index?.array,
-      matrix,solid,roof,stair,moving,barrier,stamp:0};
+      matrix,solid,roof,stair,moving,barrier,animal,stamp:0};
     for(let i=cell(min.x);i<=cell(max.x);i++)for(let j=cell(min.z);j<=cell(max.z);j++) {
       const k=key(i,j);
       if(!bins.has(k))bins.set(k,[]);
@@ -95,7 +99,12 @@ export function mapPark(park,groundAt,supports,shells=[],traffic,dynamic=new Set
       else if(n.userData.mobileHead)bounds.expandByScalar(n.userData.mobileHead);
       else if(moving)bounds.setFromCenterAndSize(obj.position,new T.Vector3(82,86,42));
       const barrier=obj.name==='Crash barriers'||roof==='building';
-      insert(bounds,n.geometry,n.matrixWorld.clone(),obj.name!=='Leaf bed',roof,n.userData.stairDeck,moving,barrier);
+      // A sightline to an animal may cross its own flank or shoulder.
+      // Keep that exception local to queries that supply the subject.
+      let owner=n;
+      while(owner&&owner!==park&&!owner.userData.animal)owner=owner.parent;
+      insert(bounds,n.geometry,n.matrixWorld.clone(),obj.name!=='Leaf bed',roof,n.userData.stairDeck,moving,barrier,
+        owner===park?null:owner);
     });
   }
   // Only the cat and its camera fit through the hollow tree.
@@ -144,7 +153,7 @@ export function mapPark(park,groundAt,supports,shells=[],traffic,dynamic=new Set
       const list=bins.get(key(i,j));
       if(!list)continue;
       for(const b of list) {
-        if(b.stamp===stamp || (car&&!b.solid) || (onFoot&&b.stair)) continue;
+        if(b.stamp===stamp || (ignored&&ignored===b.animal) || (car&&!b.solid) || (onFoot&&b.stair)) continue;
         b.stamp=stamp;
         if(b.box.clampPoint(point,nearest).distanceToSquared(point)>=best)continue;
         if(!b.position) {
@@ -235,6 +244,7 @@ export function mapPark(park,groundAt,supports,shells=[],traffic,dynamic=new Set
   const terrain={shops,rooftop,blocked:contact,roadTraffic:traffic?.contact,paradePosition:traffic?.paradePosition,
     cameraBlocked:(x,y,z,r,car,onFoot=false,ignored=null)=>contact(x,y,z,r,car,null,false,onFoot,null,true,ignored),
     driveable,groundAt,hitsCar,addReef,overlapsAnimal,freeCar};
+  terrain.birdPaving=birdPaving(park.children.find(g=>g.name==='Park avenues'));
   terrain.bath=park.children.find(g=>g.userData.bath)?.userData.bath;
   terrain.rearGate=park.children.find(g=>g.userData.rearGate)?.userData.rearGate;
   terrain.lift=park.children.find(g=>g.userData.lift)?.userData.lift;
@@ -361,14 +371,17 @@ export function createExplorers(scene,terrain,canvas,boardRide,zeppelin,surface)
   let bear;
   let walking=false,walker=cat;
   const onFoot=()=>walking||mode==='cat';
-  const aviary=[0,1,2,3].map(i=>makeBird(scene,i));
+  const aviary=[0,1,2,3].map(i=>makeBird(scene,i,true));
+  const attention=birdLife(scene,terrain);
   const perches=animalPerches(scene),trails=wingTrails(scene);
+  const landingGear=birdJump(terrain.birdPaving,lawn,perches);
   let {bird,joints,swivel}=aviary[0];
   const drawCar=shuffled(carCount);
   let lastBird=-1;
   function cycle(view,vehicle){
     if(view==='cat')cat.change();
     else if(view==='drive'){
+      lookout.reset();
       parkedCars.delete(car);
       if(walking)mount(true);
       yaw=works.unload(car,carShadow,yaw);
@@ -377,7 +390,9 @@ export function createExplorers(scene,terrain,canvas,boardRide,zeppelin,surface)
       animate(0,sub,steer,speed);
     }else if(view==='fly'){
       const old=bird;
+      attention.reset(swivel);
       ({bird,joints,swivel}=aviary[lastBird=(lastBird+1)%aviary.length]);
+      attention.reset(swivel);
       bird.position.copy(old.position);
       bird.quaternion.copy(old.quaternion);
       old.visible=false;
@@ -393,6 +408,7 @@ export function createExplorers(scene,terrain,canvas,boardRide,zeppelin,surface)
   const firstFloat=['bear','elephant','white','silver','brown','mauve','horse','fish','tea']
     .indexOf(new URLSearchParams(location.search).get('float'));
   let paradeIndex=Math.max(firstFloat,0);
+  const lookout=paradeWatch(floats);
   const penguins=scene.getObjectByName('Polar Lagoon').children.filter(g=>g.name==='Diving penguin');
   const offPark=vector(10000,-1000,10000);
   const carShadow=shadow(1.67),birdShadow=shadow(.654*birdScale);
@@ -437,7 +453,7 @@ export function createExplorers(scene,terrain,canvas,boardRide,zeppelin,surface)
   function mount(leaving=false){
     release();
     if(leaving&&viewCamera){
-      if(!parking)parking={board:reboarding(car,bear.root,pilot.parent,viewCamera)};
+      if(!parking)parking={board:null};
       speed=0;return;
     }
     bear.leave();walking=false;walker=cat;
@@ -470,7 +486,11 @@ export function createExplorers(scene,terrain,canvas,boardRide,zeppelin,surface)
       if(frame.done){
         parking=null;release();speed=0;yaw=-PI/2;
       }
-    }else if(parking.board){
+    }else if(parking.board!==undefined){
+      if(!parking.board){
+        if(!bear.standForCar(dt))return;
+        parking.board=reboarding(car,bear.root,pilot.parent,camera);
+      }
       if(car.userData.rotating)table.advance(dt,null,true);
       yaw=-car.rotation.y;
       const frame=parking.board(dt,camera);
@@ -528,6 +548,7 @@ export function createExplorers(scene,terrain,canvas,boardRide,zeppelin,surface)
     if(walking)mount();
     if(which==='cat')cat.visit('lake');
     if(which==='drive') {
+      lookout.reset();
       works.reset();
       gate.leave();courseWarning=0;passage=null;atBase=releaseHatch=false;parking=null;table.reset();canopy(0,0);
       carShadow.material.opacity=.22;
@@ -543,6 +564,8 @@ export function createExplorers(scene,terrain,canvas,boardRide,zeppelin,surface)
       carShadow.position.copy(car.position).y+=.04;
     }
     if(which==='fly') {
+      landingGear.reset();
+      attention.reset(swivel);
       levelOff();perches.release();birdTurn=0;flightLooking=false;
       orbit=tilt=hopPhase=hopHeight=stride=0;
       turnSpeed=0;
@@ -606,6 +629,7 @@ export function createExplorers(scene,terrain,canvas,boardRide,zeppelin,surface)
     if(birdInside())return;
     autoLand=false;hopGoal=null;hopBack=0;
     if(perched){
+      landingGear.push(bird.position,hopPhase);
       faceFlightView();
       perches.release();
       followYaw=heading+Math.atan2(sin(followYaw-heading),cos(followYaw-heading));
@@ -1379,13 +1403,15 @@ export function createExplorers(scene,terrain,canvas,boardRide,zeppelin,surface)
       if(animal)perches.attach(animal,roofNormal);
       if(perchY!==null)perchY=y;
       p.set(x,y+footHeight+hopHeight,z);
-    }else {hopGoal=null;p.y=base+footHeight+hopHeight;}
+      landingGear.step(!prior,distance);
+    }else {hopGoal=null;p.y=base+footHeight+hopHeight;landingGear.step(!prior,0);}
     if(hopPhase===1)hopPhase=stride=0;
   }
   // Steering is relative to the horizon. The bird's bank is visual only.
   // Inside the soft boundary the pilot always owns the heading.
   function fly(dt,turn,rise) {
     const p=bird.position;
+    let approach=null;
     if(perched)hop(dt);
     else {
       if(keys.size)autoLand=false;
@@ -1469,7 +1495,7 @@ export function createExplorers(scene,terrain,canvas,boardRide,zeppelin,surface)
         }else if(glide!==y)pitch=pitchTrim=0;
         launch=Math.max(0,launch-dt);boost=Math.max(0,boost-dt*1.12);
         flap+=dt*(7.85+boost*14);
-        poseBird(dt);
+        poseBird(dt,descend?road-footHeight:null);
         return;
       }
       const host=descend?perches.below(nx,p.y,nz,1):null;
@@ -1532,6 +1558,7 @@ export function createExplorers(scene,terrain,canvas,boardRide,zeppelin,surface)
       const roof=tunnelHeight(p.x,p.z);
       const landing=p.y>=treeHouse.y?treeDeck(p.x,p.z):null;
       const turf=landing??(roof!==null && p.y>lawn+6.42 ? roof:groundAt(p.x,p.z));
+      if(descend&&!impact)approach=deck??surface??turf;
       const lakeSide=margin(p.x,p.z,true);
       // A low pass over water curves upward gently before the far bank.
       const waterLimit=lake.level+1.72;
@@ -1552,35 +1579,48 @@ export function createExplorers(scene,terrain,canvas,boardRide,zeppelin,surface)
       boost=Math.max(0,boost-dt*1.12);
       flap+=dt*(7.85+boost*14);
     }
-    poseBird(dt);
+    poseBird(dt,approach);
   }
-  function poseBird(dt){
+  function poseBird(dt,approach=null){
     const p=bird.position;
     if(perched)flap+=dt*5;
     wingFold=damp(wingFold,perched?1:0,11,dt);
     const spin=rollAge<1?rollSign*2*PI*travelFraction(rollAge,.29,.65):0;
     birdTurn=damp(birdTurn,0,21,dt);
     bird.rotation.set(-pitch-pitchTrim+hopHeight*.38,PI-heading+birdTurn,bank+spin,'YXZ');
-    // A glance into the turn shows the profile of the bill without moving the camera.
-    const glance=perched?.71*sin(flap*.191):.39*sin(flap*.118)-.31*turnSpeed;
-    swivel.rotation.y=damp(swivel.rotation.y,clamp(glance,-.92,.92),5,dt);
-    for(const {s,shoulder,wrist,hip} of joints) {
-      const beat=sin(flap)*(.32+boost*.62)*(1-.79*rush);
-      shoulder.rotation.set(0,s*1.26*wingFold,s*lerp(beat,-.23,wingFold),'YXZ');
-      const feathered=bird===aviary[0].bird||bird===aviary[3].bird;
+    const track=birdRoad();
+    const playing=mode==='fly'&&!shot;
+    const busy=keys.size||gesture||hopPhase||hopGoal||hopBack||Math.abs(turnSpeed)>.03||
+      Math.abs(birdTurn)>.03||overOrb||track;
+    const kind=Math.max(0,lastBird);
+    // Let the folded primaries clear the perch before pitching the tail down.
+    if(playing&&launch)bird.rotation.x*=T.MathUtils.smoothstep(1-wingFold,0,.56);
+    const reach=playing?attention.pose(dt,kind,aviary[kind],perched,busy,perches.resting,
+      p.y-footHeight,approach,turnSpeed,rollAge<1||bounce,reduceMotion.matches):0;
+    if(!playing)swivel.rotation.y=damp(swivel.rotation.y,.39*sin(flap*.118)-.31*turnSpeed,5,dt);
+    const flare=playing?attention.flare:0;
+    const brake=perched?1:flare;
+    const feathered=kind===0||kind===3;
+    const fold=feathered?.12:kind===1?-.1:-.23;
+    // Keep pumping in the flare but arrest the low sweep before touchdown.
+    const beat=sin(flap)*(.32+boost*.62)*(1-.79*rush);
+    const primary=.38*sin(flap-.9);
+    for(const {s,shoulder,wrist} of joints) {
+      shoulder.rotation.set(0,s*1.26*wingFold,s*lerp(lerp(beat,.16,brake*.83),-.23,wingFold),'YXZ');
       wrist.rotation.set(feathered?.107*sin(flap-.82)*(1-wingFold):0,
         s*(.54*wingFold+(feathered?.105*(1-wingFold)*(1-cos(flap)):0)),
-        s*lerp(.38*sin(flap-.9),feathered?.12:-.23,wingFold),'YXZ');
-      hip.rotation.x=1.15*(1-wingFold);
+        s*lerp(lerp(primary,.12,brake*.75),fold,wingFold),'YXZ');
     }
+    const remaining=hopPhase?(1-travelFraction(hopPhase,hopIn,hopOut))*stride*.817:0;
+    const paving=landingGear.pose(dt,aviary[kind],kind,perched,hopPhase,hopHeight,stride,
+      lerp(1.15*(1-wingFold),reach,flare),flare,perchY!==null?roofNormal:null,track,remaining,heading);
     trails.update(joints,rush,dt);
-    const track=birdRoad();
     const roof=track?null:perchY??terrain.rooftop(p.x,p.y,p.z,roofNormal);
     const surface=track?lawn+.096+track.y:roof??landHeight(p.x,p.z);
     const altitude=p.y-surface;
     birdShadow.visible=(!!track||roof!==null||groundAt(p.x,p.z)!==null)&&altitude<8;
     birdShadow.material.opacity=.24*clamp((8-altitude)/8,0,1);
-    birdShadow.position.set(p.x,surface+.037,p.z);
+    birdShadow.position.set(p.x,surface+paving+.037,p.z);
     birdShadow.quaternion.setFromUnitVectors(shadowAxis,roof!==null?roofNormal:skyUp);
   }
 
@@ -1773,9 +1813,13 @@ export function createExplorers(scene,terrain,canvas,boardRide,zeppelin,surface)
       settle(q.x,lawn+.096+q.y,q.z);
       perchY=null;wingFold=1;return;
     }
-    if(mode==='fly'&&place==='orchard'){
-      release();reset('fly');pathTime=heading=0;roofNormal.copy(skyUp);
-      settle(81,lawn,-74.3);
+    if(mode==='fly'&&(place==='orchard'||place==='lifefruit')){
+      // Start on the grass facing the fruit, with the canopy beyond
+      // the bird. Keep the original orchard flight stop.
+      const fruit=place==='lifefruit';
+      release();reset('fly');pathTime=0;heading=fruit?3.01657:0;roofNormal.copy(skyUp);
+      if(fruit)settle(81.032,groundAt(81.032,-75.25),-75.25);
+      else settle(81,lawn,-74.3);
       perchY=null;wingFold=1;return;
     }
     if(mode==='fly'&&stop){
@@ -2130,11 +2174,12 @@ export function createExplorers(scene,terrain,canvas,boardRide,zeppelin,surface)
       if(walking)mount();
       if(mode==='drive'&&atBase)parking='turn';
       if(mode==='drive'){
+        lookout.reset();
         yaw=works.unload(car,carShadow,yaw);
         speed=heave=steer=0;
         animate(0,sub,0,0);
       }
-      if(mode==='fly')levelOff();
+      if(mode==='fly'){attention.reset(swivel);levelOff();}
       release();mode=next;cat.active(next==='cat');
       if(mode==='drive'){parkedCars.delete(car);car.visible=true;carShadow.visible=!diving;}
       if(mode==='cat')catWaiting=false;
@@ -2281,6 +2326,16 @@ export function createExplorers(scene,terrain,canvas,boardRide,zeppelin,surface)
       else chase(camera,dt,driving);
       if(terrain.footfall&&(driving ? !diving&&!atBase&&!passage : !birdInside()))footfall(camera);
       if(driving){
+        const p=car.position;
+        // A settled straight press earns a smaller look. Steering, a change
+        // of gear, acceleration and uneven surfaces take priority.
+        const rolling=throttle===holdThrottle&&!wheel.choosing&&speed>11.4&&speed<12.1;
+        const free=!atBase&&!passage&&!diving&&!works.active&&!reduceMotion.matches&&
+          !airTime&&!kick&&!cooldown&&!rebound&&!escaping&&!backTime&&!dash.left&&
+          !turn&&!steer&&!axis('ArrowUp','ArrowDown')&&(rolling||!throttle&&speed>=0&&speed<6.4)&&
+          sub<.001&&Math.abs(slope)<.083&&Math.abs(roadSide(p.x,p.z))<4.9;
+        const glance=lookout.update(dt,p,yaw,free,rolling);
+        if(glance&&!atBase&&!diving&&!passage&&!works.active)pilot.peek(glance);
         const intensity=reduceMotion.matches?0:dash.thrust*T.MathUtils.smoothstep(speed,6,20);
         streaks(dt,intensity,steer);
         if(!reduceMotion.matches&&(dash.load||intensity)){

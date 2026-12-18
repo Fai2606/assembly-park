@@ -1,8 +1,50 @@
-import {Figure,group,finish,drum,lampGlow,ribbon,coin,cream,navy,bronze,red,PI,sin,cos,tau} from './scenics.js?v=54';
+import * as T from '../vendor/three.module.min.js';
+import {Figure,group,finish,drum,ribbon,coin,cream,navy,bronze,red,PI,sin,cos,tau} from './scenics.js?v=54';
 
 import {settle} from './foot-switch.js';
 export {footSwitch,contactTime,settle} from './foot-switch.js';
 
+// The halo belongs to the switch surface. Screen-facing point sprites have
+// one depth per sprite and get clipped in horizontal strips at oblique views.
+// Evaluate the same warm Gaussian falloff continuously in the plane instead.
+const ringGlow=new T.ShaderMaterial({
+  transparent:true,depthWrite:false,side:T.DoubleSide,forceSinglePass:true,
+  blending:T.AdditiveBlending,
+  uniforms:{height:{value:1},opacity:{value:1}},
+  vertexShader:`
+    attribute float radius;
+    attribute float ringRadius;
+    uniform float height;
+    varying vec2 local;
+    varying float centre;
+    varying float size;
+    varying float fade;
+    void main(){
+      centre=ringRadius;
+      size=radius;
+      float extent=(centre+4.2*size)/(centre*(1.+4.2*.098*2.92));
+      local=position.xz*extent;
+      gl_Position=projectionMatrix*modelViewMatrix*vec4(local.x,position.y,local.y,1.);
+      float px=height*projectionMatrix[1][1]*length(modelViewMatrix[0].xyz)*radius/max(.01,gl_Position.w);
+      fade=smoothstep(.8,3.,px);
+    }`,
+  fragmentShader:`
+    uniform float opacity;
+    varying vec2 local;
+    varying float centre;
+    varying float size;
+    varying float fade;
+    void main(){
+      float d=(length(local)-centre)/(4.2*size);
+      // Match the summed brightness of the old 26 overlapping Gaussian discs
+      // for a face-on ring, widening and brightening on the same impact.
+      float peak=4.54*size/centre;
+      // Keep the transient expansion readable on pale floor tiles too.
+      peak/=1.+.27*max(0.,size/(centre*.098)-1.);
+      float alpha=peak*max(0.,exp(-4.7*d*d)-.01);
+      gl_FragColor=vec4(1.,.79,.41,min(1.,alpha)*fade*opacity);
+    }`
+});
 // A continuous warm band with a soft edge. No extra bulbs on the bezel.
 export function contactRing(parent,x,y,z,inner,width){
   const ring=group(parent,x,y,z),band=new Figure(ring);
@@ -11,8 +53,20 @@ export function contactRing(parent,x,y,z,inner,width){
   ribbon(band,[0xfffad6],0,.003,0,inner+width*.23,width*.54);
   finish(new Figure(ring),band);
   const r=inner+width*.5;
-  lampGlow(ring,Array.from({length:26},(_,i)=>[r*sin(tau*i/26),.009,r*cos(tau*i/26),r*.098]));
-  const radii=ring.children.at(-1).geometry.attributes.radius;
+  const extent=r*(1+4.2*.098*2.92),geometry=new T.PlaneGeometry(extent*2,extent*2);
+  geometry.rotateX(-PI/2);
+  const radii=new T.Float32BufferAttribute(new Float32Array(4).fill(r*.098),1);
+  geometry.setAttribute('radius',radii.setUsage(T.DynamicDrawUsage));
+  geometry.setAttribute('ringRadius',new T.Float32BufferAttribute(new Float32Array(4).fill(r),1));
+  const glow=new T.Mesh(geometry,ringGlow);
+  glow.name='Opal glow';
+  // Sit above the .003 inlay but below the depressed caps where possible.
+  glow.position.y=.0045;
+  glow.onBeforeRender=(renderer,scene,camera,geometry,material)=>{
+    material.uniforms.height.value=renderer.domElement.height;
+    material.uniforms.opacity.value=material.opacity;
+  };
+  ring.add(glow);
   let pulse=0;
   ring.press=plate=>{
     ring.visible=!!plate?.lit;

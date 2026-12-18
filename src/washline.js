@@ -110,6 +110,8 @@ export function washQueue(){
       entry.age+=dt;
       if(prev<throwAt&&entry.age>=throwAt)entry.tail=waiting.length;
       if(entry.age>=cycle-.08){
+        // Keep the NPC landing clock across the hand-off to the stationary queue.
+        entry.rejoined=clock-(entry.age-(cycle-.08));
         entry.age=-1;entry.slot=waiting.length;
         entry.z=entry.from=startZ-step*entry.slot;
         waiting.push(entry);
@@ -135,7 +137,7 @@ export function washQueue(){
       const f=smoothstep(phase,.28,2.11);
       e.z=lerp(e.from,startZ-e.slot*step,f);
       const walking=e.z!==e.from&&f<1;
-      Object.assign(e.pose,{t:-1,x:queueX,y:.045,z:e.z,a:0,pitch:0,roll:0,
+      Object.assign(e.pose,{t:-1,settling:clock-(e.rejoined??-cycle),x:queueX,y:.045,z:e.z,a:0,pitch:0,roll:0,
         stride:walking?Math.min(1,f*9,(1-f)*9):0,jump:0,swim:0});
     }
   }

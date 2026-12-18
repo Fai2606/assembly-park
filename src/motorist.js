@@ -2,12 +2,13 @@ import {slideTrip} from './corkscrew.js?v=54';
 import * as T from '../vendor/three.module.min.js';
 import {followDrag,followLag} from './motion.js?v=32.8';
 import {walkingCamera} from './walking-camera.js?v=77';
-import {hall} from './passage.js?v=45';
-import {sillLead} from './motor-pool.js?v=45';
-import {turn as slideStart,playTop,playMouth,inner,slide,prismTunnel,switches} from './routes.js?v=45';
-import {atTube,sofas,edge,ceiling,storey,bridges,local,place,landingAt,solid,flight,flightAngle,inSpace,cushion,midwayKey,midwayKeys,midwayZ,menu,surface} from './decks.js?v=45';
+import {hall,bayZ} from './passage.js?v=45';
+import {turn as slideStart,playTop,playMouth,inner,slide,prismTunnel,switches,bridgeEnd} from './routes.js?v=45';
+import {terrace,atTube,sofas,edge,ceiling,storey,bridges,local,place,landingAt,solid,flight,flightAngle,inSpace,cushion,midwayKey,midwayKeys,midwayZ,menu,surface} from './decks.js?v=45';
 import {encore,seat} from './encore.js?v=45';
 import {pedestrianBear} from './ursus.js?v=54';
+import {scentPause} from './bear-attention.js';
+import {bearMotion,bearBound} from './bear-motion.js';
 import {footSwitch,settle,contactTime} from './treadles.js?v=54';
 import {orderAt,meal} from './automat.js?v=54';
 import {intake,washQueue} from './washline.js?v=36.2';
@@ -16,8 +17,11 @@ import {tubeTrip} from './pneumatic.js?v=54';
 
 const {PI,sin,cos,abs,hypot}=Math,{damp,clamp,lerp,smoothstep}=T.MathUtils;
 const delta=(a,b)=>Math.atan2(sin(b-a),cos(b-a));
+const launchDistance=3.72;
 export function motorist(car,pilot){
   const {root,fur,pose,shadow}=pedestrianBear(),p=root.position;
+  const scent=scentPause(),reduce=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
+  const motion=bearMotion(),bound=bearBound();
   // The contact patch belongs on the floor during the leap. Account for
   // the change of scale and lean, independently of the leg animation.
   function bayShadow(){
@@ -125,6 +129,23 @@ export function motorist(car,pilot){
     if(level===3)return (1-smoothstep(abs(u),15.15,21))*(1-smoothstep(abs(v-bridges[3]),2,4));
     return 0;
   }
+  // Probe the extended paw positions just when a new action is due. No
+  // waiting on a switch, narrow passage, stair, pool, lift or moving deck.
+  function canRest(headOnly=false){
+    const [u,v]=local(p);
+    if(headOnly&&level===2&&u>edge+bridgeEnd&&u<edge+40.5&&abs(v)<1.12)return true;
+    if(landingAt(u,v,level)||atPost()||atWash()||tubeWeight()>.03||
+      (level===2&&u>edge+30&&u<edge+44&&abs(v)<8)||
+      (!level&&prize.stage==='ready'&&hypot(u,v)<5.9))return false;
+    const bank=bankAt(u);
+    if(bank?.some(k=>k.plate.value||hypot(abs(u)-edge-k.x,v-k.z)<1.91))return false;
+    for(const a of [-.98,1.28])for(const b of [-.39,.39]){
+      const x=p.x+a*sin(yaw)+b*cos(yaw),z=p.z-a*cos(yaw)+b*sin(yaw);
+      if(abs(ground(x,z)-p.y)>.012||!level&&parkedBody(x,z,.23)||
+        solid(hall.z-z,x-hall.x,level,.23,0,feet()))return false;
+    }
+    return true;
+  }
   // A turn in a narrow tube may sweep the muzzle into the rail. Pivot
   // around the obstructed end in short, collision-tested increments.
   function pivot(next,dt){
@@ -139,12 +160,17 @@ export function motorist(car,pilot){
     }
   }
   function dismount(angle,start){
+    scent.arrive();motion.arrive();bound.reset();
     weigh(.1,false);
     level=0;root.scale.setScalar(1.21);
     if(start){
       prize.preview(start[6]);
       const [x,z,l,a,h=0]=start;
       level=l;angle=a;place(p,x,l*storey+surface(x,z,l,h),z);
+    }else if(abs(angle+PI/2)<.001&&abs(car.position.x-hall.x-bayZ)<.001){
+      const x=car.position.x-launchDistance,z=car.position.z;
+      if(!free(x,z,angle)||abs(ground(x,z)-hall.y)>.012)return false;
+      p.set(x,hall.y,z);
     }else{
       let found=false;
       for(const d of [2.24,2.85,3.3,3.9]){
@@ -163,7 +189,7 @@ export function motorist(car,pilot){
     pilot.visible=false;root.visible=true;
     fur.color.copy(pilot.userData.coat);
     heading=bearing=yaw=angle;tilt=start?.[5]??0; height=vy=spin=move=cooldown=0;arm=5;drift=0;ride=root.userData.ride=null;
-    eyeY=p.y;clearance=wide=0;viewYaw=angle;lag=0;follow=tubeWeight();root.rotation.x=0;
+    eyeY=p.y;clearance=wide=0;viewYaw=angle;lag=0;follow=tubeWeight();root.rotation.set(0,PI-yaw,0,'YXZ');
     chase.reset();
     halt();return true;
   }
@@ -183,14 +209,15 @@ export function motorist(car,pilot){
     if(journey===true)journey=tubeTrip(level,p,camera);
     if(journey==='wash')journey=rinseRide(line,p,camera);
     if(journey.name)journey=meal(journey,p,camera);
-    const {yaw:a,pitch,done,roll=0,walk=0,jump,swim=0,eat=0,nod=0}=journey.update(dt,p,camera);
+    const {yaw:a,pitch,done,roll=0,walk=0,jump,swim=0,eat=0,nod=0,progress}=journey.update(dt,p,camera);
     root.userData.outletOpen=journey.gate||0;
     root.userData.bathing=journey.actor||null;
     root.userData.order=journey.order||null;
     root.visible=true;
     yaw+=delta(yaw,a)*(1-Math.exp(-15*dt));
     root.rotation.set(-pitch,PI-yaw,roll,'YXZ');
-    pose(clock,dt*3*walk,walk,jump??(done||journey.order?0:.29),swim,eat,nod);
+    pose(clock,dt*3*walk,walk,jump??(done||journey.order?0:.29),swim,eat,nod,0,null,
+      journey.slide?motion.slide(progress,false,pitch):null);
     if(done){
       const washed=!!journey.actor,dined=!!journey.order;
       level=journey.slide?3:dined?1:0;root.userData.sliding=false;journey=root.userData.order=root.userData.bathing=null;cooldown=.52;
@@ -244,6 +271,7 @@ export function motorist(car,pilot){
     tilt=damp(tilt,(.087+.41*sin(PI*t))*(1-land),8,dt);
     chute.slope=Math.atan2(b-v,Math.hypot(a-u,w-c))*(1-land);
     if(land===1){
+      motion.splash();
       chute=null;root.userData.sliding=false;cooldown=.28;halt();
     }
   }
@@ -259,7 +287,7 @@ export function motorist(car,pilot){
         if(d<1.03||d>2.76||abs(s)>chair.w/2-.37)continue;
         if(-chair.face*dz<=Math.max(.00001,.72*hypot(dx,dz))||chair.face*cos(yaw)<.57)continue;
         sofa=chair;
-        takeoff.copy(p);leap=.58;
+        takeoff.copy(p);leap=.58;bound.launch('vault');
         const offset=clamp(s,-chair.w/2+.96,chair.w/2-.96);
         place(landing,-edge-chair.x-.48*chair.face,storey+.844,chair.z+offset);
         break;
@@ -280,10 +308,11 @@ export function motorist(car,pilot){
     const onSeat=d>-.46&&d<1.12&&abs(p.x-hall.x-sofa.z)<sofa.w/2-.28;
     if(onSeat&&height<=.758&&vy<=0){
       root.userData.compression=1;
-      height=.758;vy=9.7;
+      height=.758;vy=9.7;bound.launch('seat',vy);
     }else if(!onSeat&&height<=.001){
       sofa=null;respite=.34;
     }
+    return onSeat;
   }
   function step(dt,pace,steer){
     root.userData.outletOpen=Math.max(0,root.userData.outletOpen-dt*1.65);
@@ -305,9 +334,9 @@ export function motorist(car,pilot){
       turn=damp(turn,steer*2.86,17,dt);
       bearing+=turn*dt;heading=bearing;
     }
-    const [u,v]=local(p),orbit=inSpace(u,v,level);
+    const [u,v]=local(p),orbit=inSpace(u,v,level),priorY=p.y;
     const impulse=cushion(u,v,level);
-    if(impulse&&!height){vy=impulse;root.userData.padHit={x:u-edge,z:v};}
+    if(impulse&&!height){vy=impulse;bound.launch('pad',vy);root.userData.padHit={x:u-edge,z:v};}
     drift=damp(drift,orbit?1:0,3,dt);
     if(orbit){
       const altitude=3.65+1.74*sin(clock*.97);
@@ -321,7 +350,7 @@ export function motorist(car,pilot){
     const x=p.x,z=p.z,dx=sin(heading)*distance,dz=-cos(heading)*distance;
     if(abs(dx)>.000001&&free(x+dx,z))p.x+=dx;
     if(abs(dz)>.000001&&free(p.x,z+dz))p.z+=dz;
-    if(level===1&&u< -edge&&!ride)lounge(dt,dx,dz);
+    const onSeat=level===1&&u< -edge&&!ride&&lounge(dt,dx,dz);
     const moved=hypot(p.x-x,p.z-z);
     if(dest&&(limit<.09||moved<distance*.1)){dest=null;speed=0;}
     const floor=ground(p.x,p.z);
@@ -331,6 +360,7 @@ export function motorist(car,pilot){
       if(height===top||!height)vy=0;
     }
     p.y=floor+height;
+    bound.advance(dt,height,vy,priorY-p.y,onSeat,orbit);
     if(moved&&level===1&&!cooldown&&height<.18&&u< -edge){
       const choice=orderAt(hallCoordinate(),p.x-hall.x);
       if(choice&&!keys.menu.some(k=>k.plate.lit)){send(choice);return moved;}
@@ -503,22 +533,34 @@ export function motorist(car,pilot){
   return {
     root,dismount,halt,
     emerge(t,k,camera){
-      const scale=pilot.parent.scale.x,arc=4*k*(1-k),travel=smoothstep(k,.06,.98);
-      // Lift the paws before moving across the sill. The arriving car
-      // always faces -X, before the turntable starts.
-      p.set(car.position.x+pilot.parent.position.z*(1-travel)-.22*travel-sillLead*arc,
-        hall.y+(.064+pilot.parent.position.y)*(1-travel)+1.46*arc,car.position.z-3.06*travel);
-      root.scale.setScalar(lerp(scale,1.21,travel));
-      root.rotation.set(-.12*sin(2*k*PI),PI-yaw-.23*arc,.072*arc,'YXZ');
-      pose(t,0,0,p.y-hall.y,0,.38*sin(PI*smoothstep(t,2.27,2.94)));
+      // Measure from the footwell. The car points along -X. Only the
+      // airborne part moves forward, at constant horizontal velocity.
+      const phase=(t-1.77)/.662,u=clamp(phase,0,1);
+      const bay=pilot.parent,scale=lerp(bay.scale.x,1.21,smoothstep(u,.32,.94));
+      const pitch=-.263*sin(2*PI*u);
+      const y=(.064+bay.position.y)*(1-u)+1.28*4*u*(1-u);
+      p.set(car.position.x+lerp(bay.position.z,-launchDistance,u)+.75*scale*sin(pitch),
+        hall.y+y+.75*scale*(1-cos(pitch)),car.position.z);
+      root.scale.setScalar(scale);
+      root.rotation.set(pitch,PI-yaw,0,'YXZ');
+      const leap=motion.leap(phase);
+      pose(t,0,0,p.y-hall.y,0,0,0,0,null,leap);
       bayShadow();
       root.visible=true;eyeY=p.y;
       alight=alightTime=.89;alightEye.copy(camera.position);alightLook.copy(camera.quaternion);
     },
-    climbIn(dt,{shift,arc}){
+    standForCar(dt){
+      if(!motion.stand(dt,true))return true;
+      clock+=dt;
+      pose(clock,0,0,0,0,0,0,0,null,motion.pose);
+      return false;
+    },
+    climbIn(dt,{shift,phase,soles,turn}){
+      scent.reset();
       clock+=dt;
       halt();root.visible=true;
-      pose(clock,arc?0:shift,arc?0:Math.min(1,shift/(dt*3+.001)),arc*1.41,0);
+      const climb=soles?motion.climb(phase,soles,turn):null;
+      pose(clock,climb?0:shift,climb?0:Math.min(1,shift/(dt*3+.001)),p.y-hall.y,0,0,0,0,null,climb);
       bayShadow();
     },
     leave(){journey=root.userData.order=root.userData.bathing=null;prize.interrupt();pilot.visible=true;root.visible=false;root.scale.setScalar(1.21);ride=root.userData.ride=null;halt();},
@@ -563,7 +605,11 @@ export function motorist(car,pilot){
     get lookSensitivity(){return chase.enabled&&!sofa?.8:1;},
     get bearing(){return bearing;},
     reverseView(){if(!journey&&!prize.busy&&!chute&&!ride){looking=null;halt();spin=PI;tilt=0;}},
-    jump(){if(!journey&&!prize.busy&&!chute&&!ride&&(!height||drift>.6))vy=5.22;},
+    jump(){
+      if(!journey&&!prize.busy&&!chute&&!ride&&(!height||drift>.6)){
+        vy=5.22;bound.launch('hop',vy);
+      }
+    },
     scroll(n){
       if(journey||prize.busy||chute||ride)return;
       dest=null;if(!pad)heading=bearing;
@@ -602,10 +648,14 @@ export function motorist(car,pilot){
       clock+=dt;
       if(!level)line.advance(dt);
       const tracking=dest||burst;
-      const travelTime=Math.max(0,dt-footStop);
+      // Retain a tap destination, scroll burst or jump impulse while the
+      // paws come under the body. A released direction cannot cause a run.
+      const standing=motion.stand(dt,tracking||pace||steer||pad?.force||vy||spin);
+      const travelTime=standing?0:Math.max(0,dt-footStop);
       const n=Math.ceil(travelTime/.013);let walked=0;
       for(let i=0;i<n&&!prize.busy&&!journey;i++)walked+=step(travelTime/n,pace,steer);
       if(journey){
+        scent.reset();motion.reset();bound.reset();
         chase.reset();
         travel(dt,camera);
         weigh(dt,!journey||!!journey.order);
@@ -614,6 +664,7 @@ export function motorist(car,pilot){
       weigh(dt,true);
       if(level===3)prize.contact(...local(p),level,feet()+height,keys.prism);
       if(prize.busy){
+        scent.reset();motion.reset();bound.reset();
         chase.reset();
         halt();spin=move=0;root.visible=true;
         const boarding=prize.stage==='up'&&prize.age<.68;
@@ -654,7 +705,21 @@ export function motorist(car,pilot){
       const incline=chute?chute.slope:ride?ride.direction*Math.atan(storey/(5.5*(2*PI-.96)))*smoothstep(ride.age,.47,.91)*(1-smoothstep(ride.age,4.59,5)):height?0:clamp(Math.atan(rise/1.18),-.32,.32);
       root.rotation.set(damp(root.rotation.x,-incline,13,dt),PI-yaw,0,'YXZ');
       move=damp(move,clamp(walked/Math.max(dt,.0001)/5,0,1),18,dt);
-      pose(clock,walked,chute?0:move*(1-drift),height,drift,0,0,settle(footStop));
+      const x=hallCoordinate(),z=p.x-hall.x;
+      const exploring=!ride&&!chute&&!sofa&&!looking&&!cooldown&&!footStop&&!height&&drift<.001;
+      const safe=exploring&&!alight&&!reduce?.matches&&x>3&&x<32&&
+        (level===1&&!keys.menu.some(k=>k.plate.value||hypot(k.x-x,k.z-z)<1.94)||
+         level===2&&(x<8.35||x>13.38)&&abs(feet()-(x<8.35?0:terrace))<.001)&&
+        abs(rise)<.01&&abs(root.rotation.x)<.02&&
+        !solid(-edge-x+1.5*cos(yaw),z+1.5*sin(yaw),level,.59,1.21);
+      const still=!pace&&!steer&&!dest&&!pad?.force&&!burst&&abs(spin)<.001&&
+        abs(speed)<.05&&move<.025&&abs(delta(yaw,heading))<.02;
+      const sniff=scent.update(dt,level,x,z,yaw,safe&&!motion.down,still);
+      if(ride||chute||footStop)bound.reset();
+      const pause=motion.explore(dt,walked,still,exploring&&!reduce?.matches&&abs(rise)<.01&&abs(root.rotation.x)<.02,canRest);
+      const act=chute?motion.slide(chute.age/2.76,true,chute.slope):
+        standing?pause:bound.pose()||pause;
+      pose(clock,walked,chute?0:move*(1-drift),height,drift,0,0,settle(footStop),exploring?sniff:null,act);
       cameraArm(camera,dt);
     }
   };

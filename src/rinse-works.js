@@ -1,3 +1,4 @@
+import {rinseJump} from './rinse-jump.js?v=88';
 import {prop} from './prop.js';
 import * as T from '../vendor/three.module.min.js';
 import {makeCast} from './menagerie.js?v=54';
@@ -367,10 +368,10 @@ function* patrons(parent){
   for(const [kind,scale] of order){
     const body=cast(parent,kind,[0,0,0],scale,0,'walker');
     const head=body.getObjectByName('Head'),legs=body.children.filter(o=>o.userData.step);
-    riders.push({body,head,legs,phase:riders.length*.604});
+    riders.push({body,head,legs,jump:rinseJump(body,legs,head),phase:riders.length*.604});
     if(riders.length%2===0)yield;
   }
-  return (t,{id,pose:p,age})=>{
+  return (t,{id,pose:p,age,tail})=>{
     const rider=riders[id],{body,head,legs}=rider;
     const run=age<0?.16:.58,gait=p.stride+.71*p.swim;
     const distance=Math.hypot(p.x-body.position.x,p.z-body.position.z);
@@ -380,7 +381,7 @@ function* patrons(parent){
     body.position.set(p.x,p.y+bob,p.z);
     body.rotation.set(p.pitch,p.a,p.roll,'YXZ');
     if(head)head.rotation.set(.062*sin(t*2.36+id)-.23*p.swim,.127*sin(t*1.52+id),.051*cos(2*t+id));
-    herdFeet(legs,body.name,rider.phase,gait,run,bob,span);
+    if(!rider.jump(p,tail))herdFeet(legs,body.name,rider.phase,gait,run,bob,span);
   };
 }
 export function* rinseWorks(parent){

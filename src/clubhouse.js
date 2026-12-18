@@ -4,7 +4,7 @@ import { Figure,oval,sign } from './scenics.js?v=54';
 import { localMaterial } from './rooms.js?v=38';
 import { milliner } from './performers.js?v=54';
 export { danceParty,danceRoom,onDancer } from './cabaret.js?v=54';
-import { travelFraction } from './motion.js?v=32.8';
+export { solo, roomPulse } from './disco-focus.js';
 
 const {sin,cos,PI,abs}=Math,tau=2*PI,{lerp,smoothstep}=T.MathUtils;
 const navy=0x152d4e,teal=0x168e89,blue=0x174fb1,cream=0xfff5d9,red=0xda233f,
@@ -528,54 +528,5 @@ export function* hatShop(hall){
       ball.position.set(at(q),top+.072+2.66*r,beltZ-.32*r);
     }
     workers.forEach(move=>move(phase));
-  };
-}
-
-// Sixteen beats at 120 bpm. Footwork, a paw wave, a low spin and a
-// freeze use the playable cat's own joints, including its coat and tail.
-export function solo(t,root,yaw,bearing){
-  const [x,z]=t.point(t.dance,t.danceSide),from=root.position.clone();
-  const startEye=new T.Vector3(),startAim=new T.Quaternion();
-  let started=false,model;
-  return {
-    play(seconds,cat,camera,mark){
-      if(!started){
-        started=true;startEye.copy(camera.position);startAim.copy(camera.quaternion);
-      }
-      model=cat;
-      const beat=Math.min(16,seconds*2),b=beat*PI;
-      const mix=smoothstep(beat,0,1.35)*(1-smoothstep(beat,14.65,16));
-      const step=smoothstep(beat,0,1.32);
-      const wave=smoothstep(beat,3.5,4.4)*(1-smoothstep(beat,7.4,8.3));
-      const spin=smoothstep(beat,8,11.8);
-      const low=sin(spin*PI),freeze=smoothstep(beat,12,13.1)*(1-smoothstep(beat,14.65,16));
-      const sway=mix*(.178*sin(b)*(1-low)+.17*freeze);
-      const hop=(1-low)*mix*(.112*Math.max(0,sin(2*b))+.22*Math.max(0,1-abs(beat-11.92)*2));
-      const px=lerp(from.x,x,step)+cos(t.angle)*sway,pz=lerp(from.z,z,step)-sin(t.angle)*sway;
-      root.position.set(px,t.floor(px,pz,t.upper),pz);
-      root.rotation.y=PI-yaw+tau*spin+mix*(.35*cos(b)+.52*freeze);
-      const {head,body,tail,legs}=cat;
-      body.position.y=cat.height+hop-.21*low+.126*wave+.106*freeze-.054*mix*cos(2*b);
-      body.rotation.set(-.58*wave-.29*freeze+.094*mix*sin(2*b),.17*mix*cos(b),-.16*mix*sin(b)-.22*freeze);
-      head.rotation.set(.36*wave+.18*mix*cos(2*b),-.36*mix*sin(b),.24*freeze);
-      tail.rotation.set(-.19-.78*low,.19*sin(b),.36+.43*mix*sin(b+.6));
-      for(const {hip,front,sign} of legs){
-        const s=front*sign,raise=front>0?wave*(.77+.23*s*sin(b))+freeze*(s>0?1:0):0;
-        hip.rotation.set(-.97*raise+.34*mix*sign*sin(b)+.8*s*low,0,s*(.56*raise+.26*low));
-        const anchor=body.position.y-.031+hip.position.x*body.rotation.z-hip.position.z*body.rotation.x;
-        const length=T.MathUtils.clamp((anchor-hop-.14*mix*Math.max(0,sign*sin(b)))/.619,.38,1.22);
-        hip.scale.y=lerp(length,.87,raise);
-      }
-      mark.position.y=.052;mark.visible=true;
-      const a=bearing+tau*travelFraction(beat/16,.14,.16);
-      const radius=(camera.aspect<.79?2.54:2.38)+.13*cos(b*.5)+1.48*low;
-      camera.position.set(x-sin(a)*radius,t.upper+1.22+.37*cos(b*.25)+.98*low,z+cos(a)*radius);
-      camera.lookAt(x,t.upper+.61,z);
-      camera.position.lerp(startEye,1-mix);camera.quaternion.slerp(startAim,1-mix);
-      return beat===16;
-    },
-    reset(){
-      if(model)for(const {hip} of model.legs)hip.rotation.set(0,0,0);
-    }
   };
 }

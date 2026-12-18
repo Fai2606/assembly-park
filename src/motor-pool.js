@@ -1,11 +1,9 @@
+import {climbRoute,door,approach,duration} from './bear-boarding.js';
 import * as T from '../vendor/three.module.min.js';
 import {hall,bayZ} from './passage.js?v=45';
 const {PI,hypot,atan2,sin,cos}=Math,{smoothstep:smooth,lerp}=T.MathUtils;
 const stop=hall.x+bayZ,straight=-PI/2;
 export const clearance=4.86;
-// Bias jumps towards the bonnet at the apex so the bear's haunches clear
-// the raised glass, including when the turntable has reversed the car.
-export const sillLead=.54;
 
 // A single angle drives both the steel race and the wheels above it.
 // Latch only when the animal clears the swept volume of the car.
@@ -44,7 +42,7 @@ export function reception(car,angle,camera){
     car.position.set(x,hall.y+.064*(1-smooth(x-stop,2.24,4.9)),z);
     const heading=angle+across*smooth(k,0,.72);
     car.rotation.set(0,-heading,0,'YXZ');
-    // Side three-quarter portrait, then follow the bear over the sill.
+    // Keep the orbit and lens. Look ahead of the bonnet as the bear clears it.
     const pan=smooth(age,0,approach+.83),jump=smooth(t,1.4,2.32);
     const portrait=view.aspect<.93;
     const endAngle=atan2(-(portrait?8.1:5.83)-jump*1.43,-3.2+1.96*jump);
@@ -53,7 +51,7 @@ export function reception(car,angle,camera){
     // Orbit about the moving car rather than cutting a chord across the
     // foreground. Keep the driver framed through the turn even in portrait.
     view.position.set(x+reach*cos(orbit),hall.y+lerp(height0,3.17+.75*jump,pan),z+reach*sin(orbit));
-    target.set(x+.22-.48*jump,hall.y+1.16+.45*sin(jump*PI),z-jump*2.43);
+    target.set(x+.22-2.87*jump,hall.y+1.16+.45*sin(jump*PI),z);
     view.up.set(0,1,0);view.lookAt(target);
     view.quaternion.slerp(look,1-smooth(age,0,.47));
     return {speed,heading,t,open:smooth(t,.32,1.29)*(1-smooth(t,2.54,3.32)),
@@ -67,41 +65,47 @@ export function reboarding(car,root,bay,camera){
   const near=hypot(dx,dz)<4.9&&Math.abs(root.position.y-hall.y)<.85;
   const side=near&&dz>0?1:-1;
   const start=near?atan2(dz,dx):side*1.98;
-  const radius=near?hypot(dx,dz):4.55,angle=side*PI/2-start;
+  const delta=(a,b)=>atan2(sin(b-a),cos(b-a));
+  const radius=near?hypot(dx,dz):4.55,angle=delta(start,side*PI/2);
   const rotation=near?root.rotation.y:PI*.25;
   const initial=camera.position.clone(),look=camera.quaternion.clone();
   const portrait=camera.aspect<.93;
-  const next=new T.Vector3(),seat=next.clone(),target=next.clone();
-  const walkTime=Math.max(1.04,Math.abs(angle)*.83);
-  let age=0,air=0;
-  const delta=(a,b)=>atan2(sin(b-a),cos(b-a));
+  const next=new T.Vector3(),target=next.clone();
+  const climb=climbRoute(car,bay,side);
+  const walkTime=Math.max(1.04,Math.abs(angle)*.86);
+  const face=side<0?0:PI;
+  const tangent=Math.sign(angle)*(PI/2)*smooth(Math.abs(angle),.13,1.1);
+  const align=delta(rotation,face+tangent+angle);
+  let age=0,approaching=0,climbing=0;
   return (dt,view)=>{
     age+=dt;
-    const walk=smooth(age,0,walkTime);
-    // If the table was turning when the user called, let it finish first.
-    if(age>walkTime+.13&&!car.userData.rotating)air+=dt;
-    const jump=Math.min(air/.89,1),arc=4*jump*(1-jump);
-    const a=start+angle*walk,r=lerp(radius,3.03,walk);
-    next.set(stop+r*cos(a),hall.y,hall.z+r*sin(a));
-    seat.copy(bay.position).applyQuaternion(car.quaternion).add(car.position);
-    next.lerp(seat,smooth(jump,0,1));
-    next.x-=sin(car.rotation.y)*sillLead*arc;
-    next.y+=1.41*arc;
+    if(!car.userData.rotating)approaching+=dt;
+    const walk=smooth(approaching,0,walkTime);
+    const forward=car.userData.rotating?1:-Math.sign(sin(car.rotation.y))||1;
+    // Wait at walking radius until the turning body has cleared the path.
+    const step=smooth(approaching,.59*walkTime,walkTime);
+    climbing=Math.max(0,approaching-walkTime);
+    const a=start+angle*walk,r=lerp(radius,3.15,walk);
+    next.set(stop+lerp(r*cos(a),forward*door(car),step),hall.y,hall.z+lerp(r*sin(a),side*approach,step));
     const shift=!near&&age===dt?0:next.distanceTo(root.position);
-    const face=side<0?0:PI;
-    const turn=rotation+delta(rotation,face)*smooth(walk,0,.94)+delta(face,PI+car.rotation.y)*smooth(jump,.06,.83);
-    root.position.copy(next);
-    root.rotation.set(.26*sin(2*PI*jump)-.12*sin(PI*smooth(age,walkTime-.1,walkTime+.13)),turn,-side*.096*arc,'YXZ');
-    root.scale.setScalar(lerp(1.21,bay.scale.x,smooth(jump,.1,.88)));
+    const heading=rotation+align*smooth(approaching,0,.26)-angle*walk-tangent*smooth(walk,.48,.96);
+    root.rotation.set(0,heading,0,'YXZ');
+    root.position.copy(next);root.scale.setScalar(1.21);
+    const soles=climbing?climb(root,climbing,forward):null;
+    next.copy(root.position);
+    const arc=4*(climbing/duration)*Math.max(0,1-climbing/duration);
     const blend=near?smooth(age,0,.86):1;
     const reach=portrait?9.44:7.76;
-    const k=smooth(air,.25,1.05);
+    // Preserve the original camera timings independently of the paw tracks.
+    const lens=Math.max(0,climbing-.13),pan=Math.min(1,lens/.89);
+    const k=smooth(lens,.25,1.05);
     view.position.set(stop-3.1+k*1.42,hall.y+3.98, hall.z+side*reach).lerp(initial,1-blend);
     target.lerpVectors(car.position,next,.6);
-    target.y=hall.y+1.24+.71*arc;
+    target.y=hall.y+1.24+.71*4*pan*(1-pan);
     view.up.set(0,1,0);view.lookAt(target);
     view.quaternion.slerp(look,1-blend);
-    return {open:smooth(age,.09,.96),shift,arc,done:air>=1.05};
+    return {open:smooth(age,.09,.96),shift,arc,phase:approaching-walkTime,
+      soles,turn:-side*forward,done:climbing>=duration};
   };
 }
 

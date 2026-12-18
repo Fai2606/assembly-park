@@ -1,6 +1,7 @@
 import {softenCoat} from './coat.js?v=42.5';
 import * as T from '../vendor/three.module.min.js';
 import { Figure } from './menagerie.js?v=54';
+import { splitLeg } from './bird-jump.js';
 const {sin,cos,PI}=Math;
 export const birdScale=.57;
 const group=(parent,x=0,y=0,z=0)=>{
@@ -75,7 +76,7 @@ function mallard(body,head){
     body.rod(0x182c33,[s*.038,.23,-.75],[s*.039,.245,-.703],.022,.008);
   }
 }
-export function makeBird(scene,kind){
+export function makeBird(scene,kind,player=false){
   const bird=group(scene);
   bird.scale.setScalar(birdScale);
   const pelican=kind===1,toucan=kind===2,duck=kind===3;
@@ -91,8 +92,12 @@ export function makeBird(scene,kind){
     [-.75,.021,.099,.107],[-.614,-.074,.154,.291],[-.394,-.148,.211,.436],
     [-.119,-.19,.229,.53],[.101,-.213,.248,.547],[.267,-.163,.251,.462],
     [.39,-.065,.214,.279],[.428,.02,.171,.154]],14);
-  const swivel=group(bird,0,0,.285);
-  const head=new Figure(group(swivel,0,0,-.285));
+  // The player banks the head independently. Hinge inside the breast
+  // so that the neck stays seated. Keep the stage birds' original pivot.
+  const throat=player?[.112,.13,.136,.151][kind]:0;
+  const depth=player?[.27,.231,.229,.299][kind]:.285;
+  const swivel=group(bird,0,throat,depth);
+  const head=new Figure(group(swivel,0,-throat,-depth));
   if(duck)mallard(body,head);
   else if(pelican){
     head.upright(white,[[-.07,.165,.109,.105],[.068,.213,.163,.21],[.127,.244,.181,.191],[.224,.27,.166,.162],
@@ -136,14 +141,16 @@ export function makeBird(scene,kind){
     }
   }
   body.finish();
+  const breast=bird.children[bird.children.length-1];
   const joints=[];
   for(const s of sides) {
     const hip=group(bird,s*.087,-.13,0);
     const leg=new Figure(hip);
-    leg.rod(feet,[0,0,0],[0,-.17,-.03],.021);
+    if(!player)leg.rod(feet,[0,0,0],[0,-.17,-.03],.021);
     for(const i of [-1,0,1])leg.rod(feet,[0,-.161,-.035],[i*.04,-.18,.097],.015,.008);
     if(duck||pelican)leg.tri(feet,[0,-.161,-.035],[-.046,-.18,.092],[.046,-.18,.092]);
     leg.finish();
+    if(player)splitLeg(hip,feet);
     const shoulder=group(bird,s*.169,.083,.113);
     shoulder.scale.x=pelican?1.238:toucan?.89:1;
     const wing=new Figure(shoulder);
@@ -156,5 +163,5 @@ export function makeBird(scene,kind){
   }
   bird.rotation.order='YXZ';
   softenCoat(bird);
-  return {bird,joints,swivel};
+  return {bird,joints,swivel,breast,throat,depth};
 }

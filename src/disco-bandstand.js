@@ -2,7 +2,7 @@ import {mobile} from './mobile.js?v=43.6';
 import {Figure,group,finish,drum,oval,hose,ink,sides,PI,sin,cos,tau,floorShade} from './scenics.js?v=54';
 import {paradeBear} from './menagerie.js?v=54';
 import {blue,midnight,pine,petrol,opal,ice,silver,steel,fir,ruby,wine,coral,ivory,Lacquer,Spill,vignette} from './disco-lacquer.js';
-import {level,booth,stair,stairPoint,hall} from './ballroom-plan.js?v=76';
+import {level,booth,djOffset,stair,stairPoint,hall} from './ballroom-plan.js?v=76';
 
 const {max,abs}=Math;
 const mint=0x3dbeb4,shade=0x0d263d,glass=0x86e9d8;
@@ -91,6 +91,7 @@ function sun(stage){
 
 function rostrum(stage){
   const f=new Figure(stage),e=new Lacquer(stage),pool=new Spill(stage);
+  const horns=[];
   const z=stair.top;
   // A broad fluted sound box carries the booth. The upper ledge
   // projects only far enough to catch the light from the monitors.
@@ -114,8 +115,7 @@ function rostrum(stage){
         .map(([y,c])=>[x+.052*cos(a),y,b+.116+.057*sin(a),c,.23+.75*sin(a)]);
     });
   }
-  // The line from the house switch describes a half turn behind the
-  // stool, then picks up at the record library on the other landing.
+  // A half turn behind the DJ joins the two upper landings.
   for(const [r,w,c] of [[2.81,.056,pine],[2.99,.026,silver],[3.12,.096,petrol],[3.31,.024,steel]]){
     e.rings(0,level+.006,-6.46,[[r,0,c,.45],[r+w,0,c,.55]],40,false,PI,PI);
     for(const s of sides)e.rows(1,t=>[r,r+w].map(d=>[s*(3.61+t*9.37),level+.006,-6.46-d,c,.35]));
@@ -137,36 +137,52 @@ function rostrum(stage){
     // Each curved neck rises from a bell socket in the lower case,
     // turning its gramophone flare towards the dancing circle.
     const x=side*6.04;
-    const base=group(stage,x,0,-4.31,-side*1.19);
-    const stem=new Figure(base);
-    drum(stem,blue,0,0,0,.691,.114,.664,22);
-    drum(stem,silver,0,.114,0,.655,.095,.587,22);
-    drum(stem,pine,0,.209,0,.584,.312,.414,22);
-    drum(stem,silver,0,.521,0,.374,.054,.362,22);
-    hose(stem,[steel],.27,[[0,.5,0],[0,.79,-.05],[0,1.03,-.37],[0,1.45,-.8],[0,1.89,-.85],[0,2.17,-.61],[0,2.31,-.24]],20);
-    hose(stem,[silver],.04,[[0,.542,.269],[0,.966,.161],[0,1.33,-.252],[0,1.64,-.596],[0,1.94,-.561],[0,2.07,-.24]],17);
+    const base=group(stage,x,0,-4.31,-side*1.098);
+    // Sink the moving pipe into the fixed collar, with the pivot inside
+    // the socket. The bell and both lengths of tubing rock as one piece.
+    const socket=group(base,0,.544),pipe=group(socket,0,-.544);
+    socket.name='Gramophone swivel';
+    const stem=new Figure(pipe);
+    drum(f,blue,x,0,-4.31,.691,.114,.664,22);
+    drum(f,silver,x,.114,-4.31,.655,.095,.587,22);
+    drum(f,pine,x,.209,-4.31,.584,.312,.414,22);
+    drum(f,silver,x,.521,-4.31,.374,.054,.362,22);
+    hose(stem,[steel],.27,[[0,.413,0],[0,.79,-.05],[0,1.21,-.23],[0,1.74,-.417],[0,2.11,-.49],[0,2.503,-.453],[0,2.651,-.191]],20);
+    hose(stem,[silver],.04,[[0,.421,.269],[0,.966,.161],[0,1.41,-.016],[0,1.91,-.184],[0,2.17,-.212],[0,2.44,-.136]],17);
     finish(stem);
-    const flare=group(base,0,2.33,-.33);
+    const flare=group(pipe,0,2.59,-.33);
     flare.rotation.x=-.413;
     const bell=new Lacquer(flare);
     for(let j=0;j<11;j++){
       bell.rows(mobile?4:6,t=>{
         const a=(j+t)*tau/11,b=sin(t*PI),u=cos(a),v=sin(a);
         // The short dark bore flares to eleven folded, rolled petals.
-        return [[.26,0,steel],[.29,.22,pine],[.41,.44,fir],[.68,.71,petrol],[1.02,.872,steel],
+        return [[.238,-.061,steel],[.298,.181,pine],[.41,.44,fir],[.68,.71,petrol],[1.02,.872,steel],
           [1.29,.934,pine],[1.35,.983,opal],[1.357,1.046,ivory],[1.319,1.093,ice],
           [1.22,1.088,opal],[1.143,1.039,mint],[.916,.978,petrol],[.717,.872,pine],
-          [.524,.722,0x25475c],[.365,.532,blue],[.223,.32,midnight],[.04,.16,midnight]]
+          [.524,.722,0x25475c],[.365,.532,blue],[.223,.32,midnight],[0,.16,midnight]]
           .map(([r,w,c])=>{
-            const d=r*(1+.057*b*r);
-            return [u*d,v*d,w+.094*b*r,c,(.65+.35*b)*(.73-.25*v)];
+            // Leave the round throat intact. The rolled lip folds in a
+            // little so the full sweep fits the camera's existing guard.
+            const d=r*(1+.057*b*r),fold=Math.min(1,Math.max(0,r-.36));
+            return [u*d*(1-.15*fold),v*d*(1-.09*fold),w+.094*b*r,c,(.65+.35*b)*(.73-.25*v)];
           });
       });
     }
     bell.flush('Fluted gramophone');
+    horns.push({socket,side});
     floorShade(base,.013,[[0,0,1.36,1.14,.81]]);
   }
   e.flush('Gallery reveal');pool.flush();finish(f);
+  return (p,show)=>{
+    const energy=show?.reduced ? .38 : 1+.38*(show?.hype??0);
+    for(const {socket,side} of horns){
+      const beat=2*p-.51*side,turn=sin(p+.44*side);
+      const nod=.71*cos(beat)+.29*cos(2*beat-.37);
+      socket.rotation.set(-.149+.084*energy*nod,side*.084*energy*turn,
+        -side*(.061+.02*energy*sin(beat-.22)), 'YXZ');
+    }
+  };
 }
 function steps(stage){
   const g=group(stage),stairs=new Lacquer(g),f=new Figure(g),l=new Figure(g);
@@ -243,9 +259,10 @@ function recordLibrary(stage){
   e.flush('Sleeves');finish(f);
 }
 export function gallery(stage){
-  rostrum(stage);
+  const horns=rostrum(stage);
   recordLibrary(stage);
   steps(stage);
+  return horns;
 }
 
 
@@ -344,61 +361,106 @@ export function recordBooth(stage){
     cab.flush('Monitor');
   }
   e.flush('Red enamel console');
-  drum(f,steel,0,0,-.37,.677,.076);
-  drum(f,pine,0,.076,-.37,.216,.45);
-  drum(f,steel,0,.512,-.37,.789,.079);
-  drum(f,ruby,0,.591,-.37,.789,.232,.705);
   finish(f,l);
-  const pivot=group(desk,0,-.028,-.41);
+  const pivot=group(desk,0,0,djOffset);
   pivot.name='Resident DJ';pivot.scale.setScalar(1.59);
-  const {neck,legs,arms}=paradeBear(pivot,0,0xf9efdc,0xd7ad80,ruby);
-  for(const {hip} of legs){
-    hip.position.set(hip.position.x,.326,.758);hip.rotation.x=-.816;
-  }
+  const {neck,arms}=paradeBear(pivot,0,0xf9efdc,0xd7ad80,null);
+  const chest=neck.parent.children.find(o=>o.isMesh);
   const phones=new Figure(neck);
   // Dark lenses follow the splayed bridge of the snout. The headband
-  // passes behind the crown, keeping both ears and the brim visible.
+  // passes behind the crown, keeping both ears visible.
   hose(phones,[ink],.031,[[-.336,.076,-.027],[-.332,.275,-.142],[0,.344,-.24],[.332,.275,-.142],[.336,.076,-.027]],12);
   for(const s of sides){
     for(const [a,b,r,c] of [[.255,.355,.157,ink],[.355,.406,.143,ruby],[.406,.431,.114,ivory],[.431,.45,.073,pine]]){
       phones.rod(c,[s*a,.067,.018],[s*b,.067,.018],r,r,14);
     }
-    phones.rod(ink,[s*.316,.144,.082],[s*.33,.139,.335],.018);
-    phones.rod(ink,[s*.244,.138,.419],[s*.198,.138,.48],.134,.135,14);
-    phones.rod(0x142137,[s*.198,.138,.48],[s*.186,.138,.496],.116,.11,14);
-    phones.rod(0xafdae2,[s*.166-.056,.161,.489+s*.049],[s*.166-.006,.204,.489+s*.009],.009);
+      phones.rod(ink,[s*.326,.144,.082],[s*.338,.162,.416],.018);
+      phones.rod(ink,[s*.23,.168,.464],[s*.25,.18,.493],.127,.127,14);
+      phones.rod(0x142137,[s*.25,.18,.493],[s*.258,.1848,.5046],.113,.112,14);
+      phones.rod(0xafdae2,[s*.258-.052,.209,.498+s*.036],[s*.258-.013,.253,.479+s*.009],.009);
   }
-  phones.rod(ink,[-.135,.179,.542],[.135,.179,.542],.016);
+    phones.rod(ink,[-.149,.181,.538],[.149,.181,.538],.016);
   phones.finish();
+  // Both hind paws stay planted. Hinge the upper body about the pelvis.
+  const socket=neck.position.clone(),pelvis=socket.clone().set(0,.79,0);
+  const ease=(a,b,t)=>{
+    const u=Math.min(1,max(0,(t-a)/(b-a)));
+    return u*u*(3-2*u);
+  };
+  // A small elbow hinge just for the call. Bend from the resting rings,
+  // carrying the claws and their normals with the forearm as a unit.
+  const {position:skin,normal:norm}=arms[1].shoulder.children[0].geometry.attributes;
+  const forearm=[];
+  for(let i=0;i<skin.count;i++){
+    const y=skin.getY(i),w=ease(.32,.59,-y);
+    if(w)forearm.push({i,w,y:y+.432,z:skin.getZ(i)-.205,ny:norm.getY(i),nz:norm.getZ(i)});
+  }
+  let bend=0;
+  function elbow(angle){
+    if(angle===bend)return;
+    bend=angle;
+    const c=cos(angle),s=sin(angle);
+    for(const {i,w,y,z,ny,nz} of forearm){
+      const a=1+w*(c-1),b=w*s;
+      skin.setY(i,-.432+a*y-b*z);skin.setZ(i,.205+b*y+a*z);
+      norm.setY(i,a*ny-b*nz);norm.setZ(i,b*ny+a*nz);
+    }
+    skin.needsUpdate=norm.needsUpdate=true;
+  }
   const claws=arms.map(({shoulder})=>{
     const coords=shoulder.children[0].geometry.attributes.position,pts=[];
     for(let i=0;i<coords.count;i++)if(coords.getY(i)<-.854)pts.push([coords.getX(i),coords.getY(i),coords.getZ(i)]);
     return pts;
   });
-  floorShade(desk,.012,[[0,1,4.4,1.45,.71],[0,-.36,1.46,1.01,.61]]);
-  return p=>{
+  floorShade(desk,.012,[[0,1,4.4,1.45,.71],[0,-1.19,1.27,.79,.52],
+    [-.426,-1.13,.38,.52,.81],[.426,-1.13,.38,.52,.81]]);
+  return (p,show)=>{
     spin(p);
     for(const pump of pumps)pump(p);
     const bar=(p/PI+1.6)%16;
     // Three emphatic calls on the fourth bar. The other hand still
     // cues the record. Ease the shoulder back to its contact solution.
     const up=Math.min(1,max(0,(bar-11.16)*1.74),max(0,(15.43-bar)*1.75));
-    const cheer=up*up*(3-2*up),call=cos(bar*tau);
-    neck.rotation.x=.119+.138*sin(2*p)-cheer*(.24+.11*call);
-    neck.rotation.y=.34*sin(.247*p)+.284*cheer;
-    neck.rotation.z=.072*sin(p)+.139*cheer;
+    const time=show?.time??-1,quiet=show?.reduced,drive=quiet?.58:1;
+    const hype=(show?.hype??0)*drive;
+    // Set down a hand already in the air before the wind-up. The shoulder
+    // drives first, the paw opens last. Keep the shape through the cut.
+    const solo=ease(.25,.63,time)*(1-ease(1.76,2.18,time));
+    const load=ease(.25,.69,time)*(1-ease(.69,.95,time));
+    const chestUp=ease(.68,.98,time)*(1-ease(1.5,1.88,time));
+    const salute=ease(.741,1.08,time)*(1-ease(1.5,1.91,time));
+    const tuck=ease(.72,.91,time)*(1-ease(.91,1.065,time));
+    const cheer=up*up*(3-2*up)*(1-solo),call=cos(bar*tau);
+    const beat=sin(2*p-.34),groove=(1-solo)*drive;
+    const lean=.133+(.036+.019*hype)*beat*groove+drive*(.13*load-.109*chestUp);
+    const sway=.032*sin(p)*groove+drive*(.096*chestUp-.042*load);
+    chest.rotation.set(lean,0,sway);
+    chest.position.copy(pelvis).applyQuaternion(chest.quaternion).negate().add(pelvis);
+    neck.position.copy(socket).applyQuaternion(chest.quaternion).add(chest.position);
+    // The crowd is below the booth. Keep the shades aimed at the floor,
+    // including while the shoulder is going up past the ear.
+    neck.rotation.set(.154+(.187+.035*hype)*groove*sin(2*p-.83)-cheer*(.113+.07*call)
+      +.15*solo+drive*(.368*load-.056*tuck),.32*groove*sin(.247*p)+.23*cheer-.208*salute,
+      .095*groove*sin(p)+.113*cheer+.124*salute-.096*load);
+    elbow((.18*salute-.46*tuck)*drive);
     meter.rotation.z=.27+.29*cos(4*p)+.32*sin(p);
     for(const [j,t] of turns.entries()){
       t.rotation.y=-p*5/9+.188*cos(p*2+j);
-      const {shoulder,s}=arms[j],raise=j?cheer:0;
-      const pitch=-.228+.039*sin(2*p+s),roll=.084+.096*cos(p+s);
+      const {shoulder,s}=arms[j],raise=j?cheer+salute:0;
+      const pitch=-.323-.082*load+.029*sin(2*p+s)*(1-solo),roll=.084+.096*cos(p+s)*(1-solo);
       let low=0;
-      for(const [x,y,z] of claws[j])low=Math.min(low,(y*cos(roll)+x*s*sin(roll))*cos(pitch)-z*sin(pitch));
+      const cr=cos(roll),sr=s*sin(roll),cp=cos(pitch),sp=sin(pitch);
+      for(const [x,y,z] of claws[j])low=Math.min(low,(y*cr+x*sr)*cp-z*sp);
       const y=(1.929-pivot.position.y)/pivot.scale.y-low;
-      shoulder.position.y=y+(1.984-y)*raise;
-      shoulder.position.z=.138-.146*raise;
-      shoulder.rotation.x=pitch-raise*.43;
-      shoulder.rotation.z=s*(roll+(2.175+.222*call-roll)*raise);
+      shoulder.position.set(s*.455,1.984,0).applyQuaternion(chest.quaternion).add(chest.position);
+      shoulder.position.y=y+(shoulder.position.y-y+.046*salute)*raise;
+      // Aim the middle claw at the near groove. Reaching the centre pin
+      // would pull the upper arms out of their sockets in a standing pose.
+      const contactZ=(.674+.025*sin(p+s)*(1-solo)-pivot.position.z)/pivot.scale.z
+        -(.573*cp+(-.931*cr+.248*sin(roll))*sp);
+      shoulder.position.z=contactZ+(shoulder.position.z-contactZ)*raise;
+      shoulder.rotation.x=pitch-raise*.335+(j?.36*salute-.29*tuck:0);
+      shoulder.rotation.z=s*(roll+(2.175+.222*call-roll)*(j?cheer:0)+(j?(2.46-roll)*salute:0));
     }
   };
 }

@@ -1,7 +1,7 @@
 // One section through each change of shape, from the nape to the upper lip.
 // The head points along +Z. At the eyes the cheek is centred on the socket,
 // so its two triangles cannot fold across the pupil on the larger bears.
-export function bearFace(skin,detail,fur,kind,{y=0,z=0,scale=1}={}){
+export function bearFace(skin,detail,fur,kind,{y=0,z=0,scale=1,ears}={}){
   const polar=kind==='polar',giant=kind==='giant',pilot=kind==='pilot';
   const driver=pilot||kind==='driver',n=giant?14:driver||polar?12:10;
   const width=polar?1.04:driver?1.044:1;
@@ -28,10 +28,12 @@ export function bearFace(skin,detail,fur,kind,{y=0,z=0,scale=1}={}){
     [.668,-.119,.029,.206],[.695,-.085,.009,.139]],giant||polar?10:8,[1]);
   if(!pilot)for(const s of [-1,1]){
     // A shallow concha recessed into the ear instead of a second disc.
+    const first=skin.xyz.length/3;
     const x=s*(polar?.237:.205),h=polar?.242:.237,b=polar?.068:.086;
     skin.surface(([a])=>a<4?fur:polar?0xbba18f:driver?0x977a66:0x402a23,giant||driver||polar?10:7,
       [[0,.062,-.062],[1,1,-.037],[2,1.03,.007],[3,.747,.035],[4,.577,.019]],
       ([a,r,d],u,v)=>[x+b*r*u+s*(.023-.021*v*r),h-.094*r*v,b+d+s*u*r*.014],[0,1]);
+    ears?.push({first,end:skin.xyz.length/3,s});
   }
   // The swimmer carries the muzzle more level. The cap on the road
   // driver sits over the ear roots and never has fur breaking the shell.

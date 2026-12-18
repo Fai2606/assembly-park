@@ -456,6 +456,7 @@ async function run() {
     let hint;
     root.classList.toggle('at-base-gate',mode==='drive'&&world.explore.atBaseGate);
     root.classList.toggle('in-finale',mode==='drive'&&world.explore.inFinale);
+    root.classList.toggle('in-disco-show',mode==='cat'&&!!cat.ballroom?.performing);
     root.classList.toggle('in-transit',mode==='drive'&&world.explore.inTransit);
     showSwitches(diving?world.explore.tideProgress:mode==='drive'?world.explore.prismMeter:null,diving);
     root.classList.toggle('in-observatory',!!world.explore.skyPrompt);
@@ -693,9 +694,28 @@ async function run() {
         ['orchard','market','socks','glassway','roundabout','inner','flyover','tunnel','aquarium','returntube','road','pilot','paintworks','giant','parade','manatees','penguins','divers','elephant','stone','shops','temple','maze','leftwing','rightwing','ruins','moai','scallop','king','kelp','whales','ship','wreck','passage','base','descent','coil','gate'].includes(destination))){
         world.explore.visit(destination,reduce.matches?0:duration);
       }
-      if(mode==='fly')world.explore.visit(destination);
+      if(mode==='fly'){
+        if(rehearsal&&destination==='orchard'&&params.get('study')==='toucan'){
+          world.explore.cycle('fly');world.explore.cycle('fly');
+          world.explore.visit('lifefruit');
+        }else world.explore.visit(destination);
+      }
       if(mode==='cat'&&['motorcade','jugglerpass','coach','tunnel','returntube','aquarium','orchard','carousel','horses','zebras','deer','cows','buffalo','pigs','boars','geese','komodo','passage','sheep','roos','camels','dog','crocodile','toycorner','toyglass','flowerside','workshops','shoplane','shopfronts','discoexit','steps','gate','bear','tree','hollow','treetop','slides','pool','shops','toyfront','bakery','toys','post','gelato','books','records','wool','flowers','tea','rain','socks','photo','balloons','optics','keys','eggs','music','pillows','clock','clockstairs','chimes','gearwalk','rooster','sphinx','court','ballworks','lagoon','pyramid','base','lift','lobby','circus','rabbit','seal','fish','juggler','moon','brass','hat','shoal','stars','blue','gold','skydeck','panorama','hatworks','hatshop','hatdisplay','cinema','foyer','screening','pinball','arcade','disco','party','ballroom','balcony','ufo','dairy','orchid','orchidroof'].includes(destination))cat.visit(destination);
       if(mode==='cat'){
+        // Local rehearsal stops use ordinary terrain and movement after arrival.
+        if(rehearsal){
+          if(params.get('study')==='scarf')cat.studyFit();
+          const viewpoint={
+            lifecliff:[284.074025,-4.54,34.089906,1.71806],
+            lifetall:[164,-4.54,-13,0],
+            liferoof:[101,7.786,-70,0,7.786],
+            liferoad:[81,-4.54,-74.3,0]
+          }[destination];
+          if(Array.isArray(viewpoint)){
+            const [x,y,z,angle,ledge]=viewpoint;
+            cat.visit('arrival',{start:new T.Vector3(x,y,z),angle,ledge});
+          }
+        }
         cat.portrait(params.get('portrait'));
         if(rehearsal&&params.get('step')==='1')cat.walkToButton();
       }

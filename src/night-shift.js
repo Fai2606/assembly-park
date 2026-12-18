@@ -1,4 +1,5 @@
 import {audio} from './park-sound.js?v=48';
+import {cue} from './disco-cue.js';
 
 // A 120 bpm, sixteen-bar house band. Short envelope notes are scheduled
 // against the park's unlocked clock, including through uneven render frames.
@@ -13,7 +14,7 @@ const hook=[null,null,73,null,76,null,null,73,null,71,null,null,69,null,null,nul
 const hz=n=>440*2**((n-69)/12);
 
 export function nightShift(){
-  let gate,noise,origin=0,next=0;
+  let gate,noise,origin=0,next=0,clock=0,previous=-1;
   const tone=(t,f,level,length,type='sine',end=f)=>{
     const osc=audio.createOscillator(),env=audio.createGain();
     osc.type=type;osc.frequency.setValueAtTime(f,t);
@@ -61,7 +62,7 @@ export function nightShift(){
     }
     if(tail||solo&&b===7)tone(t,hz(chord[4]+[0,3,5,7][b%4]),.037,.14,'triangle');
   }
-  const update=(seconds,z,solo)=>{
+  const update=(seconds,z,solo,show)=>{
     if(audio?.state!=='running')return;
     const now=audio.currentTime;
     if(!gate){
@@ -74,30 +75,47 @@ export function nightShift(){
         const x=Math.random()-.5;
         data[j]=x-prev;prev=x;
       }
-      origin=now-seconds;next=Math.ceil(seconds*8);
+      clock=origin=now-seconds;next=Math.ceil(seconds*8);
     }
     // Refresh a short fade on every visit frame. A hidden tab or paused
     // map cannot leave an infinite loop or timer running in the park.
-    const volume=.8-.58*Math.max(0,Math.min(1,(z-8.84)/3.66));
+    const t=show?.time??-1;
+    const breakIn=t!==-1&&t<cue.start;
+    const close=t>=cue.end&&t<cue.return;
+    // Hold the band back while the bear draws breath. The raised paw
+    // hits once, even if a slow frame crosses the contact time.
+    if(t>=cue.hit&&previous<cue.hit&&previous!==-1){
+      tone(now,170,.19,.34,'sine',42);
+      brush(now,.125,.221,.56);
+    }
+    if(show?.frozen||Math.abs(now-clock-seconds)>.5)clock=now-seconds;
+    if(t>=cue.start-.15&&previous<cue.start-.15&&previous!==-1){
+      next=Math.ceil(next/16)*16;
+      origin=now+(cue.start-t)-next*.125;
+    }
+    previous=t;
+    const level=breakIn?(t<cue.hit?.048:1):close?.48:1;
+    const volume=(.8-.58*Math.max(0,Math.min(1,(z-8.84)/3.66)))*level;
     gate.gain.cancelScheduledValues(now);
     gate.gain.setTargetAtTime(volume,now,.042);
     gate.gain.setTargetAtTime(0,now+.218,.048);
+    if(breakIn&&t<cue.start-.15)return now-clock;
     if(origin+next*.125<now-.14){
       next=Math.ceil((now-origin)*8);
     }
     while(origin+next*.125<now+.173){
       const at=origin+next*.125;
-      if(at>=now-.052)play(next,Math.max(at,now),solo);
+      if(at>=now-.052)play(next,Math.max(at,now),solo||breakIn);
       next++;
     }
-    return now-origin;
+    return now-clock;
   };
   update.stop=()=>{
     if(!gate)return;
     const now=audio.currentTime;
     gate.gain.cancelScheduledValues(now);
     gate.gain.setTargetAtTime(0,now,.009);
-    gate=noise=null;
+    gate=noise=null;previous=-1;
   };
   return update;
 }

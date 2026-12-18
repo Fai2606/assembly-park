@@ -1,15 +1,38 @@
+import {stageJump} from './stage-jump.js';
 import * as T from '../vendor/three.module.min.js';
 import {group,performer,floorShade,PI,sin,cos} from './scenics.js?v=54';
-import {seat,cushion} from './ballroom-plan.js?v=76';
+import {seat,cushion,lounge} from './ballroom-plan.js?v=76';
 const {min,max}=Math;
 
-function bench({g,cloth,lo,hi},i){
-  const z=[.296,.18,.32][i];
-  const visitor=group(g,seat.left,0,z,[.99,-1.18,.72][i]);
-  const {head,body}=performer(visitor,['hen','rabbit','goose'][i],[.91,1.03,.72][i]);
+function seatGuest(g,i){
+  const guest=lounge[i][3];
+  if(!guest)return null;
+  const [kind,z,yaw,scale,phase]=guest;
+  const visitor=group(g,seat.left,0,z,yaw);
+  const {head,body}=performer(visitor,kind,scale);
+  const pose=stageJump(body);
   const shade=group(g,seat.left,0,z);
   floorShade(shade,0,[[0,0,.38,.267,.76]]);
+  return (p,show)=>{
+    const t=(p/PI+phase)%2;
+    const u=min(1,t/1.61),jump=4*u*(1-u);
+    const left=t>1.61?.052*sin((t-1.61)*PI/.39)**2:0;
+    const top=seat.height-left;
+    const time=(t>1.805?t-2:t)/1.61;
+    visitor.position.y=top+body.scale.y*pose(time)+jump*(1.05+.31*max(0,sin(.125*p+i)));
+    shade.position.y=top+.008;
+    shade.scale.setScalar(1-.62*jump);
+    const energy=show?.reduced?.65:1+.17*(show?.hype??0);
+    // Let the breast turn in the air, returning to square before contact.
+    body.rotation.y=.226*jump*sin(.5*p)*energy;
+    head.rotation.set((.33*sin(t*PI-.44)+.075*sin(2*p))*energy,
+      (.31*cos(.5*p)+.122*sin(p))*energy,.149*energy*sin(p-.35));
+    return left;
+  };
+}
 
+function bench({g,cloth,lo,hi},i){
+  const bounce=seatGuest(g,i);
   // The back, roll and seat are a single mesh. Only the silk between
   // the stationary ends moves. Never push the outline through the trim.
   cloth.setUsage(T.DynamicDrawUsage);
@@ -40,16 +63,8 @@ function bench({g,cloth,lo,hi},i){
       contact=drop=0;depress(prev);
       return 9.44;
     },
-    tick(p){
-      const t=(p/PI+[.076,1.018,.008][i])%2;
-      const u=min(1,t/1.61),jump=4*u*(1-u);
-      const left=t>1.61?.052*sin((t-1.61)*PI/.39)**2:0;
-      const top=seat.height-left;
-      visitor.position.y=top+jump*(1.05+.31*max(0,sin(.125*p+i)));
-      shade.position.y=top+.008;
-      shade.scale.setScalar(1-.62*jump);
-      body.rotation.y=.21*jump*sin(.5*p);
-      head.rotation.set(.31*sin(t*PI),.36*cos(.5*p),.095*sin(p));
+    tick(p,show){
+      const left=bounce?bounce(p,show):0;
       if(!pressed)contact=drop=0;
       pressed=false;depress(left);
     }
@@ -59,7 +74,7 @@ function bench({g,cloth,lo,hi},i){
 export function springSeats(groups){
   const seats=groups.map(bench);
   return {
-    tick(p){for(const s of seats)s.tick(p);},
+    tick(p,show){for(const s of seats)s.tick(p,show);},
     floor(x,z){
       const hit=cushion(x,z);
       return hit&&hit.v<=seat.edge?seats[hit.i].top:0;

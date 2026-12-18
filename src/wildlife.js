@@ -1,3 +1,4 @@
+import {stageJump} from './stage-jump.js';
 import * as T from '../vendor/three.module.min.js';
 import {herdFeet,restLeg,strideLength} from './footfalls.js?v=61';
 import { webbedFeet } from './bounding.js?v=65';
@@ -92,6 +93,7 @@ export function wildlife(park,dynamic,shadow,liftedCows=[],plants=[],ground=null
   let terrain;
   function launch(a,x,z,power){
     a.g.userData.displaced=true;
+    a.jump?.(0,0);
     if(a.g.userData.webbedFeet)webbedFeet(a.g,0);
     if(a.stroll){
       a.stroll.mode='idle';a.stroll.arc=null;a.stroll.delay=2;a.stroll.sway=0;
@@ -105,6 +107,7 @@ export function wildlife(park,dynamic,shadow,liftedCows=[],plants=[],ground=null
     a.v.set(x*power,6.75+.32*power,z*power);
     a.g.scale.setScalar(a.size);
     for(const leg of a.legs)restLeg(leg);
+    a.jump??=stageJump(a.g);
   }
   function hit(p,yaw,speed){
     const dx=sin(yaw),dz=-cos(yaw);
@@ -185,7 +188,7 @@ export function wildlife(park,dynamic,shadow,liftedCows=[],plants=[],ground=null
     return false;
   }
   // A rolling animal's lowest point can be an ear, a hoof or its back.
-  // Apply the floor constraint after all joint and squash transforms.
+  // Apply the floor constraint after all joint and body transforms.
   function supportTumblers(){
     for(const a of small){
       if(a.mode!=='tumble'&&a.mode!=='recover'&&a.mode!=='return')continue;
@@ -406,20 +409,23 @@ export function wildlife(park,dynamic,shadow,liftedCows=[],plants=[],ground=null
       shade.rotation.y=g.rotation.y;
       return;
     }
+    // Retain the length for the whole arc, even on the last short hop.
+    // Move only in flight. Grounded toes must not slide towards home.
+    if(!a.timer)a.span=Math.min(d,1.47);
     const duration=.38;
     const u=Math.min(1,(a.timer+=dt)/duration);
-    const t=T.MathUtils.smoothstep(u,.09,.98);
-    const reach=Math.min(d,1.47*(t-a.progress));
+    const air=T.MathUtils.clamp((u-.17)/.65,0,1);
+    const time=u<.17?.12*(u/.17-1):u>.82?1+.12*(u-.82)/.18:air;
+    const t=T.MathUtils.smoothstep(air,0,1);
+    const reach=Math.min(d,a.span*(t-a.progress));
     a.progress=t;
     if(d>.001){p.x+=dx/d*reach;p.z+=dz/d*reach;}
-    const bounce=4*t*(1-t)*Math.min(1,(d+reach)/.38);
+    const power=Math.min(1,a.span/.38),bounce=4*air*(1-air)*power;
     const y=terrain.groundAt(p.x,p.z)??home.y;
     shade.position.set(p.x,y,p.z);
     shade.rotation.y=g.rotation.y;shade.scale.setScalar(1-bounce*.12);
-    p.y=y+.21*size*bounce;
-    if(g.userData.webbedFeet)webbedFeet(g,t,.45*Math.min(1,(d+reach)/.38));
-    g.rotation.x=-.08*sin(tau*t);
-    g.scale.y=size*(1-.045*sin(PI*u*2));
+    p.y=y+size*(.21*bounce+a.jump(time,power));
+    g.rotation.x=-.08*sin(tau*air)*bounce;
     if(u<1)return;
     a.timer=a.progress=0;
     if(d-reach>.021)return;
@@ -476,13 +482,16 @@ export function wildlife(park,dynamic,shadow,liftedCows=[],plants=[],ground=null
         const n=Math.max(1,Math.ceil(stepTime/.012));
         for(let i=0;i<n&&a.mode==='tumble';i++)advance(a,stepTime/n);
       }
-      let angle=a.timer*12.65,hop=0,squash=1;
+      // An impact has no anticipatory crouch. Fold as the animal rolls,
+      // then open the feet before the last contact of the righting hop.
+      let angle=a.timer*12.65,hop=0;
+      let righting=Math.min(.43,a.timer*3.7);
       if(a.mode==='recover'){
         a.timer+=stepTime;
         const u=Math.min(1,a.timer/.47);
-        angle=T.MathUtils.lerp(a.spin,tau*Math.ceil((a.spin+.46)/tau),1-(1-u)**2);
-        hop=sin(PI*u)*.81;
-        squash=1-.23*cos(u*PI*4)*(1-u);
+        angle=T.MathUtils.lerp(a.spin,tau*Math.ceil((a.spin+.46)/tau),1-(1-Math.min(1,u/.77))**2);
+        righting=u<.77?.43+.57*u/.77:1+.12*(u-.77)/.23;
+        hop=.81*sin(PI*Math.min(1,u/.77));
         shade.scale.setScalar(1-hop*.23);
         if(u===1){
           a.mode='return';angle=0;a.timer=0;
@@ -490,10 +499,11 @@ export function wildlife(park,dynamic,shadow,liftedCows=[],plants=[],ground=null
         }
       }
       turn.setFromAxisAngle(a.axis,angle);
-      g.quaternion.setFromAxisAngle(up,a.yaw).premultiply(turn);
-      g.scale.set(size,size*squash,size);
-      g.position.copy(up).applyQuaternion(turn).multiplyScalar(-h*squash).add(p);
-      g.position.y+=hop;
+      if(a.mode==='return')g.rotation.set(0,a.yaw,0,'YXZ');
+      else g.quaternion.setFromAxisAngle(up,a.yaw).premultiply(turn);
+      const offset=a.jump(righting,a.mode==='return'?0:.81);
+      g.position.copy(up).applyQuaternion(turn).multiplyScalar(-h).add(p);
+      g.position.y+=hop+size*offset;
     }
   }
   function syncLift(){

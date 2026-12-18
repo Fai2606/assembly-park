@@ -2,13 +2,14 @@ import {footfall} from './footfalls.js?v=61';
 import * as T from '../vendor/three.module.min.js';
 import {Figure,bearBody,naturalCoat} from './menagerie.js?v=54';
 import {mobile} from './mobile.js?v=43.6';
+import {bindRinse} from './rinse-bear.js';
 import {bearFace} from './bear-shape.js';
 
 const red=0xb82f30,size=1.21;
 // The same skull fits the open-air walker and the induction cap.
-export function bearHead(f,d,fur,z=0,y=0,scale=1,pilot=false){
+export function bearHead(f,d,fur,z=0,y=0,scale=1,pilot=false,ears){
   bearFace(f,d,fur,pilot?'pilot':'driver',
-    {y:y+.023*Math.abs(scale),z:z-.022*scale,scale:scale*.714});
+    {y:y+.023*Math.abs(scale),z:z-.022*scale,scale:scale*.714,ears});
 }
 
 function bearBack(parent,style){
@@ -71,20 +72,69 @@ function bindStride(mesh,feet){
   }
   p.setUsage(T.DynamicDrawUsage);n.setUsage(T.DynamicDrawUsage);
   g.computeBoundingSphere();g.boundingSphere.radius+=.42;
-  return function stride(phase,weight,jump,float,t,run,span){
+  // Soft underside between the leg openings. Leave the entire socket
+  // boundary alone, including the duplicate vertices at the leg seams.
+  const belly=[];
+  for(let i=0;i<feet[0].first;i++){
+    const j=3*i;
+    if(base[j+1]<.427&&Math.abs(base[j+2])<.36)belly.push(j+1);
+  }
+  function stride(phase,weight,jump,float,t,run,span,act,walking){
     mesh.parent.updateMatrix();
     ground.copy(mesh.parent.matrix).invert();
+    for(const j of belly){
+      p.array[j]=base[j]-(act?.belly||0)*(Math.abs(base[j-1])<.05?.049:.033);
+    }
     for(const leg of feet){
-      const {sweep,lift,curl,fore,z,first,end,claws,last}=footfall(phase,leg.s,leg.fore,run,false,leg);
+      // Keep four distinct beats into a running walk. A hind paw is
+      // coming under the hip before the forepaw on that side lands.
+      const beat=walking?phase+(leg.fore?1:-1)*.222*Math.PI*run:phase;
+      const {sweep,lift,curl,fore,z,first,end,claws,last}=footfall(beat,leg.s,leg.fore,run,false,leg);
       const paddle=1.6*t+(leg.s>0?0:Math.PI)+(fore?2.4:0);
-      const travel=weight*(span*sweep-(fore?.055:-.055))-.17*float*Math.sin(paddle);
-      const rise=.116*weight*lift*(1-.65*jump)+.087*jump;
-      const pitch=Math.min(.29*curl*weight+.18*jump,3.1*rise);
+      let travel=act?(fore?act.fore+leg.s*act.split:act.hind):
+        weight*(span*sweep-(fore?.055:-.055))-.17*float*Math.sin(paddle);
+      let rise=act?(fore?act.lift+leg.s*act.unweight:act.kick):.116*weight*lift*(1-.65*jump)+.087*jump;
+      let pitch=act?(fore?act.curl:act.toe):Math.min(.29*curl*weight+.18*jump,3.1*rise);
+      if(act?.mix){
+        travel=T.MathUtils.lerp(travel,weight*(span*sweep-(fore?.055:-.055)),act.mix);
+        rise=T.MathUtils.lerp(rise,.116*weight*lift,act.mix);
+        pitch=T.MathUtils.lerp(pitch,Math.min(.29*curl*weight,3.1*rise),act.mix);
+      }
+      const foot=act?.soles?.[(leg.s>0?2:0)+(fore?1:0)];
+      const spread=foot?foot.x:act?leg.s*(fore?act.wide:act.hip):0;
+      if(foot){
+        pitch=foot.pitch;
+        travel=foot.z+.059*(1-Math.cos(pitch))+.098*Math.sin(pitch);
+        rise=foot.y-.098*(1-Math.cos(pitch))+.059*Math.sin(pitch);
+      }
       const c=Math.cos(pitch),s=Math.sin(pitch);
       for(let i=first;i<last;i++){
         if(i>=end&&i<claws)continue;
         const row=i<end?(i-first)>>3:0,w=influence[row],r=roll[row];
         const j=i*3,h=base[j+1]-.098,d=base[j+2]-z;
+        if(act){
+          // A ground-space pad and a fixed socket. Use height rather than
+          // ring index as the leg folds against the belly: the inner edge
+          // of a thigh ring is much lower than its outer edge.
+          const f=fore?.425+.22*(Math.abs(base[j])-.1):.391+.55*(Math.abs(base[j])-.1);
+          const q=1-T.MathUtils.clamp((base[j+1]-.031)/f,0,1);
+          v.set(base[j]+spread,.098+rise+c*h-s*d,z+travel+s*h+c*d).applyMatrix4(ground);
+          const dx=v.x-base[j],dy=v.y-base[j+1],dz=v.z-base[j+2];
+          // Fold the elbow into the chest, keeping the paw round. The
+          // extra volume tapers off before the socket and at the sole.
+          const pad=fore&&act.belly?act.belly*.026*Math.sin(Math.min(base[j+1]*13,Math.PI/2))*
+            (1-T.MathUtils.smoothstep(base[j+1],.095,.50)):0;
+          p.setXYZ(i,base[j]+dx*q,base[j+1]+dy*q+pad,base[j+2]+dz*q);
+          const ny=normal[j+1],nz=normal[j+2];
+          a.set(normal[j],c*ny-s*nz,s*ny+c*nz).transformDirection(ground);
+          v.fromArray(normal,j).lerp(a,q);
+          if(row>1&&q>0){
+            v.y=(f*v.y+dx*v.x+dz*v.z)/Math.max(.09,f-dy);
+          }
+          v.normalize();
+          n.setXYZ(i,v.x,v.y,v.z);
+          continue;
+        }
         const flex=w*(1-w);
         const bend=flex*rise*(fore?-.96:.59);
         v.set(base[j],base[j+1]+rise+r*((c-1)*h-s*d),
@@ -100,6 +150,33 @@ function bindStride(mesh,feet){
       }
     }
     p.needsUpdate=n.needsUpdate=true;
+  }
+  return {stride,rinse:bindRinse(mesh,feet,base,normal)};
+}
+
+// Tilt the two existing ear cups about their buried roots. No extra draws.
+function bindEars(mesh,ears){
+  const {position:p,normal:n}=mesh.geometry.attributes;
+  const base=p.array.slice(),norm=n.array.slice();
+  const v=new T.Vector3(),q=new T.Quaternion(),e=new T.Euler();
+  p.setUsage(T.DynamicDrawUsage);n.setUsage(T.DynamicDrawUsage);
+  let previous=0,last=0;
+  return function listen(amount,flick=0){
+    if(previous===amount&&last===flick)return;
+    previous=amount;last=flick;
+    for(const {first,end,s} of ears){
+      q.setFromEuler(e.set(.29*amount+s*.143*flick,-s*.12*amount,s*.17*amount+.325*flick));
+      for(let i=first;i<end;i++){
+        const x=s*.159;
+        v.fromArray(base,i*3);
+        v.x-=x;v.y-=.147;v.z-=.038;
+        v.applyQuaternion(q);
+        p.setXYZ(i,v.x+x,v.y+.147,v.z+.038);
+        v.fromArray(norm,i*3).applyQuaternion(q);
+        n.setXYZ(i,v.x,v.y,v.z);
+      }
+    }
+    p.needsUpdate=n.needsUpdate=true;
   };
 }
 
@@ -107,29 +184,55 @@ export function pedestrianBear(){
   const root=new T.Group(),hide=new T.Group(),chin=new T.Group();
   root.name='The motorist';root.visible=false;root.scale.setScalar(size);
   root.add(hide);hide.add(chin);chin.position.set(0,1.078,.788);
-  const {mesh,feet}=bearBack(hide,'driver'),stride=bindStride(mesh,feet);
+  const {mesh,feet}=bearBack(hide,'driver'),{stride,rinse}=bindStride(mesh,feet);
   const face=new Figure(chin),detail=new Figure(chin);
-  bearHead(face,detail,0xffffff);
-  const fur=naturalCoat.clone();
-  mesh.material=face.finish().children.at(-1).material=fur;
+  const ears=[];
+  bearHead(face,detail,0xffffff,0,0,1,false,ears);
+  const fur=naturalCoat.clone(),skull=face.finish().children.at(-1);
+  const listen=bindEars(skull,ears);
+  mesh.material=skull.material=fur;
   detail.finish().children.at(-1).material=naturalCoat;
   scarf(hide);
   const shadow=new T.Mesh(new T.CircleGeometry(1,28),new T.MeshBasicMaterial({color:0x142439,depthWrite:false,transparent:true}));
   shadow.rotation.x=-Math.PI/2;root.add(shadow);
   let phase=0;
-  return {root,fur,shadow,pose(t,walk,weight,jump,float,eat=0,nod=0,load=0){
+  return {root,fur,shadow,pose(t,walk,weight,jump,float,eat=0,nod=0,load=0,scent,act){
     const run=T.MathUtils.smoothstep(weight,.38,.93),span=.78+.41*run;
     phase=(phase+walk*2*Math.PI/(span*size))%(Math.PI*2);
     const high=T.MathUtils.clamp(jump*1.6,0,1),effort=Math.min(1,weight*3.1);
-    hide.position.y=.012*Math.sin(2.3*t)+.026*weight*Math.sin(phase*2)-.069*load;
-    hide.rotation.z=.039*weight*Math.sin(phase)+float*.11*Math.cos(t*1.2);
+    // A slow walk carries more sideways weight. At speed let the nose
+    // trail the shoulder and damp the swing instead of shaking faster.
+    const gait=scent?T.MathUtils.smoothstep(weight,.033,.52)*(.73-.39*run)*(act?act.mix:1):0;
+    const sway=gait*Math.sin(phase-1.15),dip=gait*Math.cos(phase*2-2.44-.27*run);
+    hide.position.x=.033*sway;
+    hide.position.y=(act?.soles?0:.012*Math.sin(2.3*t))+(scent||act?-.064*dip:.026*weight*Math.sin(phase*2))-.069*load;
+    hide.rotation.z=(scent||act?-.077*sway:.039*weight*Math.sin(phase))+float*.11*Math.cos(t*1.2);
     hide.rotation.x=float*.14*Math.sin(t*.92)-.045*eat+.041*nod;
-    stride(phase,effort,high,float,t,run,span);
-    chin.position.y=1.078+.047*eat-.019*nod;
-    chin.rotation.set(.058*Math.sin(phase*2)*weight+.034*Math.cos(1.7*t)-.09*high+.021*eat+.247*nod+.097*load,
-      .12*Math.sin(t*.94)*(1-weight)*(1-eat),-.025*Math.sin(phase));
+    const reach=scent?.reach||0,lean=scent?.lean||0,press=scent?.load||0;
+    hide.rotation.x+=press;
+    hide.rotation.z-=.19*lean;
+    hide.position.z=.041*reach-press*.87;
+    if(act){
+      const pitch=(act.front-act.back)/1.12;
+      hide.position.y-=.47*act.front+.53*act.back;
+      hide.rotation.x+=pitch;
+      hide.position.z+=act.shift-.81*Math.sin(pitch);
+    }
+    const wash=root.userData.bathing;
+    if(!wash)stride(phase,effort,high,float,t,run,span,act,scent);
+    if(act)hide.position.y+=act.offset/size;
+    listen((scent?.ears||0)+(act?.ears||0),act?.splay);
+    chin.position.set(.137*lean+.025*sway,1.078+.047*eat-.019*nod+.036*reach-.77*press+(act?.nose||0)-.019*dip,
+      .788+.039*reach+(act?.reach||0));
+    const breath=(scent||act ? .011 : .034)*Math.cos(1.7*t);
+    const nodStep=(scent||act) ? .086*gait*Math.cos(phase*2-3.11) : .058*Math.sin(phase*2)*weight;
+    chin.rotation.set(nodStep+breath+
+      (act?act.head:-.09*high)+.021*eat+.247*nod+.097*load+(scent?.pitch||0),
+      (act?act.turn:scent?scent.yaw:.12*Math.sin(t*.94)*(1-weight)*(1-eat))+.182*gait*Math.sin(phase-1.93),
+      act?act.tilt:scent?-.031*sway+.169*lean:-.025*Math.sin(phase));
     shadow.position.set(0,(.043-jump)/size,0);shadow.rotation.set(-Math.PI/2,0,0);
-    shadow.scale.set(.55,.97,1);shadow.material.opacity=.29/(1+jump);
+    shadow.scale.set(.55+(act?.hip||0),.97+(act?.wide||0),1);shadow.material.opacity=.29/(1+jump);
+    if(wash&&!rinse(wash,chin,shadow))stride(phase,effort,0,float,t,run,span);
   }};
 }
 
@@ -218,13 +321,43 @@ export function cabinBear(){
       signals.tri(0x80fce2,edge(i-1,1),edge(i,-1),edge(i,1));
     }
   }
-  receivers.finish(null,{weld:true});leads.finish();
+  receivers.finish(null,{weld:true});
+  const wires=leads.finish().children.at(-1);
   const trace=signals.finish(null,{weld:true}).children.at(-1);
   trace.material=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide});
   const coat=naturalCoat.clone();
   hide.material=skull.material=coat;
   pilot.userData.coat=coat.color;
+  // Leave the floor, pickups, canopy hinge and unplug stroke alone.
+  // A little lateral shear loads the near shoulder without sliding a paw.
+  // Carry the top of each flexible lead with its earpiece.
+  const wire=wires.geometry.attributes.position,rest=wire.array.slice();
+  wire.setUsage(T.DynamicDrawUsage);
+  const v=new T.Vector3(),base=new T.Vector3(),pivot=chin.position.clone();
+  let peeking=false;
+  pilot.peek=side=>{
+    peeking=!!side;
+    const lift=Math.abs(side),shift=.084*side;
+    trunk.matrixAutoUpdate=!peeking;
+    trunk.matrix.set(1,shift/1.078,0,0, 0,1+.014*lift,0,0, 0,0,1,0, 0,0,0,1);
+    trunk.matrixWorldNeedsUpdate=true;
+    helmet.position.x=chin.position.x=shift;
+    helmet.position.z=chin.position.z=pivot.z-.021*lift;
+    helmet.rotation.set(-.127*lift,.145*side,-.046*side);
+    chin.rotation.x+=helmet.rotation.x;
+    chin.rotation.y+=helmet.rotation.y;
+    chin.rotation.z+=helmet.rotation.z;
+    for(let i=0;i<wire.count;i++){
+      base.fromArray(rest,i*3);
+      const k=T.MathUtils.smoothstep(base.y,.395,1.04);
+      v.copy(base).sub(pivot).applyQuaternion(helmet.quaternion).add(chin.position);
+      base.lerp(v,k);
+      wire.setXYZ(i,base.x,base.y,base.z);
+    }
+    wire.needsUpdate=true;
+  };
   return {bay,pilot,helmet,loom,nod(steer,time){
+    if(peeking)pilot.peek(0);
     const gain=.75+.24*Math.abs(steer)+.11*Math.sin(9*time);
     trace.scale.y=gain;trace.position.y=.151*(1-gain);
     chin.rotation.set(.021*Math.sin(time*1.96),-.094*steer,-.033*steer);

@@ -64,6 +64,6 @@ export function slideTrip(from,camera){
     view.position.lerpVectors(first,point(sample(d-3.5),2.03),lead);
     view.up.set(0,1,0);view.lookAt(point(sample(d+1.09),1.04));
     view.quaternion.slerp(start,1-lead);
-    return {yaw,pitch:Math.asin(v.y),roll:.082*sin(t*PI),done:t===1,jump:0};
+    return {yaw,pitch:Math.asin(v.y),roll:.082*sin(t*PI),done:t===1,jump:0,progress:t};
   }};
 }

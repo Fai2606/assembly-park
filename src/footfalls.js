@@ -188,15 +188,15 @@ export function catStride(cat,run){
 export function restCat(cat){
   for(const {hip} of cat.legs){restLeg(hip);hip.rotation.set(0,0,0);}
 }
-export function catFeet(cat,phase,weight,run=0,support=null,forward=catStride(cat,run),turn=0,caution=0){
+export function catFeet(cat,phase,weight,run=0,support=null,forward=catStride(cat,run),turn=0,caution=0,landingPitch=0,impact=0,trail=0){
   const {body,height}=cat,scale=(height-.031)/.619;
-  const dip=shoulderDip(caution),tilt=dip-body.rotation.x,roll=body.rotation.z;
+  const dip=shoulderDip(caution)+landingPitch,tilt=dip-body.rotation.x,roll=body.rotation.z;
   const sine=sin(dip),cosine=cos(dip)-1;
   const ct=cos(tilt),st=sin(tilt),cr=cos(roll),sr=sin(roll);
   for(const {hip,front} of cat.legs){
     const fore=front>0;
     const {lift}=footfall(phase,hip.position.x,fore,run,false,sample);
-    const up=lift*weight*(.119+.048*run)*(1-.305*caution);
+    const up=lift*weight*(.119+.048*run)*(1-.305*caution)+(fore?0:.136*trail);
     const lateral=hip.position.x,along=hip.position.z+.045*hip.scale.z;
     const {dx:stepX,dz}=turnStep(lateral,along,.071*hip.scale.x,forward,turn,0,weight);
     const dx=stepX+Math.sign(lateral)*lift*weight*run*(fore?-.024:.091);
@@ -213,7 +213,37 @@ export function catFeet(cat,phase,weight,run=0,support=null,forward=catStride(ca
     const travel=dz-sine*pivot-cosine*hip.position.z;
     const shift=dx+caution*(lateral*(1-cr)-.031*sr);
     hip.rotation.set(-dip,0,-roll,'ZXY');hip.scale.y=scale;
-    flex(hip,.619,fore,true,shift/hip.scale.x,clamp(vertical/scale,-.21,.26),travel/hip.scale.z,
-      up/hip.scale.z,min(sample.curl*weight*(fore?feline[2]:.59),up/(.114*scale)),feline,caution);
+    flex(hip,.619,fore,true,shift/hip.scale.x,clamp(vertical/scale,-.21,.27),travel/hip.scale.z,
+      up/hip.scale.z+(fore?.081:.117)*impact,min(sample.curl*weight*(fore?feline[2]:.59)+(fore?0:.48*trail),up/(.114*scale)),feline,caution);
+  }
+}
+
+// Only the player rigs use these targets. Preserve the paw, wrist, elbow,
+// hock and knee bindings of the walk. +Z points along the nose. The
+// carpus comes forwards while the toes roll under it and the elbow trails.
+const foldedWrist=[-.40,.49];
+export function catLeap(cat,t,strength=1,pace=1,trail=0){
+  const ease=T.MathUtils.smoothstep;
+  const reach=ease(t,.31,.69)*(1-ease(t,.74,1));
+  const tuck=ease(t,0,.17)*(1-ease(t,.29,.56));
+  const push=ease(t,.025,.22)*(1-ease(t,.33,.57));
+  const release=ease(t,.79,1);
+  const gather=ease(t,.31,.71)*(1-release);
+  const trailing=trail*release;
+  const load=1-ease(t,.012,.125);
+  const sy=(cat.height-.031)/.619;
+  for(const {hip,front} of cat.legs){
+    const fore=front>0;
+    const s=Math.sign(hip.position.x);
+    const lift=fore?.225*tuck+.099*reach:.184*gather+.011*push+.136*trailing;
+    const draw=fore?(tuck*.047+.144*reach)*pace:(-.093*push+.148*gather)*pace;
+    const arc=fore?.122*tuck+.46*pace*reach:-.62*push*pace+.053*gather;
+    const curl=fore?1.06*tuck+.17*reach:.57*push+.81*gather+.48*trailing;
+    const flexion=fore?.173*tuck+.049*reach:.175*gather+.044*push+.136*trailing;
+    hip.scale.y=sy;
+    hip.rotation.set(-arc*strength,0,0);
+    flex(hip,.619,fore,true,s*(fore?.014*reach:.021*gather)*strength,
+      (lift+.128*load)*strength,draw*strength,(flexion+.127*load)*strength,
+      curl*strength,foldedWrist);
   }
 }
