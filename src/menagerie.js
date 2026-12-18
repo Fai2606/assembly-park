@@ -1628,19 +1628,21 @@ export function paradeBear(pivot,radius,fur,muzzle,ribbon){
     head.xyz[i+1]=.049+1.124*(y*c+z*sine);
     head.xyz[i+2]=.016+1.11*(z*c-y*sine);
   }
-  // A narrow brim between the ears with the ribbon sewn into the hat.
-  head.upright(hat,[[.317,-.014,.142,.138],[.334,-.014,.16,.163],
-    [.358,-.014,.184,.186],[.383,-.014,.183,.184],[.393,-.014,.138,.142]],16);
-  head.upright(([y])=>y>.402&&y<.467?ribbon:hat,[
-    [.38,-.014,.137,.135],[.401,-.014,.14,.137],[.408,-.014,.148,.145],
-    [.454,-.014,.151,.148],[.461,-.014,.147,.144],[.469,-.014,.149,.146],
-    [.58,-.014,.17,.163],[.604,-.014,.166,.159],[.612,-.014,.152,.147]],16,[1]);
-  torso.upright(([y])=>y<2.163?gold:ribbon,[
-    [2.109,.02,.488,.458],[2.128,.028,.504,.481],[2.157,.031,.495,.473],
-    [2.167,.034,.494,.472],[2.204,.053,.461,.45],[2.233,.064,.446,.433],
-    [2.248,.063,.423,.423]],18,[]);
-  torso.barrel(gold,[[.465,2.006,2.214,.197],[.539,2.005,2.215,.204],
-    [.559,2.024,2.194,.174]],12);
+  if(ribbon!==null){
+    // A narrow brim between the ears with the ribbon sewn into the hat.
+    head.upright(hat,[[.317,-.014,.142,.138],[.334,-.014,.16,.163],
+      [.358,-.014,.184,.186],[.383,-.014,.183,.184],[.393,-.014,.138,.142]],16);
+    head.upright(([y])=>y>.402&&y<.467?ribbon:hat,[
+      [.38,-.014,.137,.135],[.401,-.014,.14,.137],[.408,-.014,.148,.145],
+      [.454,-.014,.151,.148],[.461,-.014,.147,.144],[.469,-.014,.149,.146],
+      [.58,-.014,.17,.163],[.604,-.014,.166,.159],[.612,-.014,.152,.147]],16,[1]);
+    torso.upright(([y])=>y<2.163?gold:ribbon,[
+      [2.109,.02,.488,.458],[2.128,.028,.504,.481],[2.157,.031,.495,.473],
+      [2.167,.034,.494,.472],[2.204,.053,.461,.45],[2.233,.064,.446,.433],
+      [2.248,.063,.423,.423]],18,[]);
+    torso.barrel(gold,[[.465,2.006,2.214,.197],[.539,2.005,2.215,.204],
+      [.559,2.024,2.194,.174]],12);
+  }
   for(const s of sides){
     const hip=group(bear,s*.268,0,0),leg=new Figure(hip);
     hip.name='Balancing leg';
@@ -2199,8 +2201,8 @@ function crocodile(m,move){
 
 function kangaroo(m,move) {
   const fur=0xbc8964,sand=0xffdaa0,tip=0x673829;
-  // Keep the paired legs in the body draw. Only the outdoor mobs need
-  // the vertex ranges for the hop. Indoor performers stay upright.
+  // Keep the paired legs in the body draw. The pad and the circuits
+  // use the same leg ranges, with different spans and body lean.
   const ends={};
   const bib=([y],u,v)=>rgbOf(v>.71&&y>.531?sand:fur);
   m.upright(bib,[[.473,-.21,.127,.14],[.587,-.171,.234,.279],[.739,-.136,.273,.356],
@@ -2279,7 +2281,7 @@ function kangaroo(m,move) {
       [.176,.009,.076,.117],[.248,.027,.055,.051]],
       ([z,lo,hi,w],u,v)=>[x+u*w*.5,(lo+hi)*.5-v*(hi-lo)/Math.sqrt(3),z]);
   }
-  if(m.parent.userData.animal==='bounding')m.parent.userData.hopRanges=ends;
+  if(['bounding','performer'].includes(m.parent.userData.animal))m.parent.userData.hopRanges=ends;
   head.finish();
 }
 function saurian(m,move) {

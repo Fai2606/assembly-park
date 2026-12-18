@@ -811,7 +811,8 @@ export function towerLift(g,dynamic,animations,stop){
     get dusk(){return contents.current?.dusk;},
     get cushions(){return contents.current?.bounce;},
     get recordSpeed(){return contents.current?.turn??0;},
-    get performing(){return party&&contents.current?.solo()>=0;},
+    get discoShow(){return party?contents.current?.show:null;},
+    get performing(){return !!this.discoShow?.active;},
     playfield(cat,dt){return contents.current?.playfield?.(cat,dt)??0;},
     release(){this.privateVisit=false;if(shop)shop.visible=false;if(party)contents.current?.stop();contents.release();},
     floor(px,pz,py,exact=false){

@@ -1,8 +1,10 @@
+import {tie} from './tail-bow.js';
+import {scarfMotion} from './scarf-physics.js';
 import {seatedSize,seatBow} from './cat-sit.js?v=65';
 import * as T from '../vendor/three.module.min.js';
 import {Figure,group,oval,drum,hose} from './scenics.js?v=54';
 
-const {PI,cos,sin}=Math,{lerp,damp,smoothstep}=T.MathUtils;
+const {PI,cos,sin}=Math,{lerp,smoothstep}=T.MathUtils;
 const bone=0xfff5e4,black=0x212939,tan=0x74443b,gold=0xfac472;
 export const cuts=[['College','Marinière','Pied-de-poule','Savanna'],['Boater','Béret','Cavalier','Ballcap','Fête'],['Puddle','Alpine','Riding','Chelsea']];
 export const swatches=[
@@ -291,52 +293,7 @@ function hems(parent,index){
   geo.setIndex(ix);geo.setAttribute('position',p);geo.setAttribute('color',new T.Float32BufferAttribute(tints,3));
   const material=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide});
   const mesh=new T.Mesh(geo,material);mesh.frustumCulled=false;parent.add(mesh);
-  let wind=0,sway=0,beat=0,last=0;
-  return (cat,dt,effort,sit,yaw,wrap)=>{
-    wind=damp(wind,effort,effort>wind?6:3.8,dt);beat+=dt*(2.65+wind*10);
-    const diff=Math.atan2(sin(yaw-last),cos(yaw-last));
-    sway=damp(sway,T.MathUtils.clamp(-diff/Math.max(dt,.01),-3,3),6,dt);last=yaw;
-    const torso=cat.body.children.find(o=>o.isMesh),points=torso.geometry.attributes.position;
-    // Use the same coordinate frame as the coat morph. In this frame
-    // the first vertex of each ring always lies on the centre of the back,
-    // even when the cat sits up and the spine has turned through 90 degrees.
-    const count=cat.bobtail?24:22;
-    const c=cos(torso.rotation.x),r=sin(torso.rotation.x);
-    const spine=q=>{
-      let lo=0;
-      while(lo+count<points.count-2&&points.getZ(lo+count)<q)lo+=count;
-      if(lo+count>=points.count-2)return points.getY(lo);
-      const a=points.getZ(lo),b=points.getZ(lo+count);
-      return lerp(points.getY(lo),points.getY(lo+count),T.MathUtils.clamp((q-a)/Math.max(.0001,b-a),0,1));
-    };
-    for(let j=0;j<2;j++){
-      const s=j?1:-1;
-      const anchor=new T.Vector3(s*.055,.012,-.211).multiply(wrap.scale)
-        .applyQuaternion(wrap.quaternion).add(wrap.position);
-      const dy=anchor.y-torso.position.y;
-      const start=c*anchor.z-r*dy,top=r*anchor.z+c*dy;
-      const lift=top-spine(start);
-      for(let i=0;i<=n;i++){
-        const t=i/n,v=beat-6*t+j*1.7,run=(index<3?j?.698:.593:index<6?j?.511:.732:.566)*t,fold=smoothstep(t,0,.274);
-        const x=anchor.x+s*(.065*t+.027*sit*fold)+t*t*wind*(.064*sin(v)+.04*sway);
-        const q=start-run*lerp(1,.906,sit);
-        const curve=(spine(q-.037)+2*spine(q)+spine(q+.037))*.25;
-        const h=curve+lerp(lift,.027,fold)+.005*t*sin(v)+
-          wind*t*(.275+.086*sin(v)*t)*(1-sit)+.01*sin(PI*t);
-        const y=c*h-r*q+torso.position.y,z=r*h+c*q;
-        for(let col=0;col<width;col++){
-          const h=checked?Math.ceil(col/2)*4/3:col;
-          const a=(h-2)*(index<6?.029:.037),angle=s*.22+.45*wind*sin(v);
-          const at=(j*n+i)*width*2+col;
-          const ridge=a*sin(angle)+.01*(1-(h-2)**2/4);
-          const bias=index<3||checked?0:(index<6?s*a:Math.abs(a))*smoothstep(t,.71,1);
-          const write=k=>p.setXYZ(k,x+a*cos(angle),y+c*ridge-r*bias,z+r*ridge+c*bias);
-          if(i<n)write(at);if(i)write(at-width);
-        }
-      }
-    }
-    p.needsUpdate=true;geo.computeVertexNormals();
-  };
+  return scarfMotion(index,n,width,geo);
 }
 
 // The existing leg solver and seated shape keys deform the *vertices* of
@@ -353,7 +310,9 @@ function sole(leg,model,bobtail,short){
   const v=new T.Vector3(),axis=new T.Vector3();
   function sample(i,j){
     const q=first+84*Math.max(0,i-1)+6*j+(i?1:0);
-    return v.fromBufferAttribute(p,idx?idx.getX(q):q);
+    // Read the ordinary gait first. During grooming the boot makes the
+    // same large turn as the paw instead of folding the leather twice.
+    return v.fromBufferAttribute(leg.groom?.before??leg.loaf?.before??p,idx?idx.getX(q):q);
   }
   const heights=bobtail?[0,.024,.051,.069,.11,.204,.26,.299,.341]:
     [0,.011,.034,.059,.079,.127,.208,.239,.293];
@@ -367,18 +326,22 @@ function sole(leg,model,bobtail,short){
     const k=(h-heights[a])/(heights[a+1]-heights[a]);
     const t=smoothstep(h,.034,.157);
     const span=Math.max(0,(h-.043)/(reach-.043));
-    const c=z-.047*(1-smoothstep(h,.034,.117)),heel=1-smoothstep(c,-.075,.048);
-    return {a,k,h,x:positions.getX(i),z,t,span,
-      top:h*.685+c*.11*smoothstep(h,.026,.094),
-      length:.023+c*1.54-.075*smoothstep(h,.056,.228)-.077*heel};
+    // The seated hock bends at the ankle. The sole itself keeps its
+    // height and length even where the flank covers the top of the boot.
+    const bend=.87*smoothstep(h,.066,.172);
+    const c=cos(bend),s=sin(bend);
+    const tuck=.084*Math.sign(hip.position.x)*smoothstep(h,.077,.194);
+    return {a,k,h,x:positions.getX(i),z,t,span,tuck,
+      top:.059+(h-.059)*c+z*s,
+      length:z*c-.061-(h-.059)*s};
   });
   // The cap and first sock rings are inside the leather. Keep their
   // vertices for animation but don't render the hidden skin through it.
   // Each playable leg has its own live geometry. Restore its exact draw
   // range when the boot leaves, including during a mid-change reset.
-  const {start,count}=geo.drawRange;
+  const {start,count}=leg.loaf?.range??geo.drawRange;
   function pose(sit,fitted){
-    const under=front<0&&sit>.829?(short?6:7):(bobtail?4:5)+(short||sit>.18?0:1);
+    const under=leg.groom?.lift>.115?4:front<0&&sit>.829?(short?9:10):(bobtail?4:5)+(short||sit>.18?0:1);
     // The tabby's little toe pads come after the hip fan.
     if(fitted)geo.setDrawRange(first+84*under,(13-under)*84+36);
     else geo.setDrawRange(start,count);
@@ -401,25 +364,41 @@ function sole(leg,model,bobtail,short){
     const folded=front<0?sit:0;
     const heelY=toe.y+.043*loZ-.047*loY,heelZ=toe.z-.043*loY-.047*loZ;
     for(let i=0;i<tags.length;i++){
-      const {a,k,h,x,z,t,span,top,length}=tags[i];
+      const {a,k,h,x,z,t,span,tuck,top,length}=tags[i];
       v.lerpVectors(rings[a],rings[a+1],k);
       const y0=toe.y+h*loZ+(z-.047)*loY,z0=toe.z-h*loY+(z-.047)*loZ;
       const mid=front<0&&span<1?.8:0;
       const y1=lerp(v.y,lerp(heelY,shin.y,span),mid)+z*hiY;
       const z1=lerp(v.z,lerp(heelZ,shin.z,span),mid)+z*hiZ;
-      positions.setXYZ(i,lerp(v.x,toe.x,folded)+x*w*(1+.191*folded),
+      positions.setXYZ(i,lerp(v.x,toe.x-tuck,folded)+x*w,
         lerp(lerp(y0,y1,t),toe.y+top,folded)-padDepth,
         lerp(lerp(z0,z1,t),toe.z+length,folded));
+      if(leg.groom)leg.groom.shoe(positions,i,x,h,z);
+      else if(leg.loaf)leg.loaf.shoe(positions,i,x,h,z);
     }
     positions.needsUpdate=true;
     shape.computeVertexNormals();
   }
-  pose.free=()=>geo.setDrawRange(start,count);
+  leg.booted=true;
+  shape.computeBoundingBox();
+  leg.cuff=shape.boundingBox.max.y;
+  pose.free=()=>{leg.booted=false;leg.cuff=0;geo.setDrawRange(start,count);};
   return pose;
 }
 
 export function wardrobe(){
   const slots=[null,null,null];
+  // Only explicit fittings create a tie. Ordinary outfits keep their three slots.
+  const bows=new WeakMap();
+  let activeBow=null;
+  function setTailBow(cat,enabled){
+    if(activeBow)activeBow.group.visible=false;
+    activeBow=null;
+    if(!enabled||!(cat?.bobtail||cat?.build===2))return;
+    if(!bows.has(cat))bows.set(cat,tie(cat));
+    activeBow=bows.get(cat);
+    activeBow.group.visible=true;
+  }
   function remove(k){
     const old=slots[k];
     if(!old)return;
@@ -436,7 +415,7 @@ export function wardrobe(){
     const model=article(root,k,id);
     let update,free;
     if(k===0){
-      const wave=hems(root,id);root.children.at(-1).name='Cloth';
+      const moveScarf=hems(root,id);root.children.at(-1).name='Cloth';
       const [,depth,width]=seatedSize(cat);
       const standing=Math.min(1.363,.8*cat.girth+.2);
       const seated=Math.max(.919,1.035*width/.349);
@@ -449,7 +428,45 @@ export function wardrobe(){
           h.z-lerp(.075*cat.length,.106*depth,sit)-.031*roll+.011*dip);
         model.rotation.x=lerp(.64,.143,sit)+.175*dip+.079*roll;
         model.scale.set(lerp(standing,seated,sit)+.041*roll,1,lerp(Math.min(1.32,cat.girth+.056),Math.max(.986,1.32*depth),sit)+.154*roll);
-        wave(cat,dt,motion,sit,yaw,model);
+        if(cat.prone){
+            // As the ribs rotate down, carry the knot over the shoulder
+            // crest. Narrow chests put the ears and shoulders closer.
+            const shoulder=sin(PI*cat.prone);
+            const lift=[.104,.166,.141,.157,.069][cat.build];
+            const slim=cat.build>=1&&cat.build<=3;
+            model.position.y+=lift*shoulder+(slim?.038:cat.bobtail?.09:.057)*cat.prone;
+            model.position.z+=[.031,.015,-.002,.034,.024][cat.build]*cat.prone+(slim?.041:cat.bobtail?.035:.056)*shoulder;
+            model.rotation.x+=.457*cat.prone+(slim?.514:.35)*shoulder;
+            model.scale.x*=1+.092*cat.prone;
+            model.scale.z*=1-.061*cat.prone+(slim?.286:.103)*shoulder;
+            const close=smoothstep(cat.prone,.55,1);
+            model.position.y+=.019*close;
+            model.position.z+=(cat.bobtail?.044:.01)*close;
+            model.rotation.x+=.06*close;
+            if(cat.build===0){
+              const nape=smoothstep(cat.prone,.72,1);
+              model.position.y+=.022*nape;
+              model.rotation.x+=.08*nape;
+            }
+            if(slim){
+              const nape=smoothstep(cat.prone,.74,1);
+              model.position.y+=.021*nape;
+              model.rotation.x+=.111*nape;
+              model.scale.z*=1+.112*nape;
+            }
+        }
+          if(cat.build===1)model.position.z+=.032*roll;
+        // Let the folds give under the cheek. Both loose ends still
+        // take their anchors from the same dressed wrap.
+        const fold=cat.groomFold;
+        if(fold){
+          model.position.add(fold.offset);
+          model.scale.y*=1-fold.press;
+          model.scale.x*=1-fold.tuck;
+          model.rotation.z=fold.roll;
+          model.rotation.x+=fold.pitch;
+        }else model.rotation.z=0;
+        moveScarf(cat,dt,model);
       };
     }else if(k===1){
       free=cat.ears.tuck();
@@ -475,6 +492,7 @@ export function wardrobe(){
   }
   function follow(dt,motion,sit,yaw){
     for(const piece of slots)piece?.update?.(dt,motion,sit,yaw);
+    activeBow?.step(dt,0,motion,sit,0);
   }
-  return {slots,wear,follow,clear(){for(let i=0;i<3;i++)remove(i);}};
+  return {slots,wear,follow,setTailBow,clear(){setTailBow(null,false);for(let i=0;i<3;i++)remove(i);}};
 }
