@@ -67,6 +67,10 @@ button:focus-visible, .viewport:focus-visible { outline: 3px solid #ffe268; outl
   isolation: isolate;
   background: linear-gradient(#1664c6, #3d9bdc 60%, #9edce6);
 }
+#cat-notice {position:absolute;z-index:1;pointer-events:none;transform-origin:50% 100%}
+#cat-notice svg {display:block;height:clamp(21px,3.7vh,41px);width:auto}
+#cat-notice text {font:590 100px "Eyescream Display",serif}
+.ride:has(#park-map[open]) #cat-notice {visibility:hidden}
 .viewport, .shade { position: absolute; inset: 0; }
 .viewport { outline-offset: -4px; cursor: grab; touch-action: none; user-select: none; }
 .viewport.is-dragging { cursor: grabbing; }
