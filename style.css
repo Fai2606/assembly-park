@@ -518,6 +518,7 @@ button:focus-visible, .viewport:focus-visible { outline: 3px solid #ffe268; outl
 }
 .scene-change::before {top:0}
 .scene-change::after {bottom:0}
+#ride.in-disco-show :is(header,#map-open,#hints,#touch-actions,#thumbpad,#prism-meter),
 #ride.cutting :is(header,#map-open,#hints,#touch-actions,#thumbpad,#prism-meter,.shade){visibility:hidden}
 
 #ride.cutting :is(#roam,#viewport,#views){pointer-events:none}
